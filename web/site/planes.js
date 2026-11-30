@@ -52,7 +52,37 @@ export function planarFace(mesh, tri) {
   // Origine : projection de l'origine du monde sur la face (cotes de l'esquisse dans le repère
   // de la pièce, comme dans un modeleur), sauf si elle tombe très loin de la face.
   const proj = n0.clone().multiplyScalar(d0), far = proj.distanceTo(centroid) > 10 * Math.sqrt(area);
-  return { tris, frame: frameOf(round(far ? centroid : proj, 100), round(x, 1e6), round(n0.clone(), 1e6)), area };
+  return { tris, frame: frameOf(round(far ? centroid : proj, 100), round(x, 1e6), round(n0.clone(), 1e6)), area, plane: { n: n0.clone(), p: a0.clone() }, far };
+}
+
+// Repère d'esquisse d'un plan (normale sortante n, point p) : la règle ci-dessus, sans arrondi,
+// la même que Cad.Face.frame_of_plane (le code et l'éditeur tombent sur le même repère).
+export function frameOfPlane(n0, p) {
+  const n = n0.clone().normalize(), origin = n.clone().multiplyScalar(n.dot(p));
+  const x = Math.abs(n.z) < 0.9 ? new THREE.Vector3(0, 0, 1).addScaledVector(n, -n.z).normalize().cross(n) : new THREE.Vector3(1, 0, 0).addScaledVector(n, -n.x);
+  x.addScaledVector(n, -x.dot(n)).normalize();
+  return frameOf(origin, x, n);
+}
+const faceVec = (a, i) => new THREE.Vector3(a[i], a[i + 1], a[i + 2]);
+// Plan d'esquisse paramétrique d'une face cliquée : la première feature du journal qui porte ce
+// plan (faces de Cad.Face.planes) → « Face.frame feature k », qui suit les paramètres. Sinon
+// (face hors de l'arbre, ou origine ramenée au centre d'une face lointaine) : le repère littéral.
+export function faceSketch(journal, f) {
+  if (!f.far && f.plane) for (const ft of journal?.features ?? []) {
+    if (ft.suppressed) continue;
+    const k = (ft.faces ?? []).findIndex((a) => faceVec(a, 0).distanceTo(f.plane.n) < 1e-4 && Math.abs(f.plane.n.dot(faceVec(a, 3).sub(f.plane.p))) < 1e-3);
+    if (k >= 0) { const a = ft.faces[k]; return { frame: frameOfPlane(faceVec(a, 0), faceVec(a, 3)), code: `Face.frame ${ft.name} ${k}`, ref: [ft.name, k] }; }
+  }
+  return { frame: f.frame, code: frameCode(f.frame) };
+}
+// Plans « let planN = Face.frame feature k in » du code, repères pris dans le journal.
+export function facePlanes(code, journal) {
+  const out = {};
+  for (const m of code.matchAll(/let\s+([a-z_][\w']*)\s*=\s*Face\.frame\s+([a-z_][\w']*)\s+(\d+)\s+in\b/g)) {
+    const a = journal?.features?.find((ft) => ft.name === m[2])?.faces?.[Number(m[3])];
+    if (a) out[m[1]] = { frame: frameOfPlane(faceVec(a, 0), faceVec(a, 3)), code: m[1], label: m[1], face: true };
+  }
+  return out;
 }
 
 export function frameOf(origin, x, z) {

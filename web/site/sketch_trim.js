@@ -72,11 +72,16 @@ function arcCuts(ed, C, r, skip = -1) {
     const g = arcGeo(ed, k), dx = g.C.x - C.x, dy = g.C.y - C.y, d = Math.hypot(dx, dy);
     if (d < 1e-9 || d > r + g.r + 1e-6 || d < Math.abs(r - g.r) - 1e-6) return;
     const a = (r * r - g.r * g.r + d * d) / (2 * d), h = Math.sqrt(Math.max(0, r * r - a * a)), mx = C.x + (a * dx) / d, my = C.y + (a * dy) / d;
+    const mine = [];
     for (const sg of h < 1e-9 ? [0] : [-1, 1]) {
       const P = { x: mx - (sg * h * dy) / d, y: my + (sg * h * dx) / d }, t = ccwd(Math.atan2(P.y - g.C.y, P.x - g.C.x) - g.ta);
       const end = t < 1e-4 || t > TAU - 1e-4 ? ed.arcs[k].a : Math.abs(t - g.span) < 1e-4 ? ed.arcs[k].b : null;
-      if (end != null || t < g.span) out.push({ arc: k, end, P });
+      if (end != null || t < g.span) mine.push({ arc: k, end, P });
     }
+    // Arc parti d'un point du cercle sans lui être tangent : il le recoupe tout près de ce point.
+    // Ce second contact, à moins d'une tolérance de clic, est le même (sinon un éclat d'arc).
+    const e = mine.find((x) => x.end != null), t0 = ed.tol?.() ?? 0;
+    out.push(...mine.filter((x) => !e || x === e || Math.hypot(x.P.x - e.P.x, x.P.y - e.P.y) > t0));
   });
   return out;
 }

@@ -12,6 +12,7 @@ n'existe pas : ne pas inventer de fonction (pas de `fillet`, `chamfer`, `hull`, 
 | `Cad.Shape` | `Shape` | | solides symboliques |
 | `Cad.Profile` | `Profile` | | profils 2D |
 | `Cad.Sketch` | `Sketch` | | esquisses contraintes |
+| `Cad.Face` | `Face` | | faces planes d'un solide, repère d'esquisse sur une face |
 | `Cad.Loc` | `Loc` | | positions (`Loc.of_pos __POS__`) |
 | `Geom.V2`, `Geom.V3` | | `V2`, `V3` | vecteurs |
 | `Geom.Frame`, `Geom.Plane` | | `Frame`, `Plane` | repères, plans d'esquisse |
@@ -117,6 +118,16 @@ réseau : `Shape.union (List.init n (fun i -> Shape.rotate ~axis:V3.ez ~deg:(360
 ⚠ Dans `Shape.( … )`, `+`, `-`, `*`, `union`, `scale`, `rotate`, `translate`, `empty`,
 `id` sont ceux de `Shape` : l'arithmétique entière `i + 1` y est impossible (la faire hors
 des parenthèses) ; l'arithmétique flottante `+.` `-.` `*.` `/.` reste disponible.
+
+## Face (faces planes, calculées sur l'arbre)
+
+- `Face.frame s k : Geom.Frame.t` : repère d'esquisse de la face plane `k` de `s` (z = normale sortante,
+  origine = projection de l'origine du monde ; face debout : y = verticale). Il suit les paramètres :
+  `let plan = Face.frame plaque 1 in … |> place plan` pose une esquisse sur le dessus de `plaque`,
+  quelle que soit sa hauteur. Lève `Invalid_argument` si la face n'existe pas.
+- Ordre des faces : cube −z, +z, −y, +y, −x, +x ; cylindre bas, haut ; extrusion bas, haut, puis un flanc
+  par côté des polygones du profil ; union / différence : gauche puis droite (droite retournée) ;
+  placements traversés. `Face.planes s` les liste, `Face.find s plan` retrouve un numéro.
 
 ## Profile (2D, purs)
 

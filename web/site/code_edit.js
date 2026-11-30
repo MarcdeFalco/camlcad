@@ -1,6 +1,6 @@
 // Insertions dans le code (le code reste la seule source de vérité) : feature combinée au
 // résultat, plan de construction, noms libres, esquisses et plans présents dans le code.
-import { basePlanes, frameFromNumbers } from './planes.js';
+import { basePlanes, frameFromNumbers, facePlanes } from './planes.js';
 import { isolateHistory } from '@codemirror/commands';
 
 // Chaque commande de l'éditeur est une étape d'annulation à part (même rapprochée de la précédente).
@@ -8,7 +8,7 @@ const step = isolateHistory.of('full');
 
 // ctx : view (CodeMirror), notify(texte, erreur?), changed() (réévaluer tout de suite),
 // beforeInsert() (fin de commande : sélection effacée).
-export function codeEdits({ view, notify, changed, beforeInsert }) {
+export function codeEdits({ view, notify, changed, beforeInsert, journal = () => null }) {
   const lastReturn = () => {
     const re = /^([ \t]*)Doc\.return\s+(.+?)\s*$/gm, doc = view.state.doc.toString();
     let m, last = null; while ((m = re.exec(doc))) last = m;
@@ -82,7 +82,7 @@ export function codeEdits({ view, notify, changed, beforeInsert }) {
   // (tous les noms générés : esquisse3, echelle4…), quel que soit leur préfixe.
   const nextIndex = () => 1 + Math.max(0, ...[...view.state.doc.toString().matchAll(/\blet(?:%\w+)?\s+[a-z_]+?(\d+)\s*=/g)].map((m) => Number(m[1])));
   const sketchesInCode = () => [...view.state.doc.toString().matchAll(/let%sketch\s+([a-z_][\w']*)/g)].map((m) => ({ name: m[1], line: view.state.doc.lineAt(m.index).number }));
-  const allPlanes = () => ({ ...basePlanes, ...constructionPlanes() });
+  const allPlanes = () => ({ ...basePlanes, ...constructionPlanes(), ...facePlanes(view.state.doc.toString(), journal()) }); // plans de face : pas dans « Construction »
   return { insertFeature, insertLets, insertResult, insertParam, insertPlane, constructionPlanes, allPlanes, nextIndex, sketchesInCode };
 }
 

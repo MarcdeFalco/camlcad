@@ -1,0 +1,39 @@
+(** Faces planes d'un solide, calculées sur son arbre ([Shape.view]), sans noyau.
+
+    Une esquisse posée sur une face de la pièce s'écrit [Face.frame extrusion1 2] au lieu
+    d'un repère en coordonnées fixes : quand un paramètre change (la hauteur de
+    l'extrusion), la face bouge et l'esquisse la suit.
+
+    Faces reconnues, dans cet ordre pour chaque nœud (numéros stables tant que la
+    structure de l'arbre ne change pas) :
+    - [Cube] : −z, +z, −y, +y, −x, +x ;
+    - [Cylinder] : bas, haut ;
+    - [Extrude] : bas, haut ; puis, sans torsion, ni dépouille, ni échelle du haut, un flanc
+      par côté des polygones du profil (dans l'ordre de [Profile.view], unions et
+      différences parcourues) ;
+    - [Loft] : le premier profil (vers l'arrière), le dernier (vers l'avant) ;
+    - [Union], [Intersection] : celles de gauche puis de droite ; [Difference] : de même,
+      celles de droite retournées (une face de l'outil devient une paroi du trou) ;
+    - [Place], [Mirror], [Scale] : celles de l'enfant, transformées.
+    Les autres (sphère, révolution, balayage, maillage) n'en ont pas.
+
+    Une face est un plan orienté : sa normale sort de la matière. Rien n'est découpé : une
+    face recouverte par une union reste dans la liste. *)
+
+type plane = { normal : Geom.V3.t; point : Geom.V3.t }
+(** [normal] unitaire, sortante ; [point] : un point du plan. *)
+
+val planes : Shape.t -> plane list
+
+val frame_of_plane : plane -> Geom.Frame.t
+(** Repère d'esquisse d'une face, comme l'éditeur le prend : z = la normale ; origine =
+    projection de l'origine du monde sur le plan ; face couchée ([|normal.z| ≥ 0,9]) : x =
+    projection de x du monde ; face debout : y = verticale du monde, x = y ∧ z. *)
+
+val frame : Shape.t -> int -> Geom.Frame.t
+(** [frame s k] : repère d'esquisse de la face [k] (à partir de 0) de [planes s].
+    Lève [Invalid_argument] si [s] a moins de [k + 1] faces. *)
+
+val find : ?eps:float -> Shape.t -> plane -> int option
+(** Numéro de la première face de [s] qui porte ce plan (même normale, même plan, à [eps]
+    près ; défaut 1e-4). *)

@@ -10,7 +10,7 @@ import { setDiagnostics } from '@codemirror/lint';
 import { StateEffect, StateField } from '@codemirror/state';
 import { Decoration } from '@codemirror/view';
 import { SketchEditor, toggleConstruction, planarFace, basePlanes, frameCode, descOf } from './sketch.js';
-import { faceLoops, modelPoints } from './planes.js';
+import { faceLoops, modelPoints, faceSketch } from './planes.js';
 import { FaceCommands } from './face_commands.js';
 import { groupMenus, shortcutsHelp, foldablePalette } from './toolbar.js';
 import { markingMenu } from './marking.js';
@@ -133,7 +133,7 @@ function toggleCode() {
 $('toggle-code').onclick = toggleCode;
 
 const { insertFeature, insertLets, insertResult, insertParam, insertPlane, constructionPlanes, allPlanes, nextIndex, sketchesInCode } = codeEdits({
-  view, notify, changed: () => { clearTimeout(debounce); evalCode(); },
+  view, notify, changed: () => { clearTimeout(debounce); evalCode(); }, journal: () => journal,
   beforeInsert: () => { if (selected != null) selectFeature(null, false); showFace(null); },
 });
 // ---------- Vue 3D ----------
@@ -167,7 +167,7 @@ canvas.addEventListener('pointerup', (e) => {
     if (inspect.measuring) { inspect.pick(hit); return; }
     const f = planarFace(lastMesh, hit.faceIndex);
     if (faces.active) { if (f) faces.onFace(hit, f); return; }
-    if (picking) { if (f) { const ex = extrudePick; stopPicking(); if (ex) faces.extrude(f); else startSketch(f.frame, frameCode(f.frame), null, null, faceLoops(lastMesh, f)); } return; }
+    if (picking) { if (f) { const ex = extrudePick; stopPicking(); if (ex) faces.extrude(f); else onFace(f); } return; }
     worker.postMessage({ kind: 'pick', id: 0, point: hit.point.toArray(), overrides: [] });
     showFace(f);
   } else if (!picking) { selectFeature(null, false); showFace(null); }
@@ -208,9 +208,11 @@ function openVerified(v, m) {
   // Extruder une esquisse existante : dès qu'elle est résolue, le dialogue d'extrusion (régions).
   if (v.reuse) { let n = 0; const go = () => (sketch.code ? sketch.finish() : ++n < 100 && setTimeout(go, 50)); go(); }
 }
+// Esquisse sur une face : plan « Face.frame feature k » qui suit les paramètres, sinon repère littéral.
+const onFace = (f) => { const s = faceSketch(journal, f); startSketch(s.frame, s.code, null, null, faceLoops(lastMesh, { ...f, frame: s.frame })); };
 function startPicking(extrude = false) {
   if (sketch.active) return;
-  if (face) { const f = face; startSketch(f.frame, frameCode(f.frame), null, null, faceLoops(lastMesh, f)); return; }
+  if (face) { onFace(face); return; }
   const empty = !lastMesh || !lastMesh.triangles.length;
   picking = true; extrudePick = extrude && !empty; vp.showPlanes(allPlanes());
   if (!lastMesh || !lastMesh.triangles.length) { vp.planes.updateMatrixWorld(true); vp.fit([vp.planes]); } // document vide : les trois plans entiers à l'écran
