@@ -123,7 +123,7 @@ export class SketchEditor extends SketchMarks {
     const n = this.nearest(q);
     if (n && n.kind === 'p') return n.i;
     const v = snapPoint(this, q); // origine, intersection de courbes, sommet de la face ou de la pièce
-    if (v) { const i = this.pts.push({ x: v.x, y: v.y, fixed: v.kind === 'origin' || v.kind === 'face' }) - 1; for (const [k, r] of v.cons) this.cons.push({ kind: k, refs: [i, r] }); return i; }
+    if (v) { const i = this.pts.push({ x: v.x, y: v.y, fixed: v.kind === 'origin' || v.kind === 'face' }) - 1; for (const [k, r, val] of v.cons) this.cons.push({ kind: k, refs: [i, r], ...(val === undefined ? {} : { value: val }) }); return i; }
     return inferPoint(this, q, n); // accroche sur une ligne (milieu) ou un cercle : contrainte implicite
   }
 
@@ -186,7 +186,7 @@ export class SketchEditor extends SketchMarks {
   }
   project() { if (projectFace(this)) this.changed(); }
   remove() { if (deleteSelection(this)) { this.asking = null; this.changed(); } }
-  setTool(t) { this.dropPending(); this.tool = t; this.chain = null; this.spl = null; this.redraw(); }
+  setTool(t) { this.toolError = null; this.dropPending(); this.tool = t; this.chain = null; this.spl = null; this.redraw(); }
   // Premier clic d'un rectangle ou d'un cercle abandonné : retire le point s'il ne sert à rien.
   dropPending() {
     const i = this.pending; this.pending = null; this.pending2 = null;
@@ -197,7 +197,7 @@ export class SketchEditor extends SketchMarks {
 
   desc() { return descOf(this); }
 
-  changed() { this.ctx.solve(this.desc()); this.redraw(); }
+  changed() { this.toolError = null; this.ctx.solve(this.desc()); this.redraw(); }
 
   onSolved(m) {
     if (!this.active) return;
@@ -245,30 +245,30 @@ export class SketchEditor extends SketchMarks {
   }
 
   addConstraint([kind, label, refs, dflt]) {
-    if (kind === 'mirror') { this.sel = []; const err = mirror(this, refs.slice(0, -1), refs[refs.length - 1].i); if (err) { this.error = err; this.redraw(); } else this.changed(); return; }
+    if (kind === 'mirror') { this.sel = []; const err = mirror(this, refs.slice(0, -1), refs[refs.length - 1].i); if (err) { this.toolError = err; this.redraw(); } else this.changed(); return; }
     if (kind === 'patternc' && this.asking) {
       const n = Math.round(this.asking.value); this.asking = null; this.sel = [];
       const err = patternCirc(this, refs.slice(0, -1), refs[refs.length - 1].i, n);
-      if (err) { this.error = err; this.redraw(); } else this.changed();
+      if (err) { this.toolError = err; this.redraw(); } else this.changed();
       return;
     }
     if (kind === 'patternx' && this.asking) { const n = Math.round(this.asking.value); this.asking = { kind: 'patternx_d', label: `Pas (${n} exemplaires)`, refs, value: 10, n }; this.redraw(); return; }
     if (kind === 'patternx_d' && this.asking) {
       const { n, value } = this.asking; this.asking = null; this.sel = [];
-      const err = patternX(this, refs, n, value); if (err) { this.error = err; this.redraw(); } else this.changed();
+      const err = patternX(this, refs, n, value); if (err) { this.toolError = err; this.redraw(); } else this.changed();
       return;
     }
     if (kind === 'offset' && this.asking) {
       const d = this.asking.value; this.asking = null; this.sel = [];
       const err = Number.isFinite(d) && d !== 0 ? offsetLoop(this, refs[0], d) : 'Décalage : distance nulle.';
-      if (err) { this.error = err; this.redraw(); } else this.changed();
+      if (err) { this.toolError = err; this.redraw(); } else this.changed();
       return;
     }
     if (kind === 'scale' && this.asking) { const k = this.asking.value; this.asking = null; if (k > 0) { scaleSketch(this, k); this.changed(); } else this.redraw(); return; }
     if ((kind === 'fillet' || kind === 'chamfer') && this.asking) {
       const r = this.asking.value; this.asking = null; this.sel = [];
       const err = Number.isFinite(r) && r > 0 ? fillet(this, refs[0], r, kind === 'chamfer') : 'Congé : rayon invalide.';
-      if (err) { this.error = err; this.redraw(); } else this.changed();
+      if (err) { this.toolError = err; this.redraw(); } else this.changed();
       return;
     }
     if (kind === 'fix') { const p = this.pts[refs[0]]; p.fixed = !p.fixed; this.sel = []; this.changed(); return; }
@@ -341,11 +341,11 @@ export class SketchEditor extends SketchMarks {
       m.position.set(p.x, p.y, 0); m.renderOrder = 4; g.add(m);
     });
     // Panneau
-    const status = this.error ? `⚠ ${this.error}` :
+    const status = this.error ? `⚠ ${this.error}` : this.toolError ? `⚠ ${this.toolError}` : // refus d'un outil : affiché, sans bloquer l'esquisse
       this.dof == null ? 'Dessinez un rectangle, un contour ou un cercle.' :
       `${this.dof === 0 ? 'Entièrement contrainte' : `${this.dof} degré${this.dof > 1 ? 's' : ''} de liberté`}${this.redundant ? ` · ${this.redundant} redondante(s)` : ''}`;
     $('sketch-status').textContent = status;
-    $('sketch-status').className = 'status' + (this.error ? ' err' : this.dof === 0 ? ' ok' : '');
+    $('sketch-status').className = 'status' + (this.error || this.toolError ? ' err' : this.dof === 0 ? ' ok' : '');
     const box = $('sketch-constraints'); box.replaceChildren();
     const cands = this.candidates();
     if (!cands.length) box.append(Object.assign(document.createElement('span'), { className: 'hint', textContent: 'Sélectionnez des éléments' }));

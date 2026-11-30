@@ -72,6 +72,7 @@ export function sketchPlane(code, name, planes) {
   const def = new RegExp(`let ${pl} = (.*) in\\n`).exec(code);
   if (!def) return null;
   const e = def[1].trim();
+  if (planes[e]) return { frame: planes[e].frame, code: before ? pl : e }; // alias d'un plan nommé (esquisse gardée sur un plan de construction)
   const base = /^Geom\.Plane\.(xy|xz|yz)$/.exec(e);
   if (base) return { frame: planes[base[1].toUpperCase()].frame, code: before ? pl : e }; // esquisse libre : son plan par son nom
   const fm = /^Geom\.Frame\.make ~origin:\(Geom\.V3\.v (\S+) (\S+) (\S+)\) ~x:\(Geom\.V3\.v (\S+) (\S+) (\S+)\) ~z:\(Geom\.V3\.v (\S+) (\S+) (\S+)\)$/.exec(e.replace(/\(\-/g, '(-').replace(/\((-?[\d.]+)\)/g, '$1'));

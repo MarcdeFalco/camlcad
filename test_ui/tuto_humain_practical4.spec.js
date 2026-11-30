@@ -82,7 +82,9 @@ test('Practical 4 au clic humain', async ({ page }) => {
     await shot(page, 'cmp4-52-oreille');
   });
   await step('fig. 54 extrusion -14 tapée', async () => {
-    await page.getByRole('button', { name: "Terminer l'esquisse" }).click(); await page.keyboard.press('e');
+    await page.getByRole('button', { name: "Terminer l'esquisse" }).click();
+    await expect(page.locator('#palette')).toBeHidden(); // esquisse gardée sur le plan décalé, puis E la reprend
+    await page.keyboard.press('e');
     await expect(page.locator('#dialog')).toContainText('EXTRUSION');
     await page.keyboard.type('-14'); await shot(page, 'cmp4-54-oreille'); await page.keyboard.press('Enter');
     await expect(page.locator('#timeline .feat')).toHaveCount(3);

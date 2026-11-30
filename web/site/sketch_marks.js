@@ -76,12 +76,12 @@ export class SketchMarks {
     this.cons.forEach((c, i) => {
       const at = this.anchor(c); if (!at) return;
       const key = `${Math.round(at.x * 10)},${Math.round(at.y * 10)}`, n = seen.get(key) ?? 0; seen.set(key, n + 1);
-      const el = document.createElement('div');
-      if (c.value != null) {
+      const el = document.createElement('div'), align = c.value === 0 && (c.kind === 'hdistance' || c.kind === 'vdistance'); // point aligné sur un centre (quadrant) : symbole, pas une cote « 0 »
+      if (c.value != null && !align) {
         el.className = 'dim' + (c.expr ? ' fx' : ''); el.textContent = (c.expr ? 'ƒ ' : '') + (c.kind === 'radius' ? `Ø${fmt(2 * c.value)}` : (c.kind === 'arc_radius' ? 'R' : '') + fmt(c.value) + (c.kind === 'angle' ? '°' : ''));
         el.title = `${this.consText(c)}\nDouble-clic : modifier la cote`;
         el.ondblclick = (e) => { e.stopPropagation(); this.editDim(i, el); };
-      } else { el.className = 'glyph'; el.textContent = SketchMarks.GLYPH[c.kind] ?? '·'; el.title = this.consText(c); }
+      } else { el.className = 'glyph'; el.textContent = align ? (c.kind === 'hdistance' ? '¦' : '┄') : SketchMarks.GLYPH[c.kind] ?? '·'; el.title = this.consText(c); }
       el.dataset.x = at.x; el.dataset.y = at.y; el.dataset.n = n;
       // Cote de longueur : écartée de la ligne, du côté opposé au centre de l'esquisse (le clic sur la ligne reste libre).
       if (c.value != null && c.kind === 'length') {
@@ -96,7 +96,7 @@ export class SketchMarks {
         const C = this.pts[this.arcs[c.refs[0]].c], L = Math.hypot(at.x - C.x, at.y - C.y) || 1;
         el.dataset.nx = (at.x - C.x) / L; el.dataset.ny = (at.y - C.y) / L;
       }
-      if (c.value != null && ['distance', 'hdistance', 'vdistance'].includes(c.kind)) { // entre deux points : à côté du segment
+      if (c.value != null && !align && ['distance', 'hdistance', 'vdistance'].includes(c.kind)) { // entre deux points : à côté du segment
         const A = this.pts[c.refs[0]], B = this.pts[c.refs[1]], L = Math.hypot(B.x - A.x, B.y - A.y) || 1;
         let nx = -(B.y - A.y) / L, ny = (B.x - A.x) / L;
         const g = this.pts.reduce((m, p) => ({ x: m.x + p.x / this.pts.length, y: m.y + p.y / this.pts.length }), { x: 0, y: 0 });
@@ -200,7 +200,8 @@ export class SketchMarks {
   }
   // Chemin d'un tuyau : lignes et arcs ouverts ; à défaut, les contours fermés (maillon de chaîne).
   pipeSegments() {
-    const open = [...this.openLines().map(([a, b]) => [{ ...this.pts[a] }, { ...this.pts[b] }]), ...this.openArcSegments()];
+    const prof = new Set(this.openProfile ?? []), isProf = ([a, b]) => !this.openProfile || prof.has(a < b ? `${a},${b}` : `${b},${a}`); // lignes de construction : hors du chemin
+    const open = [...this.openLines().filter(isProf).map(([a, b]) => [{ ...this.pts[a] }, { ...this.pts[b] }]), ...this.openArcSegments()];
     if (open.length) return open;
     return this.loops.flatMap((l) => { const ps = loopOutline(this, l).filter((p, i, a) => i === 0 || Math.hypot(p.x - a[i - 1].x, p.y - a[i - 1].y) > 1e-9); return ps.map((p, i) => [p, ps[(i + 1) % ps.length]]).filter(([a, b]) => Math.hypot(b.x - a.x, b.y - a.y) > 1e-6); });
   }

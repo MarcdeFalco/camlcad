@@ -16,7 +16,7 @@ function circles2(C, r, D, s) {
 }
 
 // Accroche sous le curseur q (coordonnées du plan) : { x, y, kind, cons } ou null.
-// kind : 'origin' | 'inter' | 'mid' | 'face' ; cons : contraintes [kind, courbe] du point posé.
+// kind : 'origin' | 'inter' | 'mid' | 'quad' | 'face' ; cons : contraintes [kind, courbe ou point, valeur?] du point posé.
 export function snapPoint(ed, q) {
   if (!q) return null;
   const t = ed.tol(), P = (i) => ed.pts[i], hits = [];
@@ -28,6 +28,11 @@ export function snapPoint(ed, q) {
     ...ed.arcs.map((_, k) => ({ k, g: arcGeo(ed, k) })),
   ];
   for (const u of curves) if (u.l != null) consider({ x: (u.A.x + u.B.x) / 2, y: (u.A.y + u.B.y) / 2 }, 'mid', [['midpoint', u.l]]); // milieu d'une ligne
+  // Quadrants d'un cercle (haut, bas, gauche, droite) : sur le cercle, aligné sur le centre.
+  ed.circles.forEach((c, i) => {
+    const C = P(c.c);
+    for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) consider({ x: C.x + dx * c.r, y: C.y + dy * c.r }, 'quad', [['on_circle', i], [dx ? 'vdistance' : 'hdistance', c.c, 0]]);
+  });
   const tag = (u) => (u.l != null ? [['on_line', u.l]] : u.c != null ? [['on_circle', u.c]] : []);
   const circ = (u) => (u.c != null ? { C: u.C, r: u.r } : { C: u.g.C, r: u.g.r });
   const keep = (u, X) => u.k == null || onArc(u.g, X);

@@ -126,6 +126,49 @@ export function fillet(ed, p, r, chamfer = false) {
     cons(ed, 'arc_radius', [k], r);
     return null;
   }
-  return 'Congé : cliquez un sommet d’un contour.';
+  const la = filletLineArc(ed, p, r);
+  return la === undefined ? 'Congé : cliquez un sommet d’un contour, ou le point où une ligne rejoint un arc.' : la;
+}
+
+// Congé entre une ligne et un arc qui se rejoignent en p (chemin ouvert : le crochet du
+// Black Book ch. 6) : arc de rayon r tangent aux deux ; la ligne et l'arc s'arrêtent aux
+// points de tangence ; la ligne d'origine reste en construction (sa cote de longueur aussi).
+// Rend null si fait, undefined si p ne relie pas une ligne et un arc, sinon un message.
+function filletLineArc(ed, p, r) {
+  const li = ed.lines.findIndex(([a, b]) => a === p || b === p), k = ed.arcs.findIndex((a) => a.a === p || a.b === p);
+  if (li < 0 || k < 0) return undefined;
+  const U = ed.pts[ed.lines[li][0] === p ? ed.lines[li][1] : ed.lines[li][0]], P = ed.pts[p], A = ed.arcs[k], C = ed.pts[A.c];
+  const R = Math.hypot(P.x - C.x, P.y - C.y), L = Math.hypot(U.x - P.x, U.y - P.y), u = norm(U.x - P.x, U.y - P.y), nr = { x: -u.y, y: u.x };
+  const TAU = 2 * Math.PI, ccw = (x) => ((x % TAU) + TAU) % TAU, ang = (X) => Math.atan2(X.y - C.y, X.x - C.x);
+  const ta = ang(ed.pts[A.a]), span = ccw(ang(ed.pts[A.b]) - ta) || TAU, onArc = (X) => ccw(ang(X) - ta) <= span + 1e-9;
+  let best = null;
+  for (const s of [1, -1]) for (const e of [1, -1]) {
+    // O = P + s r nr + t u, |O − C| = R + e r : second degré en t.
+    const D = R + e * r; if (D <= 0) continue;
+    const w = { x: P.x + s * r * nr.x - C.x, y: P.y + s * r * nr.y - C.y }, b = w.x * u.x + w.y * u.y, c = w.x * w.x + w.y * w.y - D * D, disc = b * b - c;
+    if (disc < 0) continue;
+    for (const t of [-b - Math.sqrt(disc), -b + Math.sqrt(disc)]) {
+      if (!(t > 1e-6 && t < L - 1e-6)) continue;
+      const O = { x: P.x + s * r * nr.x + t * u.x, y: P.y + s * r * nr.y + t * u.y }, dO = Math.hypot(O.x - C.x, O.y - C.y);
+      const T2 = { x: C.x + ((O.x - C.x) * R) / dO, y: C.y + ((O.y - C.y) * R) / dO };
+      if (!onArc(T2) || Math.hypot(T2.x - P.x, T2.y - P.y) > 4 * r + 1e-9) continue;
+      if (!best || t < best.t) best = { t, O, T1: { x: P.x + t * u.x, y: P.y + t * u.y }, T2 };
+    }
+  }
+  if (!best) return 'Congé : rayon trop grand pour cette ligne et cet arc.';
+  const p1 = add(ed, best.T1.x, best.T1.y), p2 = add(ed, best.T2.x, best.T2.y), c = add(ed, best.O.x, best.O.y);
+  const kk = ([a, b]) => (a < b ? `${a},${b}` : `${b},${a}`), old = kk(ed.lines[li]);
+  ed.lines[li] = ed.lines[li].map((x) => (x === p ? p1 : x));
+  if (ed.openProfile) ed.openProfile = ed.openProfile.map((x) => (x === old ? kk(ed.lines[li]) : x)); // la ligne raccourcie reste du chemin
+  if (A.a === p) A.a = p2; else A.b = p2;
+  const a1 = Math.atan2(best.T1.y - best.O.y, best.T1.x - best.O.x), a2 = Math.atan2(best.T2.y - best.O.y, best.T2.x - best.O.x);
+  const f = ed.arcs.push(ccw(a2 - a1) < Math.PI ? { c, a: p1, b: p2 } : { c, a: p2, b: p1 }) - 1;
+  if (ed.openArcs?.has(k) || ed.openProfile) ed.openArcs = new Set([...(ed.openArcs ?? []), f]);
+  const keep = ed.lines.length; // ligne d'origine jusqu'à p, en construction
+  ed.lines.push([ed.lines[li][0] === p1 ? p1 : ed.lines[li][0], ed.lines[li][1] === p1 ? p1 : ed.lines[li][1]].map((x) => (x === p1 ? p : x)));
+  for (const q of ed.cons) if (['length', 'equal_length'].includes(q.kind)) q.refs = q.refs.map((x) => (x === li ? keep : x));
+  cons(ed, 'parallel', [keep, li]); cons(ed, 'on_line', [p1, keep]);
+  cons(ed, 'tangent_arc', [li, f]); cons(ed, 'arc_radius', [f], r);
+  return null;
 }
 function norm(x, y) { const n = Math.hypot(x, y) || 1; return { x: x / n, y: y / n }; }
