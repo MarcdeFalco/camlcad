@@ -69,7 +69,7 @@ test('Practical 3 au clic humain', async ({ page }) => {
     await page.locator('#home').click(); await page.waitForTimeout(400);
     await page.keyboard.press('e');
     await expect(page.locator('#dialog')).toContainText('2 cercles'); // contours : la roue, et des lunules si un arc recoupe le Ø100
-    await humanClick(page, await worldPoint(page, [7, 0, 0]));
+    await humanClick(page, await worldPoint(page, [-7, 0, 0])); // côté gauche : le dialogue couvre la droite
     expect((await boxes(page)).filter(Boolean)).toHaveLength(1); // l'anneau entre Ø20 et Ø8, seul
     await page.locator('#dialog .drow', { hasText: 'Direction' }).locator('select').selectOption({ label: 'Symétrique' });
     await page.locator('#gizmo-field').click(); await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type('15');

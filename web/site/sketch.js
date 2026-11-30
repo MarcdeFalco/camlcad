@@ -70,7 +70,7 @@ export class SketchEditor extends SketchMarks {
 
   // Retire l'esquisse de la vue ; ses données restent pour resume().
   suspend() {
-    const { scene, camera, controls } = this.ctx; this.pendingFinish = null; // fin en attente : pas pour l'esquisse suivante
+    const { scene, camera, controls } = this.ctx; this.pendingFinish = null; this.split = false; // fin en attente : pas pour l'esquisse suivante
     if (this.group) { scene.remove(this.group); this.group = null; }
     if (this.onCam) controls.removeEventListener('change', this.onCam);
     this.labels().replaceChildren();
@@ -207,7 +207,7 @@ export class SketchEditor extends SketchMarks {
       this.dof = m.dof; this.redundant = m.redundant; this.code = m.code; this.error = null;
     } else this.error = m.error;
     this.redraw();
-    if (this.pendingFinish) { const k = this.pendingFinish; this.pendingFinish = null; if (m.ok) this.finish(k); }
+    if (this.pendingFinish) { const k = this.pendingFinish; this.pendingFinish = null; if (m.ok) { this.split = true; this.finish(k); } } // découpé une fois : pas de nouvelle découpe
   }
 
   // Contraintes applicables à la sélection courante.
@@ -293,7 +293,7 @@ export class SketchEditor extends SketchMarks {
   // Profil pour l'extrusion : points résolus, boucles et cercles, code let%sketch.
   finish(kind = 'extrude') {
     if (this.pendingFinish) { this.pendingFinish = kind; return true; } // Terminer puis E aussitôt : la dernière demande l'emporte
-    if (['extrude', 'revolve', 'keep'].includes(kind) && !this.error && splitIntoFaces(this)) { this.pendingFinish = kind; this.changed(); return true; } // régions du dessin, puis fin après résolution
+    if (['extrude', 'revolve', 'keep'].includes(kind) && !this.error && !this.split && splitIntoFaces(this)) { this.pendingFinish = kind; this.changed(); return true; } // régions du dessin, puis fin après résolution
     const rib = (['rib', 'pipe', 'sweep'].includes(kind) && (this.openLines().length || (kind === 'pipe' && this.pipeSegments().length)) && !this.error) || (kind === 'holes' && this.freePoints().length && !this.error);
     if (!rib && !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length || (kind === 'keep' && (this.pts.length > 1 || this.circles.length))))) return false; // Terminer : toute esquisse dessinée
     const data = {
