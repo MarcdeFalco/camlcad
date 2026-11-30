@@ -60,7 +60,8 @@ let feature (f : Doc.feature_info) =
   obj
     [ ("id", string_of_int f.f_id); ("name", escape f.f_name); ("loc", loc f.f_loc);
       ("deps", arr (List.map string_of_int f.f_deps)); ("shape", string_of_int (Shape.id f.f_shape));
-      ("op", escape (op f.f_shape)); ("suppressed", string_of_bool f.f_suppressed) ]
+      ("op", escape (op f.f_shape)); ("suppressed", string_of_bool f.f_suppressed);
+      ("faces", arr (List.map (fun (p : Face.plane) -> arr (List.map num Geom.V3.[ p.normal.x; p.normal.y; p.normal.z; p.point.x; p.point.y; p.point.z ])) (Face.planes f.f_shape))) ]
 
 let body (j : Doc.journal) =
   [ ("params", arr (List.map param j.params)); ("features", arr (List.map feature j.features)) ]
