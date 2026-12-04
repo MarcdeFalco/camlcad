@@ -9,5 +9,8 @@
   cad_examples cad_mech cad_export kernel_manifold_js cad_web_hook)
  (link_flags (-linkall))
  (js_of_ocaml
-  (flags (:standard --toplevel))))
+  ; Effets en CPS : jsoo y renvoie la pile au trampoline quand elle devient profonde,
+  ; ce qui évite le « Stack overflow » du typeur sur un modèle à plus d'environ 100 let%
+  ; imbriqués (pile JS d'un worker ≈ 1 Mo).
+  (flags (:standard --toplevel --effects=cps))))
 
