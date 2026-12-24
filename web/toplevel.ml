@@ -8,7 +8,7 @@
            {kind:"rims", id}                  (cercles de chaque pièce où accrocher une liaison)
            {kind:"gaps", id, search}          (jeux sous search mm entre pièces, à la pose courante)
            {kind:"pick", id, point:[x,y,z], only} (feature sous un point de la surface ; only : ids admis, ou null)
-           {kind:"export3mf", id}             (dernier résultat ; mécanisme : pièces à la pose courante)
+           {kind:"export3mf", id, flat}       (dernier résultat ; mécanisme : pièces à la pose courante, ou couchées si flat = true)
            {kind:"edit", id, code, op, fid, index?, value?, name?, on?}
              (réécrit [code] pour la feature [fid] du dernier journal, voir Cad.Source_edit ;
               op : "literals" | "set_literal" | "promote" | "use_param" | "suppress" | "rename" | "delete")
@@ -176,9 +176,9 @@ let feature id fid =
           in
           post o transfer)
 
-(* Export 3MF : le solide courant, ou les pièces du mécanisme à la pose
-   courante (une pièce = un objet, avec sa couleur : impression en place). *)
-let export3mf id =
+(* Export 3MF : le solide courant, ou les pièces du mécanisme : à la pose courante dans un seul
+   objet (impression en place), ou couchées côte à côte ([flat], impression séparée). *)
+let export3mf id ~flat =
   let objs =
     match (!last_shape, !Mech_worker.last_asm) with
     | Some s, _ -> [ Cad_export.Threemf.obj ~color:(79, 134, 198) "piece" (E.mesh cache s) ]
@@ -188,7 +188,11 @@ let export3mf id =
           (Cad_mech.Assembly.placements a !Mech_worker.last_pose)
     | None, None -> []
   in
-  let bytes = Cad_export.Threemf.to_string objs in
+  let bytes =
+    if flat then Cad_export.Threemf.(to_string (flat objs))
+    else if !last_shape = None then Cad_export.Threemf.to_string ~assembly:"mecanisme" objs
+    else Cad_export.Threemf.to_string objs
+  in
   let n = String.length bytes in
   let u = Js.Unsafe.new_obj (Js.Unsafe.get Js.Unsafe.global "Uint8Array") [| num (float n) |] in
   String.iteri (fun i c -> Js.Unsafe.set u i (Char.code c)) bytes;
@@ -325,7 +329,7 @@ let () =
          | "pull" -> Mech_worker.pull cache id d
          | "rims" -> Mech_worker.rims id !last_journal
          | "gaps" -> Mech_worker.gaps cache id (Js.float_of_number (Js.Unsafe.get d "search"))
-         | "export3mf" -> export3mf id
+         | "export3mf" -> export3mf id ~flat:(Js.Optdef.case (Js.Unsafe.get d "flat") (fun () -> false) Js.to_bool)
          | "sketch" -> sketch id (Js.Unsafe.get d "sketch")
          | "edit" -> edit id d
          | "pick" ->

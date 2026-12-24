@@ -7,10 +7,11 @@ import { choice, row } from './dialogs.js';
 import { Layers } from './print_layers.js';
 
 export const PRINTERS = { mk4: ['Prusa MK4', 250, 210, 220], bambu: ['Bambu Lab X1/P1', 256, 256, 256], ender: ['Creality Ender 3', 220, 220, 250], mini: ['Prusa Mini', 180, 180, 180] };
-const COS45 = Math.SQRT1_2;
+const COS45 = Math.SQRT1_2 + 1e-4; // une pente à 45° juste s'imprime sans support : les arrondis de calcul ne la rougissent pas
 
 export class Print3D {
-  // ctx : viewport, dialogs, notify, mesh() (maillage évalué), download(blob, ext, nom), name()
+  // ctx : viewport, dialogs, notify, mesh() (maillage évalué ; mécanisme : pièces placées, avec bodies),
+  // show(oui) (pièces d'un mécanisme), export3mf(à plat), download(blob, ext, nom), name()
   constructor(ctx) { this.ctx = ctx; this.preview = null; this.plate = null; this.q = new THREE.Quaternion(); this.printer = 'mk4'; this.layers = new Layers(this); this.copies = 1; this.gap = 5; }
   get active() { return this.preview != null; }
 
@@ -27,6 +28,10 @@ export class Print3D {
       info,
       ...this.layers.rows(),
       Object.assign(el('button', { textContent: 'Exporter le STL orienté' }), { onclick: () => this.export() }),
+      ...(m.bodies ? [
+        Object.assign(el('button', { textContent: '3MF, pièces en place' }), { onclick: () => this.ctx.export3mf(false) }),
+        Object.assign(el('button', { textContent: '3MF, pièces à plat' }), { onclick: () => this.ctx.export3mf(true) }),
+        el('div', { className: 'hint', textContent: 'À plat : chaque pièce côte à côte, pour les imprimer puis les assembler.' })] : []),
     ], { key: 'print', okLabel: 'Fermer', cancel: false });
     this.ctx.dialogs.ctx.onCloseExtra = () => this.close();
     this.update();
@@ -43,8 +48,8 @@ export class Print3D {
     const sh = [-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]], size = hi.map((h, k) => h - lo[k]);
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) out[3 * i + k] += sh[k];
     // Exemplaires (Arrange) : grille presque carrée, centrée, écart this.gap entre les pièces.
-    const c = this.copies;
-    if (c <= 1) return { vertices: out, triangles: T, size };
+    const c = this.copies, one = { vertices: out, triangles: T };
+    if (c <= 1) return { ...one, size, one };
     const cols = Math.ceil(Math.sqrt(c)), rows = Math.ceil(c / cols), sx = size[0] + this.gap, sy = size[1] + this.gap;
     const V2 = new Float32Array(out.length * c), T2 = new T.constructor(T.length * c);
     for (let k = 0; k < c; k++) {
@@ -52,7 +57,7 @@ export class Print3D {
       for (let i = 0; i < n; i++) { V2[3 * (k * n + i)] = out[3 * i] + dx; V2[3 * (k * n + i) + 1] = out[3 * i + 1] + dy; V2[3 * (k * n + i) + 2] = out[3 * i + 2]; }
       for (let t = 0; t < T.length; t++) T2[k * T.length + t] = T[t] + k * n;
     }
-    return { vertices: V2, triangles: T2, size: [cols * sx - this.gap, rows * sy - this.gap, size[2]] };
+    return { vertices: V2, triangles: T2, size: [cols * sx - this.gap, rows * sy - this.gap, size[2]], one };
   }
 
   update() {
@@ -79,7 +84,7 @@ export class Print3D {
     const bedMesh = new THREE.Mesh(new THREE.PlaneGeometry(P[1], P[2]), new THREE.MeshBasicMaterial({ color: 0x2d333b, transparent: true, opacity: 0.12, side: THREE.DoubleSide }));
     this.plate.add(bedMesh);
     vp.scene.add(this.preview, this.plate);
-    if (vp.part) vp.part.visible = false; if (vp.edges) vp.edges.visible = false;
+    this.ctx.show(false); if (vp.part) vp.part.visible = false; if (vp.edges) vp.edges.visible = false;
     if (vp.grid) vp.grid.visible = false;
     const fits = o.size[0] <= P[1] && o.size[1] <= P[2] && o.size[2] <= P[3];
     const info = document.getElementById('print-info');
@@ -110,7 +115,7 @@ export class Print3D {
     this.layers.clear();
     for (const o of [this.preview, this.plate]) if (o) { vp.scene.remove(o); o.traverse((x) => { x.geometry?.dispose(); x.material?.dispose?.(); }); }
     this.preview = this.plate = null;
-    if (!keepPart) { if (vp.part) vp.part.visible = true; if (vp.edges) vp.edges.visible = vp.style === 0; if (vp.grid) vp.grid.visible = true; }
+    if (!keepPart) { this.ctx.show(true); if (vp.part) vp.part.visible = true; if (vp.edges) vp.edges.visible = vp.style === 0; if (vp.grid) vp.grid.visible = true; }
   }
   close() { this.clear(false); this.ctx.viewport.fit(); }
 }

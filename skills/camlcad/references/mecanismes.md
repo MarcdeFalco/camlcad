@@ -2,7 +2,7 @@
 
 Un fichier de mécanisme définit `let model : Cad_mech.Assembly.t Doc.t` (au lieu de
 `Shape.t Doc.t`). L'éditeur affiche alors une pièce par couleur, un curseur par
-coordonnée, l'animation, les interférences et exporte un 3MF des pièces placées.
+coordonnée, l'animation, les interférences et exporte un 3MF des pièces en place.
 
 ## API (signatures réelles)
 
@@ -67,11 +67,10 @@ val Geom.Frame.between : Geom.Frame.t -> Geom.Frame.t -> Geom.Frame.t   (* plan 
 - Curseurs de l'éditeur : `~limits` s'il y en a, sinon ±180° (pivot) ou `init ± 50` mm.
 - Pièces qui se touchent par une face : volume d'interférence nul, accepté. Pour une
   impression en place, laisser un **jeu** (0.3 à 0.5 mm) entre pièces qui bougent.
-- Phase des engrenages : `Gear.spur` met une dent sur +x. Deux roues à l'entraxe
-  `Gear.center_distance` engrènent si la roue 2 présente un creux face à la dent de la
-  roue 1 : tourner son port de `180 / z2` degrés si `z2` est pair. Une crémaillère sous un
-  pignon (en −90°) : creux en x = 0 si `z` est multiple de 4, sinon décaler la crémaillère
-  de `(z mod 4) / 4` pas (voir `examples/cremaillere.ml`).
+- Phase des engrenages : ne pas la calculer à la main. `Cad_parts.Gearing.phase ~dir z1 z2`
+  donne l'angle de la roue 2 placée dans la direction `dir` de la roue 1 ; `cavity_phase` pour
+  une couronne, `rack_phase z` pour un pignon au-dessus d'une crémaillère,
+  `Worm.wheel_phase` pour une vis sans fin. Le rapport d'une crémaillère est `rack_travel`.
 - `Assembly.make` lève `Invalid_argument` si l'arbre est invalide, `Part.make` si deux
   ports ont le même nom : l'éditeur affiche alors l'exception, sans localisation.
 
@@ -103,3 +102,35 @@ par le toplevel de l'éditeur (voir SKILL.md, « Fonctions courtes »).
 Dans un mécanisme, `let%feat` est possible mais facultatif : la frise montre les
 paramètres, la vue montre les pièces. Les dimensions vont en `let%param` dans `model`,
 la construction dans une fonction `make` à arguments optionnels (testable, réutilisable).
+
+## Briques imprimables (`Cad_parts`)
+
+```ocaml
+(* Axe fendu qui se clipse : sur la pièce A, axe ajouté à la face z = 0 ; dans la pièce B
+   d'épaisseur e (posée à z = clearance au-dessus de A), alésage retiré. Rien ne dépasse. *)
+val Pivot.axle : ?clearance:float -> ?grip:float -> r:float -> e:float -> unit -> Shape.t
+val Pivot.bore : ?clearance:float -> ?grip:float -> r:float -> e:float -> unit -> Shape.t
+val Pivot.head_radius : ?clearance:float -> ?grip:float -> float -> float   (* garder de la matière autour *)
+val Pivot.strain : ?clearance:float -> ?grip:float -> r:float -> e:float -> unit -> float  (* < 0.04 en PLA *)
+(* Pointe à 45° et son empreinte : charnière imprimée en place, croisillon de cardan *)
+val Pivot.cone : r:float -> Shape.t
+val Pivot.socket : ?clearance:float -> r:float -> unit -> Shape.t
+val Pivot.link : l:float -> w:float -> h:float -> Shape.t                    (* barre à bouts ronds *)
+
+val Gearing.cavity : ?pressure_angle:float -> ?backlash:float -> ?flank_points:int -> module_:float -> teeth:int -> unit -> Profile.t  (* à retirer d'un disque : couronne *)
+val Gearing.rack : ?pressure_angle:float -> ?backlash:float -> module_:float -> teeth:int -> base:float -> unit -> Profile.t
+val Gearing.chevron : helix:float -> module_:float -> teeth:int -> h:float -> Profile.t -> Shape.t
+val Gearing.phase : ?from:float -> dir:float -> int -> int -> float
+val Gearing.cavity_phase : ?from:float -> dir:float -> int -> int -> float
+val Gearing.rack_phase : int -> float
+val Gearing.rack_travel : module_:float -> teeth:int -> float                (* mm par degré *)
+val Worm.shape : ?pressure_angle:float -> ?backlash:float -> module_:float -> starts:int -> d:float -> h:float -> unit -> Shape.t
+val Worm.wheel : ?pressure_angle:float -> ?backlash:float -> module_:float -> starts:int -> d:float -> teeth:int -> h:float -> unit -> Shape.t
+val Worm.center_distance : module_:float -> d:float -> teeth:int -> float
+val Worm.wheel_phase : teeth:int -> dir:float -> float
+val Worm.ratio : starts:int -> teeth:int -> float
+```
+
+Deux solides réunis qui ne se touchent que par une face oblique peuvent rester en deux
+morceaux (arrondis) : les faire se pénétrer. Les combinaisons de paramètres impossibles
+s'arrêtent sur `Doc.fail "…"` avec ce qu'il faut changer.

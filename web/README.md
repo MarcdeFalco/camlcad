@@ -74,15 +74,15 @@ menu circulaire au clic droit dans la vue, frise en bas, annuler / rétablir (�
   qu'on bouge devient le pilote, les autres sont résolus, boucles fermées
   comprises) ; ▶ anime la première ; Vidéo enregistre un cycle en WebM ; interférences listées à chaque pose.
 - **Impression 3D** (barre du haut) : cliquer la face à poser sur le plateau, volume de
-  l'imprimante, appui, surplombs > 45° en rouge, STL exporté dans cette orientation.
+  l'imprimante, appui, surplombs > 45° en rouge, STL exporté dans cette orientation ; corps que la hauteur de couche souderait (charnière imprimée en place), corps qui commencent en l'air ; mécanisme : 3MF en place ou pièces à plat.
 - **Plan** (barre du haut) : mise en plan A4 (vues de face, dessus, gauche en projection
   européenne, coupe A-A hachurée, cotes d'encombrement, cartouche) en SVG ; capture PNG de la vue.
 - **Raccourcis** : S esquisse, E extrusion, Q pousser/tirer, H perçage, M mesurer, J liaison,
   F ajuster, ? la liste.
 - **Fichier** : Ouvrir… un .ml, Enregistrer le code ; le dernier document est repris au
   rechargement de la page.
-- **Export** STL (solide) et 3MF (solide, ou pièces d'un mécanisme placées à la pose
-  courante avec leurs couleurs, pour l'impression en place).
+- **Export** STL (solide) et 3MF (solide, ou pièces d'un mécanisme à la pose courante, réunies
+  en un seul objet pour que le trancheur garde leurs places : impression en place).
 
 Fichiers : `toplevel.ml` (worker, protocole en tête), `hook/` (rendez-vous
 `model`), `site/` (HTML ; `main.js` : worker, code, résultats, commandes ; `viewport.js` : vue three.js, cube de vue ;

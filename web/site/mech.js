@@ -67,6 +67,22 @@ export class Mech {
     });
   }
 
+  // Toutes les pièces à la pose courante en un maillage, un corps par pièce (impression 3D).
+  mesh() {
+    const s = this.state;
+    if (!s?.base) return null;
+    this.stop();
+    const vertices = [], triangles = [], body = [], v = new THREE.Vector3();
+    s.meshes.forEach((o, i) => {
+      const p = s.parts[i], from = vertices.length / 3;
+      for (let k = 0; k < p.vertices.length; k += 3) { v.fromArray(p.vertices, k).applyMatrix4(s.base[i]); vertices.push(v.x, v.y, v.z); }
+      for (const t of p.triangles) triangles.push(t + from);
+      for (let t = 0; t < p.triangles.length / 3; t++) body.push(i);
+    });
+    return { vertices: Float32Array.from(vertices), triangles: Uint32Array.from(triangles), bodies: { count: s.parts.length, body, names: s.parts.map((p) => p.name) } };
+  }
+  visible(on) { for (const o of this.state?.meshes ?? []) o.visible = on; }
+
   onPose(m) {
     this.inflight = false;
     if (this.next) { const f = this.next; this.next = null; this.post(f); }

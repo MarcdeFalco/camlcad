@@ -145,7 +145,7 @@ const dialogs = new Dialogs({
   onClose: () => { if (picking) stopPicking(); if (faces.active) faces.cancel(); },
 });
 const inspect = new Inspect({ viewport: vp, dialogs, notify, mesh: () => (rollbackAt == null ? lastMesh : null) });
-const print = new Print3D({ viewport: vp, dialogs, notify, mesh: () => lastMesh, name: () => docName(), download: (b, ext, name) => download(b, ext, name) });
+const print = new Print3D({ viewport: vp, dialogs, notify, mesh: () => lastMesh ?? mech.mesh(), show: (on) => mech.visible(on), export3mf, name: () => docName(), download: (b, ext, name) => download(b, ext, name) });
 // Assemblage et composant ouvert : la vue, la frise et les commandes se limitent à lui.
 const asm = initAssembly({ viewport: vp, dialogs, notify, worker, code: () => view.state.doc.toString(), docName: () => docName(), journal: () => journal, rerender: () => renderTimeline(), settled,
   write: (c) => { replaceCode(view, c); clearTimeout(debounce); evalCode(); }, opened: () => { if (sketch.active) sketch.stop(); stopPicking(); selected = null; vp.setHighlight(null); showFace(null); if (rollbackAt != null) timeline.setMarker(null); asm.reopen(); showMesh(asm.mesh()); if (lastMesh) vp.fit(); showTab(null); renderTimeline(); } });
@@ -161,7 +161,7 @@ canvas.addEventListener('pointerup', (e) => {
   const d = down; down = null; if (!d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 4 || e.button !== 0) return;
   if (dialogs.canvasClick?.(e)) return; // région cliquée pendant l'extrusion
   if (sketch.active) { sketch.click(e); return; }
-  if (print.active) { const h = vp.ray(e).intersectObject(print.preview)[0]; if (h) print.pickFace(planarFace(lastMesh, h.faceIndex)); return; }
+  if (print.active) { const h = vp.ray(e).intersectObject(print.preview)[0]; if (h) { const m = print.ctx.mesh(); print.pickFace(planarFace(m, h.faceIndex % (m.triangles.length / 3))); } return; }
   if (asm.active) { asm.click(e); return; }
   const onPart = extrudePick && vp.part && vp.ray(e).intersectObject(vp.part).length; // Extrusion : la face avant le plan d'origine qui la porte
   const plane = picking && !onPart && vp.pickPlane(e);
@@ -331,7 +331,7 @@ function selectFeature(fid, moveCursor) {
 }
 function renderTimeline() {
   refreshSketches(vp.scene, asm.active ? '' : asm.comps.text());
-  docs.showEmpty(!journal?.features?.length && !/let%(feat|sketch)/.test(view.state.doc.toString()) && !sketch.active && $('dialog').hidden && $('hint').hidden); // pas sur un document en erreur
+  docs.showEmpty(!mech.active && !journal?.features?.length && !/let%(feat|sketch)/.test(view.state.doc.toString()) && !sketch.active && $('dialog').hidden && $('hint').hidden); // pas sur un document en erreur
   timeline.update(journal, selected, { doc: docName(), sketches: sketchesInCode(), planes: Object.keys(constructionPlanes()), features: here()?.features, assembly: asm.active, folders: (t) => asm.comps.folders(t) });
 }
 // ---------- Paramètres ----------
@@ -373,7 +373,7 @@ let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résul
 }
 // Maillage à modeler (pièce, ou composant ouvert) ; null : l'assemblage entier est affiché.
 function showMesh(m) {
-  lastMesh = m; $('export-stl').disabled = $('print3d').disabled = $('drawing').disabled = !m; $('export-3mf').disabled = false;
+  lastMesh = m; $('export-stl').disabled = $('drawing').disabled = !m; $('print3d').disabled = !m && !(mech.active && !asm.comps.active); $('export-3mf').disabled = false;
   if (!m) vp.clearPart(); else if (rollbackAt == null) vp.setPart(m); else timeline.setMarker(rollbackAt);
 }
 // ---------- Export ----------
@@ -381,7 +381,7 @@ $('export-stl').onclick = () => download(stlBlob(lastMesh), 'stl');
 $('print3d').onclick = () => print.open(); $('undo').onclick = () => (sketch.active ? sketchUndo(sketch) : undo(view)); $('redo').onclick = () => (sketch.active ? sketchRedo(sketch) : redo(view)); // en esquisse : ses propres tracés
 $('drawing').onclick = () => drawingDialog({ viewport: vp, dialogs, notify, mesh: () => lastMesh, name: () => docName(), download });
 const download = (blob, ext, name) => saveBlob(blob, `${name ?? (docName())}.${ext}`);
-$('export-3mf').onclick = () => worker.postMessage({ kind: 'export3mf', id: 0, overrides: [] });
+function export3mf(flat) { worker.postMessage({ kind: 'export3mf', id: 0, flat, overrides: [] }); } $('export-3mf').onclick = () => export3mf(false);
 // ---------- Documents ----------
 async function loadDoc(name, code) {
   if (sketch.active) sketch.stop();
