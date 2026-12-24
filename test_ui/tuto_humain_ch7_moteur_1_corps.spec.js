@@ -28,7 +28,7 @@ test('ch. 7 Practice 1 : moteur et renvoi d’angle (1) moteur, arbre, étrier',
   await step('arbre étagé : profil tourné', async () => {
     await component(page, 'arbre'); await sketchOn(page, 'Plan XZ', [-4, -2, 20, 55]);
     await contour(page, [[0, 0], [8, 0], [8, 14], [14, 14], [14, 17], [9, 17], [9, 21], [7, 21], [7, 39], [4, 39], [4, 53], [0, 53], [0, 0]]);
-    await page.locator('#sketch-revolve').click(); await expect(page.locator('#dialog')).toContainText('RÉVOLUTION'); await ok(page); await feats(page, 1); await near([-14, -14, 0, 14, 14, 53]); await finishComponent(page);
+    await cmd(page, 'Révolution'); await expect(page.locator('#dialog')).toContainText('RÉVOLUTION'); await ok(page); await feats(page, 1); await near([-14, -14, 0, 14, 14, 53]); await finishComponent(page);
   });
   await step('étrier : semelle à pans coupés, deux bras arrondis', async () => {
     await component(page, 'étrier'); await sketchOn(page, 'Plan XY', [-32, -32, 32, 32]);

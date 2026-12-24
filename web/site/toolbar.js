@@ -1,6 +1,7 @@
 // Barre d'outils : comme dans un modeleur, chaque groupe montre ses commandes principales ;
 // les autres ([data-more]) sont dans un menu ▾ au bout du groupe.
 export function groupMenus() {
+  const closeMenus = () => { let open = false; for (const m of document.querySelectorAll('.more-menu')) { open ||= !m.hidden; m.hidden = true; } return open; };
   for (const tools of document.querySelectorAll('#toolbar .group .tools')) {
     const more = [...tools.querySelectorAll(':scope > [data-more]')];
     if (!more.length) continue;
@@ -20,7 +21,23 @@ export function groupMenus() {
     tools.append(toggle);
     document.body.append(menu);
   }
-  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.more-menu,.more-toggle')) for (const m of document.querySelectorAll('.more-menu')) m.hidden = true; });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.more-menu,.more-toggle')) closeMenus(); });
+  // Échap ferme d'abord le menu ouvert, sans annuler la commande en cours.
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && closeMenus()) { e.stopPropagation(); e.preventDefault(); } }, true);
+  scrollingPanels();
+}
+
+// Fenêtre étroite : les outils défilent (molette, ou d'eux-mêmes jusqu'aux contraintes proposées
+// pour la sélection) ; les sorties de l'esquisse, elles, restent toujours à l'écran (.ends).
+function scrollingPanels() {
+  const panels = document.querySelector('#toolbar .panels'), cons = document.getElementById('sketch-constraints');
+  const overflow = () => panels.scrollWidth - panels.clientWidth;
+  panels.addEventListener('wheel', (e) => { if (overflow() > 0 && !e.deltaX) { panels.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  let shown = false;
+  new MutationObserver(() => {
+    const now = !!cons.querySelector('button');
+    if (now !== shown) { shown = now; panels.scrollLeft = now ? overflow() : 0; }
+  }).observe(cons, { childList: true });
 }
 
 // Aide des raccourcis (touche ?), comme la liste des raccourcis d'un modeleur.

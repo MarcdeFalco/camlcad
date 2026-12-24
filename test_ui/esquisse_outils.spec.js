@@ -1,7 +1,7 @@
 // Black Book, chapitre 2 (Sketching) : rectangle par le centre, polygone, point,
 // outil Cote (D), lignes de construction ; extrusion du résultat.
 import { test, expect } from './fixtures.js';
-import { open, shot, clickSketch, sketchPoint, worldPoint, clickAt, code, triangles, dblclickDim } from './lib.js';
+import { open, shot, clickSketch, sketchPoint, worldPoint, clickAt, code, triangles, dblclickDim, cmd } from './lib.js';
 
 test('outils d’esquisse : rectangle par le centre, polygone, point, cote', async ({ page }) => {
   await open(page, 'nouveau');
@@ -18,8 +18,8 @@ test('outils d’esquisse : rectangle par le centre, polygone, point, cote', asy
   await expect(page.locator('#sketch-list li')).toHaveCount(5); // H, V, H, V, milieu
 
   // Polygone à 5 côtés : centre puis sommet.
-  await page.locator('#poly-sides').fill('5');
   await page.getByRole('button', { name: 'Polygone' }).click();
+  await page.locator('#poly-sides').fill('5');
   await clickSketch(page, 0, -25);
   await page.mouse.move(...await sketchPoint(page, 0, -18), { steps: 5 });
   await shot(page, '40-polygone-elastique');

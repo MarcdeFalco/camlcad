@@ -1,7 +1,7 @@
 // Black Book ch. 7, Practice 2 (vilebrequin quatre cylindres), suite de tuto_humain_ch7_vilebrequin_2_arbre :
 // coussinet fendu, bielle, piston (gorges, dessus creusé, jupe échancrée) et axe creux.
 import { test, expect } from './fixtures.js';
-import { open, shot, box, step, sketchOn, contour, circle, extrude, feats, component, finishComponent, turn, drill, ok, etape, reprendre } from './lib7.js';
+import { cmd, open, shot, box, step, sketchOn, contour, circle, extrude, feats, component, finishComponent, turn, drill, ok, etape, reprendre } from './lib7.js';
 import { prim, pattern } from './vilebrequin7.js';
 
 test('ch. 7 Practice 2 : vilebrequin (3) coussinet, bielle, piston, axe', async ({ page }) => {
@@ -23,7 +23,7 @@ test('ch. 7 Practice 2 : vilebrequin (3) coussinet, bielle, piston, axe', async 
   await step('piston : profil tourné, dessus creusé, logement de bielle, jupe échancrée', async () => {
     await component(page, 'piston'); await sketchOn(page, 'Plan XZ', [-3, -10, 16, 14]);
     await contour(page, [[0, -8], [13, -8], [13, 3], [12, 3], [12, 4], [13, 4], [13, 6], [12, 6], [12, 7], [13, 7], [13, 9], [12, 9], [12, 10], [13, 10], [13, 12], [0, 12], [0, -8]]);
-    await page.locator('#sketch-revolve').click(); await expect(page.locator('#dialog')).toContainText('RÉVOLUTION'); await ok(page); await feats(page, 1);
+    await cmd(page, 'Révolution'); await expect(page.locator('#dialog')).toContainText('RÉVOLUTION'); await ok(page); await feats(page, 1);
     await prim(page, 'Sphère', { Rayon: 30 }, [0, 0, 40], 'Couper'); await prim(page, 'Boîte', { Longueur: 8, Largeur: 20, Hauteur: 16 }, [-4, -10, -9], 'Couper');
     await prim(page, 'Boîte', { Longueur: 6, Largeur: 28, Hauteur: 11 }, [9, -14, -9], 'Couper'); await prim(page, 'Boîte', { Longueur: 6, Largeur: 28, Hauteur: 11 }, [-15, -14, -9], 'Couper');
     await prim(page, 'Cylindre', { Rayon: 3.1, Hauteur: 30, Axe: 'X' }, [-15, 0, 0], 'Couper'); await near([-13, -13, -8, 13, 13, 12]); await done('piston');

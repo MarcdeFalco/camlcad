@@ -5,5 +5,5 @@
 
 (rule
  (alias site)
- (deps index.html style.css toplevel.js (glob_files *.js) (glob_files examples/*.ml))
+ (deps index.html style.css api.json toplevel.js (glob_files *.js) (glob_files examples/*.ml))
  (action (progn)))

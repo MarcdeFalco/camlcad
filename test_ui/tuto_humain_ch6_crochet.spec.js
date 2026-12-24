@@ -36,7 +36,7 @@ test('ch. 6 Practical 1 : crochet au clic humain', async ({ page }) => {
     await shot(page, 'cmp6-94-conge');
   });
   await step('fig. 98-100 tuyau Ø25', async () => {
-    await page.locator('#sketch-pipe').click();
+    await cmd(page, 'Tuyau');
     await expect(page.locator('#dialog')).toContainText('TUYAU');
     await page.locator('#dialog .drow', { hasText: 'Rayon' }).locator('input').fill('12.5');
     await page.getByRole('button', { name: 'OK' }).click();

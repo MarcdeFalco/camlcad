@@ -12,7 +12,7 @@ test('ch. 7 Practical 2 : répartiteur de freinage (1) support, barre et rotule'
     await sketchOn(page, 'Plan XY', [-35, -35, 35, 35]); await circle(page, 0, 0, 60); await extrude(page, 50); await feats(page, 1);
     const p15 = await offsetPlane(page, null, 15);
     await sketchOn(page, p15, [-38, -38, 38, 38]); await circle(page, 0, 0, 50); await circle(page, 0, 0, 70); await extrude(page, 20, { op: 'Couper', dir: 'Un côté' }); await feats(page, 2);
-    await sketchOn(page, 'Plan XZ', [-100, -5, 5, 55]); await contour(page, [[-20, 0], [-95, 0], [-95, 6], [-32, 50], [-20, 50], [-20, 0]]); await extrude(page, 44, { op: 'Joindre', dir: 'Symétrique' }); await feats(page, 3);
+    await sketchOn(page, 'Plan XZ', [-100, -5, -10, 55]); await contour(page, [[-20, 0], [-95, 0], [-95, 6], [-32, 50], [-20, 50], [-20, 0]]); await extrude(page, 44, { op: 'Joindre', dir: 'Symétrique' }); await feats(page, 3);
     await sketchOn(page, 'Plan XZ', [-100, -5, 5, 60]); await rect(page, [-88, 6], [-36, 58]); await extrude(page, 34, { op: 'Couper', dir: 'Symétrique' }); await feats(page, 4);
     await shot(page, 'ch7-p2-equerre');
     await sketchOn(page, 'Plan XY', [-40, -40, 40, 40]); await circle(page, 0, 0, 36); await extrude(page, 51.5, { op: 'Joindre', dir: 'Un côté' }); await feats(page, 5);
