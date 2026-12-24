@@ -26,6 +26,8 @@ test('modifier une esquisse existante', async ({ page }) => {
   // Double-clic sur l'esquisse dans le navigateur : elle se rouvre avec sa cote.
   await page.locator('#tree .row', { hasText: 'esquisse1' }).dblclick();
   await expect(page.locator('#palette')).toBeVisible();
+  // Outil Sélection : le double-clic sur une cote la modifie, sans commencer un rectangle dessous.
+  await expect(page.locator('[data-tool=select]')).toHaveClass(/active|on/);
   await expect(page.locator('#sketch-dims .dim', { hasText: /^30$/ })).toBeVisible();
   await shot(page, '98-esquisse-rouverte');
   await dblclickDim(page.locator('#sketch-dims .dim', { hasText: /^30$/ }));
