@@ -37,8 +37,10 @@ export function sketchPoint(page, x, y) {
     return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
   }, [x, y]);
 }
-// Point du monde (mm) → pixels.
-export function worldPoint(page, p) {
+// Point du monde (mm) → pixels, une fois la vue immobile (la caméra tourne 250 ms après une esquisse :
+// qui clique attend de voir où).
+export async function worldPoint(page, p) {
+  await page.waitForFunction(() => !window.camlcadView?.anim);
   return page.evaluate((p) => {
     const s = window.camlcadSketch, cam = s.ctx.camera, r = s.ctx.renderer.domElement.getBoundingClientRect();
     cam.updateMatrixWorld();

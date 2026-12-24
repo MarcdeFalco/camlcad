@@ -251,7 +251,7 @@ export class Dialogs {
       const pts = sk.loops.length ? sk.loops.flat() : sk.circles, f = sk.frame;
       const c = pts.reduce((a, p) => ({ x: a.x + p.x / pts.length, y: a.y + p.y / pts.length }), { x: 0, y: 0 });
       const origin = f.origin.clone().addScaledVector(f.x, c.x).addScaledVector(f.y, c.y);
-      this.gizmo = distanceHandle(this.ctx.viewport, { origin, dir: f.z, value: P.h, onClick: (e) => regionClick?.(e), onChange: (v) => {
+      this.gizmo = distanceHandle(this.ctx.viewport, { origin, dir: f.z, value: P.h, drawing: sk.drawing, onClick: (e) => regionClick?.(e), onChange: (v) => {
         if (v < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (v > 0 && P.dir === 'flip') { P.dir = 'one'; dirSel.value = 'one'; }
         P.h = Math.abs(v); hIn.value = String(P.h); preview();
       }, onType: (x) => {

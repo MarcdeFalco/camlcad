@@ -133,21 +133,20 @@ export class Viewport {
   }
   view(name) { const v = VIEWS[name]; this.orient(new THREE.Vector3(...v.dir), new THREE.Vector3(...v.up), ...this.framing()); }
   home() { this.orient(ISO.clone(), new THREE.Vector3(0, 0, 1), ...this.framing()); }
-  // Vue de trois quarts sur un plan (après une esquisse, pour voir l'extrusion) : la pièce et le
-  // dessin entiers, dans la partie de la vue que le dialogue (à droite) ne couvre pas.
+  // Vue de trois quarts sur un plan (après une esquisse, pour voir l'extrusion) : le dessin entier,
+  // dans la partie de la vue que le dialogue (à droite) ne couvre pas ; le zoom ne change que s'il le faut.
   threeQuarter(frame, drawing) {
     const d = ISO.clone().addScaledVector(frame.z, 0.8), b = new THREE.Box3(); // vue de départ, penchée vers la normale du plan
     d.z = Math.sign(d.z || 1) * Math.max(Math.abs(d.z), 0.5 * Math.hypot(d.x, d.y)); d.normalize(); // jamais rasante
-    if (this.part) b.expandByObject(this.part);
     if (drawing) b.union(drawing);
     if (b.isEmpty()) { this.orient(d, new THREE.Vector3(0, 0, 1)); return; }
     const s = b.expandByPoint(b.getCenter(new THREE.Vector3()).addScaledVector(frame.z, 15)).getBoundingSphere(new THREE.Sphere());
-    this.orient(d, new THREE.Vector3(0, 0, 1), ...this.beside(s, d, true));
+    this.orient(d, new THREE.Vector3(0, 0, 1), ...this.beside(s, d, true, this.camera.position.distanceTo(this.controls.target)));
   }
   // Cible et distance qui montrent une sphère vue selon d, à gauche du dialogue s'il y en a un.
-  beside(s, d, dialog) {
+  beside(s, d, dialog, min = 0) {
     const w = this.renderer.domElement.clientWidth, side = dialog && w > 640 ? 320 / w : 0, t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const dist = (1.2 * Math.max(s.radius, 5)) / Math.sin(Math.atan(t * Math.min(1, this.camera.aspect * (1 - side))));
+    const dist = Math.max(min, (1.2 * Math.max(s.radius, 5)) / Math.sin(Math.atan(t * Math.min(1, this.camera.aspect * (1 - side)))));
     const right = this.camera.up.clone().cross(d).normalize();
     return [s.center.clone().addScaledVector(right, side * dist * t * this.camera.aspect), dist];
   }
