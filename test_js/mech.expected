@@ -14,8 +14,9 @@ taquet libre : 0 paires sous 0.25 mm ;
 taquet serré de 0.3 : 0 paires sous 0.25 mm ; sud/couvercle épaisseur 0.36 mm de 2.96 à 3.00
 jeu de 0.2 : 12 paires sous 0.25 mm ; 
 couvercle fermé trop tôt : 0 paires sous 0.25 mm ; sud/couvercle épaisseur 1.18 mm de 2.91 à 3.00
-ordre de pliage, serrage 0.2 : pli_sud+pli_est+pli_ouest+pli_nord puis pli_couvercle ; 0 collision
-ordre de pliage, serrage 0.05 : aucun
+ordre de pliage, boîte, serrage 0.2 : pli_sud+pli_ouest+pli_nord puis pli_couvercle+pli_est ; 0 collision
+ordre de pliage, boîte, serrage 0.05 : aucun
+ordre de pliage, cube, serrage 0.2 : gauche puis avant+arriere puis droite puis couvercle ; 0 collision
 M10 x 24 : fermé true, genre 0, moins de 200 triangles par tour true
 de z = 0.00 à 24.00, rayon 5.00
 même volume que la section en torsion true, même place true
