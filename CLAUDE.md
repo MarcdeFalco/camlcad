@@ -50,6 +50,8 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `web/site/`, import et inspection : `section.js` (coupe : plan tiré, faces tranchées, aires), `inspect.js` (propriétés : masse par matière, centre de gravité), `exploded.js` (vue éclatée, images ZIP), `measure.js` (mesurer entre deux éléments cliqués, mécanismes compris), `mesh_entities.js` (sommet, arête, cercle, face, cylindre reconnus sur un maillage), `measure_math.js` (distance minimale, angles, entraxe, jeu), `imports.js` (STL et 3MF insérés), `mesh_read.js` (lecture STL, 3MF), `mesh_repair.js` (soudure, orientation, trous), `import_store.js` (fichiers gardés, IndexedDB), `sketch_import.js` (SVG, DXF dans l'esquisse), `svg_read.js`, `dxf_read.js`, `drawing_curves.js` (lecture des dessins), `dialogs_drawing.js` (gros dessin extrudé d'un bloc, `Profile.path`).
 - `skills/camlcad/` : skill Claude « écrire un fichier camlcad » (SKILL.md, `references/`, `examples/` compilés en bibliothèque, testés par `test/test_skill.ml`, `test_js/skill*.ml|mjs`). Toute évolution d'API visible des modèles se reporte dans `references/api.md`.
 - `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/`.
+- `web/site/extrude_more.js` : options d'étendue de l'extrusion (départ, second côté, traversant, paroi mince).
+- `docs/couverture-ch3-ch4.md` : outils des chapitres 3 et 4 du Black Book, présents, testés, à faire ou écartés ; à tenir à jour.
 - Suivi du sprint : `SPRINT.md`.
 
 ## Environnement local (Mac de Marc)
