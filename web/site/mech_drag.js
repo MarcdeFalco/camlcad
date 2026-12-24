@@ -9,13 +9,15 @@ import { atCode } from './components.js';
 export function mechDrag(ctx) {
   const { mech, viewport: vp } = ctx, canvas = vp.renderer.domElement; let g = null;
   const plane = (e) => { const t = new THREE.Vector3(); return vp.ray(e).ray.intersectPlane(g.plane, t) ? t : null; };
+  // Normale à l'écran ; vue de face d'un axe (à 2° près) : cet axe, la pièce glisse alors à cote ronde.
+  const facing = () => { const n = vp.camera.getWorldDirection(new THREE.Vector3()), k = [0, 1, 2].find((i) => Math.abs(n.getComponent(i)) > 0.9994); return k == null ? n : new THREE.Vector3().setComponent(k, 1); };
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !mech.active || ctx.busy() || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const hit = vp.ray(e).intersectObjects(mech.state.meshes, false)[0]; if (!hit) return;
     const i = hit.object.userData.part, p = mech.state.parts[i], free = !mech.grounded(i);
     if (p.driver == null && !free) return;
     const root = free && [...mech.cluster(i)].find((k) => mech.state.parts[k].root);
-    g = { i, x: e.clientX, y: e.clientY, on: false, pull: p.driver != null, root, point: hit.object.worldToLocal(hit.point.clone()), start: hit.point.clone(), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(vp.camera.getWorldDirection(new THREE.Vector3()), hit.point) };
+    g = { i, x: e.clientX, y: e.clientY, on: false, pull: p.driver != null, root, point: hit.object.worldToLocal(hit.point.clone()), start: hit.point.clone(), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(facing(), hit.point) };
     vp.controls.enabled = false; canvas.setPointerCapture?.(e.pointerId);
   }, true);
   canvas.addEventListener('pointermove', (e) => {

@@ -186,6 +186,7 @@ function showFace(f) {
   faceMesh = vp.faceOverlay(pos);
 }
 // ---------- Esquisse ----------
+vp.flat = () => sketch.active; // la molette garde la cible dans le plan de l'esquisse
 const sketch = new SketchEditor({
   scene: vp.scene, camera: vp.camera, controls: vp.controls, renderer: vp.renderer,
   params: () => journal?.params ?? [], solve: (desc) => worker.postMessage({ kind: 'sketch', id: 0, sketch: desc, overrides: [] }),

@@ -40,23 +40,28 @@ export async function frame(page, [x0, y0, x1, y1]) {
 }
 // Suite de points d'un contour (clics humains), puis Échap.
 export async function contour(page, pts) { await page.keyboard.press('l'); for (const [x, y] of pts) await humanSketch(page, x, y); await page.keyboard.press('Escape'); }
-// Approche un point (fonction → pixels) comme à la main : glisser au clic droit, puis molette, n crans.
-export async function approach(page, at, notches = 4) {
-  const v = await page.locator('#view canvas').first().boundingBox(), dlg = await page.locator('#dialog').isVisible() ? 300 : 0;
-  const cx = v.x + (v.width - dlg) / 2, cy = v.y + v.height / 2;
-  for (let n = 0; n <= notches; n++) {
-    for (let k = 0; k < 6; k++) {
-      const [x, y] = await at(), dx = Math.max(-250, Math.min(250, cx - x)), dy = Math.max(-250, Math.min(250, cy - y));
-      if (Math.hypot(dx, dy) < 8) break;
-      await page.mouse.move(cx, cy); await page.mouse.down({ button: 'right' }); await page.mouse.move(cx + dx, cy + dy, { steps: 5 }); await page.mouse.up({ button: 'right' }); await page.waitForTimeout(50);
+// Approche un point (fonction → pixels) comme à la main : curseur dessus et molette, jusqu'à voir au
+// moins `scale` pixels par millimètre ; glisser au clic droit s'il sort de la vue ou passe sous le dialogue.
+export async function approach(page, at, scale = 8) {
+  const v = await page.locator('#view canvas').first().boundingBox(), dlg = await page.locator('#dialog').isVisible() ? 324 : 0;
+  const cx = v.x + (v.width - dlg) / 2, cy = v.y + v.height / 2, mx = (v.width - dlg) / 2 - 60, my = v.height / 2 - 120;
+  const zoom = () => page.evaluate((h) => { const { camera, controls } = window.camlcadView; return h / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(controls.target)); }, v.height);
+  const inside = async () => {
+    for (let k = 0; k < 12; k++) {
+      const [x, y] = await at(); if (Math.abs(x - cx) < mx && Math.abs(y - cy) < my) return;
+      const dx = Math.max(-250, Math.min(250, cx - x)), dy = Math.max(-250, Math.min(250, cy - y));
+      await page.mouse.move(cx, cy); await page.mouse.down({ button: 'right' }); await page.mouse.move(cx + dx, cy + dy, { steps: 5 }); await page.mouse.up({ button: 'right' }); await settle(page);
     }
-    if (n < notches) { await page.mouse.move(cx, cy); await page.mouse.wheel(0, -300); await page.waitForTimeout(60); }
+  };
+  for (let n = 0; n < 40; n++) {
+    await inside(); if (n && await zoom() >= scale) return;
+    await page.mouse.move(...await at()); await page.mouse.wheel(0, -300); await settle(page);
   }
 }
 
 // ---------- Gestes de modelage répétés dans les assemblages ----------
 import { expect } from '@playwright/test';
-import { cmd, humanClick } from './lib.js';
+import { cmd, humanClick, shot } from './lib.js';
 export const ok = async (page) => { await page.getByRole('button', { name: 'OK' }).click(); };
 export const feats = (page, n) => expect(page.locator('#timeline .feat')).toHaveCount(n);
 // Ouvre une esquisse sur un plan du navigateur (« Plan XZ », « plan5 »), grille d'accroche au millimètre.
@@ -95,11 +100,52 @@ export async function component(page, name, current) {
   await cmd(page, 'Composant'); if (current) await page.locator('#comp-current').fill(current); await page.locator('#comp-name').fill(name); await ok(page);
   await expect(page.locator('#compbar')).toContainText(name);
 }
-export async function finishComponent(page) { await page.getByRole('button', { name: 'Terminer le composant' }).click(); await expect(page.locator('#compbar')).toBeHidden(); await page.waitForTimeout(1200); }
+export async function finishComponent(page) {
+  await page.getByRole('button', { name: 'Terminer le composant' }).click(); await expect(page.locator('#compbar')).toBeHidden(); await page.waitForTimeout(500);
+  await expect.poll(async () => (await inter(page))?.length).toBe(0); // la pièce libre est posée à côté des autres
+}
 // Hexagone inscrit : centre, puis un sommet (à droite).
 export async function hexagon(page, x, y, r) { await page.locator('#poly-sides').fill('6'); await humanSketch(page, x, y); await humanSketch(page, x + r, y); }
 export async function cylinder(page, r, h, [x, y, z] = [0, 0, 0], op) {
   await cmd(page, 'Cylindre'); await sel(page, 'Rayon').fill(String(r)); await sel(page, 'Hauteur').fill(String(h));
   const at = page.locator('#dialog .xyz input'); await at.nth(0).fill(String(x)); await at.nth(1).fill(String(y)); await at.nth(2).fill(String(z));
   if (op) await sel(page, 'Opération').selectOption({ label: op }); await ok(page);
+}
+
+// Liaison au clic : type, accroche de chaque pièce. e : { part, at: [x, y, z] (repère de la pièce),
+// between: [x, y, z] (seconde face), from: face du cube de vue à montrer d'abord, zoom }.
+export async function joint(page, type, a, b, { flip, offset, angle, limits, init, pitch, name, look } = {}) {
+  await page.getByRole('button', { name: 'Liaison' }).click(); await sel(page, 'Type').selectOption({ label: type });
+  for (const e of [a, b]) {
+    if (e.between) await page.locator('#joint-between').check();
+    for (const p of e.between ? [e.at, e.between] : [e.at]) {
+      const v = p.view ?? e.view; if (v) await turn(page, v);
+      await approach(page, () => partPoint(page, e.part, p), e.zoom); await humanClick(page, await partPoint(page, e.part, p));
+    }
+  }
+  if (flip) await page.locator('#joint-flip').click();
+  for (const [id, v] of [['offset', offset], ['angle', angle], ['lo', limits?.[0]], ['hi', limits?.[1]], ['init', init], ['pitch', pitch]]) if (v != null) await page.locator(`#joint-${id}`).fill(String(v));
+  if (name) await sel(page, 'Nom').fill(name); if (look) await shot(page, look);
+  await ok(page); await expect(page.locator('#dialog')).toBeHidden();
+}
+// Oriente la vue : 'iso' (maison), ou une face du cube.
+export async function turn(page, v) {
+  // Faces cachées du cube : depuis « Avant », par les flèches.
+  const from = { 'Arrière': ['right', 'right'], Gauche: ['left'], Dessous: ['down'] }[v] ?? [];
+  await page.locator('#home').click(); await settle(page); if (v === 'iso') return;
+  await page.locator('.cubeface', { hasText: from.length ? 'Avant' : v }).click(); await settle(page);
+  for (const k of from) { await page.locator(`.cubearrow.${k}`).click(); await settle(page); }
+}
+// Mise au point d'un scénario : reprend un code enregistré au lieu de rejouer le modelage.
+export async function load(page, file) {
+  const pick = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Ouvrir' }).click(); await (await pick).setFiles(file);
+  await expect(page.locator('#status')).toContainText('pièces', { timeout: 60000 }); await page.waitForTimeout(3000);
+}
+
+// Attend que la vue soit immobile (rotation du cube, amorti) : comme on attend pour viser.
+export async function settle(page) {
+  await page.evaluate(async () => {
+    const v = window.camlcadView, frame = () => new Promise((r) => requestAnimationFrame(r)); let last = '', same = 0;
+    for (let n = 0; n < 400 && same < 3; n++) { await frame(); const c = v.camera, k = [...c.position.toArray(), ...c.quaternion.toArray()].map((x) => x.toFixed(4)).join(); same = !v.anim && k === last ? same + 1 : 0; last = k; }
+  });
 }

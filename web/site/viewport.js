@@ -26,6 +26,9 @@ export class Viewport {
     renderer.setPixelRatio(devicePixelRatio);
     el.prepend(renderer.domElement);
     this.controls = new OrbitControls(camera, renderer.domElement);
+    // Molette : on approche de ce qui est sous le curseur. La cible passe d'abord à la profondeur
+    // du point visé (l'image ne bouge pas) : l'approche ne s'arrête plus avant une pièce plus proche.
+    renderer.domElement.addEventListener('wheel', (e) => this.aim(e), { capture: true, passive: true });
     scene.add(new THREE.HemisphereLight(0xffffff, 0x666677, 2.2));
     const sun = (this.sun = new THREE.DirectionalLight(0xffffff, 1.6)); sun.position.set(1, -2, 3); scene.add(sun);
     this.grid = new THREE.GridHelper(200, 20, 0x8a8f99, 0xc9ccd2); this.grid.rotation.x = Math.PI / 2; scene.add(this.grid);
@@ -122,9 +125,18 @@ export class Viewport {
   // Centre et distance qui cadrent la pièce (cube de vue, vue de départ) : sinon la cible reste
   // l'origine de la dernière esquisse et la pièce sort de l'écran.
   framing() {
-    if (!this.part) return [];
-    const s = new THREE.Box3().setFromObject(this.part).getBoundingSphere(new THREE.Sphere()), half = THREE.MathUtils.degToRad(this.camera.fov / 2);
+    const objs = this.part ? [this.part] : this.content?.() ?? []; if (!objs.length) return []; // content : pièces de l'assemblage
+    const box = new THREE.Box3(); objs.forEach((o) => box.expandByObject(o));
+    const s = box.getBoundingSphere(new THREE.Sphere()), half = THREE.MathUtils.degToRad(this.camera.fov / 2);
     return [s.center, (1.2 * Math.max(s.radius, 5)) / Math.sin(half) / Math.min(1, this.room)];
+  }
+
+  aim(e) {
+    this.controls.zoomToCursor = e.deltaY < 0; // en reculant, autour du centre : la pièce revient dans la vue
+    if (this.flat?.()) return; // esquisse : la cible reste dans son plan
+    const hit = this.ray(e).intersectObjects(this.part ? [this.part] : this.content?.() ?? [], false)[0]; if (!hit) return;
+    const dir = this.controls.target.clone().sub(this.camera.position).normalize(), depth = hit.point.clone().sub(this.camera.position).dot(dir);
+    if (depth > 1) this.controls.target.copy(this.camera.position).addScaledVector(dir, depth);
   }
 
   // Oriente la caméra (animation courte) : direction vers la caméra et haut d'écran.

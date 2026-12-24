@@ -14,6 +14,7 @@ import { original, partDefs } from './assembly_code.js';
 export function initAssembly(ctx) {
   const { viewport: vp, dialogs, notify, worker } = ctx, post = (m) => worker.postMessage({ id: 0, overrides: [], ...m });
   const mech = new Mech({ viewport: vp, dialogs, pose: (d, check) => post({ kind: 'pose', overrides: [...d], check }) });
+  vp.content = () => (mech.state && !mech.only ? mech.state.meshes : null); // cube de vue : cadre l'assemblage
   let fitNext = false;
   const comps = new Components({ code: ctx.code, write: ctx.write, mech, dialogs, notify, docName: ctx.docName, rerender: ctx.rerender, refit: () => { fitNext = true; }, editJoint: (k) => joint(k), opened: () => { showBar(); ctx.opened(); } });
   const snap = new JointSnap({ mech, viewport: vp, requestRims: () => post({ kind: 'rims' }), features: (name) => {

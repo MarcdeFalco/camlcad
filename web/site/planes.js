@@ -147,7 +147,10 @@ export function loopCircle(l) {
 // accrochent le curseur comme les arêtes projetées d'un modeleur (esquisse sur un plan milieu).
 export function modelPoints(mesh, f) {
   const seen = new Set(), out = [];
-  for (const [px, py, pz] of corners(mesh)) {
+  const { corners, edges } = sharp(mesh), h = (p) => (p[0] - f.origin.x) * f.z.x + (p[1] - f.origin.y) * f.z.y + (p[2] - f.origin.z) * f.z.z;
+  // Arêtes vives qui percent le plan d'esquisse : le point de percée accroche aussi.
+  const pierced = edges.flatMap(([p, q]) => { const a = h(p), b = h(q); return Math.abs(a) < 1e-6 ? (Math.abs(b) < 1e-6 ? [] : [p]) : Math.abs(b) < 1e-6 ? [q] : a * b < 0 ? [p.map((x, k) => x + ((q[k] - x) * a) / (a - b))] : []; });
+  for (const [px, py, pz] of [...corners, ...pierced]) {
     const dx = px - f.origin.x, dy = py - f.origin.y, dz = pz - f.origin.z;
     const x = Math.round((dx * f.x.x + dy * f.x.y + dz * f.x.z) * 100) / 100, y = Math.round((dx * f.y.x + dy * f.y.y + dz * f.y.z) * 100) / 100, k = `${x},${y}`;
     if (!seen.has(k)) { seen.add(k); out.push({ x, y }); }
@@ -157,10 +160,10 @@ export function modelPoints(mesh, f) {
 
 // Vrais sommets d'un maillage : bouts d'arêtes vives (> 20°) qui changent de direction. Les
 // facettes d'une sphère, d'un cylindre ou d'un bord rond n'en sont pas : on ne s'y accroche pas.
-const cornersOf = new WeakMap();
-function corners(mesh) {
-  const V = mesh?.vertices, T = mesh?.triangles; if (!V || !T || V.length > 3 * 20000) return [];
-  if (cornersOf.has(mesh)) return cornersOf.get(mesh);
+const sharpOf = new WeakMap();
+function sharp(mesh) {
+  const V = mesh?.vertices, T = mesh?.triangles; if (!V || !T || V.length > 3 * 20000) return { corners: [], edges: [] };
+  if (sharpOf.has(mesh)) return sharpOf.get(mesh); const lines = [];
   const ids = new Map(), at = [], id = (i) => { const p = [V[3 * i], V[3 * i + 1], V[3 * i + 2]], k = p.map((x) => Math.round(x * 1e4)).join(); if (!ids.has(k)) { ids.set(k, at.length); at.push(p); } return ids.get(k); };
   const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], edges = new Map(), ends = new Map();
@@ -170,11 +173,15 @@ function corners(mesh) {
     for (let e = 0; e < 3; e++) {
       const p = Math.min(v[e], v[(e + 1) % 3]), q = Math.max(v[e], v[(e + 1) % 3]), m = edges.get(`${p},${q}`);
       if (!m) edges.set(`${p},${q}`, n);
-      else if (dot(m, n) < 0.94) { const d = unit(minus(at[q], at[p])); for (const [w, u] of [[p, d], [q, d.map((x) => -x)]]) { if (!ends.has(w)) ends.set(w, []); ends.get(w).push(u); } }
+      else if (dot(m, n) < 0.94) { lines.push([at[p], at[q]]); const d = unit(minus(at[q], at[p])); for (const [w, u, o] of [[p, d, q], [q, d.map((x) => -x), p]]) { if (!ends.has(w)) ends.set(w, []); ends.get(w).push({ u, o }); } }
     }
   }
-  const out = [...ends].filter(([, u]) => u.length !== 2 || dot(u[0], u[1]) > -0.94).map(([w]) => at[w]);
-  cornersOf.set(mesh, out); return out;
+  // Virage (degrés) d'une ligne d'arêtes en un sommet ; un coude faible (< 20°) est une facette d'arc
+  // si un sommet voisin tourne à peu près autant, un vrai sommet sinon (deux droites à 170°).
+  const turn = (w) => { const e = ends.get(w); return e.length !== 2 ? 180 : (Math.acos(Math.max(-1, Math.min(1, -dot(e[0].u, e[1].u)))) * 180) / Math.PI; };
+  const corner = ([w, e]) => { const a = turn(w); return a > 20 || (a > 1 && !e.some(({ o }) => { const b = turn(o); return b > 0.4 * a && b < 2.5 * a; })); };
+  const out = { corners: [...ends].filter(corner).map(([w]) => at[w]), edges: lines };
+  sharpOf.set(mesh, out); return out;
 }
 
 // Le plan d'une esquisse est-il une face de la pièce, tournée vers side·z ? (une poche qui en part

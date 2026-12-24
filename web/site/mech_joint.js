@@ -44,7 +44,9 @@ export function jointDialog(a, k = null) {
     if (other.id === own.id && (other.pick || other.port)) { a.notify('Une liaison relie deux pièces différentes : cliquez l’autre pièce.', true); return; }
     if (two.checked) {
       if (!between || between.part !== p.part) { between = p; fill(); return; }
-      const A = between, z = new THREE.Vector3().setFromMatrixColumn(A.matrix, 2), o = new THREE.Vector3().setFromMatrixPosition(A.matrix), h = new THREE.Vector3().setFromMatrixPosition(p.matrix).sub(o).dot(z) / 2;
+      const A = between, z = new THREE.Vector3().setFromMatrixColumn(A.matrix, 2);
+      if (Math.abs(z.dot(new THREE.Vector3().setFromMatrixColumn(p.matrix, 2))) < 0.9999) { a.notify('Entre deux faces : la seconde doit être parallèle à la première.', true); return; }
+      const o = new THREE.Vector3().setFromMatrixPosition(A.matrix), h = new THREE.Vector3().setFromMatrixPosition(p.matrix).sub(o).dot(z) / 2;
       p = { ...A, r: null, code: `Geom.Frame.between (${A.code}) (${p.code})`, matrix: A.matrix.clone().setPosition(o.addScaledVector(z, h)), label: 'milieu de deux faces' }; between = null; two.checked = false;
     }
     Object.assign(S[side], { id: own.id, pick: p });

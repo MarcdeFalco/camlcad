@@ -58,10 +58,10 @@ test('ch. 7 Practical 1 : poignée assemblée au clic humain', async ({ page }) 
   });
   const joint = async (piece, hole) => {
     await page.getByRole('button', { name: 'Liaison' }).click(); await sel(page, 'Type').selectOption({ label: 'Encastrement' });
-    await approach(page, () => partPoint(page, piece, [0, 0, 13]), 5);
+    await approach(page, () => partPoint(page, piece, [0, 0, 13]));
     const rim = await partPoint(page, piece, [8 * Math.SQRT1_2, -8 * Math.SQRT1_2, 13]);
     await page.mouse.move(...rim, { steps: 4 }); await shot(page, `ch7-p1-survol-${hole > 0 ? 2 : 1}`); await humanClick(page, rim);
-    await approach(page, () => partPoint(page, 'moyeu', [0, hole, 8]), 0); await humanClick(page, await partPoint(page, 'moyeu', [4.2, hole, 8])); await shot(page, `ch7-p1-apercu-${hole > 0 ? 2 : 1}`);
+    await approach(page, () => partPoint(page, 'moyeu', [0, hole, 8])); await humanClick(page, await partPoint(page, 'moyeu', [4.2, hole, 8])); await shot(page, `ch7-p1-apercu-${hole > 0 ? 2 : 1}`);
     await ok(); await expect(page.locator('#dialog')).toBeHidden();
   };
   const joints = (n) => expect(page.locator('#tree')).toContainText(`Liaisons (${n})`);
