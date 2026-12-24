@@ -23,7 +23,7 @@ test('paramètres d’un débutant', async ({ page }) => {
   await addParam(page, 'Épaisseur totale', 6);
   await expect(page.locator('#dialog .prow .pname', { hasText: 'epaisseur_totale' })).toBeVisible();
   // Pas encore utilisés : le dialogue le dit et dit comment les lier.
-  await expect(page.locator('#dialog .punused')).toContainText('epaisseur_totale, largeur');
+  await expect(page.locator('#dialog .punused')).toContainText('largeur, epaisseur_totale'); // ordre de création
   // Erreurs : mot réservé, doublon ; message dans le dialogue, document intact.
   const before = await code(page);
   await addParam(page, 'type', 3);
