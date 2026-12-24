@@ -115,6 +115,11 @@ export const frameFromNumbers = (n) => frameOf(new THREE.Vector3(n[0], n[1], n[2
 // Contours d'une face plane (planarFace) dans son repère : arêtes vues une seule fois,
 // chaînées en boucles ; la plus grande d'abord (contour extérieur), puis les trous.
 export function faceLoops(mesh, face) {
+  // Au micron d'abord ; si des morceaux ne se referment pas d'eux-mêmes, au centième.
+  const fine = boundaryLoops(mesh, face, 1e-3);
+  return fine.clean ? fine.loops : boundaryLoops(mesh, face, 0.01).loops;
+}
+function boundaryLoops(mesh, face, tol) {
   const V = mesh.vertices, T = mesh.triangles, count = new Map();
   const key = (i, j) => (i < j ? `${i},${j}` : `${j},${i}`);
   for (const t of face.tris) for (let k = 0; k < 3; k++) {
@@ -126,11 +131,11 @@ export function faceLoops(mesh, face) {
   // Puis jonctions en T (un sommet d'un côté posé au milieu d'une arête de l'autre, après une coque ou
   // un congé) : l'arête est coupée à ce sommet, puis les arêtes parcourues dans les deux sens
   // s'annulent ; sans cela, des éclats d'un centième et des contours mêlés.
-  // Sommets confondus à 0,01 mm près (indices distincts après une coque) : un seul.
+  // Sommets confondus à tol près (indices distincts après une coque) : un seul.
   const P = new Map(), canon = new Map(), reps = [];
   const one = (i) => {
     if (canon.has(i)) return canon.get(i);
-    const q = at(i), r = reps.find((k) => Math.hypot(P.get(k).x - q.x, P.get(k).y - q.y) < 0.01);
+    const q = at(i), r = reps.find((k) => Math.hypot(P.get(k).x - q.x, P.get(k).y - q.y) < tol);
     if (r == null) { P.set(i, q); reps.push(i); }
     canon.set(i, r ?? i); return r ?? i;
   };
@@ -159,17 +164,18 @@ export function faceLoops(mesh, face) {
   const chains = [];
   for (const start of out.keys()) {
     while (out.get(start)?.length) {
-      const c = [start]; let i = start;
-      for (let j; (j = out.get(i)?.shift()) != null && j !== start; i = j) c.push(j);
-      chains.push({ c, closed: i === start || out.get(i) == null });
+      const c = [start]; let i = start, j;
+      for (; (j = out.get(i)?.shift()) != null && j !== start; i = j) c.push(j);
+      chains.push({ c, closed: j === start });
     }
   }
   const near = (a, b) => Math.hypot(P.get(a).x - P.get(b).x, P.get(a).y - P.get(b).y) < 0.05;
+  let clean = chains.every((u) => u.closed);
   for (let joined = true; joined; ) {
     joined = false;
     for (const u of chains) for (const v of chains) {
       if (u === v || !u.c.length || !v.c.length || near(u.c[0], u.c.at(-1))) continue;
-      if (near(u.c.at(-1), v.c[0])) { u.c.push(...v.c); v.c = []; joined = true; }
+      if (near(u.c.at(-1), v.c[0])) { u.c.push(...v.c); v.c = []; joined = true; clean = false; }
     }
   }
   for (const { c } of chains) if (c.length >= 3) loops.push(c.map((i) => P.get(i)));
@@ -179,9 +185,11 @@ export function faceLoops(mesh, face) {
   const kept = [];
   for (const l of loops.sort((a, b) => area(b) - area(a))) {
     const b = box(l), A = area(l);
+    const per = l.reduce((a, p, k) => a + Math.hypot(l[(k + 1) % l.length].x - p.x, l[(k + 1) % l.length].y - p.y), 0);
+    if (A < 0.05 * per) { clean = false; continue; } // éclat d'un centième le long d'un bord
     if (!kept.some((k) => Math.abs(area(k) - A) <= 0.01 * A && box(k).every((v, n) => Math.abs(v - b[n]) < 0.05))) kept.push(l);
   }
-  return kept;
+  return { loops: kept, clean };
 }
 
 // Contour fermé rond ? → { c, r } dans le plan de la face.
