@@ -94,6 +94,18 @@ module Make (K : Kernel.S) = struct
 
   let section c p = section_m c identity p
 
+  (* Longue union (réseau de 100 trous…) : une chaîne ((a + b) + c) + … referait n booléens sur un
+     solide qui grossit, et sa profondeur fait déborder la pile du noyau. On l'évalue en arbre
+     équilibré, dont chaque nœud est un terme rangé dans la mémoire comme les autres : changer un
+     opérande n'en refait que log n. Les unions courtes gardent leur ordre ; un sous-arbre d'un
+     arbre équilibré l'est aussi (même terme). *)
+  let balanced s =
+    let rec leaves s l = match Shape.view s with Shape.Union (a, b) -> leaves a (leaves b l) | _ -> s :: l in
+    let rec pairs = function a :: b :: r -> Shape.(a + b) :: pairs r | l -> l in
+    let rec up = function [ s ] -> s | l -> up (pairs l) in
+    let l = leaves s [] in
+    if List.compare_length_with l 8 > 0 then up l else s
+
   let rec solid c s =
     match Hashtbl.find_opt c.solids (Shape.id s) with
     | Some k -> c.hits <- c.hits + 1; k
@@ -134,7 +146,9 @@ module Make (K : Kernel.S) = struct
               let a = Float.min 360. (Float.abs deg) in
               let k = K.revolve (section c profile) ~deg:a ~segments:(segments q ~r:(radius profile) ~deg:a) in
               if deg < 0. && a < 360. then K.transform (Geom.Frame.rotate ~axis:Geom.V3.ez ~deg Geom.Frame.world) k else k
-          | Union (a, b) -> K.union (solid c a) (solid c b)
+          | Union (a, b) ->
+              let t = balanced s in
+              if t == s then K.union (solid c a) (solid c b) else solid c t
           | Difference (a, b) -> K.difference (solid c a) (solid c b)
           | Intersection (a, b) -> K.intersection (solid c a) (solid c b)
           | Place (f, a) -> K.transform f (solid c a)
@@ -178,7 +192,10 @@ module Make (K : Kernel.S) = struct
           | Empty | Cube _ | Cylinder _ | Sphere _ | Mesh _ -> ()
           | Extrude { profile = p; _ } | Revolve { profile = p; _ } | Sweep (p, _) -> profile p
           | Loft { sections; _ } -> List.iter (fun (_, p) -> profile p) sections
-          | Union (a, b) | Difference (a, b) | Intersection (a, b) -> shape a; shape b
+          | Union (a, b) ->
+              let t = balanced s in
+              if t == s then (shape a; shape b) else shape t
+          | Difference (a, b) | Intersection (a, b) -> shape a; shape b
           | Place (_, a) | Mirror (_, a) | Scale (_, a) | Cavity { body = a; _ } -> shape a)
     in
     List.iter shape keep;

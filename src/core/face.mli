@@ -51,6 +51,9 @@ val corners : Shape.t -> int -> Geom.V3.t list
     {!planes}, rien n'est découpé : un coin recouvert par une union reste. Lève
     [Invalid_argument] comme {!frame}. *)
 
+val all_corners : Shape.t -> Geom.V3.t list list
+(** [corners s k] de toutes les faces, dans l'ordre de {!planes}, en un seul parcours. *)
+
 val corner_x : Shape.t -> int -> int -> float
 val corner_y : Shape.t -> int -> int -> float
 (** [corner_x s k i], [corner_y s k i] : coordonnées du sommet [i] de la face [k] dans le
