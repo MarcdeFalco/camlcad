@@ -7,7 +7,7 @@ let land_ = 0.5
 let rise ~catch d = if catch >= 90. then 0. else d /. Float.tan (rad catch)
 let free_length ?(catch = 45.) ~l ~d () = l -. rise ~catch d -. land_ -. (d /. Float.tan (rad 30.))
 
-let strain ?catch ~l ~t ~d () =
+let hook_strain ?catch ~l ~t ~d () =
   let f = free_length ?catch ~l ~d () in
   1.5 *. t *. d /. (f *. f)
 
@@ -47,3 +47,17 @@ let socket ?(catch = 45.) ?(clearance = 0.2) ~w ~l ~t ~d () =
        (fun (y, z) -> (y, -.z))
        [ (back, -.e); (front +. r, -.e); (front +. r, 0.); (front, r); (front, z0);
          (front +. d, z0 +. rise ~catch d); (front +. d, l +. c); (back, l +. c) ])
+
+(* Languette imprimée à plat. *)
+let tip = 0.8 (* plat au sommet du crochet *)
+let run deg hook = if deg >= 90. then 0. else hook /. tan (deg *. Float.pi /. 180.)
+let reach ?(lead = 30.) ?(release = 90.) ~l ~hook () = l +. run release hook +. tip +. run lead hook
+
+let arm ?(lead = 30.) ?(release = 90.) ~l ~t ~w ~hook () =
+  if l <= 0. || t <= 0. || w <= 0. || hook <= 0. || lead <= 0. || release <= 0. then invalid_arg "Snap.arm : dimension négative ou nulle";
+  let x1 = l +. run release hook in
+  let e = reach ~lead ~release ~l ~hook () in
+  Shape.extrude ~h:w
+    (Profile.polygon Geom.V2.[ v 0. (-.t); v e (-.t); v e 0.; v (x1 +. tip) hook; v x1 hook; v l 0.; v 0. 0. ])
+
+let strain ~l ~t ~hook = 1.5 *. t *. hook /. (l *. l)

@@ -97,3 +97,9 @@ export async function dblclickDim(locator) {
   for (let k = 0; k < 50 && !b; k++) { await locator.waitFor(); b = await locator.boundingBox(); }
   await locator.page().mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2);
 }
+
+// Mise en plan : point de la feuille (mm) → pixels de la page.
+export function sheetPoint(page, x, y) {
+  return page.evaluate(([x, y]) => { const s = document.querySelector('.dws-main'), p = new DOMPoint(x, y).matrixTransform(s.getScreenCTM()); return [p.x, p.y]; }, [x, y]);
+}
+export async function humanSheet(page, x, y) { await humanClick(page, await sheetPoint(page, x, y)); }

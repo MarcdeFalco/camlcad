@@ -253,11 +253,11 @@ val Boss.post : ?fit:Boss.fit -> ?wall:float -> ?depth:float -> ?ribs:int -> d:f
 val Boss.hole : Boss.fit -> float -> float  (* diamètre du trou pour une vis M d *)
 val Boss.outer : ?fit:Boss.fit -> ?wall:float -> d:float -> unit -> float
 
-(* Snap : clip ; lame selon Z depuis z = 0, dent vers +y ; catch 45 (démontable) à 90 (définitif) *)
+(* Snap (languette à plat Snap.arm : voir mecanismes.md) ; lame selon Z depuis z = 0, dent vers +y ; catch 45 (démontable) à 90 (définitif) *)
 val Snap.hook : ?catch:float -> w:float -> l:float -> t:float -> d:float -> unit -> Cad.Shape.t
 val Snap.socket : ?catch:float -> ?clearance:float -> w:float -> l:float -> t:float -> d:float -> unit -> Cad.Shape.t
   (* outil à SOUSTRAIRE de l'autre pièce, vers z < 0, mêmes cotes ; clearance 0.2 par défaut *)
-val Snap.strain : ?catch:float -> l:float -> t:float -> d:float -> unit -> float   (* 0.02 = 2 % *)
+val Snap.hook_strain : ?catch:float -> l:float -> t:float -> d:float -> unit -> float   (* 0.02 = 2 % *)
 
 (* Grid : grille d'aération, allègement ; ouvertures entières dans la région, margin = wall par défaut *)
 type Grid.shape = Hex | Round | Square      (* size : plat à plat, diamètre ou côté *)

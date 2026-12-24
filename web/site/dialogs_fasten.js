@@ -83,7 +83,7 @@ export function bossDialog(d, point, face, loops) {
 }
 
 // Clip (Snap Fit) : crochet sur cette pièce (Joindre), ou logement de mêmes cotes dans l'autre
-// (Couper). L'allongement au pied de la lame est affiché, comme Cad_parts.Snap.strain.
+// (Couper). L'allongement au pied de la lame est affiché, comme Cad_parts.Snap.hook_strain.
 export function snapDialog(d, point, face, loops) {
   if (!loops.length) { d.ctx.notify('Face sans contour lisible.', true); return; }
   const P = { side: 'hook', w: 6, l: 15, t: 1.5, d: 1, catch: '45', c: 0.2, deg: 0 };
