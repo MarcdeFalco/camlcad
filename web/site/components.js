@@ -159,7 +159,7 @@ export class Components {
       return li;
     });
     const js = (c?.jointItems ?? []).map((it, k) => ({ k, j: parseJoint(it.text) })).filter(({ j }) => j?.name).map(({ j, k }) => {
-      const li = tl.leaf({ fixed: '⚓', revolute: '↻', prismatic: '⇔', screw: '⌇' }[j.kind], j.name, { title: 'Double-clic : modifier · clic droit : actions', ondblclick: () => this.ctx.editJoint(k) });
+      const li = tl.leaf({ fixed: '⚓', revolute: '↻', prismatic: '⇔', screw: '⌇', cylindrical: '⟳', pin_slot: '⊷', planar: '▱', ball: '◉' }[j.kind], j.name, { title: 'Double-clic : modifier · clic droit : actions', ondblclick: () => this.ctx.editJoint(k) });
       li.firstChild.oncontextmenu = (e) => { e.preventDefault(); tl.menuAt([['Modifier…', () => this.ctx.editJoint(k)], ['Supprimer', () => this.removeJoint(k)]], e.clientX, e.clientY); };
       return li;
     });

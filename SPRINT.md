@@ -270,6 +270,12 @@ du cache Playwright).
   encastrée au bâti reste pilotable. Accroche sur le bord d'un maneton dans son flasque (`Rim`,
   numéros existants inchangés). Pièces à plat du 3MF contrôlées sur trois mécanismes. Cotes
   inventées ; bâti, semelle et coussinets fendus ajoutés pour l'impression.
+- Chapitre 7, lot 4 (24/12) : les sept types de liaison du livre. **Cylindrique, rainure, plane,
+  rotule** s'ajoutent, avec une à trois coordonnées (`nom`, `nom.x`…), course et débattement ; elles
+  ferment aussi des boucles (bielle entre deux rotules). Accroche au centre d'une sphère
+  (`Rim.ball`). Le débattement d'une rotule est un cône : bornées chacune, les deux inclinaisons
+  laissaient le bras toucher en diagonale. Corrigés : première pose d'un mécanisme parfaitement
+  aligné, curseur arrêté avant sa butée, panneau Mouvement périmé quand la liaison change.
 - Chapitre 9 (surfaces), Practical 2 (cruche) au clic humain : lissage lisse par plusieurs
   profils, coque d'un corps quelconque (faces planes ouvertes, un corps seul), plans décalés
   chaînés, balayage le long d'un arc avec aperçu, Ajuster entre deux cercles, distance tapée

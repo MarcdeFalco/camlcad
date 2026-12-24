@@ -1,7 +1,8 @@
 (** Assemblages : un arbre de liaisons enraciné sur une pièce fixe, plus
     d'éventuelles liaisons de fermeture de boucle et des couplages.
 
-    Coordonnées : une par liaison non encastrée de l'arbre. Une pose impose
+    Coordonnées : celles des liaisons de l'arbre ([Joint.coords] : aucune pour un
+    encastrement, une à trois sinon). Une pose impose
     certaines coordonnées (les « pilotes ») ; les autres sont résolues par
     [Cad.Nlsolve] pour satisfaire les boucles et les couplages, en partant de
     la pose précédente (continuité du mouvement). Sans boucle ni couplage, les
@@ -20,7 +21,7 @@ type law = { input : string; output : string; f : float -> float }
 val make : ?loops:Joint.t list -> ?couplings:coupling list -> ?laws:law list -> ground:Part.t -> Joint.t list -> t
 (** [joints] doit former un arbre couvrant enraciné en [ground] (chaque autre
     pièce est l'enfant d'exactement une liaison, sans cycle). Les [loops] ne
-    peuvent être que [Revolute] ou [Fixed]. Lève [Invalid_argument] sinon. *)
+    peuvent être ni une glissière ni une vis. Lève [Invalid_argument] sinon. *)
 
 val assemble : ?couplings:coupling list -> ?laws:law list -> ?ground:Part.t -> Part.t list -> Joint.t list -> t
 (** [assemble pièces liaisons] : comme on assemble dans un modeleur, sans penser à l'arbre.
@@ -29,7 +30,8 @@ val assemble : ?couplings:coupling list -> ?laws:law list -> ?ground:Part.t -> P
     un arbre depuis la pièce fixe [ground] (la première par défaut) et fait des autres des
     fermetures de boucle. Entrent d'abord dans l'arbre les encastrements, les vis, les liaisons
     d'un couplage ou d'une loi, puis les glissières, les pivots sur la pièce fixe ou sur une pièce qui y est
-    encastrée (la manivelle qu'on veut piloter, dans son palier), ceux qui ont des butées, et enfin les autres.
+    encastrée (la manivelle qu'on veut piloter, dans son palier), ceux qui ont des butées, les autres, et enfin les liaisons
+    à plusieurs coordonnées (rotule, plane…), qui ferment volontiers une boucle.
 
     Les pièces que rien ne relie à [ground] restent où elles sont : la première de chaque
     groupe relié (dans l'ordre des pièces) est posée à son [Part.at] et mène les autres, sans
@@ -50,13 +52,17 @@ val roots : t -> string list
 
 val driver_of : t -> string -> string option
 (** [driver_of a pièce] : la coordonnée la plus proche en remontant l'arbre depuis la pièce ;
-    [None] si elle ne bouge pas. *)
+    la première de sa liaison ; [None] si elle ne bouge pas. *)
 
 val joints : t -> Joint.t list
 (** Liaisons de l'arbre, dans l'ordre de parcours depuis la pièce fixe. *)
 
 val coordinates : t -> string list
-(** Noms des liaisons non encastrées de l'arbre. *)
+(** Noms des coordonnées de l'arbre : celui de la liaison, plus [".x"], [".y"], [".z"] pour les
+    suivantes. *)
+
+val coords : t -> Joint.coord list
+(** Les mêmes, avec unité, butées et valeur initiale. *)
 
 type pose = (string * float) list
 (** Valeur de chaque coordonnée. *)
@@ -64,11 +70,12 @@ type pose = (string * float) list
 val solve : ?from:pose -> t -> (string * float) list -> (pose, string) result
 (** [solve asm pilotes] : complète les pilotes en une pose qui ferme les
     boucles et respecte les couplages. [Error] si le solveur ne converge pas
-    (position inaccessible) ; les butées ([limits]) ne sont pas imposées par le
+    (position inaccessible ; sans [from], d'autres départs voisins sont essayés, un alignement
+    parfait pouvant bloquer le solveur) ; les butées ([limits]) ne sont pas imposées par le
     solveur mais une pose hors butée est une erreur. *)
 
 val clamp : t -> pose -> pose
-(** Chaque coordonnée ramenée dans ses butées. *)
+(** Chaque coordonnée ramenée dans ses butées, chaque bras de rotule dans son cône. *)
 
 val pull : ?from:pose -> t -> part:string -> point:Geom.V3.t -> ray:Geom.V3.t * Geom.V3.t -> pose
 (** Tirer une pièce à la souris : la pose la plus proche de [from] qui amène le point [point]

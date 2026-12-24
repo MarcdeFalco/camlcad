@@ -86,17 +86,17 @@ export function jointsListEnd(code) { const c = assemblyCall(code); return c ? c
 
 // Liaison écrite « Joint.genre ~name:… Part.(a @: "p") Part.(b @: "q") » → champs ; null si autrement.
 export function parseJoint(text) {
-  const m = /^Joint\.(fixed|revolute|prismatic|screw)\b/.exec(text); if (!m) return null;
+  const m = /^Joint\.(fixed|revolute|prismatic|screw|cylindrical|pin_slot|planar|ball)\b/.exec(text); if (!m) return null;
   const { args } = readArgs(text, m[0].length), t = (a) => text.slice(a.from, a.to), lab = (l) => { const a = args.find((x) => x.label === l); return a ? t(a) : null; };
   const ends = args.filter((a) => !a.label).map((a) => /^Part\.\(\s*([a-z_][\w']*)\s*@:\s*"([^"]+)"\s*\)$/.exec(t(a)));
   if (ends.length !== 2 || ends.some((e) => !e)) return null;
-  const n = (s) => (s == null ? null : Number(s.replace(/[()\s]/g, ''))), lim = lab('limits')?.replace(/^\(|\)$/g, '').split(',').map(n) ?? null;
-  return { kind: m[1], name: lab('name') ? unquote(lab('name')) : null, limits: lim, init: n(lab('init')), pitch: n(lab('pitch')), a: ends[0][1], pa: ends[0][2], b: ends[1][1], pb: ends[1][2] };
+  const n = (s) => (s == null ? null : Number(s.replace(/[()\s]/g, ''))), range = (l) => lab(l)?.replace(/^\(|\)$/g, '').split(',').map(n) ?? null;
+  return { kind: m[1], name: lab('name') ? unquote(lab('name')) : null, limits: range('limits'), travel: range('travel'), tilt: n(lab('tilt')), init: n(lab('init')), pitch: n(lab('pitch')), a: ends[0][1], pa: ends[0][2], b: ends[1][1], pb: ends[1][2] };
 }
 
 const flo = (x) => { const s = String(Number(Number(x).toFixed(4))); return /[.e]/.test(s) ? s : s + '.'; };
 export const num = (x) => (Number(x) < 0 ? `(${flo(x)})` : flo(x));
-export const jointCode = (j) => `Joint.${j.kind} ~name:${JSON.stringify(j.name)}${j.pitch != null ? ` ~pitch:${num(j.pitch)}` : ''}${j.limits ? ` ~limits:(${j.limits.map(num).join(', ')})` : ''}${j.init != null ? ` ~init:${num(j.init)}` : ''} Part.(${j.a} @: ${JSON.stringify(j.pa)}) Part.(${j.b} @: ${JSON.stringify(j.pb)})`;
+export const jointCode = (j) => `Joint.${j.kind} ~name:${JSON.stringify(j.name)}${j.pitch != null ? ` ~pitch:${num(j.pitch)}` : ''}${j.limits ? ` ~limits:(${j.limits.map(num).join(', ')})` : ''}${j.travel ? ` ~travel:(${j.travel.map(num).join(', ')})` : ''}${j.tilt != null ? ` ~tilt:${num(j.tilt)}` : ''}${j.init != null ? ` ~init:${num(j.init)}` : ''} Part.(${j.a} @: ${JSON.stringify(j.pa)}) Part.(${j.b} @: ${JSON.stringify(j.pb)})`;
 
 // ---------- Réécritures ----------
 const COLORS = ['(140, 154, 168)', '(220, 120, 40)', '(60, 130, 210)', '(80, 170, 90)', '(200, 70, 70)', '(150, 100, 190)', '(210, 170, 50)', '(70, 170, 170)'];

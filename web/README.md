@@ -69,8 +69,8 @@ menu circulaire au clic droit dans la vue, frise en bas, annuler / rétablir (�
   Limites : le plan d'une face est écrit en littéral. Une esquisse insérée se rouvre à la
   souris (double-clic dans le navigateur, « Modifier l'esquisse » dans la frise) tant que son
   code est celui que l'éditeur écrit ; modifiée à la main, elle se modifie dans le code.
-- **MÉCANISME** (onglet) : une pièce par couleur ; Interférences (pièces rougies) ; Lien de mouvement (rapport entre deux liaisons, `~couplings`) ; Éclater (vue éclatée) ; Liaison (pivot, glissière, encastrement entre
-  deux pièces du code et leurs ports, ajoutée à `Assembly.make`) ; Mouvement : un curseur par coordonnée (celui
+- **MÉCANISME** (onglet) : une pièce par couleur ; Interférences (pièces rougies) ; Lien de mouvement (rapport entre deux liaisons, `~couplings`) ; Éclater (vue éclatée) ; Liaison (encastrement, pivot, glissière, vis, cylindrique, rainure,
+  plane, rotule : accroches cliquées dans la vue ou ports nommés) ; Mouvement : un curseur par coordonnée (celui
   qu'on bouge devient le pilote, les autres sont résolus, boucles fermées
   comprises) ; ▶ anime la première ; Vidéo enregistre un cycle en WebM ; interférences listées à chaque pose.
 - **Impression 3D** (barre du haut) : cliquer la face à poser sur le plateau, volume de

@@ -18,11 +18,18 @@ val Part.copy : ?color:int * int * int -> ?at:Geom.Frame.t -> string -> Part.t -
   (* Part.make accepte aussi ~at : place de la pièce tant qu'aucune liaison ne la tient *)
 
 (* Joint : l'axe z du port est l'axe de la liaison *)
-type Joint.kind = Fixed | Revolute | Prismatic | Screw of float
+type Joint.kind = Fixed | Revolute | Prismatic | Screw of float | Cylindrical | Pin_slot | Planar | Ball
 val Joint.fixed : ?name:string -> Part.t * string -> Part.t * string -> Joint.t
 val Joint.revolute : ?name:string -> ?limits:float * float -> ?init:float -> Part.t * string -> Part.t * string -> Joint.t
 val Joint.prismatic : ?name:string -> ?limits:float * float -> ?init:float -> Part.t * string -> Part.t * string -> Joint.t
 val Joint.screw : ?name:string -> ?limits:float * float -> ?init:float -> pitch:float -> Part.t * string -> Part.t * string -> Joint.t
+val Joint.cylindrical : ?name:string -> ?limits:float * float -> ?travel:float * float -> ?init:float -> Part.t * string -> Part.t * string -> Joint.t
+val Joint.pin_slot : (* mêmes arguments *)   val Joint.planar : (* mêmes arguments *)
+val Joint.ball : ?name:string -> ?limits:float * float -> ?tilt:float -> ?init:float -> Part.t * string -> Part.t * string -> Joint.t
+  (* plusieurs coordonnées : « nom » (angle autour de z, borné par limits), puis
+     cylindrique : « nom.z » (mm) ; rainure : « nom.x » (mm, le long de x du port parent) ;
+     plane : « nom.x », « nom.y » (mm) ; rotule : « nom.x », « nom.y » (inclinaisons, degrés).
+     travel borne les translations ; tilt borne l'angle entre les axes z des deux ports. *)
   (* pivot : q en degrés autour de z ; glissière : q en mm le long de z ; vis : q en degrés, pitch mm par tour *)
 
 (* Assembly *)
@@ -37,6 +44,7 @@ val Assembly.interferences : volume:(Cad.Shape.t -> float) -> ?tol:float -> Asse
 
 (* Repères de liaison tirés de la géométrie : ils suivent les paramètres *)
 val Cad.Rim.frame : Cad.Shape.t -> int -> Geom.Frame.t      (* centre du k-ième bord rond, z sort de la matière *)
+val Cad.Rim.ball : Cad.Shape.t -> int -> Geom.Frame.t       (* centre de la k-ième sphère : port d'une rotule *)
 val Cad.Face.frame : Cad.Shape.t -> int -> Geom.Frame.t     (* k-ième face plane *)
 val Geom.Frame.flip : Geom.Frame.t -> Geom.Frame.t          (* demi-tour : deux faces qui se touchent *)
 val Geom.Frame.shift : ?x:float -> ?y:float -> ?z:float -> ?deg:float -> Geom.Frame.t -> Geom.Frame.t
@@ -59,7 +67,10 @@ val Geom.Frame.between : Geom.Frame.t -> Geom.Frame.t -> Geom.Frame.t   (* plan 
   `Frame.at x y z`.
 - Les `joints` forment un **arbre** enraciné en `ground` (chaque autre pièce est l'enfant
   d'exactement une liaison). Une chaîne fermée (bielle-manivelle) : la liaison qui ferme
-  la boucle va dans `~loops`, et ne peut être que `revolute` ou `fixed`.
+  la boucle va dans `~loops`, et ne peut être ni `prismatic` ni `screw`.
+- **Rotule imprimée en place** : boule R, logement R + 0,3, centre du logement sous le bord
+  (sinon la boule sort) ; `~tilt` tel que le bras ne touche pas ce bord. Une bielle entre deux
+  rotules marche dans l'espace (`assemble` trouve l'arbre et la boucle).
 - Le nom d'une liaison (`~name`) est le nom de sa coordonnée (curseur de l'éditeur,
   `driver`/`driven` des couplages). Nom par défaut : `"parent.port-enfant.port"` ; toujours
   en donner un.

@@ -115,7 +115,7 @@ export async function cylinder(page, r, h, [x, y, z] = [0, 0, 0], op) {
 
 // Liaison au clic : type, accroche de chaque pièce. e : { part, at: [x, y, z] (repère de la pièce),
 // between: [x, y, z] (seconde face), from: face du cube de vue à montrer d'abord, zoom }.
-export async function joint(page, type, a, b, { flip, offset, angle, limits, init, pitch, name, look } = {}) {
+export async function joint(page, type, a, b, { flip, offset, angle, limits, init, pitch, travel, tilt, name, look } = {}) {
   await page.getByRole('button', { name: 'Liaison' }).click(); await sel(page, 'Type').selectOption({ label: type });
   for (const e of [a, b]) {
     if (e.between) await page.locator('#joint-between').check();
@@ -125,7 +125,7 @@ export async function joint(page, type, a, b, { flip, offset, angle, limits, ini
     }
   }
   if (flip) await page.locator('#joint-flip').click();
-  for (const [id, v] of [['offset', offset], ['angle', angle], ['lo', limits?.[0]], ['hi', limits?.[1]], ['init', init], ['pitch', pitch]]) if (v != null) await page.locator(`#joint-${id}`).fill(String(v));
+  for (const [id, v] of [['offset', offset], ['angle', angle], ['lo', limits?.[0]], ['hi', limits?.[1]], ['init', init], ['pitch', pitch], ['from', travel?.[0]], ['upto', travel?.[1]], ['tilt', tilt]]) if (v != null) await page.locator(`#joint-${id}`).fill(String(v));
   if (name) await sel(page, 'Nom').fill(name); if (look) await shot(page, look);
   await ok(page); await expect(page.locator('#dialog')).toBeHidden();
 }

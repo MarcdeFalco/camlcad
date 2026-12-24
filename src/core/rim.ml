@@ -135,6 +135,7 @@ let rec parts (s : Shape.t) =
   | Empty | Cube _ | Sphere _ | Extrude _ | Scale _ | Loft _ | Cavity _ | Sweep _ | Mesh _ -> none
 
 let all s = let p = parts s in p.rims @ p.joins
+
 let frame_of c =
   let f = Face.frame_of_plane { normal = c.normal; point = c.center } in
   Frame.translate (V3.sub c.center (Frame.origin f)) f
@@ -143,3 +144,22 @@ let frame s k =
   match List.nth_opt (all s) k with
   | Some c when k >= 0 -> frame_of c
   | _ -> invalid_arg (Printf.sprintf "Rim.frame : pas de cercle %d" k)
+
+let rec balls (s : Shape.t) =
+  let map ~point ~dir ~k = List.map (fun c -> { center = point c.center; normal = V3.normalize (dir c.normal); r = k *. c.r }) in
+  match Shape.view s with
+  | Sphere r -> [ { center = V3.zero; normal = V3.ez; r } ]
+  | Union (a, b) | Intersection (a, b) | Difference (a, b) -> balls a @ balls b
+  | Place (f, c) -> map ~point:(Frame.apply f) ~dir:(Frame.apply_dir f) ~k:1. (balls c)
+  | Mirror (m, c) ->
+      let m = V3.normalize m in
+      let refl v = V3.sub v (V3.scale (2. *. V3.dot v m) m) in
+      map ~point:refl ~dir:refl ~k:1. (balls c)
+  | Scale (k, c) when k.x = k.y && k.y = k.z && k.x <> 0. ->
+      map ~point:(V3.scale k.x) ~dir:(V3.scale (Float.copy_sign 1. k.x)) ~k:(Float.abs k.x) (balls c)
+  | _ -> []
+
+let ball s k =
+  match List.nth_opt (balls s) k with
+  | Some c when k >= 0 -> frame_of c
+  | _ -> invalid_arg (Printf.sprintf "Rim.ball : pas de sphère %d" k)
