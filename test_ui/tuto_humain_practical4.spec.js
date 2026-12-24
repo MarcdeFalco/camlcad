@@ -26,7 +26,7 @@ test('Practical 4 à la lettre du livre', async ({ page }) => {
   await page.keyboard.press('Escape');
  
   // H/V : sélection de deux cercles
-  const pick = async (...pts) => { await page.keyboard.press('Escape'); await page.keyboard.press('s'); await humanSketch(page, -90, 80); for (const [i, p] of pts.entries()) { if (i) await page.keyboard.down('Shift'); await humanSketch(page, ...p); if (i) await page.keyboard.up('Shift'); } await page.waitForTimeout(200); };
+  const pick = async (...pts) => { await page.keyboard.press('Escape'); await page.keyboard.press('s'); await humanSketch(page, 0, 46); for (const [i, p] of pts.entries()) { if (i) await page.keyboard.down('Shift'); await humanSketch(page, ...p); if (i) await page.keyboard.up('Shift'); } await page.waitForTimeout(200); };
   const btn = async (name) => { await page.locator('#toolbar button').filter({ hasText: new RegExp('^\\s*' + name) }).first().click(); await page.waitForTimeout(300); };
   // fig. 37 : alignements
   await pick([60, -1.5], [0, 0]); await btn('Horizontaux');
