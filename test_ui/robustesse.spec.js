@@ -440,7 +440,7 @@ test('supprimer temporairement une étape qui porte un perçage : le modèle s�
 test('clics rapides pendant la résolution de l’esquisse : la pièce reste juste', async ({ page }) => {
   // Machine lente simulée : le worker rend chaque résolution d'esquisse 400 ms plus tard (dans
   // l'ordre) ; chaque clic d'ajustement arrive donc avant la réponse au précédent.
-  const src = await (await import('node:fs/promises')).readFile(new URL('../_build/default/web/site/worker.js', import.meta.url), 'utf8');
+  const src = await (await import('node:fs/promises')).readFile(`${process.env.CAMLCAD_SITE ?? new URL('../_build/default/web/site', import.meta.url).pathname}/worker.js`, 'utf8'); // même site que fixtures.js
   await page.route('http://camlcad.test/worker.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "const post = self.postMessage.bind(self); self.postMessage = (m, t) => (m && m.kind === 'sketch' ? setTimeout(() => post(m, t), 400) : post(m, t));\n" + src }));
   await open(page, 'nouveau');
   await page.getByRole('button', { name: 'Esquisse' }).click();
