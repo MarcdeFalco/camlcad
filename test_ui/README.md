@@ -63,7 +63,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `esquisse_supprimer.spec.js` | Black Book ch. 2 et 3 : Suppr d'un cercle et d'un côté (contour ouvert), projection du contour d'une face, cercle accroché à un coin projeté |
 | `conge.spec.js` | Black Book ch. 6 : congé R3 puis chanfrein 2 sur deux arêtes d'une boîte (volumes) |
 | `conge_parametres.spec.js` | Deux congés voisins, écrits par le nom des faces de leur arête : longueur, hauteur et rayon changés, volume exact |
-| `cube_pliant_1.spec.js` à `_3` | Cube pliant refait au clic depuis un document vide : six plaques dessinées en place, cinq charnières à axe pris, logements, taquets en dépouille ; toutes les cotes en paramètres |
+| `cube_pliant_1.spec.js` à `_4` | Cube pliant refait au clic depuis un document vide : six plaques dessinées en place, cinq charnières à axe pris, logements, taquets en dépouille, puis un chiffre incrusté par plaque et le 3MF en couleurs ; toutes les cotes en paramètres |
 | `plan.spec.js` | Black Book ch. 11 et 1 : plan automatique de l'équerre (5 vues dont coupe A-A et isométrique, cotes 60 / 30 / 25, échelle 2:1), capture PNG de la vue |
 | `tuto_humain_ch11_practical1.spec.js` | Ch. 11, Practical 1 au clic humain : bague du kit (refaite), vue de dessus 1:1 et projetée, repères de centre, cotes Ø64, Ø35, 2× Ø6, 2× Ø10, 14, 10, isométrique, coupe, cartouche, SVG et PDF ; le diamètre passe à 70, les cotes suivent |
 | `tuto_humain_ch11_practical2.spec.js` | Ch. 11, Practical 2 : mise en plan de l'assemblage bielle-manivelle, nomenclature et bulles |
