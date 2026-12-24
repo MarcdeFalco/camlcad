@@ -4,8 +4,7 @@
 // droite, frise en bas, code repliable. Le code reste la seule source de vérité.
 import { EditorView, basicSetup } from 'codemirror'; import * as THREE from 'three';
 import { undo, redo } from '@codemirror/commands';
-import { StreamLanguage } from '@codemirror/language';
-import { oCaml } from '@codemirror/legacy-modes/mode/mllike';
+import { StreamLanguage } from '@codemirror/language'; import { oCaml } from '@codemirror/legacy-modes/mode/mllike';
 import { setDiagnostics } from '@codemirror/lint';
 import { StateEffect, StateField, Compartment } from '@codemirror/state';
 import { Decoration } from '@codemirror/view';
