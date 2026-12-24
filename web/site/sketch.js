@@ -53,9 +53,10 @@ export class SketchEditor extends SketchMarks {
       const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
       dist = Math.max(30, (1.25 * Math.max(h, w / camera.aspect)) / (2 * t));
       target.addScaledVector(f.x, (Math.max(...xs) + Math.min(...xs)) / 2).addScaledVector(f.y, (Math.max(...ys) + Math.min(...ys)) / 2);
-    } else if (this.modelPts?.length) { // sur un plan : centrée sur l'origine, assez loin pour voir la pièce projetée
-      const ex = Math.max(...this.modelPts.map((p) => Math.abs(p.x))), ey = Math.max(...this.modelPts.map((p) => Math.abs(p.y)));
-      dist = Math.max(dist, (1.15 * Math.max(ey, ex / camera.aspect)) / t);
+    } else if (this.modelPts?.length) { // sur un plan : la pièce projetée et l'origine, entières (perspective : ce qui avance grossit)
+      const xs = [0, ...this.modelPts.map((p) => p.x)], ys = [0, ...this.modelPts.map((p) => p.y)], [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      dist = Math.max(dist, (1.15 * Math.max(y1 - y0, (x1 - x0) / camera.aspect)) / (2 * t) + this.modelPts.front);
+      target.addScaledVector(f.x, (x0 + x1) / 2).addScaledVector(f.y, (y0 + y1) / 2);
     }
     controls.target.copy(target);
     camera.up.copy(f.y);
@@ -70,7 +71,7 @@ export class SketchEditor extends SketchMarks {
 
   // Retire l'esquisse de la vue ; ses données restent pour resume().
   suspend() {
-    const { scene, camera, controls } = this.ctx; this.pendingFinish = null; this.split = false; // fin en attente : pas pour l'esquisse suivante
+    const { scene, camera, controls } = this.ctx; this.pendingFinish = this.waitFinish = null; this.split = false; // fin en attente : pas pour l'esquisse suivante
     if (this.group) { scene.remove(this.group); this.group = null; }
     if (this.onCam) controls.removeEventListener('change', this.onCam);
     this.labels().replaceChildren();
@@ -78,7 +79,6 @@ export class SketchEditor extends SketchMarks {
     this.panel(false);
   }
   stop() { this.suspend(); this.ctx.done(); }
-
   get active() { return this.group != null; }
 
   // Point du plan (coordonnées locales) sous la souris.
@@ -197,9 +197,10 @@ export class SketchEditor extends SketchMarks {
 
   desc() { return descOf(this); }
 
-  changed() { this.toolError = null; this.ctx.solve(this.desc()); this.redraw(); }
+  changed() { this.toolError = null; this.solving = (this.solving ?? 0) + 1; this.ctx.solve(this.desc()); this.redraw(); }
 
   onSolved(m) {
+    this.solving = Math.max(0, (this.solving ?? 0) - 1);
     if (!this.active) return;
     if (m.ok) {
       m.points.forEach(([x, y], i) => { if (this.pts[i]) { this.pts[i].x = x; this.pts[i].y = y; } });
@@ -207,6 +208,7 @@ export class SketchEditor extends SketchMarks {
       this.dof = m.dof; this.redundant = m.redundant; this.code = m.code; this.error = null;
     } else this.error = m.error;
     this.redraw();
+    if (this.waitFinish && !this.solving) { const k = this.waitFinish; this.waitFinish = null; if (m.ok) this.finish(k); return; }
     if (this.pendingFinish) { const k = this.pendingFinish; this.pendingFinish = null; if (m.ok) { this.split = true; this.finish(k); } } // découpé une fois : pas de nouvelle découpe
   }
 
@@ -292,9 +294,10 @@ export class SketchEditor extends SketchMarks {
 
   // Profil pour l'extrusion : points résolus, boucles et cercles, code let%sketch.
   finish(kind = 'extrude') {
+    if (this.solving && !this.pendingFinish) { this.waitFinish = kind; return true; } // cote tapée puis Entrée aussitôt : fin après la résolution
     if (this.pendingFinish) { this.pendingFinish = kind; return true; } // Terminer puis E aussitôt : la dernière demande l'emporte
     if (['extrude', 'revolve', 'keep'].includes(kind) && !this.error && !this.split && splitIntoFaces(this)) { this.pendingFinish = kind; this.changed(); return true; } // régions du dessin, puis fin après résolution
-    const rib = (['rib', 'pipe', 'sweep'].includes(kind) && (this.openLines().length || (kind === 'pipe' && this.pipeSegments().length)) && !this.error) || (kind === 'holes' && this.freePoints().length && !this.error);
+    const rib = (['rib', 'pipe', 'sweep'].includes(kind) && (this.openLines().length || (kind !== 'rib' && this.pipeSegments().length)) && !this.error) || (kind === 'holes' && this.freePoints().length && !this.error);
     if (!rib && !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length || (kind === 'keep' && (this.pts.length > 1 || this.circles.length))))) return false; // Terminer : toute esquisse dessinée
     const data = {
       frame: this.plane, planeCode: this.planeCode, code: this.code,
@@ -302,7 +305,7 @@ export class SketchEditor extends SketchMarks {
       // Lignes (axes possibles d'une révolution), nommées comme dans la palette.
       lines: this.lines.map(([a, b], i) => ({ name: `L${i + 1}`, a: { ...this.pts[a] }, b: { ...this.pts[b] } })),
       circles: this.circles.map((c) => ({ x: this.pts[c.c].x, y: this.pts[c.c].y, r: c.r })), ellipses: this.ellipses.map((e) => ellipseOutline(this, e)),
-      ribs: kind === 'pipe' ? this.pipeSegments() : this.openLines().map(([a, b]) => [{ ...this.pts[a] }, { ...this.pts[b] }]), points: this.freePoints().map((i) => ({ ...this.pts[i] })),
+      ribs: ['pipe', 'sweep'].includes(kind) ? this.pipeSegments() : this.openLines().map(([a, b]) => [{ ...this.pts[a] }, { ...this.pts[b] }]), points: this.freePoints().map((i) => ({ ...this.pts[i] })),
     };
     this.suspend();
     this.ctx.finish(data);
@@ -377,8 +380,8 @@ export class SketchEditor extends SketchMarks {
     for (const b of document.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === this.tool);
     $('sketch-project').disabled = !this.faceLoops;
     $('sketch-holes').disabled = !this.freePoints().length || !!this.error;
-    $('sketch-rib').disabled = $('sketch-sweep').disabled = !(this.openLines().length && !this.error);
-    $('sketch-pipe').disabled = !(this.pipeSegments().length && !this.error); // tuyau : coudes en arc, contours fermés aussi
+    $('sketch-rib').disabled = !(this.openLines().length && !this.error);
+    $('sketch-pipe').disabled = $('sketch-sweep').disabled = !(this.pipeSegments().length && !this.error); // tuyau, balayage : coudes en arc, contours fermés aussi
     $('sketch-finish').disabled = !(this.code && !this.error && (this.pts.length > 1 || this.circles.length));
     $('sketch-revolve').disabled = $('sketch-loft').disabled = $('sketch-extrude').disabled = !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length));
     this.rubber = null; this.drawRubber(); this.drawLabels();

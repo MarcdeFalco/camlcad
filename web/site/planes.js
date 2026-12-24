@@ -129,11 +129,12 @@ export function faceLoops(mesh, face) {
 // accrochent le curseur comme les arêtes projetées d'un modeleur (esquisse sur un plan milieu).
 export function modelPoints(mesh, f) {
   const V = mesh?.vertices; if (!V || V.length > 3 * 20000) return [];
-  const seen = new Set(), out = [];
+  const seen = new Set(), out = []; out.front = 0; // front : ce que la pièce dépasse devant le plan (vers la caméra)
   for (let i = 0; i < V.length; i += 3) {
     const dx = V[i] - f.origin.x, dy = V[i + 1] - f.origin.y, dz = V[i + 2] - f.origin.z;
     const x = Math.round((dx * f.x.x + dy * f.x.y + dz * f.x.z) * 100) / 100, y = Math.round((dx * f.y.x + dy * f.y.y + dz * f.y.z) * 100) / 100, k = `${x},${y}`;
     if (!seen.has(k)) { seen.add(k); out.push({ x, y }); }
+    out.front = Math.max(out.front, dx * f.z.x + dy * f.z.y + dz * f.z.z);
   }
   return out;
 }

@@ -5,17 +5,18 @@
 // Prolonger (Extend) : l'extrémité libre la plus proche du clic va jusqu'à la première ligne
 // rencontrée. Couper (Break) : la ligne cliquée et celle qui la croise sont scindées au point
 // d'intersection le plus proche du clic. Ajuster coupe aussi contre les cercles, et un cercle
-// cliqué devient un arc (trou de serrure), un arc cliqué se raccourcit ou se scinde ; seules
+// cliqué (coupé par des lignes, des arcs ou d'autres cercles) devient un arc (trou de serrure), un arc cliqué se raccourcit ou se scinde ; seules
 // les lignes de profil coupent un élément de profil (pas la diagonale d'un rectangle par le
 // centre). Prolonger et Couper : lignes seulement.
 import { deleteSelection } from './sketch_delete.js';
 import { SketchMarks } from './sketch_marks.js';
 import { loopPoints } from './sketch_arcs.js';
+import { cycles, key } from './sketch_cycles.js';
+export { key };
 
 const EPS = 1e-6;
 const KEEP_DUP = new Set(['horizontal', 'vertical']); // recopiées sur le nouveau morceau
 const DROP = new Set(['length', 'equal_length', 'midpoint']); // n'ont plus de sens sur un morceau
-export const key = (a, b) => (a < b ? `${a},${b}` : `${b},${a}`);
 // La contrainte c porte-t-elle sur la ligne j ?
 const onLine = (c, j) => c.refs.some((r, k) => r === j && SketchMarks.REFS[c.kind]?.[k] === 'l');
 
@@ -63,18 +64,33 @@ export function circleTs(P, Q, C, r, lo = EPS, hi = 1 - EPS) {
   if (qa < 1e-12 || disc <= 0) return [];
   return [(-qb - Math.sqrt(disc)) / (2 * qa), (-qb + Math.sqrt(disc)) / (2 * qa)].filter((t) => t > lo && t < hi);
 }
+// Points communs à deux cercles (aucun, un au contact, ou deux).
+function circleMeet(C, r, D, s) {
+  const dx = D.x - C.x, dy = D.y - C.y, d = Math.hypot(dx, dy);
+  if (d < 1e-9 || d > r + s + 1e-6 || d < Math.abs(r - s) - 1e-6) return [];
+  const a = (r * r - s * s + d * d) / (2 * d), h = Math.sqrt(Math.max(0, r * r - a * a)), mx = C.x + (a * dx) / d, my = C.y + (a * dy) / d;
+  return (h < 1e-9 ? [0] : [-1, 1]).map((sg) => ({ x: mx - (sg * h * dy) / d, y: my + (sg * h * dx) / d }));
+}
+// Points où le cercle (C, r) croise franchement les autres cercles : { circle, P }.
+function circleCuts(ed, C, r, skip = -1) {
+  return ed.circles.flatMap((o, i) => { const m = i === skip ? [] : circleMeet(C, r, ed.pts[o.c], o.r); return m.length < 2 ? [] : m.map((P) => ({ circle: i, P })); });
+}
+// Sommet neuf, tenu sur le cercle coupeur.
+function circleVertex(ed, h) {
+  const n = ed.pts.push({ x: h.P.x, y: h.P.y, fixed: false }) - 1;
+  ed.cons.push({ kind: 'on_circle', refs: [n, h.circle] });
+  return n;
+}
 // Points où le cercle (C, r) coupe les arcs (dans leur ouverture), sauf l'arc skip :
 // { arc, end (extrémité de l'arc si le point en est une), P }.
 function arcCuts(ed, C, r, skip = -1) {
   const out = [];
   ed.arcs.forEach((_, k) => {
     if (k === skip) return;
-    const g = arcGeo(ed, k), dx = g.C.x - C.x, dy = g.C.y - C.y, d = Math.hypot(dx, dy);
-    if (d < 1e-9 || d > r + g.r + 1e-6 || d < Math.abs(r - g.r) - 1e-6) return;
-    const a = (r * r - g.r * g.r + d * d) / (2 * d), h = Math.sqrt(Math.max(0, r * r - a * a)), mx = C.x + (a * dx) / d, my = C.y + (a * dy) / d;
+    const g = arcGeo(ed, k);
     const mine = [];
-    for (const sg of h < 1e-9 ? [0] : [-1, 1]) {
-      const P = { x: mx - (sg * h * dy) / d, y: my + (sg * h * dx) / d }, t = ccwd(Math.atan2(P.y - g.C.y, P.x - g.C.x) - g.ta);
+    for (const P of circleMeet(C, r, g.C, g.r)) {
+      const t = ccwd(Math.atan2(P.y - g.C.y, P.x - g.C.x) - g.ta);
       const end = t < 1e-4 || t > TAU - 1e-4 ? ed.arcs[k].a : Math.abs(t - g.span) < 1e-4 ? ed.arcs[k].b : null;
       if (end != null || t < g.span) mine.push({ arc: k, end, P });
     }
@@ -268,12 +284,15 @@ function trimCircle(ed, ci, q, profile) {
   });
   // Arcs qui coupent le cercle (dents d'un rochet) : à leur extrémité, ou en un point qui les scinde.
   for (const h of arcCuts(ed, C, r)) hits.push({ ...h, th: ang(h.P.x, h.P.y) });
+  // Autres cercles (bec d'une cruche) : sauf là où un arc déjà ajusté finit sur ce cercle.
+  for (const h of circleCuts(ed, C, r, ci)) if (!hits.some((x) => x.P && Math.hypot(x.P.x - h.P.x, x.P.y - h.P.y) < 1e-4)) hits.push({ ...h, th: ang(h.P.x, h.P.y) });
   if (hits.length < 2) { ed.sel = [{ kind: 'c', i: ci }]; return relink(ed, profile); }
   const tau = 2 * Math.PI, ccw = (x) => (((x - ang(q.x, q.y)) % tau) + tau) % tau;
   hits.sort((u, v) => ccw(u.th) - ccw(v.th));
   const hi = hits[0], lo = hits[hits.length - 1]; // premier après le clic, dernier avant
   const vertex = (h) => {
     if (h.arc != null) return arcVertex(ed, h, profile);
+    if (h.circle != null) return circleVertex(ed, h);
     const [a, b] = ed.lines[h.j];
     if (h.t < 1e-6) return a;
     if (h.t > 1 - 1e-6) return b;
@@ -303,12 +322,13 @@ function trimArc(ed, k, q, profile) {
       if (th > 1e-6 && th < g.span - 1e-6) hits.push({ j, t, th });
     }
   });
-  for (const h of arcCuts(ed, g.C, g.r, k)) { const th = ccwd(Math.atan2(h.P.y - g.C.y, h.P.x - g.C.x) - g.ta); if (th > 1e-6 && th < g.span - 1e-6) hits.push({ ...h, th }); }
+  for (const h of [...arcCuts(ed, g.C, g.r, k), ...circleCuts(ed, g.C, g.r)]) { const th = ccwd(Math.atan2(h.P.y - g.C.y, h.P.x - g.C.x) - g.ta); if (th > 1e-6 && th < g.span - 1e-6) hits.push({ ...h, th }); }
   const lo = hits.filter((h) => h.th < tq).sort((u, v) => v.th - u.th)[0], hi = hits.filter((h) => h.th > tq).sort((u, v) => u.th - v.th)[0];
   dissolve(ed, k, profile);
   const { c, a, b } = ed.arcs[k];
   const vertex = (h) => {
     if (h.arc != null) return arcVertex(ed, h, profile);
+    if (h.circle != null) return circleVertex(ed, h);
     const [u, v] = ed.lines[h.j];
     if (h.t < 1e-6) return u;
     if (h.t > 1 - 1e-6) return v;
@@ -327,42 +347,6 @@ function trimArc(ed, k, q, profile) {
   const used = (x) => ed.lines.some((l) => l.includes(x)) || ed.circles.some((cc) => cc.c === x) || ed.arcs.some((r) => [r.c, r.a, r.b].includes(x));
   ed.sel = [a, b].filter((x) => !used(x)).map((i) => ({ kind: 'p', i }));
   return relink(ed, profile);
-}
-
-// Composantes où chaque sommet a exactement deux arêtes (lignes [a, b], arcs { k, a, b }) :
-// boucles au format de l'éditeur (points ; un arc {a: k} ou {r: k} tient lieu de ses deux
-// extrémités). Rend aussi les clés des lignes et les arcs utilisés.
-function cycles(lines, arcs = []) {
-  const edges = [...lines.map(([u, v]) => ({ u, v, k: null })), ...arcs.map(({ k, a, b }) => ({ u: a, v: b, k }))];
-  const adj = new Map(), add = (x, e) => { if (!adj.has(x)) adj.set(x, []); adj.get(x).push(e); };
-  edges.forEach((e, i) => { add(e.u, i); add(e.v, i); });
-  const used = new Set(), out = { loops: [], lines: new Set(), arcs: new Set() };
-  for (let e0 = 0; e0 < edges.length; e0++) {
-    if (used.has(e0)) continue;
-    const seq = []; let cur = edges[e0].u, e = e0, ok = true;
-    for (;;) {
-      if (adj.get(cur).length !== 2) ok = false;
-      used.add(e);
-      const E = edges[e], to = E.u === cur ? E.v : E.u;
-      seq.push({ e: E, from: cur });
-      if (to === edges[e0].u) break;
-      if (adj.get(to).length !== 2) { ok = false; break; }
-      const next = adj.get(to).find((x) => x !== e);
-      if (next == null || used.has(next)) { ok = false; break; }
-      cur = to; e = next;
-    }
-    const nArcs = seq.filter((x) => x.e.k != null).length;
-    if (!ok || seq.length < (nArcs ? 2 : 3)) continue;
-    // Départ juste après un arc : un arc fournit sa propre extrémité d'arrivée.
-    const s0 = Math.max(0, seq.findIndex((x) => x.e.k != null) + 1), rot = [...seq.slice(s0), ...seq.slice(0, s0)];
-    const items = [];
-    rot.forEach((x, i) => {
-      if (x.e.k != null) { items.push(x.from === x.e.u ? { a: x.e.k } : { r: x.e.k }); out.arcs.add(x.e.k); }
-      else { if (rot[(i - 1 + rot.length) % rot.length].e.k == null) items.push(x.from); out.lines.add(key(x.e.u, x.e.v)); }
-    });
-    out.loops.push(items);
-  }
-  return out;
 }
 
 // Lignes de profil ouvertes (tracées une à une) qui se referment : contour reconnu, comme

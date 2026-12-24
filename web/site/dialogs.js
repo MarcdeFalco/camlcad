@@ -3,7 +3,6 @@
 // paramètres. Un OK écrit le code ; l'aperçu est dessiné par three.js en attendant.
 import * as THREE from 'three';
 import { el, fmt, KIND } from './timeline.js';
-import { basePlanes } from './planes.js';
 import { distanceHandle } from './gizmo.js';
 import { paramName } from './params.js';
 
@@ -61,7 +60,7 @@ export class Dialogs {
   close(silent) {
     this.setPreview(null);
     if (this.gizmo) { this.gizmo.dispose(); this.gizmo = null; }
-    this.canvasClick = null; this.planePick = null;
+    this.canvasClick = this.planePick = this.sketchPick = null;
     if (!this.box.hidden) {
       this.box.hidden = true; this.box.replaceChildren(); this.current = null;
       const x = this.ctx.onCloseExtra; this.ctx.onCloseExtra = null; x?.(); // nettoyage propre au dialogue (mesure, coupe…)
@@ -303,42 +302,6 @@ export class Dialogs {
         this.ctx.insert(code, name, P.op, n);
       },
     });
-    preview();
-  }
-
-  // ---------- Plan décalé (construction) ----------
-  offsetPlane(done) {
-    const P = { ref: 'XY', d: 10 };
-    const N = { XY: [0, 0, 1], XZ: [0, -1, 0], YZ: [1, 0, 0] };
-    const preview = () => {
-      const g = new THREE.PlaneGeometry(40, 40); const m = new THREE.Mesh(g), n = new THREE.Vector3(...N[P.ref]);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); m.position.copy(n.multiplyScalar(P.d));
-      this.setPreview(m, 0xe0a030);
-    };
-    const refSel = choice({ XY: 'Plan XY', XZ: 'Plan XZ', YZ: 'Plan YZ' }, P.ref, (v) => { P.ref = v; preview(); });
-    this.open('PLAN DÉCALÉ', [
-      row('Référence', refSel),
-      row('Distance', num(P.d, (v) => { P.d = v; preview(); }), el('span', { className: 'unit', textContent: 'mm' })),
-    ], { key: 'offsetplane', ok: () => done(`Geom.Plane.offset ${litp(P.d)} Geom.Plane.${P.ref.toLowerCase()}`) });
-    // Plan d'origine cliqué dans le navigateur pendant le dialogue : la référence (comme Fusion).
-    this.planePick = (k) => { if (!N[k]) return false; P.ref = k; refSel.value = k; preview(); return true; };
-    preview();
-  }
-
-  // ---------- Plan à un angle (construction) ----------
-  // Plan d'origine tourné autour de son axe x ou y local ; done(repère three.js).
-  anglePlane(done) {
-    const P = { ref: 'XY', axis: 'x', deg: 45 };
-    const frame = () => {
-      const b = basePlanes[P.ref].frame, ax = P.axis === 'x' ? b.x : b.y, q = new THREE.Quaternion().setFromAxisAngle(ax, (P.deg * Math.PI) / 180);
-      return { origin: b.origin.clone(), x: b.x.clone().applyQuaternion(q), y: b.y.clone().applyQuaternion(q), z: b.z.clone().applyQuaternion(q) };
-    };
-    const preview = () => { const f = frame(), m = new THREE.Mesh(new THREE.PlaneGeometry(40, 40)); m.matrixAutoUpdate = false; m.matrix.makeBasis(f.x, f.y, f.z); this.setPreview(m, 0xe0a030); };
-    this.open('PLAN À UN ANGLE', [
-      row('Référence', choice({ XY: 'Plan XY', XZ: 'Plan XZ', YZ: 'Plan YZ' }, P.ref, (v) => { P.ref = v; preview(); })),
-      row('Axe', choice({ x: 'x du plan', y: 'y du plan' }, P.axis, (v) => { P.axis = v; preview(); })),
-      row('Angle', num(P.deg, (v) => { P.deg = v; preview(); }), el('span', { className: 'unit', textContent: '°' })),
-    ], { key: 'angleplane', ok: () => done(frame()) });
     preview();
   }
 

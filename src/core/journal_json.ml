@@ -52,6 +52,7 @@ let rec op s =
   | Mirror _ -> "mirror"
   | Scale (_, s) -> op s
   | Loft _ -> "loft"
+  | Cavity _ -> "cavity"
   | Sweep _ -> "sweep"
   | Mesh _ -> "mesh"
   | Place (_, s) -> op s

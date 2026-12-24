@@ -41,9 +41,22 @@ let rec planes (s : Shape.t) =
       let ends = [ pl (V3.neg V3.ez) V3.zero; pl V3.ez (V3.v 0. 0. h) ] in
       if twist <> 0. || scale_top <> 1. || taper <> 0. then ends
       else ends @ List.map (fun ((m : V2.t), (u : V2.t)) -> pl (V3.v m.x m.y 0.) (V3.v u.x u.y 0.)) (sides 1. profile)
-  | Loft ((f0, _) :: _ as l) ->
-      let f1, _ = List.nth l (List.length l - 1) in
-      [ pl (V3.neg (Frame.z_axis f0)) (Frame.origin f0); pl (Frame.z_axis f1) (Frame.origin f1) ]
+  | Loft { sections = (f0, _) :: _ as l; _ } ->
+      let n = List.length l in
+      let org i = Frame.origin (fst (List.nth l i)) in
+      (* Sens de parcours : les plans peuvent être empilés contre leur normale. *)
+      let out f d = let z = Frame.z_axis f in if V3.dot z d < 0. then V3.neg z else z in
+      let f1, _ = List.nth l (n - 1) in
+      if n < 2 then []
+      else
+        [ pl (V3.neg (out f0 (V3.sub (org 1) (org 0)))) (Frame.origin f0);
+          pl (out f1 (V3.sub (org (n - 1)) (org (n - 2)))) (Frame.origin f1) ]
+  | Cavity { t; openings; body } ->
+      let is_open p =
+        List.exists (fun f -> let z = V3.normalize (Frame.z_axis f) in
+          V3.dot z p.normal > 0.99999 && Float.abs (V3.dot z (V3.sub p.point (Frame.origin f))) < 1e-3) openings
+      in
+      List.map (fun p -> { p with point = V3.add p.point (V3.scale (if is_open p then Hollow.overshoot else -.t) p.normal) }) (planes body)
   | Union (a, b) | Intersection (a, b) -> planes a @ planes b
   | Difference (a, b) -> planes a @ List.map flip (planes b)
   | Place (f, c) -> List.map (transform f) (planes c)
@@ -58,7 +71,7 @@ let rec planes (s : Shape.t) =
         let div (v : V3.t) = V3.v (v.x /. k.x) (v.y /. k.y) (v.z /. k.z) in
         (* normale : par la transposée inverse ; elle reste sortante, même retournée *)
         List.map (fun p -> { normal = V3.normalize (div p.normal); point = mul p.point }) (planes c)
-  | Empty | Sphere _ | Revolve _ | Loft [] | Sweep _ | Mesh _ -> []
+  | Empty | Sphere _ | Revolve _ | Loft { sections = []; _ } | Sweep _ | Mesh _ -> []
 
 let frame_of_plane p =
   let n = V3.normalize p.normal in

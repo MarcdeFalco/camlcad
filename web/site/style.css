@@ -224,3 +224,12 @@ button { font:inherit; color:inherit; }
 /* Palette d'esquisse sous le navigateur : elle ne couvre plus la zone de dessin. */
 #browser #palette { position:static; width:auto; max-height:none; margin:10px 8px; box-shadow:none; }
 #gizmo-field { position:absolute; z-index:6; width:72px; padding:2px 6px; border:1px solid #1f6feb; border-radius:4px; background:#fff; color:#1f6feb; font:12px system-ui, sans-serif; }
+
+#notice:has(~ #hint:not([hidden])) { top:46px; }
+.picklist { margin:2px 0 6px; padding:0; list-style:none; max-height:190px; overflow:auto; border:1px solid var(--line); border-radius:4px; }
+ol.picklist { counter-reset:p; }
+.picklist li { display:flex; align-items:center; gap:4px; padding:2px 6px; }
+.picklist li + li { border-top:1px solid var(--line); }
+.picklist li span { flex:1; overflow:hidden; text-overflow:ellipsis; }
+ol.picklist li:not(.hint) span::before { counter-increment:p; content:counter(p) '. '; color:var(--muted); }
+.picklist button { padding:0 5px; border:1px solid var(--line); border-radius:3px; background:var(--panel); cursor:pointer; font-size:11px; }

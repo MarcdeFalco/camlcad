@@ -88,6 +88,8 @@ let ears (ps : V2.t array) =
   (match !idx with [ a; b; c ] -> out := (a, b, c) :: !out | _ -> ());
   List.rev !out
 
+let triangulate = ears
+
 let offset_outline d c =
   let ps = ccw (Array.of_list c) in
   let n = Array.length ps in

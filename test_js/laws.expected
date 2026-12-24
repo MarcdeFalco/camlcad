@@ -12,6 +12,9 @@ miroir : bbox réfléchie                        ok
 échelle : volume et bbox autour du centre       ok
 lissage : tronc de pyramide 20 → 10, h 10      ok
 balayage : carré 2 le long d'un L 10 + 10       ok
+lissage lisse : fermé, genre 0, z de 0 à 45    ok
+coque : le vide ouvert ne perce que le dessus    ok
+coque : boîte 20 × 20 × 10, paroi 2, dessus ouvert ok
 dépouille : tronc de pyramide 20 → 10         ok
 texte : « I » de 6, trait 1, extrudé de 1 = 11 ok
 maillage importé : volume du cube               ok

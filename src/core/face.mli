@@ -12,6 +12,7 @@
       par côté des polygones du profil (dans l'ordre de [Profile.view], unions et
       différences parcourues) ;
     - [Loft] : le premier profil (vers l'arrière), le dernier (vers l'avant) ;
+    - [Cavity] : celles du corps, rentrées de l'épaisseur (ouvertures : juste au-dehors) ;
     - [Union], [Intersection] : celles de gauche puis de droite ; [Difference] : de même,
       celles de droite retournées (une face de l'outil devient une paroi du trou) ;
     - [Place], [Mirror], [Scale] : celles de l'enfant, transformées.

@@ -63,7 +63,8 @@ export function parseSketch(text, params = []) {
 // Plan d'une esquisse : le repère placé par la feature qui l'utilise (« place X »), avec X
 // défini par « let X = … in » (plan d'origine, plan décalé, ou repère littéral d'une face).
 export function sketchPlane(code, name, planes) {
-  const use = new RegExp(`\\b${name}\\b[^\\n]*\\|> place ([a-z_][\\w']*)\\)`).exec(code) ?? new RegExp(`\\b${name}\\b[\\s\\S]{0,400}?\\|> place ([a-z_][\\w']*)\\)`).exec(code);
+  // Profil d'un lissage : « (plan, esquisse) » ; sinon « place X » dans la même feature.
+  const use = new RegExp(`\\(([a-z_][\\w']*), ${name}\\)`).exec(code) ?? new RegExp(`\\b${name}\\b[^\\n]*\\|> place ([a-z_][\\w']*)\\)`).exec(code) ?? new RegExp(`\\b${name}\\b(?:(?!let%)[\\s\\S]){0,400}?\\|> place ([a-z_][\\w']*)\\)`).exec(code);
   // Esquisse terminée que rien n'utilise encore : son plan est déclaré juste avant elle.
   const before = !use && new RegExp(`let ([a-z_][\\w']*) = [^\\n]* in\\n\\s*let%sketch ${name} =`).exec(code);
   if (!use && !before) return null;

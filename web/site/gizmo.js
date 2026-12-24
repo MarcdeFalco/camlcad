@@ -42,7 +42,10 @@ export function distanceHandle(vp, { origin, dir, value, onChange, onType }) {
     field = Object.assign(document.createElement('input'), { id: 'gizmo-field', type: 'number', step: 'any', value: String(v), title: 'Distance (négative : de l’autre côté ; Entrée pour valider le dialogue)' });
     field.oninput = () => { const x = Number(field.value); if (field.value !== '' && Number.isFinite(x)) onType(x); };
     field.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') document.querySelector('#dialog button.primary')?.click(); };
-    canvas.parentElement.append(field); setTimeout(() => { field.focus(); field.select(); }); // on tape la distance tout de suite
+    canvas.parentElement.append(field);
+    // On tape la distance tout de suite ; repris après coup si un dialogue ouvert ensuite a pris le clavier.
+    const grab = () => { if (document.activeElement !== field) { field.focus(); field.select(); } };
+    grab(); setTimeout(grab);
     const follow = () => { // à gauche de la pointe : le dialogue est à droite
       group.updateMatrixWorld(true);
       const p = head.getWorldPosition(new THREE.Vector3()).project(vp.camera), r = canvas.getBoundingClientRect(), pr = canvas.parentElement.getBoundingClientRect();

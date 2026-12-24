@@ -238,6 +238,12 @@ du cache Playwright).
 - Correctif (vu en CI, PR 46) : une esquisse terminée avant sa première résolution reprenait le
   code de l'esquisse précédente ; Lissage et Garder attendent la résolution comme Terminer.
 
+- Chapitre 9 (surfaces), Practical 2 (cruche) au clic humain : lissage lisse par plusieurs
+  profils, coque d'un corps quelconque (faces planes ouvertes, un corps seul), plans décalés
+  chaînés, balayage le long d'un arc avec aperçu, Ajuster entre deux cercles, distance tapée
+  sans attendre. Écart assumé : le livre assemble des surfaces d'épaisseur nulle, ici un solide
+  creusé de 1 mm, imprimable. Scénario `tuto_humain_ch9_cruche.spec.js`.
+
 ## En cours
 - Fin du sprint (27/11, 6 h) : les lots 44 à 65 partent en PR groupées de 2 à 6 lots (la CI
   prend ~15 min par PR, le job `ui` grossit avec les scénarios). Une PR rouge se corrige dans
@@ -251,13 +257,12 @@ du cache Playwright).
   l'ellipse et de la courbe ; profils choisis en cliquant la région dans la vue ;
   texte dans l'esquisse elle-même (police à contours).
 - Chapitre 3 : lissage et balayage de profils à trous, chemin courbe (arcs, courbes).
-- Chapitre 6 : coque d'un corps quelconque.
 - Chapitre 7 : liaisons choisies dans la vue (ports affichés) ; étude de mouvement enregistrée dans le code.
 - Frise : réordonner les étapes par glisser (Source_edit « move »).
 
 ## Écarts connus avec Fusion (pas encore traités)
 - Supprimer l'outil d'une étape combinée laisse `resultatN` (devenu une simple copie) dans la frise.
-- Coque seulement pour une extrusion simple ; centre d'échelle écrit en littéral.
+- Coque : faces ouvertes planes seulement ; paroi trop épaisse pour la pièce non signalée ; centre d'échelle écrit en littéral.
 - Copier un arc (symétrie, réseau) ajoute une équation redondante (cohérente) : la palette l'affiche.
 - Le dialogue Paramètres lit le dernier journal : ouvert pendant une réévaluation, il montre
   l'état précédent (le rouvrir suffit).

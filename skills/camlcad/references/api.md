@@ -107,8 +107,10 @@ val translate : Geom.V3.t -> t -> t
 val rotate : axis:Geom.V3.t -> deg:float -> t -> t  (* autour d'un axe passant par l'ORIGINE *)
 val mirror : normal:Geom.V3.t -> t -> t             (* plan par l'origine, de normale donnée *)
 val scale : ?about:Geom.V3.t -> Geom.V3.t -> t -> t
-val loft : (Geom.Plane.t * Profile.t) list -> t     (* profils simples (polygone, cercle) *)
+val loft : ?smooth:bool -> (Geom.Plane.t * Profile.t) list -> t  (* profils simples ; ~smooth:true : flancs lisses par tous les profils *)
 val sweep : Profile.t -> Geom.V3.t list -> t        (* profil simple le long d'une ligne brisée *)
+val shell : t:float -> openings:Geom.Frame.t list -> t -> t   (* coque : paroi t, faces planes ouvertes (Face.frame feature k) *)
+val cavity : t:float -> openings:Geom.Frame.t list -> t -> t  (* le vide seul, à retrancher : Shape.(corps + anse - cavity ~t:1. ~openings corps) *)
 val of_mesh : Mesh.t -> t                            (* ex. Shape.of_mesh (Cad_export.Stl.of_file "x.stl") *)
 ```
 
