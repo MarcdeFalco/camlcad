@@ -394,6 +394,6 @@ async function loadDoc(name, code) {
   const first = !view.state.doc.length; // premier document de la session : rien avant lui à annuler (Ctrl+Z ramène sinon le document précédent)
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code } }); if (first) { view.dispatch({ effects: core.reconfigure([]) }); view.dispatch({ effects: core.reconfigure(basicSetup) }); }
 }
-const docs = initDocuments({ load: loadDoc, notify });
+const docs = initDocuments({ load: loadDoc, notify, renamed: (a, b) => drawingWs.renamed(a, b) });
 if (innerWidth < 1100) toggleCode();
 if (!initFiles({ view, load: loadDoc, name: docName, download, notify })()) docs.fresh();

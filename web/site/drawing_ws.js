@@ -12,6 +12,11 @@ import { center, project } from './drawing_geom.js';
 const TOOLS = [['sel', 'Sélection', '↖'], ['base', 'Vue de base', '▭'], ['proj', 'Vue projetée', '⊞'], ['cut', 'Coupe', '⊟'], ['marks', 'Repères de centre', '⊕'], ['dim', 'Cote', '↔'], ['bom', 'Nomenclature', '☰']];
 const r2 = (x) => Math.round(x * 100) / 100;
 
+const KEY = 'camlcad-plan:';
+const stored = (name) => { try { return JSON.parse(localStorage.getItem(KEY + name) ?? 'null'); } catch { return null; } };
+// Vrai si une mise en plan est gardée sous ce nom de document.
+export const hasSheet = (name) => !!stored(name)?.views?.length;
+
 export class DrawingWorkspace {
   // ctx : mesh(), name(), download(blob, ext, name), notify(msg, err)
   constructor(ctx) {
@@ -40,13 +45,19 @@ export class DrawingWorkspace {
   get sheet() {
     const k = this.ctx.name();
     if (!this.sheets.has(k)) {
-      let s = null;
-      try { s = JSON.parse(localStorage.getItem('camlcad-plan:' + k) ?? 'null'); } catch { /* stockage indisponible */ }
-      this.sheets.set(k, s ?? newSheet(k));
+      this.sheets.set(k, stored(k) ?? newSheet(k));
     }
     return this.sheets.get(k);
   }
-  save() { try { localStorage.setItem('camlcad-plan:' + this.ctx.name(), JSON.stringify(this.sheet)); } catch { /* stockage plein */ } }
+  // Document renommé : sa feuille le suit (elle est gardée sous le nom du document).
+  renamed(from, to) {
+    if (from === to) return;
+    const s = this.sheets.get(from) ?? stored(from); if (!s?.views.length) return;
+    if (s.title.name === from) s.title.name = to;
+    this.sheets.delete(from); this.sheets.set(to, s);
+    try { localStorage.removeItem(KEY + from); localStorage.setItem(KEY + to, JSON.stringify(s)); } catch { /* stockage plein */ }
+  }
+  save() { try { localStorage.setItem(KEY + this.ctx.name(), JSON.stringify(this.sheet)); } catch { /* stockage plein */ } }
 
   open() {
     const m = this.ctx.mesh();
