@@ -26,8 +26,9 @@ export class Viewport {
     renderer.setPixelRatio(devicePixelRatio);
     el.prepend(renderer.domElement);
     this.controls = new OrbitControls(camera, renderer.domElement);
-    // La molette grossit ce qui est sous le curseur ; elle réduit autour du centre de la vue.
-    renderer.domElement.addEventListener('wheel', (e) => { this.controls.zoomToCursor = e.deltaY < 0; }, { capture: true, passive: true });
+    // Molette : on approche de ce qui est sous le curseur. La cible passe d'abord à la profondeur
+    // du point visé (l'image ne bouge pas) : l'approche ne s'arrête plus avant une pièce plus proche.
+    renderer.domElement.addEventListener('wheel', (e) => this.aim(e), { capture: true, passive: true });
     scene.add(new THREE.HemisphereLight(0xffffff, 0x666677, 2.2));
     const sun = (this.sun = new THREE.DirectionalLight(0xffffff, 1.6)); sun.position.set(1, -2, 3); scene.add(sun);
     this.grid = new THREE.GridHelper(200, 20, 0x8a8f99, 0xc9ccd2); this.grid.rotation.x = Math.PI / 2; scene.add(this.grid);
@@ -41,6 +42,7 @@ export class Viewport {
     // (la racine ou le corps, défilés par CodeMirror malgré overflow:hidden).
     addEventListener('scroll', () => { for (const e of [document.documentElement, document.body]) if (e.scrollTop || e.scrollLeft) { e.scrollTop = 0; e.scrollLeft = 0; } }, true);
     this.initCube();
+    for (const t of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'keydown', 'input', 'click']) addEventListener(t, () => this.wake(), { capture: true, passive: true });
     renderer.setAnimationLoop(() => this.frame());
   }
 
@@ -56,12 +58,31 @@ export class Viewport {
   resize() {
     const r = this.el.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    this.renderer.setSize(r.width, r.height); this.camera.aspect = r.width / r.height; this.camera.updateProjectionMatrix();
+    this.wake(); this.renderer.setSize(r.width, r.height); this.camera.aspect = r.width / r.height; this.setInset(this.inset ?? 0);
+  }
+  // Bande de droite couverte par un dialogue (pixels) : l'image est recentrée dans ce qui reste.
+  setInset(px) {
+    const r = this.el.getBoundingClientRect(); this.inset = Math.min(px, r.width / 2);
+    if (this.inset) this.camera.setViewOffset(r.width, r.height, this.inset / 2, 0, r.width, r.height); else this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix();
+  }
+  get room() { const r = this.el.getBoundingClientRect(); return (r.width - (this.inset ?? 0)) / r.height; }
+  // Ces objets tiennent-ils à l'écran, hors du dialogue ?
+  sees(objs) {
+    const b = new THREE.Box3(), w = 1 - (2 * (this.inset ?? 0)) / this.el.getBoundingClientRect().width; for (const o of objs) if (o.isVector3) b.expandByPoint(o); else b.expandByObject(o);
+    this.camera.updateMatrixWorld();
+    return [0, 1, 2, 3, 4, 5, 6, 7].every((k) => { const p = new THREE.Vector3(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).project(this.camera); return Math.abs(p.y) < 1 && p.x > -1 && p.x < w; });
   }
 
+  // La vue n'est redessinée en continu que s'il se passe quelque chose : [wake] (un geste, un résultat
+  // du calcul) pour une demi-seconde, caméra ou taille qui change ; sinon quatre images par seconde.
+  wake() { this.awake = performance.now() + 500; }
   frame() {
     if (this.anim) this.anim();
-    this.controls.update();
+    this.controls.update(); this.camera.updateMatrixWorld();
+    const t = performance.now(), key = [...this.camera.matrixWorld.elements, ...this.camera.projectionMatrix.elements, this.renderer.domElement.width, this.renderer.domElement.height].join();
+    if (!this.anim && key === this.drawn && t > (this.awake ?? 0) && t < (this.last ?? 0) + 250) return;
+    this.drawn = key; this.last = t;
     this.renderer.render(this.scene, this.camera);
     // Cube de vue : même orientation que la caméra principale.
     const d = this.camera.position.clone().sub(this.controls.target).normalize();
@@ -111,9 +132,18 @@ export class Viewport {
   // Centre et distance qui cadrent la pièce (cube de vue, vue de départ) : sinon la cible reste
   // l'origine de la dernière esquisse et la pièce sort de l'écran.
   framing() {
-    if (!this.part) return [];
-    const s = new THREE.Box3().setFromObject(this.part).getBoundingSphere(new THREE.Sphere()), half = THREE.MathUtils.degToRad(this.camera.fov / 2);
-    return [s.center, (1.2 * Math.max(s.radius, 5)) / Math.sin(half) / Math.min(1, this.camera.aspect)];
+    const objs = this.part ? [this.part] : this.content?.() ?? []; if (!objs.length) return []; // content : pièces de l'assemblage
+    const box = new THREE.Box3(); objs.forEach((o) => box.expandByObject(o));
+    const s = box.getBoundingSphere(new THREE.Sphere()), half = THREE.MathUtils.degToRad(this.camera.fov / 2);
+    return [s.center, (1.2 * Math.max(s.radius, 5)) / Math.sin(half) / Math.min(1, this.room)];
+  }
+
+  aim(e) {
+    this.controls.zoomToCursor = e.deltaY < 0; // en reculant, autour du centre : la pièce revient dans la vue
+    if (this.flat?.()) return; // esquisse : la cible reste dans son plan
+    const hit = this.ray(e).intersectObjects(this.part ? [this.part] : this.content?.() ?? [], false)[0]; if (!hit) return;
+    const dir = this.controls.target.clone().sub(this.camera.position).normalize(), depth = hit.point.clone().sub(this.camera.position).dot(dir);
+    if (depth > 1) this.controls.target.copy(this.camera.position).addScaledVector(dir, depth);
   }
 
   // Oriente la caméra (animation courte) : direction vers la caméra et haut d'écran.
@@ -147,7 +177,7 @@ export class Viewport {
     const s = b.getBoundingSphere(new THREE.Sphere());
     const radius = Math.max(s.radius, 5);
     const half = THREE.MathUtils.degToRad(this.camera.fov / 2);
-    const dist = (1.2 * radius) / Math.sin(half) / Math.min(1, this.camera.aspect);
+    const dist = (1.2 * radius) / Math.sin(half) / Math.min(1, this.room);
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
     this.anim = null;
     this.controls.target.copy(s.center);
@@ -218,6 +248,11 @@ export class Viewport {
   capture() { this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL('image/png'); }
 
   // ---------- Pièce affichée ----------
+  // Arêtes vives ; très nombreuses (filet), elles noirciraient la pièce : presque effacées.
+  static edges(g) {
+    const e = new THREE.EdgesGeometry(g, 25), dense = e.attributes.position.count > 16000, l = new THREE.LineSegments(e, new THREE.LineBasicMaterial({ color: 0x1c2733, transparent: dense, opacity: dense ? 0.12 : 1 }));
+    l.userData.opacity = dense ? 0.12 : 0.8; return l;
+  }
   static geometry(m) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(m.vertices, 3));
@@ -241,7 +276,7 @@ export class Viewport {
     if (!m) return;
     const g = Viewport.geometry(m);
     this.part = new THREE.Mesh(g, this.material);
-    this.edges = new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), new THREE.LineBasicMaterial({ color: 0x1c2733 }));
+    this.edges = Viewport.edges(g);
     this.scene.add(this.part, this.edges);
     this.part.visible = !this.partHidden;
     this.applyStyle();

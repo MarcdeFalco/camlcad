@@ -226,6 +226,13 @@ val Gear.spur : ?pressure_angle:float -> ?backlash:float -> ?flank_points:int ->
                 module_:float -> teeth:int -> unit -> Cad.Profile.t   (* centré, dent sur +x *)
 val Gear.pitch_radius / tip_radius / root_radius : module_:float -> teeth:int -> float
 val Gear.center_distance : module_:float -> int -> int -> float       (* m (z1 + z2) / 2 *)
+(* Roues prêtes : droite (moyeu : diamètre, longueur) et conique à axes perpendiculaires, posée
+   sur son dessous, sommet du cône à [mount] au-dessus (au moins bevel_mount) *)
+val Gear.wheel : ?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float * float ->
+  module_:float -> teeth:int -> width:float -> unit -> Cad.Shape.t
+val Gear.bevel : ?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float -> ?mount:float ->
+  module_:float -> teeth:int -> mate:int -> width:float -> unit -> Cad.Shape.t
+val Gear.bevel_mount : module_:float -> teeth:int -> mate:int -> float
   (* Invalid_argument si teeth < 4 ou module_ <= 0 *)
 
 (* Thread : filetage ISO à 60°, axe Z de 0 à h *)

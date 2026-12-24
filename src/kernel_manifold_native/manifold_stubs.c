@@ -137,6 +137,9 @@ CAMLprim value cc_of_mesh(value vs, value ts) {
 
 CAMLprim value cc_is_empty(value m) { return Val_bool(manifold_is_empty(M_val(m))); }
 CAMLprim value cc_volume(value m) { return caml_copy_double(manifold_volume(M_val(m))); }
+CAMLprim value cc_min_gap(value a, value b, value l) {
+  return caml_copy_double(manifold_min_gap(M_val(a), M_val(b), Double_val(l)));
+}
 CAMLprim value cc_genus(value m) { return Val_int(manifold_genus(M_val(m))); }
 
 CAMLprim value cc_bbox(value m) {
@@ -195,6 +198,7 @@ CAMLprim value cc_revolve(value a0, value a1, value a2) { MISSING; return Val_un
 CAMLprim value cc_union(value a0, value a1) { MISSING; return Val_unit; }
 CAMLprim value cc_difference(value a0, value a1) { MISSING; return Val_unit; }
 CAMLprim value cc_intersection(value a0, value a1) { MISSING; return Val_unit; }
+CAMLprim value cc_min_gap(value a0, value a1, value a2) { MISSING; return Val_unit; }
 CAMLprim value cc_transform(value a0, value a1) { MISSING; return Val_unit; }
 CAMLprim value cc_mirror(value a0, value a1, value a2, value a3) { MISSING; return Val_unit; }
 CAMLprim value cc_scale(value a0, value a1, value a2, value a3) { MISSING; return Val_unit; }
