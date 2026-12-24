@@ -63,9 +63,12 @@ show('ppx', await ask({ kind: 'eval', id: 7, code: 'open Cad\nlet model =\n  let
   const code = fs.readFileSync(path.join(dir, 'engrenages.ml'), 'utf8');
   await ask({ kind: 'eval', id: 13, code });
   await ask({ kind: 'pose', id: 14, overrides: [['roue1', 10]] });
-  const m = await ask({ kind: 'export3mf', id: 15 });
-  const txt = Buffer.from(m.data).toString('latin1');
-  console.log('3MF engrenages :', txt.startsWith('PK'), (txt.match(/<object /g) || []).length, 'objets,', (txt.match(/<item /g) || []).length, 'items');
+  // En place : un seul objet, trois volumes nommés ; à plat : un objet par pièce.
+  for (const [quoi, flat] of [['en place', undefined], ['à plat', true]]) {
+    const m = await ask({ kind: 'export3mf', id: 15, flat });
+    const txt = Buffer.from(m.data).toString('latin1');
+    console.log(`3MF engrenages ${quoi} :`, txt.startsWith('PK'), (txt.match(/<object /g) || []).length, 'objets,', (txt.match(/<item /g) || []).length, 'items,', (txt.match(/<volume /g) || []).length, 'volumes');
+  }
 }
 {
   // Esquisse décrite par l'éditeur : résolution, puis code inséré et recompilé.

@@ -1,0 +1,11 @@
+cremaillere : jeu de cremaillere +0.2 / -0.2
+reducteur : jeu de sortie +0.4 / -0.4
+planetaire : jeu de satellite2 +1.2 / -1.2
+vis_sans_fin : jeu de roue +0.7 / -0.7
+cremaillere : 3 pièces, défauts aucun ; 7 poses, contacts aucun
+reducteur : 4 pièces, défauts aucun ; 7 poses, contacts aucun
+planetaire : 6 pièces, défauts aucun ; 7 poses, contacts aucun
+vis_sans_fin : 3 pièces, défauts aucun ; 7 poses, contacts aucun
+quatre_barres : 4 pièces, défauts aucun ; 7 poses, contacts aucun
+cardan : 6 pièces, défauts aucun ; 7 poses, contacts aucun
+coffret : 2 pièces, défauts aucun ; 7 poses, contacts aucun

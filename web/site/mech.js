@@ -27,25 +27,30 @@ export class Mech {
       const o = new THREE.Mesh(Viewport.geometry(p), new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, flatShading: true }));
       o.matrixAutoUpdate = false; vp.scene.add(o); return o;
     });
-    this.state = { meshes, coords: m.coords, parts: m.parts.map((p) => ({ name: p.name })), pose: new Map(), inter: [] };
+    this.state = { meshes, coords: m.coords, parts: m.parts.map((p) => ({ name: p.name, vertices: p.vertices, triangles: p.triangles })), pose: new Map(), inter: [] };
     const known = new Set(m.coords.map((c) => c.name));
     for (const k of [...this.drivers.keys()]) if (!known.has(k)) this.drivers.delete(k);
     this.onPose(m);
     if (!vp.fitted) { meshes.forEach((o) => o.updateMatrixWorld(true)); vp.fit(meshes); vp.fitted = true; }
   }
 
-  // L'assemblage en un maillage, pièces à leur pose (mise en plan) ; triangle → pièce.
-  assemblyMesh() {
+  // Toutes les pièces à la pose courante en un maillage, un corps par pièce (impression 3D).
+  mesh() {
     const s = this.state;
     if (!s?.base) return null;
-    const V = [], T = [], part = [], v = new THREE.Vector3();
+    this.stop();
+    const vertices = [], triangles = [], body = [], v = new THREE.Vector3();
     s.meshes.forEach((o, i) => {
-      const p = o.geometry.attributes.position, b = V.length / 3;
-      for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k).applyMatrix4(o.matrix); V.push(v.x, v.y, v.z); }
-      for (let k = 0; k + 2 < p.count; k += 3) { T.push(b + k, b + k + 1, b + k + 2); part.push(i); }
+      const p = s.parts[i], from = vertices.length / 3;
+      for (let k = 0; k < p.vertices.length; k += 3) { v.fromArray(p.vertices, k).applyMatrix4(s.base[i]); vertices.push(v.x, v.y, v.z); }
+      for (const t of p.triangles) triangles.push(t + from);
+      for (let t = 0; t < p.triangles.length / 3; t++) body.push(i);
     });
-    return { vertices: new Float32Array(V), triangles: new Uint32Array(T), partOf: Int32Array.from(part), names: s.parts.map((p) => p.name) };
+    return { vertices: Float32Array.from(vertices), triangles: Uint32Array.from(triangles), bodies: { count: s.parts.length, body, names: s.parts.map((p) => p.name) } };
   }
+  visible(on) { for (const o of this.state?.meshes ?? []) o.visible = on; }
+  // L'assemblage en un maillage pour la mise en plan : triangle → pièce, noms des pièces.
+  assemblyMesh() { const m = this.mesh(); return m && { ...m, partOf: Int32Array.from(m.bodies.body), names: m.bodies.names }; }
 
   onPose(m) {
     this.inflight = false;

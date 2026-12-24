@@ -7,3 +7,7 @@ _manifold/
 node_modules
 test_ui/results/
 test_ui/shots/
+_ui-cloud/
+test_ui/plan.json
+test_ui/durees.json
+test_ui/rapport/
