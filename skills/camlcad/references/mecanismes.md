@@ -10,8 +10,9 @@ pièce, un curseur par liaison, l'animation, les interférences sur la course, e
 (* Une pièce : un solide dans SON repère, et des ports, repères nommés où se branchent les liaisons. *)
 module Part : sig
   type t
-  val make : ?color:int * int * int -> ?at:Frame.t -> ?ports:(string * Frame.t) list -> string -> Shape.t -> t
-  val copy : ?color:int * int * int -> ?at:Frame.t -> string -> t -> t   (* autre exemplaire, mêmes ports *)
+  val make : ?color:int * int * int -> ?at:Frame.t -> ?bed:Frame.t -> ?ports:(string * Frame.t) list -> string -> Shape.t -> t
+  val copy : ?color:int * int * int -> ?at:Frame.t -> ?bed:Frame.t -> string -> t -> t   (* autre exemplaire, mêmes ports *)
+  val down : t -> V3.t option                                            (* normale de ~bed *)
   val port : t -> string -> Frame.t
   val ( @: ) : t -> string -> t * string                                 (* Part.(piece @: "axe") *)
 end
@@ -49,6 +50,8 @@ end
   Pour qu'une pièce dessinée ouverte à plat soit fermée à `q = 0`, tourner l'un des ports (`Frame.shift ~deg`).
 - **Repères** : chaque pièce se dessine dans SON repère, dans sa position d'impression ; « à plat », l'export
   la repose sur le plateau sans la tourner, quel que soit son z minimal (un socle peut occuper z < 0).
+  `Part.make ~bed:(Face.on corps "haut")` la pose sur une autre face (couvercle sur le dos) sans rien changer
+  à l'assemblage ; dans l'éditeur, *Impression 3D*, « à plat » : un clic sur la face, ou « Proposer les faces ».
   Une pièce dessinée dans l'autre sens se remet en place par son port (`Frame.flip`). `~at` ne sert qu'à
   poser la pièce fixe ou une pièce sans liaison. Toutes les pièces de l'assemblage sont exportées.
 - Le **z du port** est l'axe de la liaison. Axe vertical en (x, y, z) : `Frame.at x y z`. Axe X :

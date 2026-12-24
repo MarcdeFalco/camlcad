@@ -4,41 +4,47 @@
 import * as THREE from 'three';
 import { el, fmt, stlBlob } from './timeline.js';
 import { choice, row } from './dialogs.js';
+import { planarFace } from './planes.js';
 import { Layers } from './print_layers.js';
+import { PrintBeds } from './print_beds.js';
 
 export const PRINTERS = { mk4: ['Prusa MK4', 250, 210, 220], bambu: ['Bambu Lab X1/P1', 256, 256, 256], ender: ['Creality Ender 3', 220, 220, 250], mini: ['Prusa Mini', 180, 180, 180] };
 const COS45 = Math.SQRT1_2 + 1e-4; // une pente à 45° juste s'imprime sans support : les arrondis de calcul ne la rougissent pas
 
-export class Print3D {
+export class Print3D extends PrintBeds {
   // ctx : viewport, dialogs, notify, mesh() (maillage évalué ; mécanisme : pièces placées, avec bodies),
-  // show(oui) (pièces d'un mécanisme), export3mf('place' ou 'flat'), download(blob, ext, nom), name()
-  constructor(ctx) { this.ctx = ctx; this.preview = null; this.plate = null; this.q = new THREE.Quaternion(); this.printer = 'mk4'; this.layers = new Layers(this); this.copies = 1; this.gap = 5; }
+  // show(oui) (pièces d'un mécanisme), export3mf('place', 'groups' ou 'flat', { down, width }), assembly() (Mech.printable), asm(), settled(), download(blob, ext, nom), name()
+  constructor(ctx) { super(); this.ctx = ctx; this.preview = null; this.plate = null; this.q = new THREE.Quaternion(); this.printer = 'mk4'; this.layers = new Layers(this); this.copies = 1; this.gap = 5; }
+  bed() { return PRINTERS[this.printer]; } // nom, largeur, profondeur, hauteur
   get active() { return this.preview != null; }
 
   open() {
     const m = this.ctx.mesh();
     if (!m || !m.triangles.length) { this.ctx.notify('Pas de pièce à imprimer.', true); return; }
-    this.q.identity();
+    this.q.identity(); this.startBeds();
     const info = el('div', { id: 'print-info', className: 'hint' });
     this.ctx.dialogs.open('IMPRESSION 3D', [
       row('Imprimante', choice(Object.fromEntries(Object.entries(PRINTERS).map(([k, p]) => [k, `${p[0]} (${p[1]} × ${p[2]} × ${p[3]})`])), this.printer, (v) => { this.printer = v; this.update(); })),
-      el('div', { className: 'hint', textContent: 'Cliquez la face à poser sur le plateau. Rouge : surplombs de plus de 45° (supports).' }),
-      row('Exemplaires', Object.assign(el('input', { type: 'number', min: 1, max: 64, step: 1, value: this.copies, id: 'print-copies' }), { oninput: (e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 64) { this.copies = n; this.update(); } } }),
-        el('span', { className: 'unit', textContent: 'écart' }), Object.assign(el('input', { type: 'number', min: 0, step: 'any', value: this.gap, id: 'print-gap' }), { oninput: (e) => { const g = Number(e.target.value); if (g >= 0) { this.gap = g; this.update(); } } }), el('span', { className: 'unit', textContent: 'mm' })),
+      el('div', { className: 'hint', textContent: 'Cliquez la face à poser sur le plateau, elle devient bleue. Rouge : surplombs de plus de 45° (supports).' }),
+      ...this.bedRows(),
+      Object.assign(row('Exemplaires', Object.assign(el('input', { type: 'number', min: 1, max: 64, step: 1, value: this.copies, id: 'print-copies' }), { oninput: (e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 64) { this.copies = n; this.update(); } } }),
+        el('span', { className: 'unit', textContent: 'écart' }), Object.assign(el('input', { type: 'number', min: 0, step: 'any', value: this.gap, id: 'print-gap' }), { oninput: (e) => { const g = Number(e.target.value); if (g >= 0) { this.gap = g; this.update(); } } }), el('span', { className: 'unit', textContent: 'mm' })), { id: 'print-copies-row' }),
       info,
       ...this.layers.rows(),
       Object.assign(el('button', { textContent: 'Exporter le STL orienté' }), { onclick: () => this.export() }),
       ...(m.bodies ? [
-        Object.assign(el('button', { textContent: '3MF, pièces en place' }), { onclick: () => this.ctx.export3mf('place') }),
-        Object.assign(el('button', { textContent: '3MF, pièces à plat' }), { onclick: () => this.ctx.export3mf('flat') }),
-        el('div', { className: 'hint', textContent: 'À plat : chaque pièce côte à côte, pour les imprimer puis les assembler.' })] : []),
-    ], { key: 'print', okLabel: 'Fermer', cancel: false });
+        Object.assign(el('button', { textContent: '3MF, pièces en place' }), { onclick: () => this.ctx.export3mf('place', { down: this.down() }) }),
+        Object.assign(el('button', { textContent: '3MF, pièces à plat' }), { onclick: () => this.exportPlate() }),
+        el('div', { className: 'hint', textContent: 'À plat : chaque pièce côte à côte sur sa face, pour les imprimer puis les assembler.' })]
+        : [Object.assign(el('button', { textContent: 'Exporter le 3MF orienté' }), { onclick: () => this.ctx.export3mf('place', { down: this.down() }) })]),
+    ], { key: 'print', okLabel: this.parts ? 'OK' : 'Fermer', cancel: this.parts ? undefined : false, ok: () => { this.saveBeds(); } });
     this.ctx.dialogs.ctx.onCloseExtra = () => this.close();
     this.update();
   }
 
   // Maillage orienté : sommets tournés par q, posés sur z = 0 et centrés sur le plateau.
   oriented() {
+    if (this.plated) return this.platedMesh();
     const { vertices: V, triangles: T } = this.ctx.mesh(), n = V.length / 3, out = new Float32Array(V.length), v = new THREE.Vector3();
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < n; i++) {
@@ -97,9 +103,16 @@ export class Print3D {
     // point, et c'est sa face qu'on clique. Pièce trop grande : le volume entier, pour voir où elle dépasse.
     const [sx, sy, sz] = o.size, around = new THREE.Mesh(new THREE.BoxGeometry(Math.min(P[1], 1.6 * sx), Math.min(P[2], 1.6 * sy), sz).translate(0, 0, sz / 2));
     this.plate.updateMatrixWorld(true); vp.fit(fits ? [around] : [this.plate, this.preview]); around.geometry.dispose(); around.material.dispose();
-    this.lastO = o; this.layers.reset();
+    this.lastO = o; this.showBeds(); this.layers.reset();
   }
 
+  // Clic sur le triangle k de l'aperçu.
+  click(k) {
+    if (this.plated) { this.pickBed(k); return; }
+    const m = this.ctx.mesh(); this.pickFace(planarFace(m, k % (m.triangles.length / 3)));
+  }
+  // Direction de la pièce (ou de l'assemblage en place) tournée vers le bas, pour l'export 3MF.
+  down() { return new THREE.Vector3(0, 0, -1).applyQuaternion(this.q.clone().invert()).toArray(); }
   // Clic sur la pièce affichée : la face plane touchée va sur le plateau (normale vers −z).
   pickFace(face) {
     if (!face) return;

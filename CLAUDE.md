@@ -106,6 +106,8 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `section.js` : coupe : plan tiré, faces tranchées, aires.
   - `exploded.js` : vue éclatée, images ZIP.
   - `print.js` : impression 3D : orientation, surplombs ; dialogue de mise en plan.
+  - `print_beds.js` : pièces à plat : face posée d'un clic ou proposée, écrite dans le code (`Part.make ~bed`).
+  - `print_plate.js` : le plateau de l'export 3MF (mêmes rotation et rangées que `Threemf`), meilleure face.
   - `print_layers.js` : aperçu des couches.
   - `print_fusion.js` : corps que la hauteur de couche souderait, corps en l'air.
   - `drawing.js` : mise en plan SVG.

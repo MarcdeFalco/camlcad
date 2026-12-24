@@ -122,7 +122,7 @@ const dialogs = new Dialogs({
   run: (msg, done) => timeline.run(msg, done), isEmpty: () => !/let%feat\b/.test(asm.comps.text()), // d’après le code : l’évaluation peut être en retard sur des commandes enchaînées
   onClose: () => { if (plan.picking) stopPicking(); if (faces.active) faces.cancel(); },
 });
-const print = new Print3D({ viewport: vp, dialogs, notify, mesh: () => lastMesh ?? mech.mesh(), show: (on) => mech.visible(on), export3mf: (flat) => exporter.send3mf(flat), name: () => docName(), download: (b, ext, name) => download(b, ext, name) });
+const print = new Print3D({ viewport: vp, dialogs, notify, mesh: () => lastMesh ?? mech.mesh(), show: (on) => mech.visible(on), export3mf: (layout, more) => exporter.send3mf(layout, more), assembly: () => mech.printable(), settled, asm: () => asm, name: () => docName(), download: (b, ext, name) => download(b, ext, name) });
 // Assemblage et composant ouvert : la vue, la frise et les commandes se limitent à lui.
 const asm = initAssembly({ viewport: vp, dialogs, notify, worker, code: () => view.state.doc.toString(), docName: () => docName(), download: (...a) => download(...a), journal: () => journal, rerender: () => renderTimeline(), settled,
   write: (c) => { replaceCode(view, c); clearTimeout(debounce); evalCode(); }, opened: () => { if (sketch.active) sketch.stop(); stopPicking(); selected = null; vp.setHighlight(null); showFace(null); if (rollbackAt != null) timeline.setMarker(null); asm.reopen(); showMesh(asm.mesh()); if (lastMesh) vp.fit(); showTab(null); renderTimeline(); } });
@@ -141,7 +141,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (measure.active) { measure.click(e); return; }
   if (dialogs.canvasClick?.(e)) return; // région cliquée pendant l'extrusion
   if (sketch.active) { sketch.click(e); return; }
-  if (print.active) { const h = vp.ray(e).intersectObject(print.preview)[0]; if (h) { const m = print.ctx.mesh(); print.pickFace(planarFace(m, h.faceIndex % (m.triangles.length / 3))); } return; }
+  if (print.active) { const h = vp.ray(e).intersectObject(print.preview)[0]; if (h) print.click(h.faceIndex); return; }
   if (asm.active) { asm.click(e); return; }
   const onPart = plan.extrude && vp.part && vp.ray(e).intersectObject(vp.part).length; // Extrusion : la face avant le plan d'origine qui la porte
   const plane = plan.picking && !onPart && vp.pickPlane(e);

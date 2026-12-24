@@ -3,9 +3,10 @@ type obj = {
   mesh : Cad.Mesh.t;
   color : (int * int * int) option;
   transform : Geom.Frame.t;
+  down : Geom.V3.t option;
 }
 
-let obj ?color ?(transform = Geom.Frame.world) name mesh = { name; mesh; color; transform }
+let obj ?color ?(transform = Geom.Frame.world) ?down name mesh = { name; mesh; color; transform; down }
 
 let bodies ?color name mesh =
   match Cad.Mesh.split mesh with
@@ -206,21 +207,34 @@ let pack ?(gap = 5.) ?(width = 200.) items =
   let _, _, _, out = List.fold_left place (0., 0., 0., []) items in
   List.rev out
 
-let flat ?gap ?width objs = all (pack ?gap ?width (List.map (fun o -> item [ { o with transform = Geom.Frame.world } ]) objs))
+(* Tourne la direction [n] vers le bas, par le plus petit angle ; [n] vers le haut : demi-tour
+   autour de x. web/site/print_plate.js calcule la même rotation pour l'aperçu. *)
+let turn n f =
+  let n = Geom.V3.normalize n in
+  if Float.hypot n.x n.y < 1e-9 then if n.z > 0. then Geom.Frame.rotate ~axis:Geom.V3.ex ~deg:180. f else f
+  else Geom.Frame.rotate ~axis:(Geom.V3.v (-.n.y) n.x 0.) ~deg:(Float.acos (-.n.z) *. 180. /. Float.pi) f
+
+let turned down f = match down with None -> f | Some n -> turn n f
+
+let flat ?gap ?width objs =
+  all (pack ?gap ?width (List.map (fun o -> item [ { o with transform = turned o.down Geom.Frame.world } ]) objs))
 
 type layout = In_place | Groups | Flat
 
-let arrange ?gap ?width layout ~title groups =
+let arrange ?gap ?width ?down layout ~title groups =
+  let whole = List.map (fun o -> { o with transform = turned down o.transform }) in
   match (layout, List.concat groups) with
-  | In_place, ([] | [ _ ] as l) -> List.map (fun o -> item [ o ]) l
-  | In_place, l -> [ item ~title l ]
+  | In_place, ([] | [ _ ] as l) -> List.map (fun o -> item [ o ]) (whole l)
+  | In_place, l -> [ item ~title (whole l) ]
   | Flat, l -> List.map (fun o -> item [ o ]) (flat ?gap ?width l)
   | Groups, _ ->
       let upright = function
         | [] -> []
         | base :: _ as l ->
             let back = Geom.Frame.inverse base.transform in
-            List.map (fun o -> { o with transform = Geom.Frame.compose back o.transform }) l
+            let l = List.map (fun o -> { o with transform = Geom.Frame.compose back o.transform }) l in
+            let down = List.find_map (fun o -> Option.map (Geom.Frame.apply_dir o.transform) o.down) l in
+            List.map (fun o -> { o with transform = turned down o.transform }) l
       in
       pack ?gap ?width (List.map (fun l -> item (upright l)) groups)
 

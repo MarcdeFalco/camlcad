@@ -31,7 +31,8 @@ export class Exporter {
     this.want = '3mf'; this.ctx.worker.postMessage({ kind: 'bodies', id: 0 });
   }
   // layout : 'place', 'groups' (pièces encastrées ensemble) ou 'flat'
-  send3mf(layout) { this.ctx.worker.postMessage({ kind: 'export3mf', id: 0, layout, ...prefs(), overrides: [] }); }
+  // more : down (direction du monde à poser, pièces en place), width (largeur des rangées)
+  send3mf(layout, more = {}) { this.ctx.worker.postMessage({ kind: 'export3mf', id: 0, layout, ...prefs(), ...more, overrides: [] }); }
   // Réponse du worker : rend vrai si le message était pour l'export.
   onMessage(m) {
     if (m.kind === 'bodies') { if (this.want === '3mf') this.choose3mf(m.bodies); else this.choose(m.bodies); return true; }

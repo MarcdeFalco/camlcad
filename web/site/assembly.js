@@ -8,7 +8,8 @@ import { interPanel, gapsPanel } from './mech_check.js';
 import { motionStudy } from './mech_study.js';
 import { explodePanel } from './exploded.js';
 import { el } from './timeline.js';
-import { original, partDefs } from './assembly_code.js';
+import { applyChanges, bedChanges, bedFollowers, original, partDefs } from './assembly_code.js';
+import { faceSketch, frameCode } from './planes.js';
 
 // ctx : viewport, dialogs, notify, worker, code(), write(code), docName(), download(blob, ext, nom), journal(),
 // opened() (le composant ouvert a changé), rerender() (navigateur)
@@ -18,10 +19,11 @@ export function initAssembly(ctx) {
   vp.content = () => (mech.state && !mech.only ? mech.state.meshes : null); // cube de vue : cadre l'assemblage
   let fitNext = false;
   const comps = new Components({ code: ctx.code, write: ctx.write, mech, dialogs, notify, docName: ctx.docName, rerender: ctx.rerender, settled: ctx.settled, refit: () => { fitNext = true; }, editJoint: (k) => joint(k), opened: () => { showBar(); ctx.opened(); } });
-  const snap = new JointSnap({ mech, viewport: vp, requestRims: () => post({ kind: 'rims' }), features: (name) => {
+  const features = (name) => {
     const defs = partDefs(ctx.code()), o = original(defs, defs.find((d) => d.name === name)), was = comps.active; comps.active = o?.id ?? null;
     const f = o ? comps.scope(ctx.journal())?.features ?? [] : []; comps.active = was; return f;
-  } }); window.camlcadSnap = snap; // inspection (tests)
+  };
+  const snap = new JointSnap({ mech, viewport: vp, requestRims: () => post({ kind: 'rims' }), features }); window.camlcadSnap = snap; // inspection (tests)
   mechDrag({ mech, viewport: vp, comps, code: ctx.code, write: ctx.write, pull: (m) => post({ kind: 'pull', ...m }), busy: () => ['joint', 'measure', 'section'].includes(dialogs.key) });
   const shared = { dialogs, notify, code: ctx.code, write: ctx.write, mech, snap };
   const joint = (k) => { if (comps.active) comps.finish(); jointDialog(shared, k); };
@@ -56,6 +58,20 @@ export function initAssembly(ctx) {
       if (fitNext && mech.active) { fitNext = false; mech.fit(); }
       return this.mesh();
     },
+    // Face f (planarFace) de la pièce nommée, en code : par son nom si une étape écrite avant la pièce
+    // la porte (elle suit alors les paramètres), sinon son repère.
+    bedCode(name, f) {
+      const s = faceSketch({ features: features(name) }, f, true), code = ctx.code(), d = partDefs(code).find((x) => x.name === name);
+      return s.ref && d && new RegExp(`let%feat ${s.ref[0]}\\b`).test(code.slice(0, d.start)) ? s.code : frameCode(f.frame);
+    },
+    // Écrit les faces d'impression choisies (nom → code ou null).
+    saveBeds(beds) {
+      const { changes, lost } = bedChanges(ctx.code(), beds);
+      if (changes.length) ctx.write(applyChanges(ctx.code(), changes));
+      if (lost.length) notify(`Pièce écrite à la main : ajoutez ~bed dans le code (${lost.join(', ')}).`, true);
+      return !lost.length;
+    },
+    bedFollowers: (name) => bedFollowers(ctx.code(), name),
     mesh() { const d = comps.def(); return d ? mech.state?.parts[mech.index(d.name)] ?? null : null; },
     reopen() { mech.open(comps.def()?.name ?? null); if (!mech.active) return; mech.fit(); },
     clear() { mech.clear(); comps.active = null; mech.selected.clear(); showBar(); },

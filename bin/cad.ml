@@ -56,7 +56,7 @@ let () =
         match Cad_mech.Assembly.solve a [] with
         | Error e -> prerr_endline ("erreur : " ^ e); exit 1
         | Ok pose ->
-            let obj ((p : Cad_mech.Part.t), f) = Cad_export.Threemf.obj ?color:p.color ~transform:f p.name (E.mesh cache p.shape) in
+            let obj ((p : Cad_mech.Part.t), f) = Cad_export.Threemf.obj ?color:p.color ~transform:f ?down:(Cad_mech.Part.down p) p.name (E.mesh cache p.shape) in
             ( List.map (List.map obj) (Cad_mech.Rigid.placed a pose),
               E.mesh cache (Shape.union (List.map snd (Cad_mech.Assembly.shapes a pose))) ))
     | None, None -> usage ()
