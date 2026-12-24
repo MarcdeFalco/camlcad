@@ -92,3 +92,51 @@ let%expect_test "les deux écritures : mêmes noms, mêmes numéros de filament"
     firstid :
     subtype : normal_part normal_part normal_part normal_part
     value : gauche 1 gauche 1 lettre A 2 droite 1 droite 1 lettre B 2 |}]
+
+(* Faces d'impression : la boîte englobante de chaque objet, une fois couché. *)
+let%expect_test "faces choisies : à plat, par groupe, en place" =
+  let brick = (* 1 x 2 x 3 *)
+    { Mesh.vertices = [| 0.; 0.; 0.; 1.; 0.; 0.; 0.; 2.; 0.; 0.; 0.; 3. |]; triangles = tetra.triangles }
+  in
+  let v = Geom.V3.v in
+  let o ?down ?transform name = T.obj ?down ?transform name brick in
+  let show ?down layout groups =
+    List.iter
+      (fun (i : T.item) ->
+        List.iter
+          (fun (o : T.obj) ->
+            let top = Geom.Frame.apply_dir o.transform (v 0. 0. 1.) in
+            let z = List.init 4 (fun k -> (Geom.Frame.apply o.transform (Mesh.vertex o.mesh k)).z +. 0.) in
+            Format.printf "%s : z %.2f à %.2f, son dessus vers (%.1f, %.1f, %.1f)@." o.name (List.fold_left Float.min infinity z) (List.fold_left Float.max neg_infinity z) (top.x +. 0.) (top.y +. 0.) (top.z +. 0.))
+          i.parts)
+      (T.arrange ?down layout ~title:"x" groups)
+  in
+  print_endline "-- à plat";
+  show T.Flat [ [ o "dessinée" ]; [ o ~down:(v 0. 0. 1.) "retournée" ]; [ o ~down:(v 1. 0. 0.) "sur x" ]; [ o ~down:(v 0. (-2.) 0.) "sur -y" ] ];
+  print_endline "-- groupe : la lettre, tournée d'un quart de tour, suit la plaque";
+  let quarter = Geom.Frame.rotate ~axis:Geom.V3.ex ~deg:90. Geom.Frame.world in
+  show T.Groups [ [ o "plaque"; o ~transform:quarter ~down:(v 0. 1. 0.) "lettre" ] ];
+  print_endline "-- en place : seul le tout tourne";
+  show ~down:(v 0. 0. 1.) T.In_place [ [ o ~down:(v 1. 0. 0.) "a" ]; [ o "b" ] ];
+  [%expect {|
+    -- à plat
+    dessinée : z 0.00 à 3.00, son dessus vers (0.0, 0.0, 1.0)
+    retournée : z 0.00 à 3.00, son dessus vers (0.0, 0.0, -1.0)
+    sur x : z 0.00 à 1.00, son dessus vers (1.0, 0.0, 0.0)
+    sur -y : z 0.00 à 2.00, son dessus vers (0.0, -1.0, 0.0)
+    -- groupe : la lettre, tournée d'un quart de tour, suit la plaque
+    plaque : z 0.00 à 3.00, son dessus vers (0.0, 0.0, -1.0)
+    lettre : z 1.00 à 3.00, son dessus vers (0.0, 1.0, 0.0)
+    -- en place : seul le tout tourne
+    a : z -3.00 à 0.00, son dessus vers (0.0, 0.0, -1.0)
+    b : z -3.00 à 0.00, son dessus vers (0.0, 0.0, -1.0) |}]
+
+let%expect_test "Part.bed : la copie suit l'original, sauf si elle a sa propre face" =
+  let p = Part.make ~bed:(Geom.Frame.flip Geom.Frame.world) "p" Shape.empty in
+  let show q = match Part.down q with None -> print_endline "comme dessinée" | Some n -> Format.printf "%a@." Geom.V3.pp n in
+  show (Part.make "q" Shape.empty); show p; show (Part.copy "p2" p); show (Part.copy ~bed:Geom.Frame.world "p3" p);
+  [%expect {|
+    comme dessinée
+    (-0, -0, -1)
+    (-0, -0, -1)
+    (0, 0, 1) |}]

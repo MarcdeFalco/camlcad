@@ -311,8 +311,9 @@
     { "n": "ports", "t": "module_:float -> d:float -> teeth:int -> dir:float -> h:float -> unit -> Geom.Frame.t * Geom.Frame.t", "d": "(vis, roue) : où poser une shape de longueur h et sa wheel pour qu'elles engrènent, dents dans les filets." }
   ],
   "Cad_mech.Part": [
-    { "n": "make", "t": "?color:int * int * int -> ?at:Geom.Frame.t -> ?ports:(string * Geom.Frame.t) list -> string -> Cad.Shape.t -> t", "d": "at : le repère du monde par défaut." },
-    { "n": "copy", "t": "?color:int * int * int -> ?at:Geom.Frame.t -> string -> t -> t", "d": "copy nom p : un autre exemplaire de p, mêmes solide et ports ; color et at : ceux de p par défaut." },
+    { "n": "make", "t": "?color:int * int * int -> ?at:Geom.Frame.t -> ?bed:Geom.Frame.t -> ?ports:(string * Geom.Frame.t) list -> string -> Cad.Shape.t -> t", "d": "at : le repère du monde par défaut." },
+    { "n": "copy", "t": "?color:int * int * int -> ?at:Geom.Frame.t -> ?bed:Geom.Frame.t -> string -> t -> t", "d": "copy nom p : un autre exemplaire de p, mêmes solide et ports ; color, at et bed : ceux de p par défaut." },
+    { "n": "down", "t": "t -> Geom.V3.t option", "d": "Direction de la pièce tournée vers le plateau : la normale de bed." },
     { "n": "port", "t": "t -> string -> Geom.Frame.t", "d": "Lève Invalid_argument si le port n'existe pas." },
     { "n": "in_place", "t": "t -> t * string -> t * string", "d": "in_place b (a @: \"axe\") : b, saisie là où passe le port \"axe\" de a quand les deux pièces sont à leur place dessinée (at)." }
   ],

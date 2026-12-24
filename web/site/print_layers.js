@@ -45,7 +45,7 @@ export class Layers {
   }
   // Corps que la hauteur de couche souderait (charnière imprimée en place, pièces d'un mécanisme).
   checkBodies(one) {
-    const B = this.print.ctx.mesh()?.bodies ?? bodiesOf(one);
+    const B = one.bodies ?? this.print.ctx.mesh()?.bodies ?? bodiesOf(one);
     const [text, bad] = fusionText(fusions(one, B, this.h), B, this.h);
     this.air.textContent = floatingText(floating(one, B), B);
     this.weld.textContent = text; this.weld.classList.toggle('bad', bad);
