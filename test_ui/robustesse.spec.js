@@ -247,3 +247,14 @@ test('valeurs impossibles refusées : boîte plate, congé plus large que la fac
   await page.getByRole('button', { name: 'OK' }).click();
   await expect.poll(() => triangles(page)).toBeGreaterThan(12);
 });
+
+test('une étape qui vide la pièce est signalée', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click(); await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  await page.getByRole('button', { name: 'Perçage' }).click();
+  await clickAt(page, await worldPoint(page, [5, 5, 10]));
+  await page.locator('#dialog .drow', { hasText: 'Diamètre' }).locator('input').fill('80');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('La pièce est devenue vide (dernière étape : « percage2 »)');
+});

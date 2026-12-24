@@ -333,7 +333,7 @@ function renderTimeline() {
 let afterEval = null; // une fois le code réévalué (dialogue des paramètres rouvert après un ajout)
 function openParams() { paramsDialog({ dialogs, journal: () => journal, overrides: () => overrides, setOverrides: (m) => { overrides = m; }, evalParams, code: () => view.state.doc.toString(), write: (changes) => view.dispatch({ changes }), locRange, addParam: insertParam, afterEval: (f) => { afterEval = f; } }); }
 // ---------- Résultats ----------
-function onResult(m) {
+let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résultat (pièce devenue vide)
   const t = m.timings || {};
   const ntri = m.mode === 'mech' ? m.parts.reduce((n, p) => n + p.triangles.length / 3, 0) : m.triangles.length / 3;
   $('status').textContent = lastStatus = m.ok
@@ -359,6 +359,9 @@ function onResult(m) {
     journal = JSON.parse(m.journal);
     if (selected != null && selected >= journal.features.length) selected = null;
   }
+  // Pièce devenue vide (perçage plus large qu'elle, congé trop grand…) : dit, sinon la vue se vide sans explication.
+  if (m.ok && m.mode !== 'mech' && !ntri && lastTri && journal?.features.length) notify(`La pièce est devenue vide (dernière étape : « ${journal.features.filter((f) => !/^resultat\d+$/.test(f.name)).at(-1)?.name} ») : vérifiez ses dimensions, ou Ctrl+Z.`, true);
+  if (m.ok) lastTri = m.mode === 'mech' ? 0 : ntri;
   if (m.ok && m.mode === 'mech') {
     mech.show(m); lastMesh = null;
     $('export-stl').disabled = $('print3d').disabled = $('drawing').disabled = true; $('export-3mf').disabled = false;
