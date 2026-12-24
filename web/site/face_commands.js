@@ -47,7 +47,8 @@ export class FaceCommands {
     };
     this.commands = {
       hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => { const p = centred(hit, f); hole(dialogs, p, f.frame, through(p, f.frame.z), faceLoops(mesh(), f), sketchOf(f), !p.equals(hit.point)); }),
-      presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => feats.pressPull(dialogs, f, faceLoops(mesh(), f), false, sketchOf(f))),
+      // Face d'un cylindre : ses facettes ne sont pas des faces ; en tirer une ferait une ailette.
+      presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => (cylinderFace(mesh(), hit.faceIndex) ? ctx.notify('Pousser/tirer : cette face est courbe (cylindre). Pour changer son rayon, modifiez l’étape qui la crée (double-clic dans la frise).', true) : feats.pressPull(dialogs, f, faceLoops(mesh(), f), false, sketchOf(f)))),
       fillet: () => edge('fillet'), chamfer: () => edge('chamfer'),
       // Filetage d'une face cylindrique (arbre ou trou) ; tige seule : « Tige filetée ».
       thread: () => this.start('Cliquez la face cylindrique à fileter (arbre ou trou)', (hit) => {
