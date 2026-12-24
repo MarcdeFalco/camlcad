@@ -62,6 +62,8 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `liaison.spec.js` | Black Book ch. 7 : deux pièces tapées dans le code, liaison pivot créée au dialogue, pilotée au curseur |
 | `esquisse_supprimer.spec.js` | Black Book ch. 2 et 3 : Suppr d'un cercle et d'un côté (contour ouvert), projection du contour d'une face, cercle accroché à un coin projeté |
 | `conge.spec.js` | Black Book ch. 6 : congé R3 puis chanfrein 2 sur deux arêtes d'une boîte (volumes) |
+| `conge_parametres.spec.js` | Deux congés voisins, écrits par le nom des faces de leur arête : longueur, hauteur et rayon changés, volume exact |
+| `cube_pliant_1.spec.js` à `_4` | Cube pliant refait au clic depuis un document vide : six plaques dessinées en place, cinq charnières à axe pris, logements, taquets en dépouille, puis un chiffre incrusté par plaque et le 3MF en couleurs ; toutes les cotes en paramètres |
 | `plan.spec.js` | Black Book ch. 11 et 1 : plan automatique de l'équerre (5 vues dont coupe A-A et isométrique, cotes 60 / 30 / 25, échelle 2:1), capture PNG de la vue |
 | `tuto_humain_ch11_practical1.spec.js` | Ch. 11, Practical 1 au clic humain : bague du kit (refaite), vue de dessus 1:1 et projetée, repères de centre, cotes Ø64, Ø35, 2× Ø6, 2× Ø10, 14, 10, isométrique, coupe, cartouche, SVG et PDF ; le diamètre passe à 70, les cotes suivent |
 | `tuto_humain_ch11_practical2.spec.js` | Ch. 11, Practical 2 : mise en plan de l'assemblage bielle-manivelle, nomenclature et bulles |
@@ -98,6 +100,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `depouille.spec.js` | Black Book ch. 3 : carré de 20 extrudé de 10 avec dépouille atan(0,5) : tronc de pyramide (volume) |
 | `etude.spec.js` | Black Book ch. 7 : bielle-manivelle, étude de mouvement à trois étapes lue dans la vue |
 | `texte.spec.js` | Black Book ch. 2 et 3 : texte en relief puis gravé sur le dessus d'un pavé (Cad_parts.Text, volumes) |
+| `texte_police.spec.js` | Texte sur deux lignes dans Fira Code, gravé ; lettre incrustée d'une autre couleur, à fleur, 3MF à deux filaments, rechargement ; police ouverte par l'utilisateur, illisible refusée, manquante redemandée |
 | `esquisse_points.spec.js` | Black Book ch. 2 : rectangle par trois points (aire), cercles par deux et trois points, arc par trois points |
 | `couches.spec.js` | Impression 3D : 150 couches de 0,2 mm sur l'équerre, première couche (contour), couche du milieu au clavier, couches de 0,3 mm |
 | `esquisse_construction.spec.js` | Black Book ch. 2 : hexagone circonscrit (apothème), rectangle passé en construction (X) puis rétabli, seul l'hexagone extrudé |
@@ -123,6 +126,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `frise.spec.js` | Double-clic sur une feature, cote modifiée ; marqueur glissé (corps présents à l'étape), menu contextuel « Revenir avant cette étape », lecteur |
 | `vue.spec.js` | Cube de vue : face Dessus, flèches vers les faces voisines, orbite à la souris, vue de départ, face Avant |
 | `export.spec.js` | Bouton STL : fichier téléchargé, STL binaire cohérent avec la pièce ; pièce en deux corps : un STL par corps ou un seul, 3MF en un objet qui garde les places ou un objet par corps |
+| `export_couleurs.spec.js` | Plaque et lettres d'une autre couleur : couleur choisie au clic droit et gardée dans le code, 3MF à un filament par couleur, écrit pour PrusaSlicer ou OrcaSlicer, en place, par groupe encastré ou pièce par pièce |
 | `lissage_raccord.spec.js` | Raccord tangent d'un lissage au départ d'un cylindre, puis évasé de 30° |
 | `mecanisme.spec.js` | Bielle-manivelle : onglet MÉCANISME, animation (l'image change), curseur de mouvement, interférences |
 | `tuto_demarrage.spec.js` | Audit UX : ouverture sur un document vide (carte de départ, Esquisse qui pulse), plaque extrudée, nom du document, exemple puis ↶, Nouveau |

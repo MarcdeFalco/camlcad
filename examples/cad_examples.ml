@@ -16,6 +16,7 @@ module Croix_de_malte = Croix_de_malte
 module Cliquet = Cliquet
 module Boite_vissee = Boite_vissee
 module Clip = Clip
+module Cube_pliant = Cube_pliant
 module Boite_a_plat = Boite_a_plat
 
 let all = [ ("support", Support.model); ("engrenage", Engrenage.model); ("charniere", Charniere.model);
@@ -23,4 +24,4 @@ let all = [ ("support", Support.model); ("engrenage", Engrenage.model); ("charni
 
 let mechanisms = [ ("bielle", Bielle.model); ("engrenages", Engrenages.model);
     ("cremaillere", Cremaillere.model); ("reducteur", Reducteur.model); ("planetaire", Planetaire.model); ("vis_sans_fin", Vis_sans_fin.model); ("quatre_barres", Quatre_barres.model); ("cardan", Cardan.model); ("coffret", Coffret.model);
-    ("came", Came.model); ("croix_de_malte", Croix_de_malte.model); ("cliquet", Cliquet.model); ("boite_vissee", Boite_vissee.model); ("clip", Clip.model); ("boite_a_plat", Boite_a_plat.model) ]
+    ("came", Came.model); ("croix_de_malte", Croix_de_malte.model); ("cliquet", Cliquet.model); ("boite_vissee", Boite_vissee.model); ("clip", Clip.model); ("cube_pliant", Cube_pliant.model); ("boite_a_plat", Boite_a_plat.model) ]

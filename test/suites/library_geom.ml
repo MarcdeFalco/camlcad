@@ -10,11 +10,22 @@ module Make (K : Cad.Kernel.S) (M : Mode) = struct
   open Cad_mech
   module C = Assembly.Check (K)
 
-  (* [range] absent : la course entière, d'une butée à l'autre. *)
-  type case = { name : string; model : Assembly.t Cad.Doc.t; driver : string; range : (float * float) option; steps : int; variants : (string * float) list list }
+  (* [range] absent : la course entière, d'une butée à l'autre. [folds] : des coordonnées à mener à
+     leur butée haute dans l'ordre, celles d'un même groupe ensemble, au lieu du seul [driver]. *)
+  type case = { name : string; model : Assembly.t Cad.Doc.t; driver : string; range : (float * float) option; steps : int; variants : (string * float) list list; folds : string list list }
 
-  let case ?(steps = 24) ?(variants = []) ?range name driver =
-    { name; model = List.assoc name Cad_examples.mechanisms; driver; range; steps; variants }
+  let case ?(steps = 24) ?(variants = []) ?range ?(folds = []) name driver =
+    { name; model = List.assoc name Cad_examples.mechanisms; driver; range; steps; variants; folds }
+
+  let fold a ~steps groups =
+    let hi n = snd (Assembly.travel a n) in
+    let n = max 2 (steps / List.length groups) in
+    let phase (closed, out) g =
+      let at t = closed @ List.map (fun c -> (c, t *. hi c)) g in
+      let pose i = let t = float (i + 1) /. float n in Result.map (fun p -> (t *. hi (List.hd g), p)) (Assembly.solve a (at t)) in
+      (at 1., out @ List.init n pose)
+    in
+    snd (List.fold_left phase ([], []) groups)
 
   let cases =
     [ case "cremaillere" "pignon" ~steps:36
@@ -41,7 +52,9 @@ module Make (K : Cad.Kernel.S) (M : Mode) = struct
         ~variants:[ [ ("diametre", 100.); ("pas", 5.) ]; [ ("diametre", 20.); ("pas", 2.); ("jeu", 0.25) ]; [ ("tours", 1.); ("paroi", 4.); ("jeu", 0.6) ] ];
       (* le passage des crochets touche exprès : seule la position fermée doit être libre *)
       case "clip" "enfoncement" ~range:(0., 0.) ~steps:1
-        ~variants:[ [ ("longueur", 50.); ("lame", 4.); ("crochet", 3.) ]; [ ("largeur", 60.); ("epaisseur", 12.) ]; [ ("jeu", 0.15); ("lame", 1.2); ("crochet", 0.8); ("longueur", 12.); ("largeur", 14.) ] ] ]
+        ~variants:[ [ ("longueur", 50.); ("lame", 4.); ("crochet", 3.) ]; [ ("largeur", 60.); ("epaisseur", 12.) ]; [ ("jeu", 0.15); ("lame", 1.2); ("crochet", 0.8); ("longueur", 12.); ("largeur", 14.) ] ];
+      case "cube_pliant" "gauche" ~steps:120 ~folds:[ [ "gauche" ]; [ "avant"; "arriere" ]; [ "droite" ]; [ "couvercle" ] ]
+        ~variants:[ [ ("cote", 24.) ]; [ ("cote", 80.); ("axe", 4.); ("marge", 3.) ]; [ ("jeu", 0.2) ]; [ ("jeu", 0.4); ("aisance", 0.5) ]; [ ("axe", 1.6); ("marge", 1.) ]; [ ("taquet", 3.); ("aisance", 0.5) ]; [ ("languette", 10.); ("taquet", 1.5) ] ] ]
 
   (* Nombre de morceaux d'un maillage : 1 pour une pièce d'un seul tenant. *)
   let pieces (m : Cad.Mesh.t) =
@@ -71,7 +84,7 @@ module Make (K : Cad.Kernel.S) (M : Mode) = struct
           | None, Some { limits = Some r; _ } -> r
           | None, _ -> failwith (c.name ^ " : ni course ni butées")
         in
-        let poses = Assembly.sweep ~steps a ~driver:c.driver range in
+        let poses = if c.folds <> [] then fold a ~steps c.folds else Assembly.sweep ~steps a ~driver:c.driver range in
         let solid s = E.solid cache s in
         let bad =
           List.concat_map

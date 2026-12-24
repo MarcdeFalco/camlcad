@@ -31,6 +31,6 @@ test('ch. 7 Practical 2 : répartiteur de freinage (5) butées, collisions, jeux
     await page.getByRole('button', { name: 'Jeux' }).click(); await expect(page.locator('#gap-list')).toContainText('support et barre', { timeout: 30000 }); await expect(page.locator('#gap-list')).toContainText('support et barre : 0.24 mm'); // filet au jeu 0,4 au rayon, soit 0,25 entre flancs : il tourne une fois imprimé
     await expect(page.locator('#gap-list li.bad')).toHaveText([/^barre et rotule 2 : contact/]); // la rotule 2 s'appuie sur l'épaulement qui la porte
     await shot(page, 'ch7-p2-jeux'); await page.getByRole('button', { name: 'Fermer' }).click();
-    const file = page.waitForEvent('download'); await page.getByRole('button', { name: '3MF' }).click(); expect((await file).suggestedFilename()).toMatch(/\.3mf$/);
+    const file = page.waitForEvent('download'); await page.getByRole('button', { name: '3MF' }).click(); await page.getByRole('button', { name: 'Exporter' }).click(); expect((await file).suggestedFilename()).toMatch(/\.3mf$/);
   });
 });

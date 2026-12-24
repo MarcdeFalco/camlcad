@@ -67,42 +67,62 @@ let apart (a : Bbox.t) (b : Bbox.t) =
   let sep l1 h1 l2 h2 = Float.max (l2 -. h1) (l1 -. h2) in
   Float.max (sep a.min.x a.max.x b.min.x b.max.x) (Float.max (sep a.min.y a.max.y b.min.y b.max.y) (sep a.min.z a.max.z b.min.z b.max.z))
 
+(* Position relative de deux pièces solidaires, débarrassée de l'arrondi (1e-10). *)
+let relative fa fb =
+  let clean (v : V3.t) = let r x = Float.round (x *. 1e10) /. 1e10 in V3.v (r v.x) (r v.y) (r v.z) in
+  let f = Frame.compose (Frame.inverse fa) fb in
+  Frame.make ~origin:(clean (Frame.origin f)) ~x:(clean (Frame.x_axis f)) ~z:(clean (Frame.z_axis f))
+
+let never _ _ = false
+
 module Make (K : Cad.Kernel.S) = struct
   type placed = string * Frame.t * K.solid
+
+  (* Solide dans son repère et dans le monde, avec sa boîte dans le monde. *)
+  type one = { at : Frame.t; own : K.solid; s : K.solid; b : Bbox.t }
 
   (* Les pièces vides n'entrent dans aucune paire. *)
   let over f l =
     let l =
       List.filter_map
-        (fun (n, at, s) ->
-          let s = K.transform at s in
+        (fun (n, at, own) ->
+          let s = K.transform at own in
           let b = K.bbox s in
-          if Bbox.is_empty b then (K.free s; None) else Some (n, (s, b)))
+          if Bbox.is_empty b then (K.free s; None) else Some (n, { at; own; s; b }))
         l
     in
     let r = pairs f l in
-    List.iter (fun (_, (s, _)) -> K.free s) l;
+    List.iter (fun (_, x) -> K.free x.s) l;
     r
 
-  (* Recouvrement de deux solides placés : volume, et mesure [f] du solide commun. *)
-  let common ~tol f (s, b) (t, c) =
-    if apart b c >= 0. then None
+  (* Recouvrement de deux solides placés : volume, et mesure [f] du solide commun. Solidaires,
+     ils se comparent dans le repère du premier. *)
+  let common ~tol ~together f x y =
+    if apart x.b y.b >= 0. then None
     else
-      let i = K.intersection s t in
+      let i =
+        if together then begin
+          let u = K.transform (relative x.at y.at) y.own in
+          let i = K.intersection x.own u in
+          K.free u;
+          i
+        end
+        else K.intersection x.s y.s
+      in
       let v = K.volume i in
       let r = if v > tol then Some (v, f i) else None in
       K.free i;
       r
 
-  let interferences ~tol = over (fun n x m y -> Option.map (fun (v, ()) -> (n, m, v)) (common ~tol ignore x y))
-  let near ~search (s, b) (t, c) = if search <= 0. || apart b c >= search then None else let g = K.min_gap ~search s t in if g < search then Some g else None
+  let interferences ?(welded = never) ~tol = over (fun n x m y -> Option.map (fun (v, ()) -> (n, m, v)) (common ~tol ~together:(welded n m) ignore x y))
+  let near ~search x y = if search <= 0. || apart x.b y.b >= search then None else let g = K.min_gap ~search x.s y.s in if g < search then Some g else None
   let gaps ~search = over (fun n x m y -> Option.map (fun g -> (n, m, g)) (near ~search x y))
 
-  let items ?(skip = fun _ _ -> false) ~tol ~search =
+  let items ?(welded = never) ?(skip = never) ~tol ~search =
     over (fun a x b y ->
         if skip a b then None
         else
-          match common ~tol (fun i -> thickness (K.to_mesh i)) x y with
+          match common ~tol ~together:(welded a b) (fun i -> thickness (K.to_mesh i)) x y with
           | Some (v, t) -> Some { a; b; g = 0.; v; t }
           | None -> Option.map (fun g -> { a; b; g; v = 0.; t = 0. }) (near ~search x y))
 end

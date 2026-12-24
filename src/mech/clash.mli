@@ -33,9 +33,14 @@ module Make (K : Cad.Kernel.S) : sig
   (** Nom, position, solide dans son repère. Les solides placés pour un contrôle sont rendus au
       noyau aussitôt ; les paires dont les boîtes ne se touchent pas sont écartées sans calcul. *)
 
-  val interferences : tol:float -> placed list -> (string * string * float) list
+  (** [welded a b] : deux pièces solidaires (encastrées de proche en proche) sont comparées dans le
+      repère de l'une d'elles, et non dans le monde. Une lettre incrustée à fleur garde ainsi des
+      faces exactement confondues avec sa plaque quand le mécanisme tourne ; ailleurs, l'arrondi
+      des coordonnées tournées lui inventait un recouvrement. Par défaut, aucune ne l'est. *)
+
+  val interferences : ?welded:(string -> string -> bool) -> tol:float -> placed list -> (string * string * float) list
   val gaps : search:float -> placed list -> (string * string * float) list
 
-  val items : ?skip:(string -> string -> bool) -> tol:float -> search:float -> placed list -> item list
+  val items : ?welded:(string -> string -> bool) -> ?skip:(string -> string -> bool) -> tol:float -> search:float -> placed list -> item list
   (** Paires qui se recouvrent de plus de [tol] mm³ ou sont à moins de [search] mm, sauf [skip]. *)
 end

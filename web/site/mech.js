@@ -95,9 +95,9 @@ export class Mech {
   // Les pièces, une par une, à leur place : { name, vertices, triangles } (export d'un STL par pièce).
   placed() {
     const m = this.mesh(); if (!m) return null; let v = 0;
-    return this.state.parts.map((p) => {
+    return this.state.parts.map((p, i) => {
       const vertices = m.vertices.slice(v, v += p.vertices.length);
-      return { name: p.name, vertices, triangles: Uint32Array.from(p.triangles) };
+      return { name: p.name, color: p.color, fixed: this.state.links.some((l) => l.kind === 'fixed' && (l.a === i || l.b === i)), vertices, triangles: Uint32Array.from(p.triangles) };
     });
   }
   visible(on) { for (const o of this.state?.meshes ?? []) o.visible = on; }

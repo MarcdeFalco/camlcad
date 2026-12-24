@@ -58,98 +58,171 @@ let triangles b ?(from = 0) ?(mat = "") m =
     Printf.bprintf b "     <triangle v1=\"%d\" v2=\"%d\" v3=\"%d\"%s/>\n" (i + from) (j + from) (k + from) mat
   done
 
-(* Indice du matériau de chaque objet coloré, dans l'ordre. *)
-let materials objs =
-  List.rev
-    (snd
-       (List.fold_left
-          (fun (n, l) o -> if o.color = None then (n, None :: l) else (n + 1, Some n :: l))
-          (0, []) objs))
+type item = { title : string; parts : obj list }
+type slicer = Prusa | Orca
 
-(* Un objet par pièce, placé par sa matrice. *)
-let separate b objs =
-  let p fmt = Printf.bprintf b fmt in
-  List.iteri
-    (fun i (o, mat) ->
-      let mat = match mat with Some c -> Printf.sprintf " pid=\"1\" pindex=\"%d\"" c | None -> "" in
-      p "  <object id=\"%d\" name=\"%s\" type=\"model\"%s>\n   <mesh>\n    <vertices>\n" (i + 2) (escape o.name) mat;
-      vertices b o.mesh;
-      p "    </vertices>\n    <triangles>\n";
-      triangles b o.mesh;
-      p "    </triangles>\n   </mesh>\n  </object>\n")
-    (List.combine objs (materials objs));
-  p " </resources>\n <build>\n";
-  List.iteri
-    (fun i o ->
-      let f = o.transform in
-      let x = Geom.Frame.x_axis f and y = Geom.Frame.y_axis f and z = Geom.Frame.z_axis f
-      and t = Geom.Frame.origin f in
-      p "  <item objectid=\"%d\" transform=\"%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\"/>\n" (i + 2) x.x x.y x.z
-        y.x y.y y.z z.x z.y z.z t.x t.y t.z)
-    objs
+let item ?title parts =
+  { title = (match (title, parts) with Some t, _ -> t | None, o :: _ -> o.name | None, [] -> "piece"); parts }
 
-(* Un seul objet : les maillages placés, à la suite ; la couleur est portée par les triangles. *)
-let assembled b name objs =
+let all items = List.concat_map (fun i -> i.parts) items
+
+(* Un filament par couleur, dans l'ordre d'apparition ; les pièces sans couleur en ont un aussi. *)
+let filaments items = List.rev (List.fold_left (fun l o -> if List.mem o.color l then l else o.color :: l) [] (all items))
+
+let rank x l =
+  let rec go k = function [] -> 0 | y :: r -> if x = y then k else go (k + 1) r in
+  go 0 l
+
+let filament items o = 1 + rank o.color (filaments items)
+
+(* Couleurs du fichier (matériaux), et l'indice de celle d'un objet. *)
+let materials items = List.filter_map Fun.id (filaments items)
+let material items o = Option.map (fun c -> rank c (materials items)) o.color
+
+let matrix f =
+  let x = Geom.Frame.x_axis f and y = Geom.Frame.y_axis f and z = Geom.Frame.z_axis f and t = Geom.Frame.origin f in
+  Printf.sprintf "%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g" x.x x.y x.z y.x y.y y.z z.x z.y z.z t.x t.y t.z
+
+(* Le maillage d'une pièce, dans son repère. *)
+let simple b items id o =
   let p fmt = Printf.bprintf b fmt in
-  p "  <object id=\"2\" name=\"%s\" type=\"model\">\n   <mesh>\n    <vertices>\n" (escape name);
-  List.iter (fun o -> vertices b ~place:(Geom.Frame.apply o.transform) o.mesh) objs;
+  let mat = match material items o with Some c -> Printf.sprintf " pid=\"1\" pindex=\"%d\"" c | None -> "" in
+  p "  <object id=\"%d\" name=\"%s\" type=\"model\"%s>\n   <mesh>\n    <vertices>\n" id (escape o.name) mat;
+  vertices b o.mesh;
+  p "    </vertices>\n    <triangles>\n";
+  triangles b o.mesh;
+  p "    </triangles>\n   </mesh>\n  </object>\n"
+
+(* Un seul maillage : les pièces placées, à la suite ; la couleur est portée par les triangles. *)
+let merged b items id i =
+  let p fmt = Printf.bprintf b fmt in
+  p "  <object id=\"%d\" name=\"%s\" type=\"model\">\n   <mesh>\n    <vertices>\n" id (escape i.title);
+  List.iter (fun o -> vertices b ~place:(Geom.Frame.apply o.transform) o.mesh) i.parts;
   p "    </vertices>\n    <triangles>\n";
   ignore
-    (List.fold_left2
-       (fun from o mat ->
-         let mat = match mat with Some c -> Printf.sprintf " pid=\"1\" p1=\"%d\"" c | None -> "" in
+    (List.fold_left
+       (fun from o ->
+         let mat = match material items o with Some c -> Printf.sprintf " pid=\"1\" p1=\"%d\"" c | None -> "" in
          triangles b ~from ~mat o.mesh;
          from + Cad.Mesh.n_vertices o.mesh)
-       0 objs (materials objs));
-  p "    </triangles>\n   </mesh>\n  </object>\n </resources>\n <build>\n  <item objectid=\"2\"/>\n"
+       0 i.parts);
+  p "    </triangles>\n   </mesh>\n  </object>\n"
 
-let model_xml ?assembly objs =
+(* Écrit une pièce à imprimer à partir du numéro [id]. Rend l'objet posé sur le plateau, sa place,
+   les numéros des maillages (un par pièce) et le numéro suivant. *)
+let write b items slicer id i =
+  match (i.parts, slicer) with
+  | [ o ], _ -> simple b items id o; (id, o.transform, [ id ], id + 1)
+  | l, Prusa -> merged b items id i; (id, Geom.Frame.world, List.map (fun _ -> id) l, id + 1)
+  | l, Orca ->
+      let p fmt = Printf.bprintf b fmt in
+      List.iteri (fun k o -> simple b items (id + k) o) l;
+      let top = id + List.length l in
+      p "  <object id=\"%d\" name=\"%s\" type=\"model\">\n   <components>\n" top (escape i.title);
+      List.iteri (fun k o -> p "    <component objectid=\"%d\" transform=\"%s\"/>\n" (id + k) (matrix o.transform)) l;
+      p "   </components>\n  </object>\n";
+      (top, Geom.Frame.world, List.mapi (fun k _ -> id + k) l, top + 1)
+
+let model_xml slicer items =
   let b = Buffer.create 4096 in
   let p fmt = Printf.bprintf b fmt in
   p "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
   p "<model unit=\"millimeter\" xml:lang=\"fr-FR\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\">\n";
   p " <resources>\n";
-  let colored = List.filter_map (fun o -> o.color) objs in
-  if colored <> [] then begin
+  if materials items <> [] then begin
     p "  <basematerials id=\"1\">\n";
-    List.iteri (fun i (r, g, bl) -> p "   <base name=\"c%d\" displaycolor=\"#%02X%02X%02X\"/>\n" i r g bl) colored;
+    List.iteri (fun i (r, g, bl) -> p "   <base name=\"c%d\" displaycolor=\"#%02X%02X%02X\"/>\n" i r g bl) (materials items);
     p "  </basematerials>\n"
   end;
-  (match assembly with None -> separate b objs | Some name -> assembled b name objs);
+  let _, placed =
+    List.fold_left
+      (fun (id, l) i -> let top, f, ids, next = write b items slicer id i in (next, (i, top, f, ids) :: l))
+      (2, []) items
+  in
+  let placed = List.rev placed in
+  p " </resources>\n <build>\n";
+  List.iter (fun (_, top, f, _) -> p "  <item objectid=\"%d\" transform=\"%s\"/>\n" top (matrix f)) placed;
   p " </build>\n</model>\n";
-  Buffer.contents b
+  (Buffer.contents b, placed)
 
-(* Découpe de l'objet assemblé en volumes nommés, au format de PrusaSlicer. *)
-let volumes_xml name objs =
+(* Volumes nommés et leur filament, comme les lit chaque trancheur : une plage de triangles pour
+   PrusaSlicer, le numéro du maillage pour OrcaSlicer et Bambu Studio. *)
+let config slicer items placed =
   let b = Buffer.create 512 in
   let p fmt = Printf.bprintf b fmt in
-  p "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<config>\n <object id=\"2\" instances_count=\"1\">\n";
-  p "  <metadata type=\"object\" key=\"name\" value=\"%s\"/>\n" (escape name);
-  ignore
-    (List.fold_left
-       (fun first o ->
-         let next = first + Cad.Mesh.n_triangles o.mesh in
-         if next > first then begin
-           p "  <volume firstid=\"%d\" lastid=\"%d\">\n" first (next - 1);
-           p "   <metadata type=\"volume\" key=\"name\" value=\"%s\"/>\n" (escape o.name);
-           p "   <metadata type=\"volume\" key=\"volume_type\" value=\"ModelPart\"/>\n  </volume>\n"
-         end;
-         next)
-       0 objs);
-  p " </object>\n</config>\n";
+  let meta kind k v =
+    let kind = match slicer with Prusa -> Printf.sprintf "type=\"%s\" " kind | Orca -> "" in
+    p "   <metadata %skey=\"%s\" value=\"%s\"/>\n" kind k v
+  in
+  p "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<config>\n";
+  let volume first (o, id) =
+    let next = first + Cad.Mesh.n_triangles o.mesh in
+    if next > first then begin
+      (match slicer with
+      | Prusa -> p "  <volume firstid=\"%d\" lastid=\"%d\">\n" first (next - 1)
+      | Orca -> p "  <part id=\"%d\" subtype=\"normal_part\">\n" id);
+      meta "volume" "name" (escape o.name);
+      if slicer = Prusa then meta "volume" "volume_type" "ModelPart";
+      meta "volume" "extruder" (string_of_int (filament items o));
+      p "  </%s>\n" (match slicer with Prusa -> "volume" | Orca -> "part")
+    end;
+    next
+  in
+  List.iter
+    (fun (i, top, _, ids) ->
+      p " <object id=\"%d\"%s>\n" top (match slicer with Prusa -> " instances_count=\"1\"" | Orca -> "");
+      meta "object" "name" (escape i.title);
+      (match i.parts with o :: _ -> meta "object" "extruder" (string_of_int (filament items o)) | [] -> ());
+      ignore (List.fold_left volume 0 (List.combine i.parts ids));
+      p " </object>\n")
+    placed;
+  p "</config>\n";
   Buffer.contents b
 
-let flat ?(gap = 5.) ?(width = 200.) objs =
-  let place (x, y, depth, out) o =
-    let b = Cad.Mesh.bbox o.mesh in
-    let w = b.max.x -. b.min.x and d = b.max.y -. b.min.y in
+(* Boîte englobante des pièces à leur place : coins bas et haut. *)
+let extent parts =
+  let lo = ref (Geom.V3.v infinity infinity infinity) and hi = ref (Geom.V3.v neg_infinity neg_infinity neg_infinity) in
+  List.iter
+    (fun o ->
+      for k = 0 to Cad.Mesh.n_vertices o.mesh - 1 do
+        let v = Geom.Frame.apply o.transform (Cad.Mesh.vertex o.mesh k) in
+        lo := Geom.V3.v (Float.min !lo.x v.x) (Float.min !lo.y v.y) (Float.min !lo.z v.z);
+        hi := Geom.V3.v (Float.max !hi.x v.x) (Float.max !hi.y v.y) (Float.max !hi.z v.z)
+      done)
+    parts;
+  (!lo, !hi)
+
+let pack ?(gap = 5.) ?(width = 200.) items =
+  let place (x, y, depth, out) i =
+    let lo, hi = extent i.parts in
+    let w = hi.x -. lo.x and d = hi.y -. lo.y in
     let x, y, depth = if x > 0. && x +. w > width then (0., y +. depth +. gap, 0.) else (x, y, depth) in
-    let transform = Geom.Frame.at (x -. b.min.x) (y -. b.min.y) (0. -. b.min.z) in
-    (x +. w +. gap, y, Float.max depth d, { o with transform } :: out)
+    let move = Geom.V3.v (x -. lo.x) (y -. lo.y) (0. -. lo.z) in
+    let parts = List.map (fun o -> { o with transform = Geom.Frame.translate move o.transform }) i.parts in
+    (x +. w +. gap, y, Float.max depth d, { i with parts } :: out)
   in
   let solid o = Cad.Mesh.n_triangles o.mesh > 0 in
-  let _, _, _, out = List.fold_left place (0., 0., 0., []) (List.filter solid objs) in
+  let items = List.filter (fun i -> i.parts <> []) (List.map (fun i -> { i with parts = List.filter solid i.parts }) items) in
+  let _, _, _, out = List.fold_left place (0., 0., 0., []) items in
   List.rev out
+
+let flat ?gap ?width objs = all (pack ?gap ?width (List.map (fun o -> item [ { o with transform = Geom.Frame.world } ]) objs))
+
+type layout = In_place | Groups | Flat
+
+let arrange ?gap ?width layout ~title groups =
+  match (layout, List.concat groups) with
+  | In_place, ([] | [ _ ] as l) -> List.map (fun o -> item [ o ]) l
+  | In_place, l -> [ item ~title l ]
+  | Flat, l -> List.map (fun o -> item [ o ]) (flat ?gap ?width l)
+  | Groups, _ ->
+      let upright = function
+        | [] -> []
+        | base :: _ as l ->
+            let back = Geom.Frame.inverse base.transform in
+            List.map (fun o -> { o with transform = Geom.Frame.compose back o.transform }) l
+      in
+      pack ?gap ?width (List.map (fun l -> item (upright l)) groups)
 
 let content_types =
   "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
@@ -188,13 +261,19 @@ let zip files =
   u32 b 0x06054b50l; u16 b 0; u16 b 0; u16 b n; u16 b n; u32 b cd_size; u32 b cd_off; u16 b 0;
   Buffer.contents b
 
-let to_string ?assembly objs =
+let items_to_string ?(slicer = Prusa) items =
+  let model, placed = model_xml slicer items in
+  let name = match slicer with Prusa -> "Metadata/Slic3r_PE_model.config" | Orca -> "Metadata/model_settings.config" in
   zip
-    ([ ("[Content_Types].xml", content_types); ("_rels/.rels", rels); ("3D/3dmodel.model", model_xml ?assembly objs) ]
-    @ match assembly with
-      | None -> []
-      | Some name -> [ ("Metadata/Slic3r_PE_model.config", volumes_xml name objs) ])
+    [ ("[Content_Types].xml", content_types); ("_rels/.rels", rels); ("3D/3dmodel.model", model);
+      (name, config slicer items placed) ]
 
-let to_file ?assembly path objs =
+let to_string ?slicer ?assembly objs =
+  items_to_string ?slicer (match assembly with None -> List.map (fun o -> item [ o ]) objs | Some title -> [ item ~title objs ])
+
+let write_file path s =
   let oc = open_out_bin path in
-  Fun.protect ~finally:(fun () -> close_out oc) (fun () -> output_string oc (to_string ?assembly objs))
+  Fun.protect ~finally:(fun () -> close_out oc) (fun () -> output_string oc s)
+
+let items_to_file ?slicer path items = write_file path (items_to_string ?slicer items)
+let to_file ?slicer ?assembly path objs = write_file path (to_string ?slicer ?assembly objs)

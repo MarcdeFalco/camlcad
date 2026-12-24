@@ -377,7 +377,7 @@ module Check (K : Cad.Kernel.S) = struct
   module C = Clash.Make (K)
 
   let placed ~solid a pose = List.map (fun ((p : Part.t), f) -> (p.name, f, solid p.shape)) (placements a pose)
-  let interferences ~solid ?(tol = 1e-3) a pose = C.interferences ~tol (placed ~solid a pose)
+  let interferences ~solid ?(tol = 1e-3) a pose = C.interferences ~welded:(welded a) ~tol (placed ~solid a pose)
   let gaps ~solid ~search a pose = C.gaps ~search (placed ~solid a pose)
-  let items ~solid ?(tol = 1e-3) ?skip ~search a pose = C.items ~skip:(Option.value skip ~default:(welded a)) ~tol ~search (placed ~solid a pose)
+  let items ~solid ?(tol = 1e-3) ?skip ~search a pose = C.items ~welded:(welded a) ~skip:(Option.value skip ~default:(welded a)) ~tol ~search (placed ~solid a pose)
 end

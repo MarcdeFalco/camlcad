@@ -1,6 +1,8 @@
-(* cad PIÈCE [-D nom=valeur]... [--json] [--stl F] [--3mf F] [--a-plat]
+(* cad PIÈCE [-D nom=valeur]... [--json] [--stl F] [--3mf F] [--a-plat | --par-groupe] [--orca]
    Évalue une pièce (ou un mécanisme) de Cad_examples avec le noyau natif.
-   3MF d'un mécanisme : pièces en place, ou couchées côte à côte avec --a-plat.
+   3MF d'un mécanisme : pièces en place, couchées côte à côte avec --a-plat, ou côte à côte
+   sans séparer celles qui sont encastrées (plaque et ses lettres) avec --par-groupe.
+   Une couleur, un filament. --orca : pour OrcaSlicer et Bambu Studio au lieu de PrusaSlicer.
    Sans option : résumé (volume, boîte, genre, temps). *)
 open Cad
 module K = Kernel_manifold_native
@@ -8,7 +10,7 @@ module E = Eval.Make (K)
 
 let usage () =
   prerr_endline
-    ("usage : cad PIÈCE [-D nom=valeur]... [--json] [--stl F] [--3mf F] [--a-plat]\npièces : "
+    ("usage : cad PIÈCE [-D nom=valeur]... [--json] [--stl F] [--3mf F] [--a-plat | --par-groupe] [--orca]\npièces : "
     ^ String.concat ", " (List.map fst Cad_examples.all @ List.map fst Cad_examples.mechanisms));
   exit 2
 
@@ -27,7 +29,7 @@ let pliage cache a =
         l
 
 let () =
-  let ov = ref [] and json = ref false and stl = ref None and tmf = ref None and name = ref None and flat = ref false in
+  let ov = ref [] and json = ref false and stl = ref None and tmf = ref None and name = ref None and layout = ref Cad_export.Threemf.In_place and slicer = ref Cad_export.Threemf.Prusa in
   let rec parse = function
     | "-D" :: kv :: r -> (
         match String.index_opt kv '=' with
@@ -38,7 +40,9 @@ let () =
     | "--json" :: r -> json := true; parse r
     | "--stl" :: f :: r -> stl := Some f; parse r
     | "--3mf" :: f :: r -> tmf := Some f; parse r
-    | "--a-plat" :: r -> flat := true; parse r
+    | "--a-plat" :: r -> layout := Flat; parse r
+    | "--par-groupe" :: r -> layout := Groups; parse r
+    | "--orca" :: r -> slicer := Orca; parse r
     | n :: r when !name = None && n.[0] <> '-' -> name := Some n; parse r
     | _ :: _ -> usage ()
     | [] -> ()
@@ -50,14 +54,15 @@ let () =
   let cache = E.create () in
   let t0 = Unix.gettimeofday () in
   let fail (e : Doc.error) = Format.eprintf "erreur : %s (%a)@." e.message Loc.pp e.loc; exit 1 in
-  let objs, mesh =
+  (* Groupes de pièces solidaires, et le maillage du tout. *)
+  let groups, mesh =
     match (List.assoc_opt n Cad_examples.all, List.assoc_opt n Cad_examples.mechanisms) with
     | Some m, _ ->
         let r = Doc.run ~overrides m in
         if !json then print_endline (Journal_json.of_result r);
         let s = match r with Ok (s, _) -> s | Error e -> fail e in
         let mesh = E.mesh cache s in
-        (Cad_export.Threemf.bodies ~color:(79, 134, 198) n mesh, mesh)
+        (List.map (fun o -> [ o ]) (Cad_export.Threemf.bodies ~color:(79, 134, 198) n mesh), mesh)
     | None, Some m -> (
         let r = Doc.run ~overrides m in
         if !json then print_endline (Journal_json.of_result r);
@@ -66,21 +71,14 @@ let () =
         | Error e -> prerr_endline ("erreur : " ^ e); exit 1
         | Ok pose ->
             if Cad_mech.Assembly.stages a <> [] && not !json then pliage cache a;
-            let placed = Cad_mech.Assembly.placements a pose in
-            ( List.map
-                (fun ((p : Cad_mech.Part.t), f) -> Cad_export.Threemf.obj ?color:p.color ~transform:f p.name (E.mesh cache p.shape))
-                placed,
+            let obj ((p : Cad_mech.Part.t), f) = Cad_export.Threemf.obj ?color:p.color ~transform:f p.name (E.mesh cache p.shape) in
+            ( List.map (List.map obj) (Cad_mech.Rigid.placed a pose),
               E.mesh cache (Shape.union (List.map snd (Cad_mech.Assembly.shapes a pose))) ))
     | None, None -> usage ()
   in
   let dt = Unix.gettimeofday () -. t0 in
   Option.iter (fun f -> Cad_export.Stl.to_file f mesh) !stl;
-  Option.iter
-    (fun f ->
-      if !flat then Cad_export.Threemf.(to_file f (flat objs))
-      else if List.mem_assoc n Cad_examples.mechanisms || List.length objs > 1 then Cad_export.Threemf.to_file ~assembly:n f objs
-      else Cad_export.Threemf.to_file f objs)
-    !tmf;
+  Option.iter (fun f -> Cad_export.Threemf.(items_to_file ~slicer:!slicer f (arrange !layout ~title:n groups))) !tmf;
   if not !json then begin
     let b = Mesh.bbox mesh in
     Printf.printf "%s : %d triangles, volume %.0f mm3, fermé %b, boîte %.1f x %.1f x %.1f, %.0f ms\n" n
