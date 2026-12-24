@@ -47,8 +47,8 @@ test('texte gravé autour d’un arbre, puis en relief le long de l’axe', asyn
   await shot(page, 'ch3-texte-arbre-relief');
   s = await exportStl(page);
   expect(s.closed).toBe(true); expect(s.volume).toBeGreaterThan(v1 + 5);
-  // Lettres couchées : 0,6 de relief, sur 19 mm de long.
+  // Lettres couchées : 0,6 de relief, sur 23 mm de long.
   const relief = s.tris.flat().filter((p) => Math.hypot(p[0], p[1]) > 10.3), zs = relief.map((p) => p[2]);
   expect(Math.max(...relief.map((p) => Math.hypot(p[0], p[1])))).toBeCloseTo(10.6, 1);
-  expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(17); expect(Math.max(...zs) - Math.min(...zs)).toBeLessThan(21);
+  expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(21); expect(Math.max(...zs) - Math.min(...zs)).toBeLessThan(25);
 });

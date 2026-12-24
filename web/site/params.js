@@ -77,7 +77,7 @@ export function openParams(ctx) {
     if (changes.length) ctx.write(changes); else ctx.evalParams();
   };
   d.open('PARAMÈTRES', [head, ...rows,
-    ...(unused.length ? [el('div', { className: 'hint punused', textContent: `Pas encore utilisé${unused.length > 1 ? 's' : ''} : ${unused.join(', ')}. Pour lier une cote, cliquez ƒx dans le dialogue de la feature, ou tapez le nom dans une cote d'esquisse.` })] : []),
+    ...(unused.length ? [el('div', { className: 'hint punused', textContent: `Pas encore utilisé${unused.length > 1 ? 's' : ''} : ${unused.join(', ')}. Pour lier une cote, cliquez ƒx dans le dialogue de l’étape, ou tapez le nom dans une cote d'esquisse.` })] : []),
     el('div', { className: 'hint', textContent: 'Nouveau paramètre :' }), el('div', { className: 'prow padd' }, nName, nVal, nUnit, add), err],
   { key: 'params', ok: commit, cancel: () => { ctx.setOverrides(saved); ctx.evalParams(); } });
 }

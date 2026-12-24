@@ -115,7 +115,7 @@ export function pattern(d, f, geo, cut = false) {
         else expr = `Cad_parts.Repeat.around ${P.angle >= 360 ? '' : `~deg:${litp(P.angle)} `}${c0 ? '~center:true ' : ''}${sk}~at:${v3(A.at)} ~axis:${AXIS_CODE[P.axis] ?? v3(A.dir, 1e6)} ~n:${P.n} ${f.name}`;
       } else {
         const p = paths[P.path];
-        if (!geo) return no('Réseau : la géométrie de cette feature n’est pas encore calculée, recommencez.');
+        if (!geo) return no('Réseau : la géométrie de cette étape n’est pas encore calculée, recommencez.');
         if (!p) return no('Réseau : choisissez le chemin, une esquisse ou une face plane.');
         if (P.spread === 'step' && !(P.step > 0)) return no('Réseau : le pas doit être positif.');
         expr = `Cad_parts.Repeat.(along ${P.align ? '~align:true ' : ''}${p.closed ? '~closed:true ' : ''}${P.spread === 'step' ? `~step:${lit(P.step)} ` : ''}${sk}~from:(${v2(from(p))}) ~n:${P.n} ${code(p.plane)}\n      ${p.sketch ? `(outline ${p.sketch})` : `[ ${p.path.map(v2).join('; ')} ]`} ${f.name})`;

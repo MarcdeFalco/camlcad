@@ -245,7 +245,7 @@ val Thread.rod : ?segments:int -> d:float -> pitch:float -> h:float -> unit -> C
 val Thread.tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t
   (* outil de taraudage à SOUSTRAIRE ; clearance 0.15 par défaut *)
 
-(* Text : police à traits, A-Z 0-9 espace - . : / + = ? (minuscules -> majuscules) *)
+(* Text : police à traits, A-Z avec accents, 0-9 espace - . , : / + = ? ! ' " ( ) _ & (minuscules -> majuscules) *)
 val Text.profile : ?center:bool -> ?stroke:float -> size:float -> string -> Cad.Profile.t
 val Text.width : size:float -> string -> float
 val Text.on_cylinder : ?stroke:float -> ?cut:bool -> ?turn:float -> r:float -> depth:float -> size:float -> string -> Cad.Shape.t

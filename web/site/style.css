@@ -306,3 +306,4 @@ body.pick-face #dialog { opacity:0.35; pointer-events:none; }
 .chips { display:flex; flex-wrap:wrap; gap:3px; max-height:84px; overflow:auto; }
 .chips button { min-width:22px; padding:1px 4px; font-size:11px; }
 .chips button.off { opacity:.45; text-decoration:line-through; }
+#tool-help { white-space:pre-line; }

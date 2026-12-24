@@ -254,8 +254,8 @@
     { "n": "skin", "t": "first:Geom.V2.t array -> last:Geom.V2.t array -> Geom.V3.t array list -> Cad.Shape.t", "d": "Peau tendue sur des anneaux successifs, tous du même nombre de sommets et joints sommet à sommet, fermée aux deux bouts." }
   ],
   "Cad_parts.Text": [
-    { "n": "strokes", "t": "string -> Geom.V2.t list list", "d": "Traits du texte en unités de la grille (ligne brisée ; un seul point : un point carré), lettre i décalée de 5 i en x, ligne de base en y = 0." },
-    { "n": "width", "t": "size:float -> string -> float", "d": "Largeur du texte (mm), hors épaisseur de trait : (5 n - 1) × size / 6 pour n caractères (0 si vide)." },
+    { "n": "strokes", "t": "string -> Geom.V2.t list list", "d": "Traits du texte en unités de la grille (ligne brisée ; un seul point : un point carré), lettre i décalée de 6 i en x, ligne de base en y = 0." },
+    { "n": "width", "t": "size:float -> string -> float", "d": "Largeur du texte (mm), hors épaisseur de trait : (6 n - 2) × size / 6 pour n caractères (0 si vide)." },
     { "n": "profile", "t": "?center:bool -> ?stroke:float -> size:float -> string -> Cad.Profile.t", "d": "Profil du texte de hauteur de capitale size (mm), trait stroke (défaut size / 7)." },
     { "n": "on_cylinder", "t": "?stroke:float -> ?cut:bool -> ?turn:float -> r:float -> depth:float -> size:float -> string -> Cad.Shape.t", "d": "Texte enroulé sur le flanc d'un arbre de rayon r et d'axe Z, centré au point (r, 0, 0) : il se lit de l'extérieur, en tournant dans le sens direct, le haut des lettres vers +z." }
   ],
