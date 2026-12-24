@@ -236,6 +236,8 @@ val Thread.tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> 
 (* Text : police à traits, A-Z 0-9 espace - . : / + = ? (minuscules -> majuscules) *)
 val Text.profile : ?center:bool -> ?stroke:float -> size:float -> string -> Cad.Profile.t
 val Text.width : size:float -> string -> float
+val Text.on_cylinder : ?stroke:float -> ?cut:bool -> ?turn:float -> r:float -> depth:float -> size:float -> string -> Cad.Shape.t
+  (* autour d'un arbre d'axe Z, centré en (r, 0, 0) ; cut : outil à soustraire ; turn 90 : le long de l'axe *)
 
 (* Boss : fût de vissage d'axe Z posé sur z = 0 ; paroi d par défaut *)
 type Boss.fit = Tap | Insert | Clearance    (* vis dans le plastique, insert à chaud, passage *)

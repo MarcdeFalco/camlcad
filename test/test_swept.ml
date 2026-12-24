@@ -25,3 +25,15 @@ let%expect_test "Swept : refus" =
     Swept : cote de ressort négative ou nulle
     Swept : pointe de hauteur nulle
     chemin nul : true |}]
+
+let%expect_test "Text.on_cylinder : refus" =
+  let refus f = match f () with (_ : Shape.t) -> print_endline "accepté" | exception Invalid_argument m -> print_endline m in
+  refus (fun () -> Text.on_cylinder ~r:10. ~depth:1. ~size:6. "ABC");
+  refus (fun () -> Text.on_cylinder ~r:3. ~depth:1. ~size:6. "ABCDEFGH");
+  refus (fun () -> Text.on_cylinder ~cut:true ~r:3. ~depth:3. ~size:6. "A");
+  refus (fun () -> Text.on_cylinder ~r:0. ~depth:3. ~size:6. "A");
+  [%expect {|
+    accepté
+    Text.on_cylinder : texte de plus d'un tour
+    Text.on_cylinder : gravure plus profonde que le rayon
+    Text.on_cylinder : cote négative ou nulle |}]

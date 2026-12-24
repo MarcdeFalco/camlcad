@@ -44,3 +44,8 @@ ressort conique : 5 de rayon en haut                         ok
 pointe : pyramide                                            ok
 pointe vers le bas                                           ok
 lissage terminé en pointe : un seul corps                   ok
+texte en relief sur un arbre : volume au rayon moyen 10,5    ok
+texte gravé sur un arbre : volume au rayon moyen 9,5        ok
+texte sur un arbre : un seul corps, haut de 1                ok
+texte sur un arbre : se lit de l'extérieur                  ok
+texte couché le long de l'axe                               ok

@@ -146,4 +146,23 @@ module Make (K : Cad.Kernel.S) = struct
     check "pointe vers le bas" (let p = Swept.point ~h:(-9.) plan rect in one p && near 1e-6 (bbox p).min.z 11.);
     let base = Shape.loft [ (Geom.Plane.xy, Profile.circle ~r:12.); (plan, rect) ] in
     check "lissage terminé en pointe : un seul corps" (let s = Shape.(base + pointe) in one s && near 0.01 (vol s) (vol base +. vol pointe))
+
+  (* Texte sur un arbre : même volume qu'à plat au rayon moyen, place et sens. *)
+  let () =
+    let open Cad_parts in
+    let open Cad in
+    let v = Geom.V3.v in
+    let arbre = Shape.(translate (v 0. 0. (-15.)) (cylinder ~r:10. ~h:30. ())) in
+    let plat s = vol (Shape.extrude ~h:1. (Text.profile ~size:6. s)) in
+    let relief = Shape.(arbre + Text.on_cylinder ~r:10. ~depth:1. ~size:6. "CAM") in
+    let grave = Shape.(arbre - Text.on_cylinder ~cut:true ~r:10. ~depth:1. ~size:6. "CAM") in
+    check "texte en relief sur un arbre : volume au rayon moyen 10,5" (near 1.5 (vol relief -. vol arbre) (plat "CAM" *. 1.05));
+    check "texte gravé sur un arbre : volume au rayon moyen 9,5" (near 1.5 (vol arbre -. vol grave) (plat "CAM" *. 0.95));
+    check "texte sur un arbre : un seul corps, haut de 1" (K.genus (solid relief) >= 0 && near 0.02 (bbox relief).max.x 11.);
+    (* Un « L » : fût à gauche du lecteur (y < 0), pied en bas (z < 0). *)
+    let l = Text.on_cylinder ~r:10. ~depth:1. ~size:6. "L" in
+    let dans s y z = vol Shape.(s * translate (v (Float.sqrt (110.25 -. (y *. y))) y z) (cube ~center:true (v 0.2 0.2 0.2))) > 0.007 in
+    check "texte sur un arbre : se lit de l'extérieur" (dans l (-2.1) 2. && dans l 1.8 (-3.) && not (dans l 2.1 2.));
+    let couche = Text.on_cylinder ~turn:90. ~r:10. ~depth:1. ~size:6. "L" in
+    check "texte couché le long de l'axe" (dans couche (-2.) (-2.) && dans couche 3. 1.8 && not (dans couche (-2.) 2.1))
 end

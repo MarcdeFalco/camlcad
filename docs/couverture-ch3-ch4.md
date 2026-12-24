@@ -24,7 +24,7 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Extrusion | départ décalé, ou depuis une face (qui suit) | testé | `ch3_extrusion_options` |
 | Extrusion | paroi mince (intérieure, extérieure, centrée) | testé | `ch3_extrusion_options` (intérieure) |
 | Extrusion | joindre, couper | testé | `esquisse` |
-| Extrusion | intersection | non testé | |
+| Extrusion | intersection | testé | `ch3_intersection` |
 | Extrusion | préréglages de dialogue | sans intérêt | les paramètres du document jouent ce rôle |
 | Révolution | axe de l'esquisse ou ligne, angle, symétrique | testé | `construction`, `tuto_axe`, `revolution_sym` |
 | Révolution | deux angles différents, jusqu'à un objet | sans intérêt | rare ; symétrique et Déplacer couvrent le besoin |
@@ -42,7 +42,7 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Axe | cylindre, arête, deux points, deux plans, normale à une face | sans intérêt | pas comme objets : cylindre et arête se cliquent là où un axe sert (réseau, plan à un angle) |
 | Point | sommet, centre, intersections | testé | accroches de l'esquisse et clics sur la pièce : `tuto_accroches`, `plan3` |
 | Projeter | contour d'une face sur l'esquisse | testé | `esquisse_supprimer` |
-| Intersection | coupe de la pièce par le plan d'esquisse | à faire | dessiner au ras d'une paroi |
+| Intersection | coupe de la pièce par le plan d'esquisse | testé | `ch3_intersection` |
 | Projeter | géométrie 3D incluse, sur une surface, courbe d'intersection | sans intérêt | suppose des courbes 3D |
 
 ## Chapitre 4 : modélisation avancée
@@ -57,7 +57,7 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Âme (Web) | plusieurs lignes d'un coup | testé | `nervure` (deux lignes en croix) |
 | Relief (Emboss) | texte sur une face plane, en relief ou gravé | testé | `texte` |
 | Relief (Emboss) | dessin quelconque sur une face plane | testé | c'est une extrusion : `tuto_extrusion_face` |
-| Relief (Emboss) | sur une face cylindrique | à faire | marquer un bouton, un bouchon |
+| Relief (Emboss) | sur une face cylindrique | testé | `ch3_texte_arbre`, `parts_geom.ml` |
 | Perçage | simple, lamage, traversant | testé | `features` |
 | Perçage | taraudé | testé | `filetage` |
 | Perçage | fraisure, borgne | non testé | |

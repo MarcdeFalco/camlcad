@@ -26,3 +26,9 @@ val point : h:float -> Geom.Plane.t -> Cad.Profile.t -> Cad.Shape.t
 (** Pointe : solide réglé d'un profil simple jusqu'au point situé à [h] au-dessus de son centre de
     gravité le long de z du plan ([h < 0] : en dessous). À réunir à un lissage qui finit par ce
     profil. Lève [Invalid_argument] pour un profil composé ou [h = 0]. *)
+
+val skin : first:Geom.V2.t array -> last:Geom.V2.t array -> Geom.V3.t array list -> Cad.Shape.t
+(** Peau tendue sur des anneaux successifs, tous du même nombre de sommets et joints sommet à
+    sommet, fermée aux deux bouts. [first] et [last] : le premier et le dernier anneau à plat,
+    dans le sens direct, qui servent à trianguler les fonds. Solide vide si la surface obtenue
+    n'est pas close. *)

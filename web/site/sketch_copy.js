@@ -132,16 +132,31 @@ export function patternCirc(ed, items, center, n, total = 360) {
   return null;
 }
 
-// Projeter (Black Book ch. 3, Project) : le contour de la face d'appui (ed.faceLoops) devient
-// des points fixes et des lignes de construction, pour s'y accrocher.
+// Projeter (Black Book ch. 3, Project et Intersect) : le contour de la face d'appui (ed.faceLoops)
+// devient des points fixes et des lignes de construction, pour s'y accrocher. Sur un autre plan, la
+// coupe de la pièce (ed.cutLoops) devient un profil prêt à extruder ; un contour rond, un cercle.
+const r2 = (x) => Math.round(x * 100) / 100;
+function asCircle(l) {
+  if (l.length < 16) return null;
+  const c = l.reduce((s, p) => ({ x: s.x + p.x / l.length, y: s.y + p.y / l.length }), { x: 0, y: 0 }), R = l.map((p) => Math.hypot(p.x - c.x, p.y - c.y)), r = Math.max(...R);
+  const side = Math.max(...l.map((p, i) => { const q = l[(i + 1) % l.length]; return Math.hypot(q.x - p.x, q.y - p.y); }));
+  return r - Math.min(...R) < 0.004 * r && side < 0.5 * r ? { ...c, r } : null;
+}
 export function projectFace(ed) {
-  if (!ed.faceLoops) return false;
-  for (const l of ed.faceLoops) {
-    const first = ed.pts.length;
-    l.forEach((p) => ed.pts.push({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, fixed: true }));
+  const loops = ed.faceLoops ?? ed.cutLoops;
+  if (!loops?.length) return false;
+  for (const l of loops) {
+    const first = ed.pts.length, cut = !ed.faceLoops, c = cut && asCircle(l);
+    if (c) {
+      ed.pts.push({ x: r2(c.x), y: r2(c.y), fixed: true }); ed.circles.push({ c: first, r: r2(c.r) });
+      ed.cons.push({ kind: 'radius', refs: [ed.circles.length - 1], value: r2(c.r) });
+      continue;
+    }
+    l.forEach((p) => ed.pts.push({ x: r2(p.x), y: r2(p.y), fixed: true }));
     l.forEach((_, k) => ed.lines.push([first + k, first + ((k + 1) % l.length)]));
+    if (cut) ed.loops.push(l.map((_, k) => first + k));
   }
-  ed.faceLoops = null;
+  ed.faceLoops = ed.cutLoops = null;
   return true;
 }
 

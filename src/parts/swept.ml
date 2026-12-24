@@ -5,7 +5,7 @@ let fail s = invalid_arg ("Swept : " ^ s)
 
 (* Peau tendue sur des anneaux de même taille, sommet à sommet, fermée par triangulation du
    premier et du dernier contour ([first], [last] : les mêmes anneaux, à plat), ou par une pointe. *)
-let skin ?tip ~first ~last rings =
+let stretch ?tip ~first ~last rings =
   let rings = Array.of_list rings in
   let k = Array.length rings and n = Array.length first in
   let points = Array.concat (Array.to_list rings @ match tip with Some p -> [ [| p |] ] | None -> []) in
@@ -28,6 +28,8 @@ let skin ?tip ~first ~last rings =
   let flat flip = Array.of_list (List.concat_map (fun (a, b, c) -> if flip then [ a; c; b ] else [ a; b; c ]) !tris) in
   let m = { Mesh.vertices; triangles = flat false } in
   Shape.of_mesh (if Mesh.volume m < 0. then { m with triangles = flat true } else m)
+
+let skin = stretch ?tip:None
 
 let outline p =
   match Loft.outline ~segments:64 p with
@@ -139,4 +141,4 @@ let point ~h plane profile =
   Array.iteri (fun i p -> let q = ps.((i + 1) mod n) in acc := V2.add !acc (V2.scale (V2.cross p q) (V2.add p q))) ps;
   let g = V2.scale (1. /. (6. *. Loft.area ps)) !acc in
   let w z p = Frame.apply plane (V3.of_v2 ~z p) in
-  skin ~tip:(w h g) ~first:ps ~last:ps [ Array.map (w 0.) ps ]
+  stretch ~tip:(w h g) ~first:ps ~last:ps [ Array.map (w 0.) ps ]

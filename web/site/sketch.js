@@ -383,7 +383,7 @@ export class SketchEditor extends SketchMarks {
       li.append(x); list.append(li);
     });
     for (const b of document.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === this.tool);
-    $('sketch-project').disabled = !this.faceLoops;
+    $('sketch-project').disabled = !this.faceLoops && !this.cutLoops?.length;
     $('sketch-holes').disabled = !this.freePoints().length || !!this.error;
     $('sketch-rib').disabled = !(this.openLines().length && !this.error);
     $('sketch-pipe').disabled = $('sketch-sweep').disabled = !(this.pipeSegments().length && !this.error); // tuyau, balayage : coudes en arc, contours fermés aussi
