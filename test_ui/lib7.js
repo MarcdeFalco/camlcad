@@ -77,9 +77,11 @@ export async function circle(page, x, y, d) {
 export async function rect(page, [x0, y0], [x1, y1]) { await page.keyboard.press('r'); await humanSketch(page, x0, y0); await humanSketch(page, x1, y1); }
 // Extrusion depuis l'esquisse ouverte ; o : { dir, op } (libellés du dialogue).
 export async function extrude(page, h, { dir, op } = {}) {
+  const frise = page.locator('#timeline .feat'), n = await frise.count();
   await page.keyboard.press('e'); await expect(page.locator('#dialog')).toContainText('EXTRUSION');
   if (op) await sel(page, 'Opération').selectOption({ label: op }); if (dir) await sel(page, 'Direction').selectOption({ label: dir });
   await sel(page, 'Distance').fill(String(h)); await ok(page); await expect(page.locator('#dialog')).toBeHidden();
+  await expect(frise).not.toHaveCount(n); // la frise suit le calcul : la compter avant fausserait l'étape suivante
 }
 export async function offsetPlane(page, base, d) {
   const planes = page.locator('#tree .row', { hasText: /^▱plan\d+/ }), n = await planes.count();
