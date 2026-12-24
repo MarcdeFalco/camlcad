@@ -69,4 +69,9 @@ type error = { message : string; loc : Loc.t; journal : journal }
 
 val run : ?overrides:(string * float) list -> 'a t -> ('a * journal, error) result
 (** Un override qui ne correspond à aucun paramètre déclaré est une erreur,
-    détectée après l'exécution complète : son [journal] est alors complet. *)
+    détectée après l'exécution complète : son [journal] est alors complet.
+    Une exception levée par le code du modèle après une liaison du monade
+    ([Invalid_argument] d'une fonction de la bibliothèque, [Failure], [Not_found],
+    [Division_by_zero]…) est rendue comme une erreur [« exception : … »], sans
+    position, avec le journal construit jusque-là ; [Stack_overflow] et
+    [Out_of_memory] ne sont pas rattrapées. *)

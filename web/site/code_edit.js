@@ -2,6 +2,7 @@
 // résultat, plan de construction, noms libres, esquisses et plans présents dans le code.
 import { basePlanes, frameFromNumbers, facePlanes } from './planes.js';
 import { isolateHistory } from '@codemirror/commands';
+import { findSketch } from './sketch_parse.js';
 
 // Chaque commande de l'éditeur est une étape d'annulation à part (même rapprochée de la précédente).
 const step = isolateHistory.of('full');
@@ -77,12 +78,27 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     changed();
     notify(`Plan de construction « ${name} » : cliquez-le dans le navigateur pour y esquisser.`);
   }
+  // Supprimer une esquisse (menu du navigateur) : son bloc « let%sketch … in », et le plan
+  // « let planN = … in » juste au-dessus s'il ne sert qu'à elle. Refusé tant qu'une étape l'utilise.
+  function deleteSketch(name) {
+    const doc = view.state.doc.toString(), b = findSketch(doc, name), word = (n) => new RegExp(`(?<![\\w'])${n}(?![\\w'])`);
+    if (!b) { notify(`« ${name} » n'est pas écrite par l'éditeur : supprimez-la dans le code.`, true); return; }
+    let from = b.header, to = b.to + '  in\n'.length;
+    const user = doc.slice(to).split('\n').findIndex((l) => word(name).test(l));
+    if (user >= 0) { notify(`« ${name} » sert encore (ligne ${view.state.doc.lineAt(to).number + user}) : supprimez d'abord l'étape qui l'utilise.`, true); return; }
+    const top = doc.lastIndexOf('\n', from - 2) + 1, pl = /^ *let ([a-z_][\w']*) = [^\n]* in\n$/.exec(doc.slice(top, from));
+    if (pl && !word(pl[1]).test(doc.slice(0, top) + doc.slice(from))) from = top; // plan de cette esquisse seulement
+    beforeInsert();
+    view.dispatch({ changes: { from, to }, annotations: step });
+    changed();
+    notify(`Esquisse « ${name} » supprimée (Ctrl+Z pour annuler).`);
+  }
   // Numéro libre : un de plus que le plus grand suffixe des noms liés par let / let%feat / let%sketch
   // (tous les noms générés : esquisse3, echelle4…), quel que soit leur préfixe.
   const nextIndex = () => 1 + Math.max(0, ...[...view.state.doc.toString().matchAll(/\blet(?:%\w+)?\s+[a-z_]+?(\d+)\s*=/g)].map((m) => Number(m[1])));
   const sketchesInCode = () => [...view.state.doc.toString().matchAll(/let%sketch\s+([a-z_][\w']*)/g)].filter(inside).map((m) => ({ name: m[1], line: view.state.doc.lineAt(m.index).number }));
   const allPlanes = () => ({ ...basePlanes, ...constructionPlanes(), ...facePlanes(view.state.doc.toString(), journal()) }); // plans de face : pas dans « Construction »
-  return { insertFeature, insertLets, insertResult, insertParam, insertPlane, constructionPlanes, allPlanes, nextIndex, sketchesInCode };
+  return { deleteSketch, insertFeature, insertLets, insertResult, insertParam, insertPlane, constructionPlanes, allPlanes, nextIndex, sketchesInCode };
 }
 
 // Positions au format __POS__ : colonnes en octets depuis le début de la ligne.
