@@ -5,6 +5,7 @@
 // garde le lien : fixe à l'origine, milieu de la ligne, « sur la ligne » ou « sur le cercle »
 // de chaque courbe à une intersection.
 import { faceVertex } from './sketch_tools.js';
+import { cornerCode } from './face_names.js';
 import { arcGeo, circleGeo, ellipseGeo, freeOvals, angleAt, pointOn, tangentPoints, lineTs, meet, ccwd, TAU } from './sketch_curves.js';
 
 const onArc = (g, X) => { const t = ccwd(angleAt(g, X) - g.ta); return t <= g.span + 1e-6 || t > TAU - 1e-6; };
@@ -89,15 +90,15 @@ export function gridPoint(ed, q) {
   return { x: Math.round(q.x), y: Math.round(q.y) };
 }
 
-// Point accroché à un sommet de la face d'appui (plan « Face.frame ») : libre, mais placé par
-// deux écarts à l'origine écrits « Face.corner_x / corner_y feature k i » (il suit la face
+// Point accroché à un sommet de la face d'appui (plan « Face.on ») : libre, mais placé par
+// deux écarts à l'origine écrits « Face.point_x / point_y feature "face" "p3" » (il suit la face
 // quand un paramètre l'allonge ou la déplace). Rend son indice, ou null.
 export function faceCornerPoint(ed, v) {
   const fc = ed.faceCorners, i = fc ? fc.pts.findIndex((p) => Math.hypot(p.x - v.x, p.y - v.y) < 1e-2) : -1;
   if (i < 0) return null;
   let o = ed.pts.findIndex((p) => p.fixed && Math.hypot(p.x, p.y) < 1e-9);
   if (o < 0) o = ed.pts.push({ x: 0, y: 0, fixed: true }) - 1;
-  const P = fc.pts[i], p = ed.pts.push({ x: P.x, y: P.y, fixed: false }) - 1, [name, k] = fc.ref;
-  ed.cons.push({ kind: 'hdistance', refs: [o, p], value: P.x, expr: `Face.corner_x ${name} ${k} ${i}` }, { kind: 'vdistance', refs: [o, p], value: P.y, expr: `Face.corner_y ${name} ${k} ${i}` });
+  const P = fc.pts[i], p = ed.pts.push({ x: P.x, y: P.y, fixed: false }) - 1;
+  ed.cons.push({ kind: 'hdistance', refs: [o, p], value: P.x, expr: cornerCode(fc.face, 'x', i) }, { kind: 'vdistance', refs: [o, p], value: P.y, expr: cornerCode(fc.face, 'y', i) });
   return p;
 }

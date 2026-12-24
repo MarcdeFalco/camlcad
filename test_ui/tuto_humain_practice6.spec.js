@@ -63,7 +63,7 @@ test('Practice 6 (ch. 5) au clic humain', async ({ page }) => {
     await shot(page, 'pr6-6-percage');
     await page.getByRole('button', { name: 'OK' }).click();
     await feats(3);
-    expect(await code(page)).toMatch(/let repere = Face\.frame \w+ \d+ in/); // le trou suit sa face
+    expect(await code(page)).toMatch(/let repere = Face\.on \w+ "[^"]+" in/); // le trou suit sa face
   });
   await step('toute la pièce symétrisée par le plan YZ', async () => {
     await page.getByRole('button', { name: 'Pousser/tirer' }).click(); // commande abandonnée pour une autre : son clic de face aussi

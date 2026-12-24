@@ -51,6 +51,7 @@ module Make (K : Cad.Kernel.S) = struct
     show "fraise" (X.fraise ~x:5. ~y:5. ~d:3. ~e:4.);
     show "tube_x" (X.tube_x ~r:2. ~x0:3. ~x1:13. ~z:2.);
     show "nervure" (X.nervure ~l:20. ~h:15. ~t:3.);
+    show "bossage" (X.bossage ~longueur:40. ~largeur:30. ~epaisseur:5.);
     match Sketch.solve (X.patte ~entraxe:30. ~r:8. ~d:5.) with
     | Error e -> print_endline e
     | Ok s -> show (Printf.sprintf "patte (dof %d, redondantes %d)" s.dof s.redundant) (plat s.profile)

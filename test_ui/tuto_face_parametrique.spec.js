@@ -1,5 +1,5 @@
 // Plan de face paramétrique : une esquisse posée sur la face du dessus d'une boîte s'écrit sur
-// « Face.frame boite1 1 », pas sur un repère en coordonnées fixes. Quand le paramètre de hauteur
+// « Face.on boite1 "haut" », pas sur un repère en coordonnées fixes. Quand le paramètre de hauteur
 // de la boîte change, la face monte et le bossage esquissé dessus monte avec elle ; l'esquisse
 // se rouvre toujours à la souris.
 import { test, expect } from './fixtures.js';
@@ -41,7 +41,7 @@ test('esquisse sur une face qui suit les paramètres', async ({ page }) => {
   await page.keyboard.type('5'); await page.keyboard.press('Enter');
   await expect(page.locator('#timeline .feat')).toHaveCount(2);
   await expect.poll(() => top(page)).toBe(15);
-  expect(await code(page)).toMatch(/let plan\d+ = Face\.frame boite\d+ 1 in/); // pas de Geom.Frame.make en dur
+  expect(await code(page)).toMatch(/let plan\d+ = Face\.on boite\d+ "haut" in/); // pas de Geom.Frame.make en dur
   await shot(page, '400-face-parametrique');
   // La hauteur passe à 30 : le bossage suit la face.
   await page.getByRole('button', { name: 'Paramètres' }).click();

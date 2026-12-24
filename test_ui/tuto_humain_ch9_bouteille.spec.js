@@ -36,7 +36,7 @@ test('Chapitre 9, Practice 2 (bouteille) au clic humain', async ({ page }) => {
   await shot(page, 'cmp9-bouteille-1-profil');
   await cmd(page, 'Révolution'); await ok(); await home('cmp9-bouteille-2-revolution');
   await cmd(page, 'Coque'); await page.locator('#dialog input[type=number]').fill('1'); await humanClick(page, await worldPoint(page, [0, 0, 73])); await expect(page.locator('#shell-faces li button')).toHaveCount(1); await ok();
-  expect(await code(page)).toMatch(/~openings:\[ Face\.frame revolution1 \d+ \] revolution1/); // le goulot suit la hauteur
+  expect(await code(page)).toMatch(/~openings:\[ Face\.on revolution1 "p\d+-p\d+" \] revolution1/); // le goulot suit la hauteur
 
   // Bouchon : 0,3 mm autour du goulot, 0,4 au-dessus ; une gorge, un dessus bombé.
   await onXZ(); await zoom(6, 78, 8); await line([0, 80]);

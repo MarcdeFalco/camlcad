@@ -1,6 +1,6 @@
 // Black Book, chapitre 3 (Extrude, Extent « To ») : un cylindre esquissé à côté d'une boîte,
 // extrudé « jusqu'à » la face du dessus de la boîte (cliquée) : même hauteur, 10 mm ; la
-// hauteur est écrite Face.distance et suit la boîte quand on la change.
+// hauteur est écrite Face.upto et suit la boîte quand on la change.
 import { test, expect } from './fixtures.js';
 import { open, shot, clickSketch, worldPoint, clickAt, triangles, code, cmd } from './lib.js';
 
@@ -19,7 +19,7 @@ test('extrusion jusqu’à une face', async ({ page }) => {
   await expect(page.locator('#dialog .drow', { hasText: 'Distance' }).locator('input')).toHaveValue('10');
   await shot(page, '192-jusqua');
   await page.getByRole('button', { name: 'OK' }).click();
-  await expect.poll(() => code(page)).toMatch(/extrude ~h:\(Float\.abs \(Face\.distance plan\d boite1 1\)\) esquisse\d/);
+  await expect.poll(() => code(page)).toMatch(/extrude ~h:\(Float\.abs \(Face\.upto plan\d boite1 "haut"\)\) esquisse\d/);
   await expect.poll(() => triangles(page)).toBeGreaterThan(12);
   await cmd(page, 'Propriétés');
   const vol = Number((await page.locator('#props-volume').textContent()).match(/([\d.]+) cm³/)[1]);

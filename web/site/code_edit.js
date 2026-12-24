@@ -61,8 +61,8 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
   function constructionPlanes() {
     const out = {};
     const doc = view.state.doc.toString(), faces = facePlanes(doc, journal());
-    // Référence : plan d'origine, plan déjà nommé (décalé, de face), ou « (Face.frame feature k) ».
-    for (const m of doc.matchAll(/let\s+([a-z_][\w']*)\s*=\s*Geom\.Plane\.offset\s+([^\n]+?)\s+(?:Geom\.Plane\.(xy|xz|yz)\b|([a-z_][\w']*) in\b|\((Face\.frame [a-z_][\w']* \d+)\))/g)) {
+    // Référence : plan d'origine, plan déjà nommé (décalé, de face), ou « (Face.on feature "nom") ».
+    for (const m of doc.matchAll(/let\s+([a-z_][\w']*)\s*=\s*Geom\.Plane\.offset\s+([^\n]+?)\s+(?:Geom\.Plane\.(xy|xz|yz)\b|([a-z_][\w']*) in\b|\((Face\.(?:frame [a-z_][\w']* \d+|on [a-z_][\w']* "[^"]*"))\))/g)) {
       if (!inside(m)) continue;
       const base = m[3] ? basePlanes[m[3].toUpperCase()].frame : m[4] ? (out[m[4]] ?? faces[m[4]] ?? alias(doc, m[4], out))?.frame : facePlanes(`let f = ${m[5]} in`, journal()).f?.frame, d = evalExpr(m[2], journal()?.params ?? []); // distance : nombre ou expression de paramètres
       if (!base || !Number.isFinite(d)) continue;
