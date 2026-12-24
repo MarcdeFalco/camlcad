@@ -2,9 +2,8 @@
 
     Sans dépendance externe : ZIP en mode « stocké » (pas de compression),
     CRC-32 calculé localement. Contenu : [[Content_Types].xml],
-    [_rels/.rels], [3D/3dmodel.model] (unité millimètre). Chaque objet est
-    un [<object type="model">] séparé avec son nom, et sa couleur via
-    l'extension matériaux de base si elle est fournie. *)
+    [_rels/.rels], [3D/3dmodel.model] (unité millimètre). Couleurs :
+    matériaux de base. *)
 
 type obj = {
   name : string;
@@ -15,8 +14,20 @@ type obj = {
 
 val obj : ?color:int * int * int -> ?transform:Geom.Frame.t -> string -> Cad.Mesh.t -> obj
 
-val to_string : obj list -> string
-val to_file : string -> obj list -> unit
+val flat : ?gap:float -> ?width:float -> obj list -> obj list
+(** Pièces à imprimer séparément : chacune dans l'orientation où elle a été dessinée, posée à
+    z = 0, en rangées de [width] mm au plus (défaut 200), écartées de [gap] mm (défaut 5).
+    Les maillages vides sont retirés. *)
+
+val to_string : ?assembly:string -> obj list -> string
+(** Sans [assembly] : un objet par pièce. Un trancheur traite alors chaque objet à part et le
+    repose sur le plateau : la position en z ne survit pas.
+
+    Avec [assembly] (nom de l'ensemble) : un seul objet qui contient toutes les pièces à leur
+    place, pour l'impression en place ; la couleur est portée par les triangles, les noms par un
+    fichier [Metadata/Slic3r_PE_model.config] que lisent PrusaSlicer et ses dérivés. *)
+
+val to_file : ?assembly:string -> string -> obj list -> unit
 
 val crc32 : string -> int32
 (** Exposé pour les tests : [crc32 "123456789" = 0xCBF43926l]. *)
