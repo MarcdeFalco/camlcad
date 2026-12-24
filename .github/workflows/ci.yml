@@ -23,18 +23,17 @@ jobs:
           path: _manifold
           key: manifold-${{ runner.os }}-${{ hashFiles('scripts/build-manifold.sh') }}
       - run: ./scripts/build-manifold.sh
-      - uses: ocaml/setup-ocaml@v3
+      - uses: ./.github/actions/ocaml
         with:
           ocaml-compiler: ${{ matrix.ocaml-compiler }}
-      - run: opam install . --deps-only --with-test -y
-      - run: opam exec -- dune build @check
-      - run: opam exec -- dune test
+      - run: dune build @check
+      - run: dune test
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci --prefix test_js
-      - run: opam exec -- dune build @test_js/runtest-js
-      - run: opam exec -- dune build @test_native/runtest-native
+      - run: dune build @test_js/runtest-js
+      - run: dune build @test_native/runtest-native
 
   # Scénarios d'interface : vraie UI (worker OCaml compilé) pilotée par Playwright.
   # `site` construit l'éditeur une fois, `plan` répartit les scénarios par durée, `ui` les
@@ -43,18 +42,61 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: ocaml/setup-ocaml@v3
+      # Rien de ce qui entre dans le site n'a changé (PR de scénarios, de documentation) :
+      # celui d'une exécution précédente est repris. Clé : tout le dépôt sauf les tests et le Markdown.
+      - id: cle
+        run: echo "arbre=$(git ls-tree -r HEAD | grep -vP '\t(test_ui/|test/|test_js/|test_native/|.*\.md$)' | sha256sum | cut -c1-40)" | tee -a "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: site
+          key: site-${{ steps.cle.outputs.arbre }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/ocaml
         with:
           ocaml-compiler: "5.2"
-      - run: opam install . --deps-only -y
-      - run: opam exec -- dune build --profile release @web/site
-      - run: cp -rL _build/default/web/site site
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          dune build --profile release @web/site
+          cp -rL _build/default/web/site site
       - uses: actions/upload-artifact@v4
         with:
           name: site
           path: site
           retention-days: 14
           overwrite: true
+
+  # Site mis à disposition de scripts/ui-cloud.sh : release « sites-ci », un fichier par PR et
+  # un pour main (les artefacts de CI ne se téléchargent pas depuis les conteneurs cloud).
+  # Seul job qui peut écrire : il n'exécute aucun code du dépôt.
+  publier:
+    needs: site
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NOM: ${{ github.event_name == 'push' && 'main' || format('pr-{0}', github.event.pull_request.number) }}
+      COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+      - run: |
+          echo "$COMMIT" > site/VERSION
+          tar -czf "site-$NOM.tar.gz" -C site .
+          gh release view sites-ci > /dev/null 2>&1 || gh release create sites-ci --prerelease --title "Sites construits par la CI" \
+            --notes "Éditeur construit pour main et chaque PR ouverte, à l'usage des tests : voir scripts/ui-cloud.sh. Ce n'est pas une version de camlcad." || true
+          gh release upload sites-ci "site-$NOM.tar.gz" --clobber || { sleep 5; gh release upload sites-ci "site-$NOM.tar.gz" --clobber; }
+      # Au passage sur main : sites des PR fermées retirés.
+      - if: github.event_name == 'push'
+        run: |
+          gh release view sites-ci --json assets --jq '.assets[].name' | sed -n 's/^site-pr-\([0-9]*\)\.tar\.gz$/\1/p' | while read -r n; do
+            if [ "$(gh api "repos/$GH_REPO/pulls/$n" --jq .state)" = closed ]; then gh release delete-asset sites-ci "site-pr-$n.tar.gz" --yes; fi
+          done
 
   plan:
     runs-on: ubuntu-latest

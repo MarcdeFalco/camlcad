@@ -11,6 +11,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `dune exec cad -- PIÈCE [-D nom=valeur] [--stl F] [--3mf F] [--json]` : CLI natif.
 - `dune build --profile release @web/site` : site statique de l'éditeur dans `_build/default/web/site`.
 - `cd test_ui && npx playwright test` : scénarios d'interface sur le vrai site (souris, clavier, captures dans `test_ui/shots/`) ; voir `test_ui/README.md`. Toute évolution de l'UI se vérifie par un scénario.
+- `scripts/ui-cloud.sh [--pr N] [--attendre] [--test FICHIERS]` : scénarios d'interface sans compiler l'OCaml, avec le worker construit par la CI pour main ou une PR (`test_ui/README.md`).
 - `dune promote` : uniquement si la nouvelle sortie est *voulue* ; le dire dans la PR.
 
 ## Règles
@@ -59,5 +60,7 @@ Le sandbox interdit d'écrire dans `.git` : les commandes git qui écrivent pass
 Pas d'accès à opam.ocaml.org : OCaml 4.14 + dune depuis apt (`ocaml-nox ocaml-dune
 libppx-expect-ocaml-dev libqcheck-ocaml-dev js-of-ocaml libjs-of-ocaml-dev`), Node 22 et npm disponibles. La CI GitHub utilise opam (4.14 et 5.2).
 Paquets apt en plus pour `dune test` : `libppx-hash-ocaml-dev libppx-enumerate-ocaml-dev libjane-street-headers-ocaml-dev`.
-Le js_of_ocaml d'apt (5.6) ne compile pas `web/toplevel.ml` (API 6.x) et les CDN sont bloqués : le worker
-se vérifie par la CI ; l'interface aussi (job `ui` : scénarios `test_ui/` sur le vrai site), à défaut dans Chromium avec un worker simulé.
+Le js_of_ocaml d'apt (5.6) ne compile pas `web/toplevel.ml` (API 6.x) et les CDN sont bloqués : l'interface se teste
+en vrai avec `scripts/ui-cloud.sh --test SCÉNARIO` (worker de main, `web/site` local) ou, si l'OCaml change, après
+poussée, `scripts/ui-cloud.sh --pr N --attendre --test SCÉNARIO`.
+CI : `bilan` est la vérification à regarder pour fusionner ; un échec isolé se relance seul (« Re-run failed jobs »).
