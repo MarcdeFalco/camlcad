@@ -92,7 +92,7 @@ button { font:inherit; color:inherit; }
 #hint { position:absolute; top:10px; left:12px; max-width:50%; padding:5px 10px; border-radius:6px; z-index:4; background:var(--accent); color:#fff; pointer-events:none; }
 
 /* Dialogues de commande et palette d'esquisse (à droite de la vue) */
-#dialog, #palette { position:absolute; right:14px; top:116px; width:300px; max-height:calc(100% - 170px); display:flex; flex-direction:column; z-index:4;
+#dialog, #palette { position:absolute; right:14px; top:130px; width:300px; max-height:calc(100% - 184px); display:flex; flex-direction:column; z-index:4;
   background:var(--panel2); border:1px solid var(--line); border-radius:6px; box-shadow:var(--shadow); }
 #palette { top:116px; }
 #dialog:not([hidden]) ~ #palette { top:auto; bottom:52px; max-height:35%; }
@@ -102,6 +102,7 @@ button { font:inherit; color:inherit; }
 .dfoot button { padding:3px 14px; border:1px solid var(--line); border-radius:4px; background:var(--panel); cursor:pointer; }
 .dfoot button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
 .drow { display:flex; align-items:center; gap:8px; padding:3px 0; }
+.drow > select { min-width:0; flex:0 1 auto; max-width:100%; }
 .drow > label { width:96px; flex:none; color:var(--muted); }
 .dctrl { display:flex; align-items:center; gap:4px; flex:1; min-width:0; }
 .dctrl input[type=number], .dctrl input.dimfield, .dctrl select, .dctrl input:not([type]) { flex:1; min-width:0; padding:2px 4px; border:1px solid var(--line); border-radius:3px; background:var(--panel2); color:var(--text); font:inherit; }
@@ -227,6 +228,15 @@ button { font:inherit; color:inherit; }
 input.bad { border-color:#c0392b !important; color:#c0392b !important; }
 #gizmo-field { position:absolute; z-index:6; width:72px; padding:2px 6px; border:1px solid #1f6feb; border-radius:4px; background:#fff; color:#1f6feb; font:12px system-ui, sans-serif; }
 
+/* Assemblages : composant ouvert, accroches d'une liaison, contrôles. */
+#compbar { position:absolute; bottom:56px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px; padding:5px 6px 5px 12px; border:1px solid var(--accent); border-radius:6px; background:var(--panel2); box-shadow:var(--shadow); z-index:3; white-space:nowrap; }
+#compbar button { padding:4px 10px; border:0; border-radius:5px; background:var(--accent); color:#fff; cursor:pointer; }
+body:has([data-tab=sketch]:not([hidden])) :is(#compbar, #empty-hint) { display:none; } /* rien par-dessus le dessin */
+.tree .row.open-comp { background:var(--accent-soft); font-weight:600; }
+.pickside { margin-left:4px; padding:1px 6px; border:1px solid var(--line); border-radius:4px; background:var(--panel2); cursor:pointer; }
+.pickside.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.inter-list li.bad { color:var(--err); } .inter-list li.good { color:var(--ok); }
+.inter-list button.link { padding:0; border:0; background:none; color:var(--accent); text-align:left; cursor:pointer; text-decoration:underline; }
 #notice:has(~ #hint:not([hidden])) { top:46px; }
 .picklist { margin:2px 0 6px; padding:0; list-style:none; max-height:190px; overflow:auto; border:1px solid var(--line); border-radius:4px; }
 ol.picklist { counter-reset:p; }
@@ -238,4 +248,9 @@ ol.picklist li:not(.hint) span::before { counter-increment:p; content:counter(p)
 /* Sélection par fenêtre en esquisse : trait plein (entièrement dedans), pointillé (touché). */
 #sketch-box { position:absolute; z-index:3; pointer-events:none; border:1px solid #1f6feb; background:rgba(31,111,235,.08); }
 #sketch-box.cross { border-style:dashed; background:rgba(46,204,113,.08); }
+/* On attend un clic sur une face : le dialogue s'efface, on clique à travers. */
+body.pick-face #dialog { opacity:0.35; pointer-events:none; }
+/* « Plus d'options » : dans le pied du dialogue, qui ne s'allonge pas tant qu'elles sont fermées. */
+.dbody details:not([open]) { height:0; }
+.dbody details > summary { position:absolute; left:10px; bottom:14px; cursor:pointer; color:var(--muted); font-size:12px; }
 .measure-main { color:var(--text); font-weight:600; font-size:13px; margin:2px 0; }

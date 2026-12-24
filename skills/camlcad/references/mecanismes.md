@@ -14,22 +14,40 @@ val Part.make : ?color:int * int * int -> ?ports:(string * Geom.Frame.t) list ->
 val Part.port : Part.t -> string -> Geom.Frame.t
 val Part.( @: ) : Part.t -> string -> Part.t * string        (* Part.(piece @: "axe") *)
 
+val Part.copy : ?color:int * int * int -> ?at:Geom.Frame.t -> string -> Part.t -> Part.t   (* autre exemplaire *)
+  (* Part.make accepte aussi ~at : place de la pièce tant qu'aucune liaison ne la tient *)
+
 (* Joint : l'axe z du port est l'axe de la liaison *)
-type Joint.kind = Fixed | Revolute | Prismatic
+type Joint.kind = Fixed | Revolute | Prismatic | Screw of float
 val Joint.fixed : ?name:string -> Part.t * string -> Part.t * string -> Joint.t
 val Joint.revolute : ?name:string -> ?limits:float * float -> ?init:float -> Part.t * string -> Part.t * string -> Joint.t
 val Joint.prismatic : ?name:string -> ?limits:float * float -> ?init:float -> Part.t * string -> Part.t * string -> Joint.t
-  (* pivot : q en degrés autour de z ; glissière : q en mm le long de z *)
+val Joint.screw : ?name:string -> ?limits:float * float -> ?init:float -> pitch:float -> Part.t * string -> Part.t * string -> Joint.t
+  (* pivot : q en degrés autour de z ; glissière : q en mm le long de z ; vis : q en degrés, pitch mm par tour *)
 
 (* Assembly *)
 type Assembly.coupling = { driver : string; driven : string; ratio : float }  (* q driven = ratio × q driver *)
 val Assembly.make : ?loops:Joint.t list -> ?couplings:Assembly.coupling list -> ground:Part.t -> Joint.t list -> Assembly.t
+val Assembly.assemble : ?couplings:Assembly.coupling list -> ?ground:Part.t -> Part.t list -> Joint.t list -> Assembly.t
+  (* liaisons dans n'importe quel ordre et sens : arbre et boucles trouvés tout seuls ; forme écrite par l'éditeur *)
 val Assembly.solve : ?from:pose -> Assembly.t -> (string * float) list -> (pose, string) result
 val Assembly.sweep : ?steps:int -> Assembly.t -> driver:string -> float * float -> (float * pose, string) result list
 val Assembly.interferences : volume:(Cad.Shape.t -> float) -> ?tol:float -> Assembly.t -> pose -> (string * string * float) list
+
+(* Repères de liaison tirés de la géométrie : ils suivent les paramètres *)
+val Cad.Rim.frame : Cad.Shape.t -> int -> Geom.Frame.t      (* centre du k-ième bord rond, z sort de la matière *)
+val Cad.Face.frame : Cad.Shape.t -> int -> Geom.Frame.t     (* k-ième face plane *)
+val Geom.Frame.flip : Geom.Frame.t -> Geom.Frame.t          (* demi-tour : deux faces qui se touchent *)
+val Geom.Frame.shift : ?x:float -> ?y:float -> ?z:float -> ?deg:float -> Geom.Frame.t -> Geom.Frame.t
+val Geom.Frame.between : Geom.Frame.t -> Geom.Frame.t -> Geom.Frame.t   (* plan milieu de deux faces *)
 ```
 
 ## Règles
+
+- **`Assembly.assemble`** est la forme à préférer pour un fichier destiné à l'éditeur : on y
+  ajoute des composants et des liaisons à la souris. Il y faut `let model : Assembly.t Doc.t`,
+  une définition `let piece = Part.make …` par pièce, dans `model`, et finir par
+  `Doc.return (Assembly.assemble [ pièces ] [ liaisons ])`.
 
 - **Placement** : `repère(port enfant) = repère(port parent) ∘ mouvement(q)`. La pièce
   enfant est déplacée pour que son port coïncide avec celui du parent (après le

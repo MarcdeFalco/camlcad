@@ -11,17 +11,27 @@ import { holeRefs, atDistances } from './hole_refs.js';
 // Perçage au point `p` d'une face plane de repère `frame` (z = normale sortante).
 // through : profondeur pour « traversant » (diagonale de la pièce).
 // fs : face de la pièce (faceSketch) : le perçage est posé dans « Face.frame feature k » et suit la face.
+// exact : le point est déjà accroché à un centre, ses distances ne s'arrondissent pas.
 // loops : contours de la face (faceLoops), pour placer le trou à des distances de ses bords.
-export function hole(d, p, frame, through, loops = [], fs = {}) {
+export function hole(d, p, frame, through, loops = [], fs = {}, exact = false) {
   const P = { type: 'simple', dia: 5, depth: 10, thru: true, cbDia: 9, cbDepth: 3, csDia: 10, size: 'M5' }, X = {}; // X : cotes en expression de paramètres
   const depth = () => (P.thru ? through : P.depth);
   // Position : distances aux deux bords les plus proches du clic (arrondies au demi-millimètre,
   // modifiables), ou centre d'un bord rond ; sans repère utilisable, le point cliqué tel quel.
   const local = { x: p.clone().sub(frame.origin).dot(frame.x), y: p.clone().sub(frame.origin).dot(frame.y) }, refs = holeRefs(loops, local);
   const world = (q) => frame.origin.clone().addScaledVector(frame.x, q.x).addScaledVector(frame.y, q.y);
-  const D = refs.edges?.map((e) => Math.round(e.d * 2) / 2) ?? [];
+  const D = refs.edges?.map((e) => (exact ? Math.round(e.d * 100) / 100 : Math.round(e.d * 2) / 2)) ?? [];
   const place = () => { if (refs.center) p = world(refs.center); else if (refs.edges) p = world(atDistances(refs.edges, ...D)); };
   place();
+  // Position dans la pièce, modifiable aussi en x, y, z (ramenée dans le plan de la face).
+  const r2 = (v) => Math.round(v * 100) / 100, p0 = p.clone(), dists = [];
+  const xyz = ['x', 'y', 'z'].map((k) => Object.assign(num(r2(p[k]), (v) => {
+    p = p.clone(); p[k] = v; p.addScaledVector(frame.z, -p.clone().sub(p0).dot(frame.z));
+    const q = p.clone().sub(frame.origin), u = q.dot(frame.x), w = q.dot(frame.y);
+    refs.edges?.forEach((e, i) => { D[i] = r2((u - e.a.x) * e.n.x + (w - e.a.y) * e.n.y); dists[i].value = String(D[i]); });
+    preview();
+  }), { disabled: Math.abs(frame.z[k]) > 0.999, title: k }));
+  const showXyz = () => ['x', 'y', 'z'].forEach((k, i) => { xyz[i].value = String(r2(p[k])); });
   const preview = () => {
     const g = new THREE.Group(), h = depth();
     const cyl = (r, hh) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hh, 32)); c.rotation.x = Math.PI / 2; c.position.z = -hh / 2; g.add(c); };
@@ -45,8 +55,9 @@ export function hole(d, p, frame, through, loops = [], fs = {}) {
   const thru = el('input', { type: 'checkbox', checked: P.thru });
   thru.onchange = () => { P.thru = thru.checked; depthIn.disabled = P.thru; preview(); };
   d.open('PERÇAGE', [
-    ...(refs.edges ? refs.edges.map((e, i) => row(`Distance au bord ${i + 1}`, num(D[i], (v) => { D[i] = v; place(); preview(); }), el('span', { className: 'unit', textContent: 'mm' })))
-      : [row('Position', el('span', { className: 'hint', textContent: refs.center ? `centre du bord rond Ø${Math.round(refs.center.r * 200) / 100}` : `(${[p.x, p.y, p.z].map((c) => Math.round(c * 100) / 100).join(', ')})` }))]),
+    ...(refs.edges ?? []).map((e, i) => row(`Distance au bord ${i + 1}`, dists[i] = num(D[i], (v) => { D[i] = v; place(); showXyz(); preview(); }), el('span', { className: 'unit', textContent: 'mm' }))),
+    row('Position', el('span', { className: 'xyz' }, ...xyz)),
+    ...(refs.center ? [row('Repère', el('span', { className: 'hint', textContent: `centre du bord rond Ø${Math.round(refs.center.r * 200) / 100}` }))] : []),
     row('Type', choice({ simple: 'Simple', cb: 'Lamage', cs: 'Fraisure', tap: 'Taraudé (filetage)' }, P.type, (v) => { P.type = v; if (v === 'tap') { P.dia = METRIC[P.size][0]; X.dia = null; } showExtra(); preview(); })),
     row('Diamètre', dimInput(P.dia, (v, x) => { P.dia = v; X.dia = x; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
     row('Traversant', thru), row('Profondeur', depthIn, el('span', { className: 'unit', textContent: 'mm' })),

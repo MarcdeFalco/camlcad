@@ -70,11 +70,16 @@ let cavity ~t ~openings m =
     { m with vertices }
   end
 
-let folded m c =
-  let n = ref 0 in
+(* Triangles nettement retournés : nombre, et part de la surface de [m]. *)
+let folds m c =
+  let n = ref 0 and bad = ref 0. and all = ref 0. in
   for k = 0 to Mesh.n_triangles m - 1 do
     let u = face_normal m k and v = face_normal c k in
     let lu = V3.norm u and lv = V3.norm v in
-    if lu > 1e-6 && lv > 1e-6 && V3.dot u v < -0.5 *. lu *. lv then incr n
+    all := !all +. lu;
+    if lu > 1e-6 && lv > 1e-6 && V3.dot u v < -0.5 *. lu *. lv then (incr n; bad := !bad +. lu)
   done;
-  !n
+  (!n, if !all > 0. then !bad /. !all else 0.)
+
+let folded m c = fst (folds m c)
+let folded_area m c = snd (folds m c)

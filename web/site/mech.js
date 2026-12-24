@@ -3,37 +3,71 @@
 import * as THREE from 'three';
 import { Viewport } from './viewport.js';
 import { el, fmt } from './timeline.js';
+import { explodeOffsets } from './exploded.js';
 
 export class Mech {
-  // ctx : viewport, pose(drivers Map) (envoie au worker), dialogs
+  // ctx : viewport, pose(drivers Map, check) et pull(message) (envoient au worker), dialogs
   constructor(ctx) {
     this.ctx = ctx; this.state = null; this.drivers = new Map(); this.anim = null;
-    this.inflight = false; this.next = null;
+    this.inflight = false; this.next = null; this.selected = new Set(); this.only = null;
+    this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; ctx.viewport.scene.add(this.group);
   }
-  get active() { return this.state != null; }
+  // Assemblage affiché et piloté (faux quand un composant est ouvert : la vue est à lui).
+  get active() { return this.state != null && this.only == null; }
   // Pièces affichées, avec leur nom et leur maillage (mesurer).
   targets() { return this.state.meshes.map((o) => ({ object: o, ...o.userData.source })); }
 
   clear() {
     if (!this.state) return;
-    for (const o of this.state.meshes) { this.ctx.viewport.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
-    this.state = null; this.stop();
+    for (const o of this.state.meshes) { this.group.remove(o); o.traverse((x) => { x.geometry?.dispose(); x.material?.dispose(); }); }
+    this.state = null; this.only = null; this.stop();
   }
 
-  show(m) {
+  // m : résultat du worker ; only : nom du composant ouvert (les autres en transparence), ou null.
+  show(m, only = null) {
     this.clear();
     const vp = this.ctx.viewport;
     vp.clearPart();
-    const meshes = m.parts.map((p) => {
+    const meshes = m.parts.map((p, i) => {
       const c = p.color ? new THREE.Color(p.color[0] / 255, p.color[1] / 255, p.color[2] / 255) : new THREE.Color(0x8c9aa8);
-      const o = new THREE.Mesh(Viewport.geometry(p), new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, flatShading: true }));
-      o.matrixAutoUpdate = false; o.userData.source = { name: p.name, mesh: { vertices: p.vertices, triangles: p.triangles } }; vp.scene.add(o); return o;
+      const g = Viewport.geometry(p);
+      const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, flatShading: true, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+      o.add(Viewport.edges(g)); o.children[0].material.transparent = true;
+      o.matrixAutoUpdate = false; o.userData.part = i; o.userData.source = { name: p.name, mesh: { vertices: p.vertices, triangles: p.triangles } }; this.group.add(o); return o;
     });
-    this.state = { meshes, coords: m.coords, parts: m.parts.map((p) => ({ name: p.name, vertices: p.vertices, triangles: p.triangles })), pose: new Map(), inter: [] };
-    const known = new Set(m.coords.map((c) => c.name));
+    this.state = { meshes, coords: m.coords, links: m.links ?? [], parts: m.parts, pose: new Map(), inter: [] };
+    const known = new Set(m.coords.map((c) => c.name)), names = new Set(m.parts.map((p) => p.name));
     for (const k of [...this.drivers.keys()]) if (!known.has(k)) this.drivers.delete(k);
+    for (const n of [...this.selected]) if (!names.has(n)) this.selected.delete(n);
+    this.only = names.has(only) ? only : null;
+    const late = this.inflight && this.drivers.size > 0; this.inflight = false; this.next = null;
     this.onPose(m);
-    if (!vp.fitted) { meshes.forEach((o) => o.updateMatrixWorld(true)); vp.fit(meshes); vp.fitted = true; }
+    if (late) this.send(this.drivers); // geste fait pendant l'évaluation : il compte
+    if (!vp.fitted && !this.only) { this.fit(); vp.fitted = true; }
+  }
+  // Ouvre un composant (ou revient à l'assemblage : null) sans réévaluer.
+  open(name) { if (!this.state) return; this.stop(); this.only = this.state.parts.some((p) => p.name === name) ? name : null; this.place(); this.frameGroup(); this.paint(); }
+  index(name) { return this.state?.parts.findIndex((p) => p.name === name) ?? -1; }
+  // Pièces reliées à la pièce i par des liaisons (elle comprise).
+  cluster(i) {
+    const out = new Set([i]), l = this.state.links;
+    for (let n = -1; n !== out.size;) { n = out.size; for (const { a, b } of l) if (out.has(a) || out.has(b)) { out.add(a); out.add(b); } }
+    return out;
+  }
+  // Le groupe de la pièce i est-il tenu par la pièce fixe ? (elle est la première des racines)
+  grounded(i) { return this.cluster(i).has(this.state.parts.findIndex((p) => p.root)); }
+  // Déplacement provisoire de pièces (aperçu d'une liaison, pièce libre glissée) : Map i → matrice.
+  shiftParts(m) { if (this.state) { this.state.extra = m; this.place(); } }
+  fit() { this.group.updateMatrixWorld(true); this.ctx.viewport.fit(this.state.meshes); }
+  // Composant ouvert : la vue est dans son repère ; les autres pièces, à leur place autour de lui,
+  // transparentes. Sinon le repère du monde.
+  frameGroup() {
+    const s = this.state, k = this.only == null ? -1 : s.parts.findIndex((p) => p.name === this.only);
+    this.group.matrix.copy(k < 0 ? new THREE.Matrix4() : s.base[k].clone().invert()); this.group.matrixWorldNeedsUpdate = true;
+    s.meshes.forEach((o, i) => {
+      o.visible = i !== k; o.material.opacity = k < 0 ? 1 : 0.18; o.material.depthWrite = k < 0;
+      const e = o.children[0]; e.material.opacity = k < 0 ? e.userData.opacity : Math.min(0.15, e.userData.opacity);
+    });
   }
 
   // Toutes les pièces à la pose courante en un maillage, un corps par pièce (impression 3D).
@@ -53,80 +87,65 @@ export class Mech {
   visible(on) { for (const o of this.state?.meshes ?? []) o.visible = on; }
 
   onPose(m) {
-    this.inflight = false;
-    if (this.next) { const d = this.next; this.next = null; this.send(d); }
+    this.inflight = false; const posed = this.posed; this.posed = null; if (posed) setTimeout(posed); // pièces placées
+    if (this.next) { const f = this.next; this.next = null; this.post(f); }
+    const w = this.waiting ?? []; this.waiting = []; setTimeout(() => w.forEach((f) => f(m)));
     const s = this.state;
     if (!s) return;
     if (!m.ok) { s.inter = [m.error]; this.refresh(); return; }
     s.base = s.meshes.map((_, i) => new THREE.Matrix4().fromArray(m.matrices.slice(16 * i, 16 * i + 16)));
-    this.place();
+    this.place(); this.frameGroup();
     s.pose = new Map(m.pose);
-    s.inter = m.interferences;
-    this.refresh(); this.paintInter();
+    // Contrôle trop long pour suivre le geste : redemandé quand le mouvement s'arrête.
+    clearTimeout(this.idle);
+    if (m.interferences) s.inter = m.interferences; else this.idle = setTimeout(() => { if (!this.inflight) this.send(new Map(), true); }, 200); // jamais à la place d'une pose qui attend
+    this.refresh(); this.paint(); this.onMove?.();
   }
 
-  // Vue éclatée (Black Book ch. 10, Auto Explode) : chaque pièce s'écarte du centre de
-  // l'assemblage, le long de la direction de son propre centre, d'un facteur f (0 : assemblé).
+  // Pièces à leur pose, écartées d'un facteur f par la vue éclatée (exploded.js ; 0 : assemblé).
   place() {
     const s = this.state;
     if (!s?.base) return;
-    const centers = s.meshes.map((o, i) => { o.geometry.computeBoundingBox(); return o.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(s.base[i]); });
-    const mid = centers.reduce((a, c) => a.add(c), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, centers.length));
+    const f = this.explode ?? 0, offsets = f ? explodeOffsets(s.meshes.map((o, i) => { o.geometry.computeBoundingBox(); return o.geometry.boundingBox.clone().applyMatrix4(s.base[i]); }), this.explodeMode) : null;
     s.meshes.forEach((o, i) => {
-      const off = centers[i].clone().sub(mid).multiplyScalar(this.explode ?? 0);
-      o.matrix.copy(s.base[i]).premultiply(new THREE.Matrix4().makeTranslation(off.x, off.y, off.z));
+      const off = offsets ? offsets[i].multiplyScalar(f) : { x: 0, y: 0, z: 0 };
+      o.matrix.copy(s.base[i]); if (s.extra?.has(i)) o.matrix.premultiply(s.extra.get(i));
+      o.matrix.premultiply(new THREE.Matrix4().makeTranslation(off.x, off.y, off.z));
       o.matrixWorldNeedsUpdate = true;
     });
   }
-  setExplode(f) { this.explode = f; this.place(); }
+  setExplode(f) { this.explode = f; this.place(); this.ctx.viewport.wake(); }
   // Vidéo de l'animation (Black Book ch. 10, Publish Video) : un cycle de la première
-  // liaison (4 s), enregistré depuis la vue en WebM. done(blob) à la fin.
-  record(done) {
-    if (!this.state?.coords.length || this.recording) return false;
+  // liaison (4 s), ou l'animation lancée par start, enregistrée depuis la vue en WebM. done(blob) à la fin.
+  record(done, start) {
+    if (!this.state || (!start && !this.state.coords.length) || this.recording) return false;
     const canvas = this.ctx.viewport.renderer.domElement, stream = canvas.captureStream(30), chunks = [];
     const rec = new MediaRecorder(stream, { mimeType: 'video/webm' });
     this.recording = true;
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     rec.onstop = () => { this.recording = false; done(new Blob(chunks, { type: 'video/webm' })); };
-    if (!this.anim) this.toggle();
+    if (start) start(); else if (!this.anim) this.toggle();
     rec.start(250);
     setTimeout(() => { this.stop(); rec.stop(); }, 4000);
     return true;
   }
 
-  // Interférences (Black Book ch. 8, Interference) : les paires de pièces qui se chevauchent à
-  // la pose courante, listées ; les pièces en cause sont rougies tant que le dialogue est ouvert.
-  interPanel() {
-    if (!this.state) return;
-    this.showInter = true;
-    this.ctx.dialogs.open('INTERFÉRENCES', [el('ul', { id: 'inter-list', className: 'inter-list' }),
-      el('div', { className: 'hint', textContent: 'À la pose courante (Mouvement pour en changer).' })], { key: 'inter', okLabel: 'Fermer', cancel: false });
-    this.ctx.dialogs.ctx.onCloseExtra = () => { this.showInter = false; this.paintInter(); };
-    this.paintInter();
-  }
-  paintInter() {
+  paint() {
     const s = this.state; if (!s) return;
     const pairs = (s.inter ?? []).map((t) => /^(.+) \/ (.+) : ([\d.]+) mm³$/.exec(t)).filter(Boolean);
     const bad = new Set(this.showInter ? pairs.flatMap((m) => [m[1], m[2]]) : []);
-    s.meshes.forEach((o, i) => o.material.emissive?.setHex(bad.has(s.parts[i].name) ? 0x990000 : 0x000000));
+    s.meshes.forEach((o, i) => { const n = s.parts[i].name; o.material.emissive?.setHex(bad.has(n) ? 0x990000 : this.selected.has(n) && !this.only ? 0x1f4fa0 : 0x000000); });
     const ul = document.getElementById('inter-list');
     if (ul) ul.replaceChildren(...(pairs.length ? pairs.map((m) => el('li', { textContent: `${m[1]} et ${m[2]} : ${m[3]} mm³` })) : [el('li', { textContent: 'Aucune interférence.' })]));
   }
-  explodePanel() {
-    if (!this.state) return;
-    const input = el('input', { type: 'range', min: 0, max: 2, step: 0.05, value: this.explode ?? 0, id: 'explode' });
-    const out = el('span', { className: 'unit', textContent: `${fmt(this.explode ?? 0)} ×` });
-    input.oninput = () => { this.setExplode(Number(input.value)); out.textContent = `${fmt(Number(input.value))} ×`; };
-    this.ctx.dialogs.open('VUE ÉCLATÉE', [el('div', { className: 'drow' }, el('label', { textContent: 'Écartement' }), el('div', { className: 'dctrl' }, input, out)),
-      el('div', { className: 'hint', textContent: 'Fermer rassemble les pièces.' })], { key: 'explode', okLabel: 'Fermer', cancel: false });
-    this.ctx.dialogs.ctx.onCloseExtra = () => this.setExplode(0);
-  }
+  // Un seul message en route : le dernier demandé remplace celui qui attend.
+  post(f) { if (this.inflight) { this.next = f; return; } this.inflight = true; f(); }
+  send(d, check = false) { this.post(() => this.ctx.pose(d, check)); }
+  // Pose demandée avec contrôle ; promesse de la réponse (ou du prochain résultat d'évaluation).
+  ask(d = new Map()) { return new Promise((ok) => { (this.waiting ??= []).push(ok); this.send(d, true); }); }
 
-  send(d) {
-    if (this.inflight) { this.next = d; return; }
-    this.inflight = true;
-    this.ctx.pose(d);
-  }
+  // Pose demandée ; promesse tenue quand les pièces y sont.
+  async settle(d) { while (this.inflight) await new Promise((ok) => setTimeout(ok, 5)); return new Promise((ok) => { this.posed = ok; this.send(d); }); }
 
   // Panneau « Mouvement » (dialogue de droite).
   panel() {

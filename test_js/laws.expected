@@ -18,6 +18,7 @@ coque : le vide ouvert ne perce que le dessus    ok
 coque : boîte 20 × 20 × 10, paroi 2, dessus ouvert ok
 dépouille : tronc de pyramide 20 → 10         ok
 texte : « I » de 6, trait 1, extrudé de 1 = 11 ok
+distance entre solides : 3, plafonnée, nulle au recouvrement ok
 maillage importé : volume du cube               ok
 maillage : fermé, Euler = 2                     ok
 maillage : volume = volume noyau                 ok

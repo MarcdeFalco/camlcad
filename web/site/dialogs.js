@@ -3,9 +3,9 @@
 // paramètres. Un OK écrit le code ; l'aperçu est dessiné par three.js en attendant.
 import * as THREE from 'three';
 import { el, fmt, KIND } from './timeline.js';
-import { faceSketch } from './planes.js';
+import { basePlanes, faceSketch, openAt } from './planes.js';
 import { distanceHandle } from './gizmo.js'; import { dimInput } from './dim_input.js';
-import { paramName } from './params.js';
+import { paramName } from './params.js'; import { extrudeMore } from './extrude_more.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(12)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 export const dimCode = (x, v) => (x ? `(${x})` : lit(v)); // cote : expression de paramètres, sinon nombre
@@ -177,19 +177,21 @@ export class Dialogs {
       return out;
     };
     const preview = () => {
-      const h = Math.max(0.01, P.h), g = new THREE.ExtrudeGeometry(shapes(), { depth: h, bevelEnabled: false, curveSegments: 32 });
+      more.refresh(); if (origin) { origin.copy(origin0).addScaledVector(sk.frame.z, more.M.start); this.gizmo?.set(P.dir === 'flip' ? -P.h : P.h); }
+      const span = more.span(60), h = Math.max(0.01, span[1]), g = new THREE.ExtrudeGeometry(more.shapes(shapes()), { depth: h, bevelEnabled: false, curveSegments: 32 });
       // Dépouille (aperçu) : sommets du haut rapprochés du centre de h·tan(α) (le code fait l'onglet exact).
       if (P.taper) {
         g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()), p = g.attributes.position, t = Math.tan((P.taper * Math.PI) / 180);
         for (let i = 0; i < p.count; i++) { const z = p.getZ(i), dx = p.getX(i) - c.x, dy = p.getY(i) - c.y, r = Math.hypot(dx, dy) || 1, k = Math.max(0, 1 - (z * t) / r); p.setXY(i, c.x + dx * k, c.y + dy * k); }
       }
-      g.translate(0, 0, P.dir === 'one' ? 0 : P.dir === 'flip' ? -h : -h / 2);
+      g.translate(0, 0, span[0]);
       const m = new THREE.Mesh(g), f = sk.frame;
       m.matrixAutoUpdate = false; m.matrix.makeBasis(f.x, f.y, f.z).setPosition(f.origin);
       this.setPreview(m, OP_COLOR[P.op]);
     };
-    const DIRS = { one: 'Un côté', flip: 'Côté opposé', sym: 'Symétrique' };
-    let dirSel;
+    const DIRS = { one: 'Un côté', flip: 'Côté opposé', sym: 'Symétrique', two: 'Deux côtés' };
+    let dirSel, origin = null, origin0 = null;
+    const more = extrudeMore(this, sk, P, () => preview()); // départ, second côté, traversant, paroi mince
     const opSel = choice(OPS, P.op, (v) => {
       P.op = v;
       // Couper part en général d'une face, vers l'intérieur de la matière.
@@ -213,26 +215,30 @@ export class Dialogs {
           const ref = faceSketch(this.ctx.journal?.(), f).ref; P.to = ref ? { ref, h: P.h } : null; // face de la pièce : hauteur écrite Face.distance, qui la suit
           this.gizmo?.set(dist); preview();
         }) })] : [])),
+      more.rows[0],
       row('Dépouille', num(P.taper, (v) => { P.taper = v; preview(); }), el('span', { className: 'unit', textContent: '°' })),
       row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : opSel),
+      more.rows[1],
     ], {
       key: 'extrude',
       cancel: back,
       ok: () => {
         if (!(P.h > 0) || (regs.length && !sel.some(Boolean))) return false; // ellipses seules : pas de région à choisir
         if (P.taper && sk.loops.length + sk.circles.length + (sk.ellipses?.length ?? 0) > 1) { this.ctx.notify('Dépouille : un seul contour simple (sans trou).', true); return false; }
+        const bad = more.error(); if (bad) { this.ctx.notify(bad, true); return false; }
         // Esquisse déjà dans le code (sk.existing) : réutilisée, pas réécrite.
         const n = this.ctx.nextIndex(), plan = `plan${n}`, sname = sk.existing ?? `esquisse${n}`;
         const esq = sel.every((x, i) => x === dflt[i]) ? sname
           : sel.map((x, i) => (x ? `(Profile.region ${i} ${sname})` : null)).filter(Boolean).reduce((u, v) => `(Profile.union ${u} ${v})`);
         const name = (P.op === 'cut' ? 'poche' : 'extrusion') + n;
-        const eps = P.op === 'cut' && P.dir !== 'sym';
+        const eps = P.op === 'cut' && P.dir !== 'sym' && openAt(this.ctx.mesh?.(), sk.frame, P.dir === 'flip' ? 1 : -1); // l'outil dépasse d'une face, jamais d'un plan dans la matière
         let shape; const PL = named(sk.planeCode) ? sk.planeCode : plan;
         const hc = P.to && P.h === P.to.h ? `(Float.abs (Face.distance ${PL} ${P.to.ref[0]} ${P.to.ref[1]}))` : dimCode(P.hx, P.h);
         const tp = P.taper ? `~taper:${litp(P.taper)} ` : '';
-        if (P.dir === 'one' && !eps) shape = `Shape.(extrude ${tp}~h:${hc} ${esq} |> place ${PL})`;
+        if (more.active()) shape = more.code({ hc, esq, tp, PL, eps });
+        else if (P.dir === 'one' && !eps) shape = `Shape.(extrude ${tp}~h:${hc} ${esq} |> place ${PL})`;
         else {
-          const off = P.dir === 'sym' ? '(-. h /. 2.)' : P.dir === 'flip' ? '(-. h)' : '(-0.01)';
+          const off = P.dir === 'sym' ? '(-. h /. 2.)' : P.dir === 'flip' ? '(-. h)' : eps ? '(-0.01)' : '0.';
           shape = `let h = ${hc} in\n    Shape.(extrude ${tp}~h:${eps ? '(h +. 0.01)' : 'h'} ${esq} |> translate (Geom.V3.v 0. 0. ${off}) |> place ${PL})`;
         }
         const code = `${planDecl(plan, sk.planeCode)}${sk.existing ? '' : `  let%sketch ${sname} =\n${sk.code}  in\n`}  let%feat ${name} =\n    ${shape}\n  in\n`;
@@ -248,7 +254,7 @@ export class Dialogs {
     if (this.ctx.viewport) {
       const pts = sk.loops.length ? sk.loops.flat() : sk.circles, f = sk.frame;
       const c = pts.reduce((a, p) => ({ x: a.x + p.x / pts.length, y: a.y + p.y / pts.length }), { x: 0, y: 0 });
-      const origin = f.origin.clone().addScaledVector(f.x, c.x).addScaledVector(f.y, c.y);
+      origin0 = f.origin.clone().addScaledVector(f.x, c.x).addScaledVector(f.y, c.y); origin = origin0.clone();
       this.gizmo = distanceHandle(this.ctx.viewport, { origin, dir: f.z, value: P.h, onClick: (e) => regionClick?.(e), onChange: (v) => {
         if (v < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (v > 0 && P.dir === 'flip') { P.dir = 'one'; dirSel.value = 'one'; }
         P.h = Math.abs(v); P.hx = null; hIn.value = String(P.h); preview();

@@ -9,65 +9,69 @@ let pitch d =
   | Some (_, p) -> p
   | None -> invalid_arg (Printf.sprintf "Thread.pitch : pas de pas ISO pour M%g" d)
 
-(* Profil ISO de base sur un pas, creux centré en 0 : (hauteur / pas, crête ?). Fond de filet
-   de p/4, crête de p/8, flancs à 60° sur une profondeur de 5/8 de H = p √3 / 2. *)
-let profile = [| (-0.125, false); (0.125, false); (0.4375, true); (0.5625, true) |]
-let depth pitch = 0.625 *. sqrt 3. /. 2. *. pitch
+let section ?(segments = 36) ~d ~pitch () =
+  let r_out = d /. 2. and depth = 0.6134 *. pitch in
+  let r_in = r_out -. depth in
+  (* Rayon triangulaire en fonction de l'angle : un sommet (r_out) et un creux (r_in) par tour. *)
+  Profile.polygon
+    (List.init segments (fun k ->
+         let u = float_of_int k /. float_of_int segments in
+         let tri = 1. -. Float.abs ((2. *. u) -. 1.) in
+         let r = r_in +. ((r_out -. r_in) *. tri) and t = 2. *. Float.pi *. u in
+         Geom.V2.v (r *. cos t) (r *. sin t)))
 
 let check ~d ~pitch ~h =
   if d <= 0. || pitch <= 0. || h <= 0. then invalid_arg "Thread : dimension négative ou nulle";
-  if depth pitch >= d /. 2. then invalid_arg "Thread : pas trop grand pour ce diamètre"
+  if 0.6134 *. pitch >= d /. 2. then invalid_arg "Thread : pas trop grand pour ce diamètre (filet plus profond que le rayon)"
 
-let surface ?(segments = 48) ~d ~pitch ~h () =
-  check ~d ~pitch ~h;
-  if segments < 3 then invalid_arg "Thread : au moins 3 segments";
-  let n = segments and k = Array.length profile in
+(* Barre filetée en hélices : crête et fond du filet, [n] points par tour ; une bande de facettes
+   entre chaque hélice et la suivante. Dépasse de [0, h] des deux côtés, puis est coupée d'équerre.
+   Même phase que l'extrusion de [section] tournée d'un tour par pas : crête à 180° en z = 0. *)
+let helix ~segments:n ~d ~pitch ~h =
   let r_out = d /. 2. in
-  let r_in = r_out -. depth pitch in
-  (* Rangées : les points du profil, pas après pas, de sous 0 à au-dessus de h. La colonne n est
-     la colonne 0 un pas plus haut : la rangée j y devient j + k. *)
-  let rows = k * (int_of_float (Float.ceil (h /. pitch)) + 3) in
-  let vertex i j =
-    let zk, crest = profile.(j mod k) in
-    let r = if crest then r_out else r_in and t = 2. *. Float.pi *. float_of_int i /. float_of_int n in
-    let z = pitch *. (float_of_int ((j / k) - 2) +. zk +. (float_of_int i /. float_of_int n)) in
-    (r *. cos t, r *. sin t, z)
-  in
-  (* Colonne 0 : k rangées de plus (le raccord) ; les autres : rows. *)
-  let index i j = if i = n then j + k else if i = 0 then j else rows + k + ((i - 1) * rows) + j in
-  let count = rows + k + ((n - 1) * rows) in
-  let vertices = Array.make (3 * (count + 2)) 0. in
-  let set v (x, y, z) =
-    vertices.(3 * v) <- x;
-    vertices.((3 * v) + 1) <- y;
-    vertices.((3 * v) + 2) <- z
-  in
-  for j = 0 to rows + k - 1 do set (index 0 j) (vertex 0 j) done;
-  for i = 1 to n - 1 do for j = 0 to rows - 1 do set (index i j) (vertex i j) done done;
-  (* Bouts : éventails vers un point de l'axe. *)
-  let bottom = count and top = count + 1 in
-  let _, _, zb = vertex 0 0 and _, _, zt = vertex 0 (rows - 1) in
-  set bottom (0., 0., zb +. (pitch /. 2.));
-  set top (0., 0., zt +. (pitch /. 2.));
+  let r_in = r_out -. (0.6134 *. pitch) in
+  let turns = int_of_float (Float.ceil (h /. pitch)) + 4 in
+  let last = n * turns in
+  (* Points 0..last sur la crête, puis autant au fond, un demi-pas plus haut. *)
+  let vertices = Array.make (3 * ((2 * (last + 1)) + 2)) 0. in
+  let set k x y z = vertices.(3 * k) <- x; vertices.((3 * k) + 1) <- y; vertices.((3 * k) + 2) <- z in
+  let height i = pitch *. ((float i /. float n) -. 2.5) in
+  for i = 0 to last do
+    let t = 2. *. Float.pi *. float (i mod n) /. float n in
+    set i (r_out *. cos t) (r_out *. sin t) (height i);
+    set (last + 1 + i) (r_in *. cos t) (r_in *. sin t) (height i +. (pitch /. 2.))
+  done;
+  let crest i = i and root i = last + 1 + i and low = 2 * (last + 1) in
+  let high = low + 1 in
+  set low 0. 0. (height 0);
+  set high 0. 0. (height last +. (pitch /. 2.));
   let tris = ref [] in
   let tri a b c = tris := c :: b :: a :: !tris in
+  let band a b = (* a en dessous, b au-dessus, de i à i + 1 *)
+    let a0, a1 = a and b0, b1 = b in
+    tri a0 a1 b1; tri a0 b1 b0
+  in
+  for i = 0 to last - 1 do
+    band (crest i, crest (i + 1)) (root i, root (i + 1));
+    if i + n < last then band (root i, root (i + 1)) (crest (i + n), crest (i + n + 1))
+  done;
+  (* Bouts : éventails depuis l'axe, sur le premier et le dernier tour. *)
   for i = 0 to n - 1 do
-    for j = 0 to rows - 2 do
-      let a = index i j and b = index (i + 1) j and c = index (i + 1) (j + 1) and e = index i (j + 1) in
-      tri a b c; tri a c e
-    done;
-    tri (index (i + 1) 0) (index i 0) bottom;
-    tri (index i (rows - 1)) (index (i + 1) (rows - 1)) top
+    tri low (crest (i + 1)) (crest i);
+    tri high (root (last - n + i)) (root (last - n + i + 1))
   done;
-  for j = 0 to k - 1 do
-    tri (index 0 j) (index 0 (j + 1)) bottom;
-    tri (index 0 (rows + j)) (index 0 (rows + j - 1)) top
-  done;
-  { Mesh.vertices; triangles = Array.of_list (List.rev !tris) }
+  tri low (root 0) (crest n); tri low (crest 0) (root 0);
+  tri high (crest last) (root (last - n)); tri high (root last) (crest last);
+  let bar = Shape.of_mesh { Mesh.vertices; triangles = Array.of_list (List.rev !tris) } in
+  Shape.(bar * cylinder ~r:d ~h ())
 
-let rod ?segments ~d ~pitch ~h () =
-  Shape.(of_mesh (surface ?segments ~d ~pitch ~h ()) * cylinder ~r:d ~h ())
+let rod ?(segments = 36) ~d ~pitch ~h () =
+  check ~d ~pitch ~h;
+  if segments < 3 then invalid_arg "Thread : au moins 3 segments";
+  helix ~segments ~d ~pitch ~h
 
-let tap ?(clearance = 0.15) ?segments ~d ~pitch ~h () =
-  let h' = h +. 0.02 in
-  Shape.(rod ?segments ~d:(d +. (2. *. clearance)) ~pitch ~h:h' () |> translate (Geom.V3.v 0. 0. (-0.01)))
+let tap ?(clearance = 0.15) ?(segments = 36) ~d ~pitch ~h () =
+  check ~d ~pitch ~h;
+  if segments < 3 then invalid_arg "Thread : au moins 3 segments";
+  (* Dépasse de 0,01 mm à chaque bout ; le filet descend d'autant, bien moins que le jeu. *)
+  Shape.(helix ~segments ~d:(d +. (2. *. clearance)) ~pitch ~h:(h +. 0.02) |> translate (Geom.V3.v 0. 0. (-0.01)))

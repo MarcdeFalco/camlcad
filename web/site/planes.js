@@ -68,12 +68,15 @@ const faceVec = (a, i) => new THREE.Vector3(a[i], a[i + 1], a[i + 2]);
 // plan (faces de Cad.Face.planes) → « Face.frame feature k », qui suit les paramètres. Sinon
 // (face hors de l'arbre, ou origine ramenée au centre d'une face lointaine) : le repère littéral.
 export function faceSketch(journal, f) {
-  if (!f.far && f.plane) for (const ft of journal?.features ?? []) {
+  return (!f.far && f.plane && faceRef(journal?.features ?? [], f.plane)) || { frame: f.frame, code: frameCode(f.frame) };
+}
+export function faceRef(features, plane) {
+  for (const ft of features) {
     if (ft.suppressed) continue;
-    const k = (ft.faces ?? []).findIndex((a) => faceVec(a, 0).distanceTo(f.plane.n) < 1e-4 && Math.abs(f.plane.n.dot(faceVec(a, 3).sub(f.plane.p))) < 1e-3);
+    const k = (ft.faces ?? []).findIndex((a) => faceVec(a, 0).distanceTo(plane.n) < 1e-4 && Math.abs(plane.n.dot(faceVec(a, 3).sub(plane.p))) < 1e-3);
     if (k >= 0) { const a = ft.faces[k]; return { frame: frameOfPlane(faceVec(a, 0), faceVec(a, 3)), code: `Face.frame ${ft.name} ${k}`, ref: [ft.name, k] }; }
   }
-  return { frame: f.frame, code: frameCode(f.frame) };
+  return null;
 }
 // Repère écrit pour une commande sur la face f : « Face.frame feature k » si elle est reconnue
 // (fs = faceSketch : la commande suit la face), sinon littéral ; to(p) : point (x, y) du repère
@@ -133,6 +136,17 @@ export function faceLoops(mesh, face) {
   return loops.sort((a, b) => area(b) - area(a));
 }
 
+// Contour fermé rond ? → { c, r } dans le plan de la face.
+export function loopCircle(l) {
+  if (l.length < 12) return null;
+  // Centre aux moindres carrés : exact même si les sommets sont mal répartis sur le cercle.
+  const n = l.length, mx = l.reduce((s, p) => s + p.x, 0) / n, my = l.reduce((s, p) => s + p.y, 0) / n; let uu = 0, vv = 0, uv = 0, a = 0, b = 0;
+  for (const p of l) { const u = p.x - mx, v = p.y - my, w = u * u + v * v; uu += u * u; vv += v * v; uv += u * v; a += (u * w) / 2; b += (v * w) / 2; }
+  const det = uu * vv - uv * uv; if (det < 1e-12) return null;
+  const c = { x: mx + (a * vv - b * uv) / det, y: my + (b * uu - a * uv) / det }, d = l.map((p) => Math.hypot(p.x - c.x, p.y - c.y)), r = Math.max(...d);
+  return r - Math.min(...d) < 0.01 * r ? { c, r } : null;
+}
+
 // Sommets qui accrochent, parmi ceux du maillage : coins (trois arêtes vives, ou deux qui
 // tournent), quadrants des bords ronds (là où le bord projeté rebrousse en x ou en y), et
 // points où une arête vive touche le plan d'esquisse. Les
@@ -182,4 +196,17 @@ export function faceCorners(journal, planeCode, planes, f) {
   const pts = [];
   for (let i = 6; i + 2 < a.length; i += 3) { const d = faceVec(a, i).sub(f.origin); pts.push({ x: d.dot(f.x), y: d.dot(f.y) }); }
   return { ref, pts };
+}
+
+// Le plan d'une esquisse est-il une face de la pièce, tournée vers side·z ? (une poche qui en part
+// doit alors dépasser un peu ; partie d'un plan intérieur, elle commence exactement au plan)
+export function openAt(mesh, f, side) {
+  const V = mesh?.vertices, T = mesh?.triangles; if (!V || !T) return true;
+  const n = f.z, h = (i) => (V[3 * i] - f.origin.x) * n.x + (V[3 * i + 1] - f.origin.y) * n.y + (V[3 * i + 2] - f.origin.z) * n.z;
+  for (let t = 0; t < T.length; t += 3) {
+    const [a, b, c] = [T[t], T[t + 1], T[t + 2]]; if (Math.abs(h(a)) > 1e-4 || Math.abs(h(b)) > 1e-4 || Math.abs(h(c)) > 1e-4) continue;
+    const d = (i, k) => V[3 * i + k] - V[3 * a + k], u = [d(b, 0), d(b, 1), d(b, 2)], v = [d(c, 0), d(c, 1), d(c, 2)];
+    if (((u[1] * v[2] - u[2] * v[1]) * n.x + (u[2] * v[0] - u[0] * v[2]) * n.y + (u[0] * v[1] - u[1] * v[0]) * n.z) * side > 0) return true;
+  }
+  return false;
 }
