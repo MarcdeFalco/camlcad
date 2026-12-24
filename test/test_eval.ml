@@ -50,3 +50,19 @@ let%expect_test "sweep : seuls les termes inutiles sont rendus au noyau" =
     2 oubliés
     gardé : 0 appel ; refait : 2 appels ; rien à garder : 6 rendus
     |}]
+
+let%expect_test "longue union : arbre équilibré, un opérande changé n'en refait que log n" =
+  let c = E.create () in
+  let trou i r = Shape.(cylinder ~r ~h:1. () |> translate (Geom.V3.v (float i) 0. 0.)) in
+  let trous r = Shape.union (List.init 100 (fun i -> trou i (if i = 40 then r else 1.))) in
+  let appels f = Fake_kernel.calls := 0; ignore (f ()); !Fake_kernel.calls in
+  Printf.printf "première : %d\n" (appels (fun () -> E.solid c (trous 1.)));
+  Printf.printf "un trou changé : %d\n" (appels (fun () -> E.solid c (trous 2.)));
+  Printf.printf "un trou ajouté : %d\n" (appels (fun () -> E.solid c Shape.(trous 2. + trou 100 1.)));
+  ignore (E.sweep c ~keep:[ trous 2. ]);
+  Printf.printf "après sweep, un autre changé : %d\n" (appels (fun () -> E.solid c (trous 3.)));
+  [%expect {|
+    première : 200
+    un trou changé : 9
+    un trou ajouté : 4
+    après sweep, un autre changé : 9 |}]
