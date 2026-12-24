@@ -39,7 +39,7 @@ test('quatre bossages M3 à insert sur une plaque', async ({ page }) => {
   }
 
   // La plaque passe à 6 d'épaisseur : les bossages montent avec elle.
-  expect(await code(page)).toContain('place (Face.frame boite1 1)');
+  expect(await code(page)).toContain('place (Face.on boite1 "haut")');
   await page.locator('#timeline .feat').first().dblclick();
   const h = page.locator('#dialog .lit').nth(2).locator('input').first();
   await h.fill('6'); await h.press('Enter');

@@ -199,7 +199,7 @@ let model : Cad_mech.Assembly.t Doc.t =
   in
   let%feat resultat15 = Shape.(sphere14 * extrusion15) in
   let%feat percage16 =
-    let repere = Face.frame extrusion15 1 in
+    let repere = Face.on extrusion15 "haut" in
     Shape.((cylinder ~r:3.2 ~h:1000.01 () |> translate (Geom.V3.v 0. 0. (-1000.))) |> translate (Geom.V3.v 0. 0. 0.) |> place repere)
   in
   let%feat resultat16 = Shape.(resultat15 - percage16) in
@@ -390,22 +390,22 @@ let model : Cad_mech.Assembly.t Doc.t =
   in
   let%feat resultat26 = Shape.(resultat25 + extrusion26) in
   let%feat percage27 =
-    let repere = Face.frame extrusion23 1 in
+    let repere = Face.on extrusion23 "haut" in
     Shape.((cylinder ~r:4.2 ~h:8.01 () |> translate (Geom.V3.v 0. 0. (-8.))) |> translate (Geom.V3.v 88. 0. 0.) |> place repere)
   in
   let%feat resultat27 = Shape.(resultat26 - percage27) in
   let%feat percage28 =
-    let repere = Face.frame extrusion25 1 in
+    let repere = Face.on extrusion25 "haut" in
     Shape.((cylinder ~r:4. ~h:25.01 () |> translate (Geom.V3.v 0. 0. (-25.))) |> translate (Geom.V3.v 40. 0. 0.) |> place repere)
   in
   let%feat resultat28 = Shape.(resultat27 - percage28) in
   let%feat percage29 =
-    let repere = Face.frame extrusion20 1 in
+    let repere = Face.on extrusion20 "haut" in
     Shape.((cylinder ~r:5.3 ~h:90.01 () |> translate (Geom.V3.v 0. 0. (-90.))) |> translate (Geom.V3.v 0. 0. 0.) |> place repere)
   in
   let%feat resultat29 = Shape.(resultat28 - percage29) in
   let%feat percage30 =
-    let repere = Face.frame extrusion17 1 in
+    let repere = Face.on extrusion17 "haut" in
     Shape.((cylinder ~r:7.2 ~h:1000.01 () |> translate (Geom.V3.v 0. 0. (-1000.))) |> translate (Geom.V3.v 0. 0. 0.) |> place repere)
   in
   let%feat resultat30 = Shape.(resultat29 - percage30) in

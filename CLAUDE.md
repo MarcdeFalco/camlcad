@@ -34,7 +34,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `test/suites` (`Kernel_suites`) : lois, géométrie des exemples, mécanismes, en foncteurs sur le noyau.
 - `src/kernel_manifold_js` : noyau manifold-3d (WASM) via js_of_ocaml ; `test_js/` : lois du noyau + géométrie des exemples.
 - `src/core/sketch`, `nlsolve` : esquisses contraintes (monade, poignées typées), Gauss-Newton à pas de norme minimale.
-- `src/core/face` : faces planes d'un solide calculées sur l'arbre ; `Face.frame feature k` = plan d'esquisse sur une face, qui suit les paramètres (l'éditeur l'écrit pour une esquisse sur une face).
+- `src/core/face` : faces planes d'un solide calculées sur l'arbre ; `Face.on feature "haut"` (`Face.upto` pour une hauteur) = plan d'esquisse sur une face désignée par son nom, qui suit les paramètres et résiste à la renumérotation (l'éditeur l'écrit pour une esquisse sur une face) ; `Face.frame feature k`, par numéro, reste lu.
 - `src/core/rim` : bords ronds d'un solide calculés sur l'arbre ; `Rim.frame feature k` = repère de liaison au centre d'un cercle, `Rim.ball feature k` au centre d'une sphère.
 - `src/core/sketch_desc` : esquisse décrite par l'éditeur (indices, contraintes nommées) → résolution et code `let%sketch`.
 - `src/core/common_frame` : booléens entre solides posés sur un même plan incliné, calculés dans leur repère commun (parois confondues exactes) ; appliqué par `Eval`.
@@ -127,6 +127,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `frise_order.js` : réordonner la frise par glisser.
   - `dialogs_thread.js` : filetages.
   - `dialogs_gear.js` : engrenages droits et coniques.
+  - `face_names.js` : références aux faces par leur nom, suivies quand l'esquisse change.
   - `text_strokes.js` : aperçu fidèle du texte ; `glyphs.js` : sa police, engendrée par `web/gen_api/gen_glyphs.ml` (`dune promote`).
   - `face_watch.js` : face renumérotée signalée.
   - `drawing_ws.js` : atelier de mise en plan : outils, souris.

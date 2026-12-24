@@ -17,6 +17,16 @@ val path : string -> t
     gros pour une esquisse : une chaîne se compile sans coût, même de milliers de points. Lève
     [Invalid_argument] si le tracé est mal écrit ou vide. *)
 
+val named_polygon : sides:string list -> Geom.V2.t list -> t
+(** [polygon] dont le côté [i] (du point [i] au suivant) porte un nom, que {!Face} reprend
+    pour désigner le flanc d'une extrusion ; [""] : côté sans nom (facette d'arc). Les
+    esquisses nomment ["p3-p7"] le côté tracé entre leurs points 3 et 7 : le nom ne dépend ni
+    des cotes, ni du nombre de facettes des arcs. Deux polygones de mêmes points et de noms
+    différents ne sont pas {!equal}. Lève [Invalid_argument] si les longueurs diffèrent. *)
+
+val sides : t -> string list
+(** Noms des côtés d'un polygone ; [[]] pour [polygon] et pour les autres profils. *)
+
 val rect : ?center:bool -> w:float -> h:float -> unit -> t
 (** Rectangle, un coin à l'origine ; [~center:true] le centre. Le [()] final est obligatoire. *)
 

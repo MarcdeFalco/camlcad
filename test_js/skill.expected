@@ -20,6 +20,7 @@ percage : volume 42 mm3, fermé true, genre 0, boîte 3.0 x 3.0 x 6.0, zmin -1.0
 fraise : volume 56 mm3, fermé true, genre 0, boîte 6.0 x 6.0 x 6.0, zmin -1.0
 tube_x : volume 125 mm3, fermé true, genre 0, boîte 10.0 x 4.0 x 4.0, zmin 0.0
 nervure : volume 450 mm3, fermé true, genre 0, boîte 20.0 x 3.0 x 15.0, zmin 0.0
+bossage : volume 6739 mm3, fermé true, genre 1, boîte 40.0 x 30.0 x 13.0, zmin 0.0
 patte (dof 0, redondantes 0) : volume 1323 mm3, fermé true, genre 1, boîte 46.0 x 16.0 x 2.0, zmin 0.0
 entonnoir : volume 11023 mm3, fermé true, genre 1, boîte 60.0 x 60.0 x 40.0, zmin 0.0
 etiquette : volume 26 mm3, fermé true, genre -1, boîte 11.2 x 0.8 x 7.2, zmin 1.4

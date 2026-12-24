@@ -75,7 +75,7 @@ val sweep : Profile.t -> Geom.V3.t list -> t
 val cavity : t:float -> openings:Geom.Plane.t list -> t -> t
 (** Le vide d'une coque d'épaisseur [t] : le solide rentré de [t], débouchant par les faces
     planes [openings] (chacune donnée par un plan qui la porte, z sortant :
-    [Face.frame corps k]). Voir {!Hollow.cavity} pour le domaine de validité. *)
+    [Face.on corps "haut"]). Voir {!Hollow.cavity} pour le domaine de validité. *)
 
 val shell : t:float -> openings:Geom.Plane.t list -> t -> t
 (** Coque (Black Book ch. 6, Shell) : [shell ~t ~openings s = s - cavity ~t ~openings s].

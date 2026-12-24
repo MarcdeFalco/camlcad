@@ -28,7 +28,7 @@ export function extrudeMore(d, sk, P, changed) {
   const pick = Object.assign(el('button', { textContent: 'Depuis…', id: 'extrude-from', title: 'Partir d’une face plane parallèle (cliquez-la)' }), { onclick: () => d.ctx.pickFace('Cliquez la face plane d’où part l’extrusion', (hit, f) => {
     if (Math.abs(Math.abs(f.frame.z.dot(sk.frame.z)) - 1) > 1e-6) { d.ctx.notify('Départ : la face doit être parallèle au plan de l’esquisse.', true); return; }
     C.set('start', Math.round(f.frame.origin.clone().sub(sk.frame.origin).dot(sk.frame.z) * 1e4) / 1e4 + 0);
-    M.from = faceSketch(d.ctx.journal?.(), f).ref; startIn.value = String(M.start); changed(); // face de la pièce : départ écrit Face.distance, qui la suit
+    M.from = faceSketch(d.ctx.journal?.(), f).upto; startIn.value = String(M.start); changed(); // face de la pièce : départ écrit Face.upto, qui la suit
   }) });
   const all = Object.assign(el('input', { type: 'checkbox', id: 'extrude-all' }), { onchange: () => { M.all = all.checked; changed(); } });
   const sideRow = row('Côté de la paroi', choice({ in: 'Intérieur', out: 'Extérieur', mid: 'Centrée' }, M.side, (v) => { M.side = v; changed(); })); sideRow.hidden = true;
@@ -65,7 +65,7 @@ export function extrudeMore(d, sk, P, changed) {
       // Cotes liées à des paramètres : nommées avec h dans un même « let … and … », où un
       // paramètre appelé h garde sa valeur.
       const lets = M.all ? [] : [`h = ${hc}`], use = (k, name) => { if (!C.any(k)) return C.code(k); if (!lets.some((l) => l.startsWith(`${name} =`))) lets.push(`${name} = ${C.code(k)}`); return name; };
-      const zero = !M.from && !M.start && !C.any('start'), s = M.from ? `(Face.distance ${PL} ${M.from[0]} ${M.from[1]})` : use('start', 'depart'), e = eps && zero ? 0.01 : 0;
+      const zero = !M.from && !M.start && !C.any('start'), s = M.from ? `(${M.from(PL)})` : use('start', 'depart'), e = eps && zero ? 0.01 : 0;
       const plus = (a, b) => (zero ? b : `${a} ${b}`);
       let lo, h;
       if (M.all) { h = lit((P.dir === 'one' || P.dir === 'flip' ? FAR : 2 * FAR) + e); lo = P.dir === 'one' ? (zero ? litp(-e) : s) : zero ? lit(-FAR) : `${s} -. ${lit(FAR)}`; }
