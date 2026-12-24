@@ -50,7 +50,7 @@ test('balayage vrillé, réduit et partiel', async ({ page }) => {
   await sketchXY(page, 'poly');
   await clickSketch(page, -25, -10); await clickSketch(page, 15, -10); await clickSketch(page, 15, 20);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Balayage' }).click();
+  await cmd(page, 'Balayage');
   await expect(page.locator('#dialog')).toContainText('BALAYAGE');
   await page.getByText('Plus d’options').click();
   await expect(field(page, 'Longueur')).toHaveValue('70');

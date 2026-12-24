@@ -34,7 +34,7 @@ test('ch. 6 Practical 2 : écrou papillon au clic humain', async ({ page }) => {
     await shot(page, 'cmp7-103-cotes');
   });
   await step('fig. 104 révolution', async () => {
-    await page.locator('#sketch-revolve').click();
+    await cmd(page, 'Révolution');
     await expect(page.locator('#dialog')).toContainText('RÉVOLUTION');
     await page.getByRole('button', { name: 'OK' }).click();
     await expect.poll(() => triangles(page), { timeout: 30000 }).toBeGreaterThan(0);
