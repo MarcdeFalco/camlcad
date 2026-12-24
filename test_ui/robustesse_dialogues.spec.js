@@ -155,7 +155,7 @@ test('congé, chanfrein et décalage d’esquisse trop grands : refusés, le des
   await expect(page.locator('#sketch-status')).toContainText('rayon trop grand, au plus 20 mm');
   await page.locator('[data-tool=chamfer]').click();
   await clickSketch(page, 10, 10); await ask('25');
-  await expect(page.locator('#sketch-status')).toContainText('longueur trop grand, au plus 20 mm');
+  await expect(page.locator('#sketch-status')).toContainText('longueur trop grande, au plus 20 mm');
   await page.locator('[data-tool=offset]').click();
   await clickSketch(page, -5, -10); await ask('15'); // vers l'intérieur : la demi-hauteur n'est que de 10
   await expect(page.locator('#sketch-status')).toContainText('Décalage trop grand');

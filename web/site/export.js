@@ -17,7 +17,7 @@ const keep = (p) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catc
 const hex = (c) => (c ? `#${c.map((x) => x.toString(16).padStart(2, '0')).join('')}` : null);
 
 // ctx : worker, viewport, dialogs, download(blob, ext, nom), name(), mesh(), notify, highlight() (remet la sélection),
-// parts() (pièces d'un assemblage affiché en entier, à leur place, avec leur couleur ; null sinon)
+// parts() (pièces d'un assemblage affiché en entier, à leur place, avec leur couleur ; null sinon), assembly() (de même, composant ouvert ou non)
 export class Exporter {
   constructor(ctx) { this.ctx = ctx; }
   stl() {
@@ -26,7 +26,7 @@ export class Exporter {
     this.want = 'stl'; this.ctx.worker.postMessage({ kind: 'bodies', id: 0 });
   }
   threemf() {
-    const parts = this.ctx.parts?.();
+    const parts = this.ctx.assembly?.() ?? this.ctx.parts?.(); // un composant ouvert (incrustation) : le 3MF reste l'assemblage, en couleurs
     if (parts) { this.choose3mf(parts.map((p) => ({ ...p, volume: massProps(p).volume }))); return; }
     this.want = '3mf'; this.ctx.worker.postMessage({ kind: 'bodies', id: 0 });
   }

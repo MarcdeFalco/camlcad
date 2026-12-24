@@ -2,7 +2,7 @@
 // sur leur parent en projection européenne, isométriques, coupes), repères de centre, cotes,
 // cartouche ; rendu en SVG en mm (A4 ou A3 paysage), à l'échelle de la feuille.
 import { viewGeom, ORIENTS, camera, project, center, dot, sub, add, unit } from './drawing_geom.js';
-import { snaps, measure, drawDim } from './drawing_dims.js';
+import { snaps, measure, drawDim, rimPoint } from './drawing_dims.js';
 import { bomItems, balloonsSVG, tableSVG, esc } from './drawing_bom.js';
 
 export const SCALES = [10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05];
@@ -203,8 +203,16 @@ export function autoSheet(sheet, mesh) {
     const g = geomOf(mesh, v), S = snaps(g); let lo = null, hi = null;
     for (const p of S.all) { const q = project(g.cam, p); if (!lo || q[axis] < lo.q[axis]) lo = { p, q }; if (!hi || q[axis] > hi.q[axis]) hi = { p, q }; }
     if (!lo || hi.q[axis] - lo.q[axis] < 1e-6) return;
+    // Bord rond qui atteint l'extrême (à la flèche des facettes près) : la cote va jusqu'au vrai cercle.
+    const dir = axis ? g.cam.u : g.cam.r;
+    for (const C of S.rims) for (const k of [-1, 1]) {
+      const d = dir.map((x) => k * x), p = rimPoint(C, d); if (!p) continue;
+      const q = project(g.cam, p), ref = { t: 'x', c3: C.c3, r: C.r, d };
+      if (k > 0 && q[axis] > hi.q[axis] - 0.02) hi = { p, q, ref };
+      if (k < 0 && q[axis] < lo.q[axis] + 0.02) lo = { p, q, ref };
+    }
     const o = 1 - axis, m = (lo.q[o] + hi.q[o]) / 2;
-    sheet.dims.push({ id: sheet.next++, view: v.id, refs: [{ t: 'p', p3: lo.p }, { t: 'p', p3: hi.p }], mode: axis ? 'v' : 'h',
+    sheet.dims.push({ id: sheet.next++, view: v.id, refs: [lo.ref ?? { t: 'p', p3: lo.p }, hi.ref ?? { t: 'p', p3: hi.p }], mode: axis ? 'v' : 'h',
       off: axis ? [-((hi.q[0] + lo.q[0]) / 2 - g.box[0]) * s - 9, 0] : [0, (m - g.box[1]) * s + 9] });
   };
   dim(f, 0); dim(f, 1); dim(left, 0);

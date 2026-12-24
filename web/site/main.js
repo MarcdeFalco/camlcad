@@ -287,7 +287,7 @@ function showMesh(m) {
   if (!m) vp.clearPart(); else if (rollbackAt == null) vp.setPart(m); else timeline.setMarker(rollbackAt);
 }
 // ---------- Export ----------
-const exporter = new Exporter({ worker, viewport: vp, dialogs, notify, mesh: () => lastMesh ?? mech.mesh(), parts: () => (mech.active ? mech.placed() : null), name: () => docName(), download: (b, ext, name) => download(b, ext, name), highlight: () => { if (selected != null) featureMesh(selected, 0); } });
+const exporter = new Exporter({ worker, viewport: vp, dialogs, notify, mesh: () => lastMesh ?? mech.mesh(), parts: () => (mech.active ? mech.placed() : null), assembly: () => (mech.state ? mech.placed() : null), name: () => docName(), download: (b, ext, name) => download(b, ext, name), highlight: () => { if (selected != null) featureMesh(selected, 0); } });
 $('export-stl').onclick = () => exporter.stl(); $('export-3mf').onclick = () => exporter.threemf();
 $('print3d').onclick = () => print.open(); $('undo').onclick = () => (sketch.active ? sketchUndo(sketch) : undo(view)); $('redo').onclick = () => (sketch.active ? sketchRedo(sketch) : redo(view)); // en esquisse : ses propres tracés
 const drawingWs = new DrawingWorkspace({ notify, mesh: () => lastMesh ?? mech.assemblyMesh(), name: () => docName(), download: (b, ext, name) => download(b, ext, name) }); $('drawing').onclick = () => drawingWs.open();

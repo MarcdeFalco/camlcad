@@ -38,3 +38,10 @@ test('mode sombre : nom du document et boutons des dialogues lisibles', async ({
   expect(await contrast('#dialog .padd button')).toBeGreaterThan(100); // « + Ajouter »
   expect(await contrast('#param-new-name')).toBeGreaterThan(100);
 });
+
+test('mise en plan de la charnière : Ø8 coté 8, pas 7,99 (sommets du cylindre sur les axes)', async ({ page }) => {
+  await open(page, 'charniere');
+  await page.locator('#drawing').click();
+  await page.getByRole('button', { name: 'Plan automatique' }).click();
+  await expect.poll(() => page.locator('.dws-main .dim text').allTextContents()).toEqual(['40', '8', '30']);
+});

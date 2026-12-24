@@ -94,7 +94,7 @@ export function fillet(ed, p, r, chamfer = false) {
     if (half < 1e-3 || half > Math.PI / 2 - 1e-3) return 'Congé : sommet plat.';
     const t = chamfer ? r : r / Math.tan(half), bis = norm(u.x + v.x, u.y + v.y), d = r / Math.sin(half);
     const room = Math.min(Math.hypot(U.x - P.x, U.y - P.y), Math.hypot(V.x - P.x, V.y - P.y)); // le congé tient sur les deux côtés
-    if (t > room + 1e-9) return `${chamfer ? 'Chanfrein : longueur' : 'Congé : rayon'} trop grand, au plus ${Math.floor((chamfer ? room : room * Math.tan(half)) * 100) / 100} mm à ce sommet.`;
+    if (t > room + 1e-9) return `${chamfer ? 'Chanfrein : longueur trop grande' : 'Congé : rayon trop grand'}, au plus ${Math.floor((chamfer ? room : room * Math.tan(half)) * 100) / 100} mm à ce sommet.`;
     const p1 = add(ed, P.x + u.x * t, P.y + u.y * t), p2 = add(ed, P.x + v.x * t, P.y + v.y * t);
     if (chamfer) {
       ed.lines[li] = ed.lines[li].map((x) => (x === p ? p1 : x));

@@ -3,7 +3,7 @@
 // Travail jamais perdu : annuler, rechargement, esquisse en cours, changement de document.
 import { test, expect } from './fixtures.js';
 import { writeFile } from 'node:fs/promises';
-import { open, clickSketch, worldPoint, clickAt, code, triangles } from './lib.js';
+import { open, clickSketch, worldPoint, clickAt, code, triangles, cmd } from './lib.js';
 
 test('annuler s’arrête au premier document, sans vider l’éditeur', async ({ page }) => {
   await open(page, 'nouveau');
@@ -193,4 +193,20 @@ test('deux onglets : chacun retrouve son document, celui qu’on ferme reste dan
   await expect(page.locator('#docname')).toHaveValue('premier');
   await page.close({ runBeforeUnload: true });
   await expect.poll(() => other.evaluate(() => JSON.parse(localStorage.getItem('camlcad.recents') ?? '[]').map((r) => r.name))).toContain('premier');
+});
+
+test('texte incrusté en couleur puis 3MF : l’assemblage en couleurs, pas la plaque seule', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click(); await expect.poll(() => triangles(page)).toBe(12);
+  await cmd(page, 'Texte'); await clickAt(page, await worldPoint(page, [10, 10, 10]));
+  await page.locator('#dialog .drow', { hasText: 'Texte' }).locator('input, textarea').first().fill('AB');
+  await page.locator('#dialog .drow', { hasText: 'Opération' }).locator('select').selectOption({ label: 'Incrustation (couleur)' });
+  await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(page.locator('#status')).toContainText('2 pièces');
+  const got = []; page.on('download', (d) => got.push(d));
+  await page.locator('#export-3mf').click(); // le composant « corps 1 » est resté ouvert
+  await expect(page.locator('#dialog')).toContainText('EXPORT 3MF');
+  await expect(page.locator('#export-filaments span')).toHaveText(['1', '2']);
+  expect(got).toHaveLength(0);
 });

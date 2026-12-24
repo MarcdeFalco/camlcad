@@ -97,7 +97,7 @@ export function roundFinish(d, kind, edge) {
     key: kind,
     ok: () => {
       if (!(P.r > 0)) return false;
-      if (P.r > max + 1e-6) { d.ctx.notify(`${fillet ? 'Rayon' : 'Distance'} trop grand : au plus ${fmt(Math.floor(max * 100) / 100)} mm sur ce bord.`, true); return false; }
+      if (P.r > max + 1e-6) { d.ctx.notify(`${fillet ? 'Rayon trop grand' : 'Distance trop grande'} : au plus ${fmt(Math.floor(max * 100) / 100)} mm sur ce bord.`, true); return false; }
       const n = d.ctx.nextIndex(), name = `${fillet ? 'conge' : 'chanfrein'}${n}`, dim = fillet ? 'rayon' : 'distance';
       // Coin de l'outil poussé au-delà des deux faces, plus que la flèche des facettes : ni faces
       // confondues avec la pièce, ni pellicule laissée le long du bord ; d'un rayon de plus sur une
