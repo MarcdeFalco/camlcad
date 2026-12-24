@@ -14,7 +14,8 @@ const readyP = ask(null);
 createRequire(import.meta.url)(path.resolve(top));
 await readyP;
 const read = (f) => fs.readFileSync(f, 'utf8');
-const exemples = fs.readdirSync(dir).filter((f) => f.endsWith('.ml')).sort().map((f) => [path.basename(f, '.ml'), read(path.join(dir, f))]);
+// Les .pp.ml sont les sorties du ppx, déposées là par dune.
+const exemples = fs.readdirSync(dir).filter((f) => /^\w+\.ml$/.test(f)).sort().map((f) => [path.basename(f, '.ml'), read(path.join(dir, f))]);
 // Modèles complets écrits dans la documentation.
 const complets = docs.flatMap((f) => [...read(f).matchAll(/^```ocaml\n([^]*?)^```/gm)].map((m) => m[1]).filter((c) => c.includes('let model')).map((c) => [path.basename(f), c]));
 for (const [ex, code] of [...exemples, ...complets]) {
