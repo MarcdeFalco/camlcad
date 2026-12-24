@@ -113,3 +113,9 @@ let bevel ?(pressure_angle = 20.) ?(backlash = 0.) ?bore ?hub ?mount ~module_ ~t
       Cad.Shape.(cylinder ~r ~h:l () + (body |> translate (Geom.V3.v 0. 0. l)))
   in
   drill ?bore ~root:(back *. (apex -. top) /. least) ~h:(l +. h) s
+
+let bevel_ports ?mount ?mate_mount ~module_ ~teeth ~mate () =
+  let open Geom in
+  let at m a b = Option.value m ~default:(bevel_mount ~module_ ~teeth:a ~mate:b) in
+  let wheel = Frame.at 0. 0. (-.at mount teeth mate) |> Frame.shift ~deg:(180. /. float teeth) in
+  (wheel, Frame.make ~origin:(V3.v (at mate_mount mate teeth) 0. 0.) ~x:(V3.neg V3.ez) ~z:(V3.neg V3.ex))

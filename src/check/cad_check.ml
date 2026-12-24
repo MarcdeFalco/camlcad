@@ -103,7 +103,8 @@ let report name model =
   Printf.printf "== %s\n" name;
   (try
      let params = eval ~verbose:true "par défaut" [] in
-     List.iter
+     if not !ok then Printf.printf "  (bornes des paramètres non essayées : corriger d'abord)\n"
+     else List.iter
        (fun (p : Doc.param_info) ->
          match p.p_range with
          | None -> Printf.printf "  %s=%g : sans bornes\n" p.p_name p.p_value

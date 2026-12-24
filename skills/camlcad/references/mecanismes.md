@@ -36,7 +36,7 @@ end
 ```
 
 - **Placement** : la pièce qui bouge est posée pour que son port coïncide avec celui de la pièce qui
-  la porte, puis tournée (sens direct autour de z) ou avancée de `q`. À `q = 0` les deux ports sont confondus.
+  la porte, puis tournée (sens direct autour de z) ou avancée de `q`. À `q = 0` les deux ports sont confondus, axes compris.
   Pour qu'une pièce dessinée ouverte à plat soit fermée à `q = 0`, tourner l'un des ports (`Frame.shift ~deg`).
 - **Repères** : chaque pièce se dessine dans SON repère, dans sa position d'impression ; « à plat », l'export
   la repose sur le plateau sans la tourner, quel que soit son z minimal (un socle peut occuper z < 0).
@@ -47,7 +47,8 @@ end
   ports d'une liaison ont la même orientation dans la pose assemblée.
 - `Assembly.assemble [ pieces ] [ liaisons ]` accepte les liaisons dans n'importe quel ordre et ferme
   seule les boucles (bielle-manivelle, quatre barres). Une liaison qui ferme une boucle est un
-  pivot ; donner alors aux autres un `~init` proche de la vraie pose de départ.
+  pivot ; donner alors aux autres un `~init` proche de la vraie pose de départ. Les angles non pilotés suivent
+  au plus près la pose précédente ; s'il reste deux degrés de liberté, en lier un par une loi.
 - La pièce `~ground` figure aussi dans la liste. Des pièces qui se touchent par une face, encastrées ou en
   butée, ne comptent pas comme interférence.
 - Course sans `~limits` : ±180° (pivot), ±3 tours (vis), `init` ± 50 mm (glissière) ; `~limits:(0., 720.)`
@@ -56,7 +57,9 @@ end
   couplages. Donner `~limits` à toute liaison qui a des butées ; la course d'un pignon s'arrête
   d'elle-même quand la crémaillère qu'il entraîne est au bout de la sienne.
 - **Couplages** (z des deux ports dans le même sens) : deux roues extérieures `ratio = -. float z1 /. float z2` ; roue dans une couronne :
-  positif ; pignon et crémaillère : `Gearing.rack_travel` ; vis sans fin : `Worm.ratio`.
+  positif ; pignon et crémaillère : `Gearing.rack_travel` ; vis sans fin : `Worm.ports` et
+  `Worm.ratio` ; coniques : `Gear.bevel_ports`, `-. float teeth /. float mate`. Vis qui pousse un coulisseau : une
+  liaison `screw` pour la vis, une `prismatic` pour le coulisseau, `ratio = pas /. 360.` (mm par degré).
 - **Lois** : pour un rapport variable (came, croix de Malte). La même fonction sert à tracer la pièce
   et à `~laws`.
 - **Phase des dentures** : ne pas la calculer. `Gearing.phase ~dir z1 z2` est l'angle à donner à la
@@ -129,13 +132,16 @@ module Gearing : sig
   val rack_travel : module_:float -> teeth:int -> float                (* mm vers +x par degré, crémaillère sous le pignon ; au-dessus, l'opposé *)
   val chevron : helix:float -> module_:float -> teeth:int -> h:float -> Profile.t -> Shape.t
 end
-(* Vis d'axe Z de 0 à h ; roue d'axe Z de -h/2 à h/2. *)
+(* Vis d'axe Z de 0 à h, filet à droite, d : diamètre primitif (dehors d + 2 m, noyau d - 2,5 m) ; roue d'axe Z de
+   -h/2 à h/2. *)
 module Worm : sig
   val shape : ?pressure_angle:float -> ?backlash:float -> module_:float -> starts:int -> d:float -> h:float -> unit -> Shape.t
   val wheel : ?pressure_angle:float -> ?backlash:float -> module_:float -> starts:int -> d:float -> teeth:int -> h:float -> unit -> Shape.t
   val center_distance : module_:float -> d:float -> teeth:int -> float
   val wheel_phase : teeth:int -> dir:float -> float
-  val ratio : starts:int -> teeth:int -> float
+  val ratio : starts:int -> teeth:int -> float                         (* -. filets / dents, avec les ports ci-dessous *)
+  val ports : module_:float -> d:float -> teeth:int -> dir:float -> h:float -> unit -> Frame.t * Frame.t
+    (* où poser (vis, roue) : roue à l'origine, vis de longueur h du côté dir, phase comprise ; voir [vis_et_roue] *)
 end
 (* Came : la loi donne la levée (mm) selon l'angle (degrés) ; le suiveur est du côté +y. *)
 module Cam : sig
@@ -157,10 +163,11 @@ module Snap : sig
      z = 0. Pose assemblée, face contre face : demi-tour autour de y (voir [clip_monte]). Repère commun : lame centrée
      en x (w) et en y (t), dent de t/2 à t/2 + d ; le logement laisse d de libre derrière la lame. *)
   val hook : ?catch:float -> w:float -> l:float -> t:float -> d:float -> unit -> Shape.t
-    (* w largeur (x), l hauteur, t épaisseur (y), d saillie ; catch 45 : démontable, 90 : définitif *)
+    (* w largeur (x), l hauteur, t épaisseur (y), d saillie ; catch 45 (défaut) : démontable, 90 : définitif.
+       Pour d = 0,6 et t = 1,6 : l >= 11 *)
   val socket : ?catch:float -> ?clearance:float -> w:float -> l:float -> t:float -> d:float -> unit -> Shape.t
-    (* mêmes cotes que le crochet *)
-  val hook_strain : ?catch:float -> l:float -> t:float -> d:float -> unit -> float   (* < 0.02 : la lame est imprimée debout *)
+    (* mêmes cotes que le crochet ; clearance 0.2 par défaut ; occupe y de -t/2 - d - 0,2 à t + 0,2 *)
+  val hook_strain : ?catch:float -> l:float -> t:float -> d:float -> unit -> float   (* 1.5 t d / lame², lame = l - d - 0.5 - 1.7 d à catch 45 ; < 0.02 : imprimée debout *)
   val arm : ?lead:float -> ?release:float -> l:float -> t:float -> w:float -> hook:float -> unit -> Shape.t
     (* imprimée à plat : le long de x (l), épaisseur t en y (de -t à 0), largeur w en z ; crochet de 0 à hook vers +y,
        retenue à x = l ; lead et release : pentes d'entrée (30) et de retenue (90 : définitif, 45 : démontable) *)
@@ -170,18 +177,23 @@ end
 ```
 
 ```ocaml
-(* Clip d'un couvercle : le crochet à ajouter sous la plaque du couvercle dessinée à l'envers (z >= 0 vers le
-   boîtier), et le logement à retirer du boîtier, à sa place, le dessus du boîtier étant à z = h. La paroi doit
-   dépasser le logement : t + 2 d + 2 jeux + 2 mm d'épaisseur, ou un bossage à cet endroit. *)
-let clip_monte ~h = (Snap.hook ~w:8. ~l:10. ~t:1.6 ~d:0.6 (), Shape.translate (V3.v 0. 0. h) (Snap.socket ~w:8. ~l:10. ~t:1.6 ~d:0.6 ()))
+(* Clip de couvercle, au milieu d'une paroi du boîtier (dessus à z = h) : le crochet à ajouter au couvercle, dessiné
+   à l'envers (z vers le boîtier), et le logement à retirer du boîtier à cet endroit. La dent est du côté +y dans les
+   deux repères, le demi-tour de montage autour de y la garde du même côté. Tourner et déplacer les deux ensemble. *)
+let clip_monte ~h =
+  let w = 8. and l = 12. and t = 1.6 and d = 0.6 in
+  (Shape.translate (V3.v 0. 0. (-0.01)) (Snap.hook ~w ~l ~t ~d ()), Shape.translate (V3.v 0. 0. h) (Snap.socket ~w ~l ~t ~d ()))
 
-(* Renvoi d'angle : ports du bâti pour deux roues [Gear.bevel] (montage minimal) dont les sommets sont en [sommet].
-   Roue z2 d'axe Z, sous le sommet ; pignon z1 d'axe X, du côté +x. Les ports des roues sont [Frame.world] ; leurs z
-   vont vers le sommet, donc ratio = -. z1 / z2. *)
-let coniques ~module_ ~z1 ~z2 ~(sommet : V3.t) =
-  let roue = Frame.world |> Frame.shift ~deg:(180. /. float z2) |> Frame.translate (V3.v sommet.x sommet.y (sommet.z -. Gear.bevel_mount ~module_ ~teeth:z2 ~mate:z1)) in
-  let pignon = Frame.make ~origin:(V3.v (sommet.x +. Gear.bevel_mount ~module_ ~teeth:z1 ~mate:z2) sommet.y sommet.z) ~x:(V3.neg V3.ez) ~z:(V3.neg V3.ex) in
-  (roue, pignon)
+(* Vis sans fin sous une roue d'axe Z (dir = -90), dans le repère du bâti : ports et pièces qui vont avec. *)
+let vis_et_roue ~module_ ~d ~teeth ~h ~centre =
+  let vis, roue = Worm.ports ~module_ ~d ~teeth ~dir:(-90.) ~h () in
+  let piece nom s = Part.make nom s ~ports:[ ("axe", Frame.world) ] in
+  ( [ ("vis", Frame.translate centre vis); ("roue", Frame.translate centre roue) ],
+    piece "vis" (Worm.shape ~backlash:0.2 ~module_ ~starts:1 ~d ~h ()),
+    piece "roue" (Worm.wheel ~backlash:0.2 ~module_ ~starts:1 ~d ~teeth ~h:8. ()) )
+
+(* Vis d'étau : elle entre dans un taraudage tracé depuis z = 0 ; décalée de dz, elle reste en phase. *)
+let port_filet ~dz ~pas = Frame.at 0. 0. dz |> Frame.shift ~deg:(360. *. dz /. pas)
 
 (* Paroi de guidage d'une glissière à plat : pièce de largeur w entre deux joues, [jeu] de chaque côté. *)
 let joues ~l ~w ~h ~jeu ~t = Shape.union (List.map (fun s -> Shape.(cube ~center:true (V3.v l t h) |> translate (V3.v (l /. 2.) (s *. ((w +. t) /. 2. +. jeu)) (h /. 2.)))) [ -1.; 1. ])

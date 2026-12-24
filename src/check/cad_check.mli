@@ -11,6 +11,6 @@ val report : string -> model -> bool
 
     Aux valeurs par défaut, est un défaut : une erreur, un solide vide ou ouvert, un corps
     qui ne touche pas le plateau (pièce), une pièce en plusieurs morceaux, une interférence
-    ou une pose impossible sur la course du premier pilote (mécanisme). Aux bornes, un
+    ou une pose impossible sur la course du premier pilote (mécanisme). Aux bornes (essayées si les valeurs par défaut sont bonnes), un
     [Doc.fail] est une réponse correcte ; une exception, un solide vide ou ouvert, un corps
     de plus ou de moins, une interférence n'en sont pas. *)

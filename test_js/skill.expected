@@ -17,3 +17,12 @@ etiquette : volume 26 mm3, fermé true, genre 1, boîte 10.2 x 0.8 x 7.2, zmin 1
 joues : volume 600 mm3, fermé true, genre -1, boîte 30.0 x 14.6 x 5.0, zmin 0.0
 clip : en place 0.000 mm3, tiré de 1 mm true
 coniques : 0 poses en contact sur 11 ; roue décalée de 4° : true
+vis sans fin : 0 poses en contact sur 11 ; roue décalée de 4° : true
+vis sans fin dir 0, 1 filets, 24 dents, longueur 30 : 0.000 mm3
+vis sans fin dir 37, 2 filets, 25 dents, longueur 33 : 0.000 mm3
+vis sans fin dir 200, 3 filets, 30 dents, longueur 41 : 0.000 mm3
+coniques 15/15 dents : 0.000 mm3
+coniques 17/24 dents : 0.000 mm3
+coniques 30/13 dents : 0.000 mm3
+filet décalé de -7 mm : en phase 0.000 mm3, sans le tour true
+vase : volume 44645 mm3, fermé true, genre 0, boîte 81.2 x 81.2 x 80.0, zmin 0.0

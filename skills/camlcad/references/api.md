@@ -111,7 +111,8 @@ module Shape : sig
   val cylinder : ?center:bool -> r:float -> h:float -> unit -> t    (* axe Z, de z = 0 à h *)
   val sphere : r:float -> t                                         (* centrée en 0 *)
   val extrude : ?twist:float -> ?scale_top:float -> ?taper:float -> h:float -> Profile.t -> t
-    (* de z = 0 à h ; scale_top : échelle du haut autour de l'origine ; taper : dépouille en degrés, positive : le haut rétrécit *)
+    (* de z = 0 à h ; twist : degrés sur toute la hauteur, sens direct vu de dessus ; scale_top : échelle du haut autour
+       de l'origine ; tout profil convient, trous compris, sauf pour taper : taper : dépouille en degrés, positive : le haut rétrécit *)
   val revolve : ?deg:float -> Profile.t -> t                        (* x du profil = rayon >= 0, y = hauteur ; l'axe devient Z *)
   val union : t list -> t
   val ( + ) : t -> t -> t   val ( - ) : t -> t -> t   val ( * ) : t -> t -> t   (* union, différence, intersection *)
@@ -149,6 +150,12 @@ let nervure ~l ~h ~t = debout ~t (Profile.polygon [ V2.v 0. 0.; V2.v l 0.; V2.v 
 (* Texte en relief de t sur une façade verticale qui regarde -Y, en y = y0 ; centré en (x, z), lisible de face. *)
 let etiquette ~y0 ~x ~z ~size ~t s =
   Shape.(extrude ~h:(t +. 0.01) (Text.profile ~center:true ~size s) |> place (Plane.offset (-0.01) Plane.xz) |> translate (V3.v x y0 z))
+(* Vase vrillé et évasé, creux, à fond plein : le vide suit la même torsion, coupé à la hauteur du fond. *)
+let vase ~cote ~h ~twist ~evase ~paroi ~fond =
+  let corps p = Shape.extrude ~h ~twist ~scale_top:evase p in
+  let vide = corps (arrondi ~w:(cote -. (2. *. paroi)) ~h:(cote -. (2. *. paroi)) ~r:(8. -. paroi)) in
+  let dessus = Shape.(cube ~center:true (V3.v 500. 500. h) |> translate (V3.v 0. 0. ((h /. 2.) +. fond))) in
+  Shape.(corps (arrondi ~w:cote ~h:cote ~r:8.) - (vide * dessus))
 (* Entonnoir carré arrondi en bas, rond en haut, à paroi mince : deux lissages. *)
 let entonnoir ~cote ~d ~h ~paroi =
   let forme r_moins = [ (Plane.xy, arrondi ~w:(cote -. (2. *. r_moins)) ~h:(cote -. (2. *. r_moins)) ~r:(10. -. r_moins));
@@ -271,7 +278,10 @@ module Gear : sig
   val bevel_mount : module_:float -> teeth:int -> mate:int -> float
   val bevel : ?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float -> ?mount:float -> module_:float -> teeth:int -> mate:int -> width:float -> unit -> Shape.t
     (* roue conique, axes perpendiculaires, base à z = 0, sommet du cône à z = mount, dent sur +x ; width le long du cône,
-       un tiers de sa longueur au plus ; bore et hub : diamètres. Montage : [coniques] dans mecanismes.md *)
+       un tiers de sa longueur au plus ; bore et hub : diamètres. *)
+  val bevel_ports : ?mount:float -> ?mate_mount:float -> module_:float -> teeth:int -> mate:int -> unit -> Frame.t * Frame.t
+    (* où poser (roue, conjuguée) pour qu'elles engrènent, phase comprise : sommet commun à l'origine, roue d'axe Z dessous,
+       conjuguée d'axe X du côté +x. Ports du bâti ; ceux des roues sont Frame.world *)
 end
 (* Filetage ISO à 60°, axe Z de 0 à h. *)
 module Thread : sig
@@ -322,7 +332,7 @@ end
 
 - **Filets** : à droite ; `tap` évide aussi l'âme ; profondeur 0,61 × pas. `rod` et `tap` de même pas,
   tracés depuis le même z = 0, s'emboîtent. Décalés de `dz` le long de l'axe, il faut les tourner de
-  `360. *. dz /. pas` : le mettre dans le port (`Frame.at 0. 0. dz |> Frame.shift ~deg:(360. *. dz /. pas)`).
+  `360. *. dz /. pas` : `port_filet` dans `mecanismes.md`. `clearance` de `tap` s'ajoute au rayon.
 - **Tête de vis fraisée** : diamètre 2 × celui de la vis (M3 : 6, M4 : 8), cône à 90°.
 - **Clip de couvercle** : `Snap`, dans `mecanismes.md`, avec un exemple.
 

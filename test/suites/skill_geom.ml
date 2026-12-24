@@ -55,7 +55,7 @@ module Make (K : Cad.Kernel.S) = struct
     let open Cad_mech in
     let module C = Assembly.Check (K) in
     let z1 = 12 and z2 = 24 and module_ = 2. in
-    let roue, pignon = X.coniques ~module_ ~z1 ~z2 ~sommet:(Geom.V3.v 5. 0. 40.) in
+    let roue, pignon = Cad_parts.Gear.bevel_ports ~module_ ~teeth:z2 ~mate:z1 () in
     let bati = Part.make "bati" (Shape.cube (Geom.V3.v 1. 1. 1.)) ~ports:[ ("roue", roue); ("pignon", pignon) ] in
     let conique n teeth mate = Part.make n (Cad_parts.Gear.bevel ~backlash:0.15 ~module_ ~teeth ~mate ~width:8. ()) ~ports:[ ("axe", Geom.Frame.world) ] in
     let r = conique "roue" z2 z1 and p = conique "pignon" z1 z2 in
@@ -64,8 +64,45 @@ module Make (K : Cad.Kernel.S) = struct
         [ Joint.revolute ~name:"pignon" Part.(bati @: "pignon") Part.(p @: "axe"); Joint.revolute ~name:"roue" Part.(bati @: "roue") Part.(r @: "axe") ]
         ~couplings:[ { driver = "pignon"; driven = "roue"; ratio = -0.5 } ]
     in
-    let poses = Assembly.sweep ~steps:10 a ~driver:"pignon" (0., 60.) in
-    let touche = function Ok (_, pose) -> C.interferences ~solid:(E.solid cache) a pose <> [] | Error _ -> true in
-    let decale = match poses with Ok (_, pose) :: _ -> C.interferences ~solid:(E.solid cache) a (List.map (fun (n, q) -> (n, if n = "roue" then q +. 4. else q)) pose) <> [] | _ -> false in
-    Printf.printf "coniques : %d poses en contact sur %d ; roue décalée de 4° : %b\n" (List.length (List.filter touche poses)) (List.length poses) decale
+    let controle nom ~driver ~course ~decale a =
+      let poses = Assembly.sweep ~steps:10 a ~driver (0., course) in
+      let contact pose = C.interferences ~solid:(E.solid cache) a pose <> [] in
+      let touche = function Ok (_, pose) -> contact pose | Error _ -> true in
+      let bouge = match poses with Ok (_, pose) :: _ -> contact (List.map (fun (n, q) -> (n, if n = "roue" then q +. decale else q)) pose) | _ -> false in
+      Printf.printf "%s : %d poses en contact sur %d ; roue décalée de %g° : %b\n" nom (List.length (List.filter touche poses)) (List.length poses) decale bouge
+    in
+    controle "coniques" ~driver:"pignon" ~course:60. ~decale:4. a;
+    let ports, v, r = X.vis_et_roue ~module_:1.5 ~d:16. ~teeth:24 ~h:30. ~centre:(Geom.V3.v 10. 5. 20.) in
+    let bati = Part.make "bati" (Shape.cube (Geom.V3.v 1. 1. 1.)) ~ports in
+    let ratio = Cad_parts.Worm.ratio ~starts:1 ~teeth:24 in
+    controle "vis sans fin" ~driver:"vis" ~course:360. ~decale:4.
+      (Assembly.assemble [ bati; v; r ]
+         [ Joint.revolute ~name:"vis" Part.(bati @: "vis") Part.(v @: "axe"); Joint.revolute ~name:"roue" Part.(bati @: "roue") Part.(r @: "axe") ]
+         ~couplings:[ { driver = "vis"; driven = "roue"; ratio } ]);
+    (* Les mêmes montages, autres directions, filets et rapports. *)
+    let essai nom pieces (p1, s1) (p2, s2) =
+      let v = E.solid cache Shape.(place p1 s1 * place p2 s2) in
+      Printf.printf "%s %s : %.3f mm3\n" nom pieces (K.volume v)
+    in
+    let open Cad_parts in
+    List.iter
+      (fun (dir, starts, teeth, h) ->
+        let d = 16. and module_ = 1.5 and backlash = 0.2 in
+        let v, r = Worm.ports ~module_ ~d ~teeth ~dir ~h () in
+        essai "vis sans fin" (Printf.sprintf "dir %g, %d filets, %d dents, longueur %g" dir starts teeth h)
+          (v, Worm.shape ~backlash ~module_ ~starts ~d ~h ()) (r, Worm.wheel ~backlash ~module_ ~starts ~d ~teeth ~h:8. ()))
+      [ (0., 1, 24, 30.); (37., 2, 25, 33.); (200., 3, 30, 41.) ];
+    List.iter
+      (fun (teeth, mate) ->
+        let r, p = Gear.bevel_ports ~mount:40. ~module_ ~teeth ~mate () in
+        essai "coniques" (Printf.sprintf "%d/%d dents" teeth mate)
+          (r, Gear.bevel ~backlash:0.15 ~mount:40. ~module_ ~teeth ~mate ~width:6. ())
+          (p, Gear.bevel ~backlash:0.15 ~module_ ~teeth:mate ~mate:teeth ~width:6. ()))
+      [ (15, 15); (17, 24); (30, 13) ];
+    let pas = 3. in
+    let ecrou = Shape.(cylinder ~r:15. ~h:10. () - Cad_parts.Thread.tap ~clearance:0.3 ~d:20. ~pitch:pas ~h:10. ()) in
+    let vis f = Shape.(Cad_parts.Thread.rod ~d:20. ~pitch:pas ~h:30. () |> place f) in
+    Printf.printf "filet décalé de -7 mm : en phase %.3f mm3, sans le tour %b\n" (commun ecrou (vis (X.port_filet ~dz:(-7.) ~pas)))
+      (commun ecrou (vis (Geom.Frame.at 0. 0. (-7.))) > 1.);
+    show "vase" (X.vase ~cote:50. ~h:80. ~twist:60. ~evase:1.3 ~paroi:2. ~fond:3.)
 end

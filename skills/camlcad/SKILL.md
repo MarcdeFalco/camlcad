@@ -56,7 +56,7 @@ let model : Shape.t Doc.t =
   posés côte à côte) ou `Assembly.t Doc.t` (mécanisme, avec `open Cad_mech`).
 - `let%param nom = valeur [@range min, max] [@unit "mm"] in` : la valeur est un **littéral**, seul dans
   l'expression. Flottant pour une cote (`5.`, bornes flottantes), entier pour un compte (`3`, bornes
-  entières, rend un `int`). Unités : `"mm"`, `"°"` ; aucune pour un compte. `let%param f = 0.4` sans
+  entières, rend un `int`). Unités : `"mm"`, `"°"` ; aucune pour un compte ou un rapport. `let%param f = 0.4` sans
   bornes n'a pas de curseur. Pas de booléen : un entier 0/1, et `Shape.empty` si l'option est absente.
 - `let%feat nom = solide in` : une étape de la frise, au nom parlant et unique. Le résultat final en est
   une aussi. Noms en minuscules sans accent, hors mots-clés OCaml (`module_` et non `module`).
