@@ -16,7 +16,7 @@ n'existe pas : ne pas inventer de fonction (pas de `fillet`, `chamfer`, `hull`, 
 | `Cad.Loc` | `Loc` | | positions (`Loc.of_pos __POS__`) |
 | `Geom.V2`, `Geom.V3` | | `V2`, `V3` | vecteurs |
 | `Geom.Frame`, `Geom.Plane` | | `Frame`, `Plane` | repères, plans d'esquisse |
-| `Cad_parts.Gear`, `.Thread`, `.Text`, `.Boss`, `.Snap`, `.Grid`, `.Repeat` | | | engrenages, filetages, texte, bossages de vissage, clips, motifs de trous, réseaux |
+| `Cad_parts.Gear`, `.Thread`, `.Text`, `.Boss`, `.Snap`, `.Grid`, `.Repeat`, `.Swept` | | | engrenages, filetages, texte, bossages de vissage, clips, motifs de trous, réseaux, ressorts et balayages vrillés |
 | `Cad_mech.Part`, `.Joint`, `.Assembly` | | | mécanismes (`open Cad_mech`) |
 
 ## Geom
@@ -261,6 +261,13 @@ val Repeat.along : ?align:bool -> ?closed:bool -> ?step:float -> ?skip:int list 
   -> Geom.Frame.t -> Geom.V2.t list -> Cad.Shape.t -> Cad.Shape.t
   (* le long d'un chemin du plan xy du repère ; from : centre de la forme dans ce plan ; align : tourne avec le chemin *)
 val Repeat.outline : Cad.Profile.t -> Geom.V2.t list   (* contour d'un profil simple, chemin fermé *)
+
+(* Swept : profils simples seulement (polygone, cercle) *)
+val Swept.sweep : ?twist:float -> ?scale_end:float -> ?length:float -> Cad.Profile.t -> Geom.V3.t list -> Cad.Shape.t
+type Swept.wire = Round | Square
+val Swept.spring : ?wire:Swept.wire -> ?left:bool -> ?r_end:float -> r:float -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t
+  (* ressort d'axe Z ; r : rayon du centre du fil, d : diamètre du fil, r_end : rayon en haut *)
+val Swept.point : h:float -> Geom.Plane.t -> Cad.Profile.t -> Cad.Shape.t   (* pointe à h au-dessus du profil *)
 ```
 
 ## Cad_mech

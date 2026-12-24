@@ -103,4 +103,47 @@ module Make (K : Cad.Kernel.S) = struct
     let bas = Geom.Frame.make ~origin:(v 0. 0. 7.) ~x:Geom.V3.ey ~z:Geom.V3.ex in
     let bb = bbox (Repeat.along ~from:(p 0. 0.) ~n:3 bas [ p 0. 0.; p 10. 0. ] (Shape.cube ~center:true (v 1. 1. 1.))) in
     check "chemin dans un autre plan" (near 1e-6 bb.max.y 10.5 && near 1e-6 bb.max.x 0.5 && near 1e-6 bb.max.z 0.5)
+
+  (* Balayages, ressorts, pointes. *)
+  let () =
+    let open Cad_parts in
+    let open Cad in
+    let v = Geom.V3.v in
+    let rect = Profile.rect ~w:10. ~h:4. () and droit = [ v 0. 0. 0.; v 0. 0. 30. ] in
+    let el = [ v 0. 0. 0.; v 0. 0. 30.; v 40. 0. 30. ] in
+    let same eps a b = near eps (vol a) (vol b) && near eps (vol Shape.(a * b)) (vol a) in
+    let one s = K.genus (solid s) = 0 && vol s > 0. in
+    check "balayage sans option : celui du noyau" (same 1e-3 (Swept.sweep rect el) (Shape.sweep rect el));
+    let vrille = Swept.sweep ~twist:90. rect droit in
+    check "balayage vrillé : volume gardé à 0,5 %" (one vrille && near 6. (vol vrille) 1200.);
+    (* Tranche mince en haut : le grand côté a tourné de 90° par rapport au départ. *)
+    let tranche z = bbox Shape.(vrille * translate (v 0. 0. z) (cube ~center:true (v 50. 50. 0.02))) in
+    let b0 = tranche 0. and b1 = tranche 30. and size (b : Geom.Bbox.t) = (b.max.x -. b.min.x, b.max.y -. b.min.y) in
+    let (x0, y0), (x1, y1) = (size b0, size b1) in
+    check "balayage vrillé : profil tourné de 90° à l'arrivée" (near 0.05 x0 y1 && near 0.05 y0 x1 && Float.abs (x0 -. y0) > 5.);
+    (* Sens direct : à 45°, le profil penche comme une rotation de +45° du départ. *)
+    let demi = Shape.(rotate ~axis:Geom.V3.ez ~deg:45. (translate (v 0. 0. 15.) (cube ~center:true (if x0 > y0 then v 10. 4. 0.02 else v 4. 10. 0.02)))) in
+    check "balayage vrillé : sens direct" (near 0.02 (vol Shape.(vrille * demi)) (vol demi));
+    let cone = Swept.sweep ~scale_end:0.5 (Profile.circle ~r:5.) droit in
+    check "balayage réduit de moitié : tronc de cône" (one cone && near 10. (vol cone) (Float.pi *. 30. /. 3. *. (25. +. 12.5 +. 6.25)));
+    let part = Swept.sweep ~length:50. rect el in
+    check "balayage partiel : 30 puis 20 après le coude" (one part && near 0.5 (vol part) 2000. && near 1e-3 (bbox part).max.x 20.);
+    let helice r p tours = tours *. Float.hypot (2. *. Float.pi *. r) p in
+    let ressort = Swept.spring ~r:10. ~d:2. ~pitch:5. ~h:20. () in
+    check "ressort : longueur de l'hélice × section, à 1 %" (one ressort && near 8. (vol ressort) (Float.pi *. helice 10. 5. 4.));
+    let autour s y = vol Shape.(s * translate (v 0. y 1.25) (cube ~center:true (v 1. 1. 1.))) in
+    let gauche = Swept.spring ~left:true ~r:10. ~d:2. ~pitch:5. ~h:20. () in
+    check "ressort à droite : au quart de tour, côté y > 0" (near 0.01 (autour ressort 10.) 1. && near 1e-6 (autour ressort (-10.)) 0.);
+    check "ressort à gauche : côté y < 0" (near 0.01 (autour gauche (-10.)) 1. && near 1e-6 (autour gauche 10.) 0. && near 1. (vol gauche) (vol ressort));
+    let carre = Swept.spring ~wire:Square ~r:10. ~d:2. ~pitch:5. ~h:20. () in
+    check "ressort carré : volume" (one carre && near 10. (vol carre) (4. *. helice 10. 5. 4.));
+    let conique = Swept.spring ~r_end:5. ~r:10. ~d:2. ~pitch:5. ~h:20. () in
+    let bb = bbox Shape.(conique * translate (v (-50.) (-50.) 18.) (cube (v 100. 100. 9.))) in
+    check "ressort conique : 5 de rayon en haut" (one conique && bb.max.x < 6.7 && bb.max.x > 5.9 && near 0.1 (bbox conique).max.x 11.);
+    let plan = Geom.Frame.make ~origin:(v 0. 0. 20.) ~x:Geom.V3.ex ~z:Geom.V3.ez in
+    let pointe = Swept.point ~h:9. plan rect in
+    check "pointe : pyramide" (one pointe && near 1e-3 (vol pointe) (40. *. 9. /. 3.) && near 1e-6 (bbox pointe).max.z 29.);
+    check "pointe vers le bas" (let p = Swept.point ~h:(-9.) plan rect in one p && near 1e-6 (bbox p).min.z 11.);
+    let base = Shape.loft [ (Geom.Plane.xy, Profile.circle ~r:12.); (plan, rect) ] in
+    check "lissage terminé en pointe : un seul corps" (let s = Shape.(base + pointe) in one s && near 0.01 (vol s) (vol base +. vol pointe))
 end

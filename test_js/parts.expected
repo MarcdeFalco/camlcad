@@ -30,3 +30,17 @@ chemin ouvert : parcouru depuis l'autre bout                 ok
 chemin ouvert : pas de 20, rien au-delà du bout             ok
 cercle : 8 copies orientées, à 0,01 près                  ok
 chemin dans un autre plan                                    ok
+balayage sans option : celui du noyau                        ok
+balayage vrillé : volume gardé à 0,5 %                    ok
+balayage vrillé : profil tourné de 90° à l'arrivée      ok
+balayage vrillé : sens direct                               ok
+balayage réduit de moitié : tronc de cône                 ok
+balayage partiel : 30 puis 20 après le coude                ok
+ressort : longueur de l'hélice × section, à 1 %           ok
+ressort à droite : au quart de tour, côté y > 0           ok
+ressort à gauche : côté y < 0                             ok
+ressort carré : volume                                      ok
+ressort conique : 5 de rayon en haut                         ok
+pointe : pyramide                                            ok
+pointe vers le bas                                           ok
+lissage terminé en pointe : un seul corps                   ok

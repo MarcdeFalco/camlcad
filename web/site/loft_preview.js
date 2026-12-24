@@ -68,3 +68,34 @@ export function loftPreview(sections, smooth) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   return new THREE.Mesh(g);
 }
+
+// Balayage avec options (Cad_parts.Swept.sweep) : twist en degrés, échelle d'arrivée, longueur
+// balayée (null : tout le chemin). Flancs seuls.
+export function sweptPreview(outline, pts, { twist, scale, length }) {
+  const path = [pts[0]]; let left = length ?? Infinity, total = 0;
+  for (let i = 1; i < pts.length && left > 1e-9; i++) {
+    const a = pts[i - 1], l = a.distanceTo(pts[i]); if (l < 1e-9) continue;
+    const use = Math.min(l, left), k = twist ? Math.min(60, Math.max(1, Math.ceil(use / 2))) : 1;
+    for (let j = 1; j <= k; j++) path.push(a.clone().lerp(pts[i], (use * j) / (k * l)));
+    left -= use; total += use;
+  }
+  if (path.length < 2) return null;
+  let run = 0;
+  const rings = sweepSections(outline, path).map(({ frame: f, outline: o }, i) => {
+    if (i) run += path[i].distanceTo(path[i - 1]);
+    const t = run / total, a = (twist * t * Math.PI) / 180, k = 1 + t * (scale - 1), c = k * Math.cos(a), s = k * Math.sin(a);
+    return o.map((p) => f.origin.clone().addScaledVector(f.x, c * p.x - s * p.y).addScaledVector(f.y, s * p.x + c * p.y));
+  });
+  const n = rings[0].length, idx = [];
+  for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < n; j++) { const a = i * n + j, b = i * n + ((j + 1) % n); idx.push(a, b, b + n, a, b + n, a + n); }
+  const g = new THREE.BufferGeometry().setFromPoints(rings.flat()); g.setIndex(idx); g.computeVertexNormals();
+  return new THREE.Mesh(g);
+}
+
+// Pointe au bout d'un lissage (Cad_parts.Swept.point) : cône du contour à h au-dessus de son centre.
+export function pointPreview(f, outline, h) {
+  const A = area(outline), w = (x, y, z) => f.origin.clone().addScaledVector(f.x, x).addScaledVector(f.y, y).addScaledVector(f.z, z);
+  let gx = 0, gy = 0; outline.forEach((p, i) => { const q = outline[(i + 1) % outline.length], c = p.x * q.y - q.x * p.y; gx += c * (p.x + q.x); gy += c * (p.y + q.y); });
+  const tip = w(gx / (6 * A), gy / (6 * A), h), pts = outline.flatMap((p, i) => { const q = outline[(i + 1) % outline.length]; return [w(p.x, p.y, 0), w(q.x, q.y, 0), tip]; });
+  const g = new THREE.BufferGeometry().setFromPoints(pts); g.computeVertexNormals(); return new THREE.Mesh(g);
+}

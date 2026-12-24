@@ -29,7 +29,7 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Révolution | axe de l'esquisse ou ligne, angle, symétrique | testé | `construction`, `tuto_axe`, `revolution_sym` |
 | Révolution | deux angles différents, jusqu'à un objet | sans intérêt | rare ; symétrique et Déplacer couvrent le besoin |
 | Balayage | profil le long d'un chemin plan | testé | `balayage`, `tuto_coude` |
-| Balayage | torsion, longueur partielle, dépouille | à faire | torsion : poignées, vis d'Archimède |
+| Balayage | torsion, longueur partielle, échelle à l'arrivée | testé | `ch3_ressort_balayage`, `parts_geom.ml` |
 | Balayage | rail ou surface guide | sans intérêt | le lissage à plusieurs profils donne ces formes |
 | Plan | décalé (plan ou face, chaîné) | testé | `construction`, `tuto_humain_ch9_cruche` |
 | Plan | à un angle, autour d'un axe d'origine | testé | `construction2` |
@@ -51,7 +51,7 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 |---|---|---|---|
 | Lissage | deux ou plusieurs profils, flancs lisses | testé | `lissage`, `tuto_humain_ch9_cruche` |
 | Lissage | flancs réglés à plusieurs profils | non testé | |
-| Lissage | jusqu'à une pointe | à faire | |
+| Lissage | jusqu'à une pointe | testé | `ch3_ressort_balayage`, `parts_geom.ml` |
 | Lissage | rails, ligne centrale, conditions de tangence | sans intérêt | des profils intermédiaires suffisent |
 | Nervure | mur sur le plan ; dans le plan jusqu'à la pièce | testé | `nervure`, `tuto_humain_practical2` |
 | Âme (Web) | plusieurs lignes d'un coup | testé | `nervure` (deux lignes en croix) |
@@ -67,7 +67,7 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Filetage | face cylindrique cliquée | en cours | PR 70 |
 | Boîte, cylindre, sphère, tore | dimensions, position | testé | `features`, `edition`, `tuto_cendrier`, `pousser` |
 | Ressort | rayon, fil, pas, tours | testé | `pousser` |
-| Ressort | hauteur, sens à gauche, conique, section carrée | à faire | |
+| Ressort | hauteur, sens à gauche, conique, section carrée | testé | `ch3_ressort_balayage`, `parts_geom.ml` |
 | Tuyau | plein, creux, chemin ouvert ou fermé | testé | `tuyau`, `tuto_coude`, `tuto_chaine` |
 | Tuyau | section carrée ou triangulaire | sans intérêt | c'est un balayage |
 | Réseau | rectangulaire, deux directions, symétrique | testé | `features`, `reseau_sym` |
