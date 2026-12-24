@@ -3,13 +3,11 @@
 // courant reste court.
 import * as THREE from 'three';
 import { el } from './timeline.js';
-import { choice, row } from './dialogs.js';
+import { choice, row, mm } from './dialogs.js';
 import { dims } from './dim_input.js';
 import { faceSketch } from './planes.js';
+import { lit, litp } from './code_text.js';
 
-const lit = (x) => { const s = Number(Number(x).toPrecision(12)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
-const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
-const mm = () => el('span', { className: 'unit', textContent: 'mm' });
 const FAR = 1000; // « traversant » : bien plus loin que toute pièce imprimable
 
 // Contour décalé de k vers l'extérieur, coins en onglet (aperçu seulement ; le code passe par Profile.offset).

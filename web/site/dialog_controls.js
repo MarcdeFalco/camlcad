@@ -1,9 +1,9 @@
 // Champs et bouts de code communs aux dialogues de commande : nombre, choix, ligne, opérations.
 import { el, digits } from './timeline.js';
+import { lit, litp } from './code_text.js';
+export { lit, litp } from './code_text.js';
 
-export const lit = (x) => { const s = Number(Number(x).toPrecision(12)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 export const dimCode = (x, v) => (x ? `(${x})` : lit(v)); // cote : expression de paramètres, sinon nombre
-export const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
 export const v3 = (x, y, z) => `(Geom.V3.v ${litp(x)} ${litp(y)} ${litp(z)})`;
 
 // Plan d'une esquisse : un plan déjà nommé dans le code (plan de construction) est repris tel quel.
@@ -31,5 +31,6 @@ export function choice(options, value, onchange) {
   return s;
 }
 export const row = (label, ...ctrl) => el('div', { className: 'drow' }, el('label', { textContent: label }), el('div', { className: 'dctrl' }, ...ctrl));
+export const mm = () => el('span', { className: 'unit', textContent: 'mm' });
 // Position : trois cotes ; C = dims(position, aperçu).
 export const xyz = (C) => el('span', { className: 'xyz' }, ...['x', 'y', 'z'].map((k) => C.input(k)));

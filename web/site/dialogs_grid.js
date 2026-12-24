@@ -3,13 +3,11 @@
 // l'aperçu. La région est la face cliquée, ou une esquisse terminée posée sur elle.
 import * as THREE from 'three';
 import { el } from './timeline.js';
-import { num, choice, row } from './dialogs.js';
+import { num, choice, row, mm } from './dialogs.js';
 import { faceSketch, faceRepere } from './planes.js';
 import { readSketch } from './sketch_read.js';
+import { lit, litp } from './code_text.js';
 
-const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
-const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
-const mm = () => el('span', { className: 'unit', textContent: 'mm' });
 const SHAPES = { Hex: 'Hexagones', Round: 'Ronds', Square: 'Carrés' };
 
 // Distance signée d'un point au bord d'un contour (négative dedans).

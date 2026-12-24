@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { el } from './timeline.js';
 import { choice, row } from './dialogs.js';
 import { distanceHandle } from './gizmo.js';
+import { inside } from './polygon.js';
 
 const AXES = { XY: [0, 0, 1], XZ: [0, 1, 0], YZ: [1, 0, 0] };
 const COLORS = [0xd0453a, 0x2f7fd0, 0xe0a126, 0x3f9d57, 0x8e5bbf, 0x2aa5a0, 0xc75c93, 0x7a6a52];
@@ -47,7 +48,6 @@ export function sectionCap(mesh, N, d) {
   const loops = contours(mesh, N, d); if (!loops.length) return null;
   const x = new THREE.Vector3(Math.abs(N.x) < 0.9 ? 1 : 0, Math.abs(N.x) < 0.9 ? 0 : 1, 0).cross(N).normalize(), y = N.clone().cross(x);
   const flat = loops.map((l) => l.map((p) => new THREE.Vector2(p.dot(x), p.dot(y)))), area = flat.map((l) => THREE.ShapeUtils.area(l));
-  const inside = (p, l) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i].y > p.y !== l[j].y > p.y && p.x < ((l[j].x - l[i].x) * (p.y - l[i].y)) / (l[j].y - l[i].y) + l[i].x) c = !c; return c; };
   const outer = flat.map((_, i) => i).filter((i) => area[i] > 0), holes = new Map(outer.map((i) => [i, []]));
   flat.forEach((l, i) => { if (area[i] > 0) return; const o = outer.filter((k) => inside(l[0], flat[k])).sort((a, b) => area[a] - area[b])[0]; if (o != null) holes.get(o).push(i); });
   const vertices = [], triangles = [];
