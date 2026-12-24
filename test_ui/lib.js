@@ -81,7 +81,14 @@ export async function humanClick(page, [x, y], opts = {}) {
   await page.mouse.move(X, Y, { steps: 4 });
   await page.mouse.click(X, Y, opts);
 }
-export async function humanSketch(page, x, y) { await humanClick(page, await sketchPoint(page, x, y)); }
+// Un point hors de la vue, ou sous la barre de navigation, le cube de vue ou un dialogue, est une
+// erreur du scénario : le clic tomberait sur autre chose que le dessin.
+async function onCanvas(page, [x, y], what) {
+  const over = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return !e ? 'hors de la page' : !e.closest('#view') ? 'hors de la vue' : e.closest('#navbar, #viewcube, #home, #dialog, #empty-hint, #hint, #notice')?.id; }, [x, y]);
+  if (over) throw new Error(`${what} n'est pas cliquable (${Math.round(x)}, ${Math.round(y)} : ${over}) ; cadrez d'abord (F, molette).`);
+  return [x, y];
+}
+export async function humanSketch(page, x, y) { await humanClick(page, await onCanvas(page, await sketchPoint(page, x, y), `le point (${x}, ${y})`)); }
 
 // Double-clic sur une cote d'esquisse, là où on la voit : les cotes laissent passer les clics
 // simples vers la vue, qui reçoit aussi le double-clic.
@@ -90,3 +97,9 @@ export async function dblclickDim(locator) {
   for (let k = 0; k < 50 && !b; k++) { await locator.waitFor(); b = await locator.boundingBox(); }
   await locator.page().mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2);
 }
+
+// Mise en plan : point de la feuille (mm) → pixels de la page.
+export function sheetPoint(page, x, y) {
+  return page.evaluate(([x, y]) => { const s = document.querySelector('.dws-main'), p = new DOMPoint(x, y).matrixTransform(s.getScreenCTM()); return [p.x, p.y]; }, [x, y]);
+}
+export async function humanSheet(page, x, y) { await humanClick(page, await sheetPoint(page, x, y)); }

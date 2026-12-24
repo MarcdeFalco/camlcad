@@ -1,12 +1,14 @@
 (* Bibliothèque de mécanismes imprimables : chaque pièce est un solide fermé d'un seul
    tenant, et rien ne se touche sur toute la course, y compris quand les paramètres varient.
    [full] : toutes les variantes et une course fine (noyau natif) ; sinon les valeurs par
-   défaut et quelques poses (noyau JS, plus lent). *)
-module type Mode = sig val full : bool end
+   défaut et quelques poses (noyau JS, plus lent). [part] = (k, n) : ne passer que les modèles
+   de rang k modulo n, pour répartir la suite sur plusieurs processus. *)
+module type Mode = sig val full : bool val part : int * int end
 
 module Make (K : Cad.Kernel.S) (M : Mode) = struct
   module E = Cad.Eval.Make (K)
   open Cad_mech
+  module C = Assembly.Check (K)
 
   (* [range] absent : la course entière, d'une butée à l'autre. *)
   type case = { name : string; model : Assembly.t Cad.Doc.t; driver : string; range : (float * float) option; steps : int; variants : (string * float) list list }
@@ -28,7 +30,18 @@ module Make (K : Cad.Kernel.S) (M : Mode) = struct
       case "cardan" "entree" ~range:(0., 360.) ~steps:36
         ~variants:[ [ ("angle", 0.) ]; [ ("angle", 40.) ]; [ ("angle", 40.); ("largeur", 20.); ("bras", 6.); ("axe", 5.) ]; [ ("largeur", 8.); ("bras", 2.5); ("jeu", 0.4) ] ];
       case "coffret" "ouverture" ~steps:36
-        ~variants:[ [ ("noeuds", 9.); ("rayon", 3.) ]; [ ("noeuds", 4.); ("jeu", 0.5) ]; [ ("hauteur", 80.); ("rayon", 6.); ("paroi", 4.) ]; [ ("longueur", 150.); ("largeur", 20.); ("noeuds", 3.) ] ] ]
+        ~variants:[ [ ("noeuds", 9.); ("rayon", 3.) ]; [ ("noeuds", 4.); ("jeu", 0.5) ]; [ ("hauteur", 80.); ("rayon", 6.); ("paroi", 4.) ]; [ ("longueur", 150.); ("largeur", 20.); ("noeuds", 3.) ] ];
+      case "came" "came" ~steps:36
+        ~variants:[ [ ("levee", 25.); ("rayon", 50.) ]; [ ("palier", 0.); ("montee", 160.); ("jeu", 0.15) ]; [ ("doigt", 5.); ("rayon", 30.); ("axe", 5.) ]; [ ("levee", 3.); ("rayon", 14.); ("doigt", 2.) ] ];
+      case "croix_de_malte" "plateau" ~range:(-180., 180.) ~steps:72
+        ~variants:[ [ ("rainures", 5.); ("entraxe", 60.) ]; [ ("rainures", 6.); ("entraxe", 70.); ("jeu", 0.4) ]; [ ("rainures", 8.); ("entraxe", 90.); ("doigt", 4.) ]; [ ("epaisseur", 10.); ("doigt", 2.); ("jeu", 0.15) ] ];
+      case "cliquet" "roue" ~range:(0., 60.) ~steps:60
+        ~variants:[ [ ("dents", 8.); ("hauteur_dent", 6.) ]; [ ("dents", 30.); ("hauteur_dent", 2.) ]; [ ("rayon", 60.); ("dents", 20.); ("hauteur_dent", 6.); ("axe", 5.) ]; [ ("rayon", 18.); ("jeu", 0.15); ("axe", 2.) ] ];
+      case "boite_vissee" "vissage" ~steps:24
+        ~variants:[ [ ("diametre", 100.); ("pas", 5.) ]; [ ("diametre", 20.); ("pas", 2.); ("jeu", 0.15) ]; [ ("tours", 1.); ("paroi", 4.); ("jeu", 0.6) ] ];
+      (* le passage des crochets touche exprès : seule la position fermée doit être libre *)
+      case "clip" "enfoncement" ~range:(0., 0.) ~steps:1
+        ~variants:[ [ ("longueur", 50.); ("lame", 4.); ("crochet", 3.) ]; [ ("largeur", 60.); ("epaisseur", 12.) ]; [ ("jeu", 0.15); ("lame", 1.2); ("crochet", 0.8); ("longueur", 12.); ("largeur", 14.) ] ] ]
 
   (* Nombre de morceaux d'un maillage : 1 pour une pièce d'un seul tenant. *)
   let pieces (m : Cad.Mesh.t) =
@@ -46,13 +59,12 @@ module Make (K : Cad.Kernel.S) (M : Mode) = struct
     | Error e -> Printf.printf "%s : ERREUR %s\n" label e.message
     | Ok (a, _) ->
         let cache = E.create () in
-        let volume s = K.volume (E.solid cache s) in
         let bad_part (p : Part.t) =
           let m = E.mesh cache p.shape in
           if not (Cad.Mesh.is_closed m) then Some (p.name ^ " ouvert")
           else match pieces m with 1 -> None | k -> Some (Printf.sprintf "%s en %d morceaux" p.name k)
         in
-        let steps = if M.full then c.steps else 6 in
+        let steps = if M.full then c.steps else min c.steps 6 in
         let range =
           match (c.range, List.find_opt (fun (j : Joint.t) -> j.name = c.driver) (Assembly.joints a)) with
           | Some r, _ -> r
@@ -60,16 +72,26 @@ module Make (K : Cad.Kernel.S) (M : Mode) = struct
           | None, _ -> failwith (c.name ^ " : ni course ni butées")
         in
         let poses = Assembly.sweep ~steps a ~driver:c.driver range in
+        let solid s = E.solid cache s in
         let bad =
           List.concat_map
             (function
               | Error e -> [ e ]
-              | Ok (q, p) -> List.map (fun (x, y, v) -> Printf.sprintf "%g : %s/%s %.3f mm3" q x y v) (Assembly.interferences ~volume a p))
+              | Ok (q, p) -> List.map (fun (x, y, v) -> Printf.sprintf "%g : %s/%s %.3f mm3" q x y v) (C.interferences ~solid a p))
             poses
         in
+        (* Jeu le plus serré au repos (la pose d'impression du coffret), entre deux pièces quelconques. *)
+        let tight =
+          match Assembly.solve a [] with
+          | Ok p -> (
+              match List.sort (fun (_, _, g) (_, _, h) -> compare g h) (C.gaps ~solid ~search:1. a p) with
+              | (x, y, g) :: _ -> Printf.sprintf "%.2f (%s/%s)" g x y
+              | [] -> "> 1")
+          | Error e -> e
+        in
         let show = function [] -> "aucun" | b :: _ as l -> Printf.sprintf "%d (%s)" (List.length l) b in
-        Printf.printf "%s : %d pièces, défauts %s ; %d poses, contacts %s\n%!" label
-          (List.length (Assembly.parts a)) (show (List.filter_map bad_part (Assembly.parts a))) (List.length poses) (show bad)
+        Printf.printf "%s : %d pièces, défauts %s ; %d poses, contacts %s ; jeu %s\n%!" label
+          (List.length (Assembly.parts a)) (show (List.filter_map bad_part (Assembly.parts a))) (List.length poses) (show bad) tight
 
   (* Jeu de chaque denture à la pose de repos : de combien la roue menée peut tourner (ou
      coulisser) seule, dans chaque sens, avant de toucher. Une denture mal mise en phase
@@ -79,9 +101,8 @@ module Make (K : Cad.Kernel.S) (M : Mode) = struct
     | Error e -> print_endline e.message
     | Ok (a, _) ->
         let cache = E.create () in
-        let volume s = K.volume (E.solid cache s) in
         let rest = match Assembly.solve a [ (driver, 0.) ] with Ok p -> p | Error e -> failwith e in
-        let free dq = Assembly.interferences ~volume a (List.map (fun (n, q) -> (n, if n = driven then q +. dq else q)) rest) = [] in
+        let free dq = C.interferences ~solid:(E.solid cache) a (List.map (fun (n, q) -> (n, if n = driven then q +. dq else q)) rest) = [] in
         let play s =
           if free (s *. max) then "aucun contact"
           else
@@ -90,11 +111,30 @@ module Make (K : Cad.Kernel.S) (M : Mode) = struct
         in
         Printf.printf "%s : jeu de %s +%s / -%s\n%!" name driven (play 1.) (play (-1.))
 
+  let mine i = i mod snd M.part = fst M.part
+
   let () =
+    if mine 0 then begin
     backlash "cremaillere" "pignon" "cremaillere" ~max:2.4;
     backlash "reducteur" "entree" "sortie" ~max:5.;
     backlash "planetaire" "soleil" "satellite2" ~max:12.;
     backlash "vis_sans_fin" "vis" "roue" ~max:7.5
+    end
 
-  let () = List.iter (fun c -> run c []; if M.full then List.iter (run c) c.variants) cases
+  (* Clip : les crochets doivent toucher en passant (les languettes plient), être libres une
+     fois en place, et retenir la fiche si on la tire. *)
+  let () =
+    if mine 1 then
+      match Cad.Doc.run (List.assoc "clip" Cad_examples.mechanisms) with
+      | Error e -> print_endline e.message
+      | Ok (a, _) ->
+          let cache = E.create () in
+          let touch q =
+            match Assembly.solve a [ ("enfoncement", q) ] with
+            | Ok p -> C.interferences ~solid:(E.solid cache) a p <> []
+            | Error e -> failwith e
+          in
+          Printf.printf "clip : contact en place %b, en tirant de 1 mm %b, à mi-course %b, à l'entrée %b\n%!" (touch 0.) (touch (-1.)) (touch (-10.)) (touch (-26.))
+
+  let () = List.iteri (fun i c -> if mine i then (run c []; if M.full then List.iter (run c) c.variants)) cases
 end

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { el } from './timeline.js';
 import { num, choice, row } from './dialogs.js';
 import { basePlanes, faceSketch } from './planes.js';
-import { distanceHandle } from './gizmo.js';
+import { distanceHandle } from './gizmo.js'; import { dimInput } from './dim_input.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(12)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
@@ -27,16 +27,16 @@ export function offsetPlane(d, done, face) {
   };
   const handle = () => {
     d.gizmo?.dispose(); const f = refs[P.ref].frame;
-    d.gizmo = distanceHandle(vp, { origin: f.origin.clone(), dir: f.z, value: P.d, onChange: (v) => { P.d = v; dIn.value = String(v); preview(); }, onType: (v) => { P.d = v; dIn.value = String(v); d.gizmo.set(v); preview(); } });
+    d.gizmo = distanceHandle(vp, { origin: f.origin.clone(), dir: f.z, value: P.d, onChange: (v) => { P.d = v; P.x = null; dIn.value = String(v); preview(); }, onType: (v, x, text) => { P.d = v; P.x = x; dIn.value = x ? text : String(v); d.gizmo.set(v); preview(); } });
     window.camlcadGizmo = d.gizmo; // inspection (tests)
   };
   const set = (k) => { P.ref = k; fill(); preview(); handle(); };
-  const dIn = num(P.d, (v) => { P.d = v; d.gizmo?.set(v); preview(); });
+  const dIn = dimInput(P.d, (v, x) => { P.d = v; P.x = x; d.gizmo?.set(v); preview(); });
   d.open('PLAN DÉCALÉ', [
     row('Référence', refSel),
     row('Distance', dIn, el('span', { className: 'unit', textContent: 'mm' })),
     el('div', { className: 'hint', textContent: 'Référence : cliquez un plan (vue, navigateur) ou une face plane.' }),
-  ], { key: 'offsetplane', ok: () => done(`Geom.Plane.offset ${litp(P.d)} ${refs[P.ref].code}`) });
+  ], { key: 'offsetplane', ok: () => done(`Geom.Plane.offset ${P.x ? `(${P.x})` : litp(P.d)} ${refs[P.ref].code}`) });
   d.planePick = (k) => { if (!refs[k]) return false; set(k); return true; };
   d.canvasClick = (e) => { const f = d.ctx.faceAt(e); if (f) { set(addFace(f)); return true; } const k = vp.pickPlane(e); if (k) set(k); return !!k; };
   vp.showPlanes(planes); d.ctx.onCloseExtra = () => vp.hidePlanes();
