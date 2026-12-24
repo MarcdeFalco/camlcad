@@ -177,6 +177,7 @@ module Face : sig
 end
 module Rim : sig
   val frame : Shape.t -> int -> Frame.t               (* centre du k-ième bord rond, z vers l'extérieur *)
+  val ball : Shape.t -> int -> Frame.t   (* repère au centre de la k-ième sphère : port d'une rotule *)
 end
 ```
 
@@ -227,6 +228,8 @@ module Sketch : sig
   val radius : circle -> float -> constr   val equal_radius : circle -> circle -> constr
   val on_circle : point -> circle -> constr   val tangent : line -> circle -> constr
   val arc_radius : arc -> float -> constr   val tangent_arc : line -> arc -> constr
+  val tangent_circles : circle -> circle -> constr   val tangent_circle_arc : circle -> arc -> constr
+  val tangent_arcs : arc -> arc -> constr   (* extérieure ou intérieure : la plus proche *)
   val on_ellipse : point -> ellipse -> constr
   val tangent_ellipse : line -> ellipse -> point -> constr
   (* Résultat : une région, faite de contours réunis et retranchés. *)

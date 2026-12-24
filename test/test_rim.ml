@@ -111,3 +111,15 @@ let%expect_test "réunion puis perçage : le bord né de la réunion reste numé
     7 : r 1 centre (5 5 19) n (0 0 -1)
     8 : r 2 centre (5 5 5) n (0 0 1)
     |}]
+
+let%expect_test "sphères : boule et logement, centre et axe suivis" =
+  let s = Shape.(cube (v 20. 20. 10.) - (sphere ~r:6. |> translate (v 10. 10. 10.)) + (sphere ~r:2. |> rotate ~axis:Geom.V3.ex ~deg:90. |> translate (v 0. 0. 5.))) in
+  List.iteri (fun k (c : Rim.t) -> Printf.printf "%d : r %g centre %s axe %s\n" k c.r (pv c.center) (pv c.normal)) (Rim.balls s);
+  print_endline (pv (Geom.Frame.origin (Rim.ball s 1)));
+  (match Rim.ball s 2 with _ -> () | exception Invalid_argument e -> print_endline e);
+  [%expect {|
+    0 : r 6 centre (10 10 10) axe (0 0 1)
+    1 : r 2 centre (0 0 5) axe (0 -1 0)
+    (0 0 5)
+    Rim.ball : pas de sphère 2
+    |}]

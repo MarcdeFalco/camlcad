@@ -21,7 +21,7 @@
            mécanisme : {kind:"result", mode:"mech", parts:[{name, color, driver, root, ports:[{name, matrix}], vertices, triangles}],
                        coords:[{name, lo, hi, unit}], links:[{name, kind, a, b, loop}], matrices, interferences, pose}
            {kind:"pose", id, ok, matrices, interferences (null : pas recalculées), pose, error}
-           {kind:"rims", id, parts:[[{center, normal, r, feature, index, flip}]]}
+           {kind:"rims", id, parts:[[{center, normal, r, feature, index, flip ou ball}]]}
            {kind:"gaps", id, gaps:[[pièce, pièce, mm]]}
            {kind:"pick", id, fid}             (fid = -1 si aucune)
            {kind:"export3mf", id, data}       (Uint8Array, paquet 3MF)

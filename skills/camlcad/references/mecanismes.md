@@ -23,6 +23,15 @@ module Joint : sig
   val prismatic : ?name:string -> ?limits:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t   (* mm le long de z *)
   val screw : ?name:string -> ?limits:float * float -> ?init:float -> pitch:float -> Part.t * string -> Part.t * string -> t
     (* degrés ; avance de pitch mm par tour vers +z ; pitch négatif : filet à gauche *)
+  (* Plusieurs coordonnées : « nom » (degrés autour de z, borné par limits), puis « nom.x », « nom.y » ou « nom.z ». *)
+  val cylindrical : ?name:string -> ?limits:float * float -> ?travel:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t
+    (* nom.z : mm le long de z, borné par travel *)
+  val pin_slot : ?name:string -> ?limits:float * float -> ?travel:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t
+    (* nom.x : mm le long du x du port qui porte *)
+  val planar : ?name:string -> ?limits:float * float -> ?travel:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t
+    (* nom.x, nom.y : mm dans le plan des ports *)
+  val ball : ?name:string -> ?limits:float * float -> ?tilt:float -> ?init:float -> Part.t * string -> Part.t * string -> t
+    (* nom.x, nom.y : inclinaisons ; tilt borne l'angle entre les deux z, en degrés *)
 end
 module Assembly : sig
   type t
@@ -46,9 +55,12 @@ end
   `Frame.make ~origin ~x:V3.ey ~z:V3.ex`. Axe Y : `Frame.make ~origin ~x:V3.ez ~z:V3.ey`. Les deux
   ports d'une liaison ont la même orientation dans la pose assemblée.
 - `Assembly.assemble [ pieces ] [ liaisons ]` accepte les liaisons dans n'importe quel ordre et ferme
-  seule les boucles (bielle-manivelle, quatre barres). Une liaison qui ferme une boucle est un
-  pivot ; donner alors aux autres un `~init` proche de la vraie pose de départ. Les angles non pilotés suivent
+  seule les boucles (bielle-manivelle, quatre barres). Une liaison qui ferme une boucle
+  n'est ni une glissière ni une vis ; donner alors aux autres un `~init` proche de la vraie pose de départ. Les angles non pilotés suivent
   au plus près la pose précédente ; s'il reste deux degrés de liberté, en lier un par une loi.
+- **Rotule imprimée en place** : boule R, logement R + 0,3, centre du logement sous le bord (sinon la boule
+  sort), `~tilt` tel que le bras ne touche pas ce bord ; port au centre d'une sphère : `Rim.ball s k`. Une
+  bielle entre deux rotules marche dans l'espace.
 - La pièce `~ground` figure aussi dans la liste. Des pièces qui se touchent par une face, encastrées ou en
   butée, ne comptent pas comme interférence.
 - Course sans `~limits` : ±180° (pivot), ±3 tours (vis), `init` ± 50 mm (glissière) ; `~limits:(0., 720.)`

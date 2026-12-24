@@ -1,14 +1,14 @@
-Assembly : clamp coordinates driver_of gaps interferences joints loops parts placements pull roots shapes solve sweep travel
+Assembly : clamp coordinates coords driver_of gaps interferences joints loops parts placements pull roots shapes solve sweep travel
 Cam : point
 Doc : ( and* ) ( and+ ) ( let* ) ( let+ ) both feature param param_int run
 Face : all_corners corners find frame_of_plane planes
 Frame : apply_dir equal pp to_matrix
 Gear : tooth_half_angle
 Gearing : twist
-Joint : motion
+Joint : motion span
 Plane : normal
 Profile : equal id view
-Rim : all frame_of
+Rim : all balls frame_of
 Shape : equal id of_mesh on subterms view
 Sketch : bind map pos return solve to_doc
 Snap : free_length
