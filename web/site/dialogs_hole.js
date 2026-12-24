@@ -43,8 +43,12 @@ export function hole(d, p, frame, through, loops = [], fs = {}, exact = false) {
     g.matrixAutoUpdate = false; g.matrix.makeBasis(frame.x, frame.y, frame.z).setPosition(p);
     // Bords de référence et leurs distances, tracés en orange (coordonnées locales au trou).
     const at = (q) => { const w = world(q).sub(p); return new THREE.Vector3(w.dot(frame.x), w.dot(frame.y), 0.05); };
-    const line = (a, b) => g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: 0xe08a00, depthTest: false })));
-    refs.edges?.forEach((e, i) => { line(at(e.a), at(e.b)); line(new THREE.Vector3(0, 0, 0.05), new THREE.Vector3(-e.n.x * D[i], -e.n.y * D[i], 0.05)); });
+    // Par-dessus la pièce (dessinés après elle) : sinon la face les cache et on ne sait pas quel bord est le 1.
+    const line = (a, b) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: 0xe08a00, depthTest: false, transparent: true })); l.renderOrder = 10; g.add(l); };
+    refs.edges?.forEach((e, i) => {
+      line(at(e.a), at(e.b)); line(new THREE.Vector3(0, 0, 0.05), new THREE.Vector3(-e.n.x * D[i], -e.n.y * D[i], 0.05));
+      g.add(tag(`${i + 1} : ${digits(D[i])} mm`, new THREE.Vector3(-e.n.x * D[i] / 2, -e.n.y * D[i] / 2, 0.05)));
+    });
     d.setPreview(g, 0xe74c3c);
   };
   const extra = el('div');
@@ -110,4 +114,15 @@ function fromEdges(edges, to, D, B, corners) {
   };
   const out = [coord('x'), coord('y')];
   return bound ? out : null;
+}
+
+// Étiquette d'une distance au bord, à taille fixe à l'écran, du nom de son champ (« 1 : 15 mm »).
+function tag(text, at) {
+  const c = Object.assign(document.createElement('canvas'), { width: 256, height: 64 }), x = c.getContext('2d');
+  x.font = 'bold 34px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = 'rgba(20, 20, 20, 0.75)'; x.fillRect(128 - x.measureText(text).width / 2 - 10, 8, x.measureText(text).width + 20, 48);
+  x.fillStyle = '#ffb347'; x.fillText(text, 128, 32);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true, sizeAttenuation: false }));
+  s.scale.set(0.08, 0.02, 1); s.position.copy(at); s.renderOrder = 11; s.name = 'hole-ref';
+  return s;
 }
