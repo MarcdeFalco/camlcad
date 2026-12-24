@@ -118,3 +118,33 @@ test('un bossage reste en place quand l’étape qui le porte est désactivée',
   await expect(page.locator('#status')).not.toHaveClass(/err/);
   await shot(page, '423-bossage-etape-desactivee');
 });
+
+// Face en pente : passée de 20° à 35°, elle devient « debout » et son repère tournait de 90° ;
+// l'éditeur écrit la face qui l'oriente (« c2^bas »), le bossage reste à sa place sur la pente.
+test('un bossage sur une rampe garde son orientation quand la pente change', async ({ page }) => {
+  await open(page, 'nouveau');
+  const model = (deg) => `open Cad\nlet model : Shape.t Doc.t =\n  let%param pente = ${deg}. [@range 5., 60.] in\n  let h = 40. *. Float.tan (pente *. Float.pi /. 180.) in\n  let%feat rampe = Shape.(extrude ~h:30. (Profile.polygon Geom.[ V2.v 0. 0.; V2.v 40. 0.; V2.v 40. h ]) |> rotate ~axis:Geom.V3.ex ~deg:90.) in\n  Doc.return rampe\n`;
+  await page.locator('.cm-content').click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText(model(20));
+  await expect.poll(() => triangles(page)).toBe(8);
+  await page.getByRole('button', { name: 'Ajuster' }).click();
+  const slope = (deg, d) => { const a = deg * Math.PI / 180; return [d * Math.cos(a), d * Math.sin(a)]; };
+  // Centre de ce qui dépasse de la pente, le long de la pente et en largeur.
+  const boss = (deg) => page.evaluate((a) => {
+    const p = window.camlcadView.part.geometry.attributes.position, up = [];
+    for (let i = 0; i < p.count; i++) if (-Math.sin(a) * p.getX(i) + Math.cos(a) * p.getZ(i) > 1) up.push([Math.cos(a) * p.getX(i) + Math.sin(a) * p.getZ(i), p.getY(i)]);
+    return [0, 1].map((k) => { const v = up.map((q) => q[k]); return up.length ? Math.round((Math.min(...v) + Math.max(...v)) / 2) : null; });
+  }, deg * Math.PI / 180);
+  const [x, z] = slope(20, 20);
+  await clickAt(page, await worldPoint(page, [x, -8, z])); await page.keyboard.press('s'); await expect(page.locator('#palette')).toBeVisible();
+  await circle(page, 20, -8, 6); await extrude(page, 5);
+  await expect.poll(() => boss(20)).toEqual([20, -8]);
+  expect(await code(page)).toContain('Face.on rampe "c2^bas"');
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.locator('#dialog .prow', { hasText: 'pente' }).locator('input[type=number]').fill('35');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => boss(35)).toEqual([20, -8]);
+  await shot(page, '424-bossage-rampe-35');
+  // L'esquisse se rouvre dans le même repère : y vers l'arrière.
+  await page.locator('#tree .row', { hasText: /esquisse\d/ }).dblclick(); await expect(page.locator('#palette')).toBeVisible();
+  expect(await page.evaluate(() => window.camlcadSketch.plane.y.toArray().map((v) => Math.round(v) + 0))).toEqual([0, 1, 0]);
+});
