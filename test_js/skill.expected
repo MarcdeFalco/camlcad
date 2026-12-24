@@ -35,4 +35,6 @@ coniques 15/15 dents : 0.000 mm3
 coniques 17/24 dents : 0.000 mm3
 coniques 30/13 dents : 0.000 mm3
 filet décalé de -7 mm : en phase 0.000 mm3, sans le tour true
+incrustation dessus : 3164.00 + 36.00 mm3, commun 0.000, encre x de 5 à 11, z de 3.4 à 4, liaisons mobiles 0
+incrustation dessous : 3164.00 + 36.00 mm3, commun 0.000, encre x de -11 à -5, z de 0 à 0.6, liaisons mobiles 0
 vase : volume 44645 mm3, fermé true, genre 0, boîte 81.2 x 81.2 x 80.0, zmin 0.0

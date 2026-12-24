@@ -28,3 +28,15 @@ let contours p =
     | Rotate (deg, q) -> List.map (List.map (fun (n, v) -> (n, V2.rotate ~deg v))) (go first q)
   in
   go 0 p
+
+(* Contours arrondis par [Profile.offset] : pas de sommet à nommer, un nom par contour. *)
+let rounded p =
+  let rec go (p : Profile.t) =
+    match Profile.view p with
+    | Polygon _ | Circle _ -> []
+    | Offset _ -> Option.to_list (Loft.outline ~segments:72 p)
+    | Union (a, b) | Intersection (a, b) | Difference (a, b) -> go a @ go b
+    | Translate (d, q) -> List.map (List.map (V2.add d)) (go q)
+    | Rotate (deg, q) -> List.map (List.map (V2.rotate ~deg)) (go q)
+  in
+  List.mapi (fun i -> List.map (fun v -> (Printf.sprintf "r%d" i, v))) (go p)

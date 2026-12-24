@@ -3,6 +3,7 @@ module K = Kernel_manifold_native
 module E = Eval.Make (K)
 module A = Cad_mech.Assembly
 module C = A.Check (K)
+module F = Cad_mech.Folding.Make (K)
 
 type model = Piece of Shape.t Doc.t | Mecanisme of A.t Doc.t
 
@@ -37,19 +38,77 @@ let free poses coords =
   in
   List.filter still coords
 
+(* Pliage par étapes, comme « Replier » : un taquet peut serrer de 0,2 mm, pas plus. *)
+let folding cache a =
+  if A.stages a = [] then []
+  else
+    match F.along ~solid:(E.solid cache) ~search:0.05 a with
+    | Error e -> [ "pliage : " ^ e ]
+    | Ok passes ->
+        List.filter_map
+          (fun (p : Cad_mech.Clash.pass) ->
+            if p.thickness <= 0.205 then None
+            else
+              let x, y = p.pair in
+              Some (Printf.sprintf "pliage, étape %.2f : %s et %s se pénètrent (%.2f mm d'épaisseur)" p.worst x y p.thickness))
+          passes
+
+(* Les morceaux d'une incrustation (des lettres) tiennent si chacun est pris dans l'encombrement
+   d'une pièce encastrée avec elle. *)
+let held cache a (p : Cad_mech.Part.t) pieces =
+  let inside (b : Geom.Bbox.t) (c : Geom.Bbox.t) =
+    let le x y = x <= y +. 0.05 in
+    let open Geom.V3 in
+    le c.min.x b.min.x && le c.min.y b.min.y && le c.min.z b.min.z && le b.max.x c.max.x && le b.max.y c.max.y && le b.max.z c.max.z
+  in
+  match A.solve a [] with
+  | Error _ -> false
+  | Ok pose ->
+      List.exists
+        (fun group ->
+          match List.partition (fun ((q : Cad_mech.Part.t), _) -> q.name = p.name) group with
+          | [ (_, f) ], mates ->
+              let into (q : Cad_mech.Part.t) g =
+                Mesh.bbox (E.mesh cache (Shape.place (Geom.Frame.compose (Geom.Frame.inverse f) g) q.shape))
+              in
+              let boxes = List.map (fun (q, g) -> into q g) mates in
+              List.for_all (fun m -> List.exists (inside (Mesh.bbox m)) boxes) pieces
+          | _ -> false)
+        (Cad_mech.Rigid.placed a pose)
+
+(* Un pliage s'imprime en place, d'un bloc : chaque groupe de pièces encastrées part du même z. *)
+let off_bed cache a =
+  match (A.stages a, A.solve a []) with
+  | [], _ | _, Error _ -> []
+  | _, Ok pose ->
+      let bottom group =
+        List.fold_left (fun z ((p : Cad_mech.Part.t), f) -> Float.min z (Mesh.bbox (E.mesh cache (Shape.place f p.shape))).min.z) infinity group
+      in
+      let l = List.map (fun g -> ((fst (List.hd g)).Cad_mech.Part.name, bottom g)) (Cad_mech.Rigid.placed a pose) in
+      let low = List.fold_left (fun z (_, b) -> Float.min z b) infinity l in
+      List.filter_map
+        (fun (n, b) -> if b > low +. 0.01 then Some (Printf.sprintf "à plat, %s commence à z = %.2f et une autre pièce à %.2f" n b low) else None)
+        l
+
 let mech_defects cache ~steps ~verbose a =
   let parts =
     List.concat_map
       (fun (p : Cad_mech.Part.t) ->
         let bad, m = solid_defects cache ("pièce " ^ p.name) p.shape in
-        let n = List.length (Mesh.split m) in
+        let pieces = Mesh.split m in
+        let n = List.length pieces in
         if verbose then Printf.printf "  pièce %s : %s\n" p.name (box (Mesh.bbox m));
-        if n > 1 then Printf.sprintf "pièce %s en %d morceaux" p.name n :: bad else bad)
+        if n > 1 && not (held cache a p pieces) then Printf.sprintf "pièce %s en %d morceaux" p.name n :: bad else bad)
       (A.parts a)
   in
   let solid = E.solid cache in
   match A.coords a with
-  | [] -> "aucune liaison mobile" :: parts
+  | [] when A.joints a = [] -> "aucune liaison" :: parts
+  | [] -> (
+      (* Pièce en plusieurs couleurs : tout est encastré, rien ne bouge. *)
+      match A.solve a [] with
+      | Error e -> e :: parts
+      | Ok p -> parts @ List.map (fun (x, y, v) -> Printf.sprintf "%s et %s se pénètrent (%.2f mm3)" x y v) (C.interferences ~solid a p))
   | driver :: others ->
       let sweep (c : Cad_mech.Joint.coord) =
         let lo, hi = course a c in
@@ -75,8 +134,12 @@ let mech_defects cache ~steps ~verbose a =
          | Ok (_, p) :: _ ->
              List.iter (fun (x, y, d) -> Printf.printf "  jeu %s / %s : %.2f mm\n" x y d) (C.gaps ~solid ~search:1. a p)
          | _ -> ());
+      let tight = folding cache a in
+      (* Aux bornes, serrer plus fort est un choix de l'utilisateur : dit, sans être un défaut. *)
+      if not verbose then List.iter (Printf.printf "  à surveiller : %s\n") tight;
+      let bad = if verbose then bad @ tight else bad in
       let rec first n = function x :: l when n > 0 -> x :: first (n - 1) l | [] -> [] | l -> [ Printf.sprintf "… et %d autres" (List.length l) ] in
-      parts @ first 4 bad
+      parts @ off_bed cache a @ first 4 bad
 
 let journal (j : Doc.journal) = j.params
 

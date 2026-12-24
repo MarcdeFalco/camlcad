@@ -64,7 +64,14 @@ end
   `Joint.revolute ~name:"pli" ~limits:(0., 90.) Part.(fond @: "axe") (Part.in_place mur Part.(fond @: "axe"))`.
   Un seul port, sur l'une des deux pièces ; 0° est la position dessinée. `~stages:[ [ ("pli", 90.); ("pli_2", 90.) ];
   [ ("couvercle", 90.) ] ]` donne les étapes : l'éditeur (« Replier ») les rejoue et contrôle collisions, serrages et jeux.
-  Axe à mi-épaisseur r : arrêter les plaques à r + jeu de l'axe, nœuds de rayon r. Voir l'exemple `boite_a_plat`.
+  Axe à mi-épaisseur r : nœuds de rayon r, plaques arrêtées à r + jeu de l'axe pour un pli de 90°, à
+  `r *. tan (pli / 2) +. jeu /. (2. *. cos (pli / 2))` au-delà (2 r environ à 120°), sinon elles se heurtent ;
+  même retrait pour deux bords libres qui se rejoignent. Prévoir ce qui tient la boîte fermée : taquet, fil, cale.
+  Pliée vers le haut, la boîte montre au dehors la face posée sur le plateau : un motif s'y met **retourné**.
+  Toutes les pièces, motifs compris, commencent au même z : une plaque taillée dans un bloc qui déborde doit être
+  recoupée à son épaisseur. Voir l'exemple `boite_a_plat`.
+- Une pièce sans liaison (cale, bouchon) se met dans la liste d'`assemble` : elle reste où elle est dessinée et
+  s'exporte avec les autres ; l'écarter de ce qui bouge.
 - `Assembly.assemble [ pieces ] [ liaisons ]` accepte les liaisons dans n'importe quel ordre et ferme
   seule les boucles (bielle-manivelle, quatre barres). Une liaison qui ferme une boucle
   n'est ni une glissière ni une vis ; donner alors aux autres un `~init` proche de la vraie pose de départ. Les angles non pilotés suivent
@@ -95,6 +102,36 @@ end
   roue 2, placée dans la direction `dir` de la roue 1 : le mettre dans le port de la pièce qui porte.
 - Pièces mobiles : un jeu de 0,2 à 0,3 mm partout, y compris **en hauteur** entre deux pièces
   superposées (décaler le port de `jeu` en z).
+
+## Plusieurs couleurs
+
+Une pièce en deux couleurs est un `Assembly.t` dont les pièces sont encastrées : un `Part.make ~color` par
+matière, exporté en 3MF avec un filament par couleur. Le motif est **incrusté à fleur** : le même solide est
+retranché du corps et devient la deuxième pièce, sans jeu ni chevauchement.
+
+```ocaml
+(* [corps] et [motif] dans le même repère ; le motif peut déborder du corps, il est recoupé. Les liaisons du mécanisme se
+   branchent sur la pièce rendue ; le motif la suit. Assemblage : [ …; porteur; encre ] et [ …; collage ]. *)
+let incruste nom ~color ~encre ?(ports = []) corps motif =
+  let porteur = Part.make nom ~color ~ports:(("dessin", Frame.world) :: ports) Shape.(corps - motif) in
+  let nom_encre = nom ^ "_encre" in
+  let motif = Part.make nom_encre ~color:encre ~ports:[ ("dessin", Frame.world) ] Shape.(motif * corps) in
+  (porteur, motif, Joint.fixed ~name:nom_encre Part.(porteur @: "dessin") Part.(motif @: "dessin"))
+
+(* Motif dans le dessus d'une plaque d'épaisseur e, sur [prof] mm ; dans le dessous, retourné pour se lire de dessous. *)
+let motif_dessus ~e ~prof dessin = Shape.(extrude ~h:(prof +. 1.) dessin |> translate (V3.v 0. 0. (e -. prof)))
+let motif_dessous ~prof dessin = Shape.(extrude ~h:(prof +. 1.) dessin |> translate (V3.v 0. 0. (-1.)) |> mirror ~normal:V3.ex)
+```
+
+- Profondeur : 0,4 à 1 mm, multiple de la couche ; trait du motif ≥ 0,8 mm. Mettre les couleurs dans les mêmes
+  couches (une seule face, horizontale à l'impression) : quelques changements de filament au lieu de centaines.
+- Motif dans la face posée sur le plateau : le plus net, retourné par `Shape.mirror ~normal:V3.ex` autour de l'axe x = 0 de la pièce
+  (centrer le dessin en x = 0, retourner, puis tourner et translater). Sur un volet qui se relève, le haut du motif
+  regarde à plat vers le bord libre, à l'opposé de sa charnière.
+- Texte : `Font.profile` d'une vraie police (`examples/porte_nom.ml`), ou `Text.profile` en capitales à traits.
+- Un motif en plusieurs morceaux (lettres) reste une seule pièce ; il tient par ses voisins.
+- Deux couleurs seulement, dans tout l'objet : donner exactement le même `~color` aux pièces d'un même filament.
+- Dans un mécanisme, encastrer l'encre sur la pièce qu'elle marque, dans le repère de cette pièce.
 
 ## Exemple minimal
 

@@ -180,6 +180,11 @@ module Make (K : Cad.Kernel.S) = struct
     let lisse = Shape.(plaque - Edges.fillet ~r:3.5 f o) in
     check "congé 3,5 sur des coins de rayon 4"
       (K.genus (solid lisse) = 0 && near 1.5 (vol plaque -. vol lisse) (retire ~p:(68. +. (8. *. Float.pi)) ~k:Float.pi ~r:3.5 (rond 3.5)));
+    let galet = Shape.extrude ~h:10. Profile.(rect ~w:22. ~h:12. () |> offset 4. |> translate (Geom.V2.v 4. 4.)) in
+    let f, o = haut galet "r0" in
+    let lisse = Shape.(galet - Edges.fillet ~r:3.5 f o) in
+    check "congé du tour d'un contour arrondi par Profile.offset"
+      (K.genus (solid lisse) = 0 && near 1.5 (vol galet -. vol lisse) (retire ~p:(68. +. (8. *. Float.pi)) ~k:Float.pi ~r:3.5 (rond 3.5)));
     check "congé plus grand que l'arrondi du coin : refusé" (match Edges.fillet ~r:4.5 f o with _ -> false | exception Invalid_argument _ -> true);
     (* Bord d'une poche, sur une face inclinée : la matière est autour du contour. *)
     let repere = Geom.Frame.make ~origin:(Geom.V3.v 5. 6. 7.) ~x:Geom.V3.ex ~z:(Geom.V3.v 0. 1. 2.) in

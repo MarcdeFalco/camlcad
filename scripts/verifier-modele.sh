@@ -23,7 +23,9 @@ done
 status=0
 cd "$ROOT" || exit 2
 for n in $names; do
-  if dune build "./essais/lancer_$n.exe" 2> "$DIR/$n.log"; then "_build/default/essais/lancer_$n.exe" || status=1
+  if dune build "./essais/lancer_$n.exe" 2> "$DIR/$n.log"; then
+    # Les polices du site, que l'éditeur connaît par leur nom, sont lues dans le dossier courant.
+    (cd web/site/fonts && "$ROOT/_build/default/essais/lancer_$n.exe") || status=1
   else echo "== ${n#modele_}"; head -40 "$DIR/$n.log"; echo "${n#modele_} : NE COMPILE PAS"; status=1; fi
 done
 exit $status

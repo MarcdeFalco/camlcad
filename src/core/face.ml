@@ -170,7 +170,8 @@ let find ?(eps = 1e-4) s q =
 let numbered l = [ List.mapi (fun i v -> (string_of_int i, v)) l ]
 
 (* Contours des faces, sommets nommés, dans l'ordre de [named]. *)
-let rec own_outlines (s : Shape.t) : (string * V3.t) list list list =
+let rec own_outlines ?(contours = Profile_corners.contours) (s : Shape.t) : (string * V3.t) list list list =
+  let own_outlines = own_outlines ~contours in
   match Shape.original s with Some o -> own_outlines o | None ->
   let map f = List.map (List.map (List.map (fun (n, v) -> (n, f v)))) in
   match Shape.view s with
@@ -184,7 +185,7 @@ let rec own_outlines (s : Shape.t) : (string * V3.t) list list list =
           [ c f f f; c f t f; c f t t; c f f t ]; [ c t f f; c t t f; c t t t; c t f t ] ]
   | Cylinder _ -> [ []; [] ]
   | Extrude { profile; h; twist; scale_top; taper } ->
-      let cs = Profile_corners.contours profile in
+      let cs = contours profile in
       let vs = List.concat cs in
       let at z (u : V2.t) = V3.v u.x u.y z in
       let ends = List.map (fun z -> List.map (List.map (fun (n, u) -> (n, at z u))) cs) [ 0.; h ] in
@@ -201,7 +202,7 @@ let rec own_outlines (s : Shape.t) : (string * V3.t) list list list =
         ends @ List.map flank (List.filter (fun e -> e.exact) (sides 1. profile))
   | Loft { sections = (f0, p0) :: _ as l; _ } ->
       let f1, p1 = List.nth l (List.length l - 1) in
-      let pts f p = List.map (List.map (fun (n, (u : V2.t)) -> (n, Frame.apply f (V3.v u.x u.y 0.)))) (Profile_corners.contours p) in
+      let pts f p = List.map (List.map (fun (n, (u : V2.t)) -> (n, Frame.apply f (V3.v u.x u.y 0.)))) (contours p) in
       if List.length l < 2 then [] else [ pts f0 p0; pts f1 p1 ]
   | Union (a, b) | Intersection (a, b) | Difference (a, b) -> own_outlines a @ own_outlines b
   | Place (f, c) -> map (Frame.apply f) (own_outlines c)
@@ -214,7 +215,7 @@ let rec own_outlines (s : Shape.t) : (string * V3.t) list list list =
   | Revolve _ | Cavity _ | Rib _ -> List.map (fun _ -> []) (faces false s) (* alignés sur [named] ; sommets non calculés *)
   | Empty | Sphere _ | Loft { sections = []; _ } | Sweep _ | Mesh _ -> []
 
-let all_outlines s = own_outlines s @ List.map (fun _ -> []) (faces true s)
+let all_outlines ?contours s = own_outlines ?contours s @ List.map (fun _ -> []) (faces true s)
 let all_corners s = List.map List.concat (all_outlines s)
 let named_corners s = List.concat (List.map2 (fun x c -> if x.live then [ c ] else []) (named s) (all_corners s))
 
@@ -374,7 +375,7 @@ let outline s name corner =
   else
     let face = fst (split_up name) in
     let p = locate "outline" s face in
-    let here = List.filter (fun (x, _) -> (x.n = face || ends_with ~suffix:("/" ^ face) x.n) && same p x.p) (List.combine (named s) (all_outlines s)) in
+    let here = List.filter (fun (x, _) -> (x.n = face || ends_with ~suffix:("/" ^ face) x.n) && same p x.p) (List.combine (named s) (all_outlines ~contours:(fun p -> Profile_corners.(contours p @ rounded p)) s)) in
     let all = List.concat_map snd here in
     match List.find_opt (List.exists (fun (n, _) -> n = corner)) all with
     | Some c ->

@@ -43,6 +43,11 @@ Les trous horizontaux sortent légèrement ovales (le haut s'affaisse) : donner 
 - Les trous verticaux (axe Z) sont les plus ronds et précis.
 - Patte d'éléphant : un chanfrein de 0,4 à 0,6 mm au bas d'une pièce qui doit s'emboîter.
 
+## Deux couleurs
+
+Motif incrusté à fleur, 0,4 à 1 mm de profondeur, dans une seule face horizontale : peu de changements de
+filament. Le code est dans `mecanismes.md`, « Plusieurs couleurs » ; l'exemple, `examples/porte_nom.ml`.
+
 ## Géométrie propre pour le noyau
 
 - **Outils de coupe qui dépassent** : un trou, une poche, une gravure doivent dépasser

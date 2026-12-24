@@ -11,7 +11,7 @@ montre une étape par `let%feat` et un curseur par `let%param`. Livrable : **un 
 complet**, que l'utilisateur ouvre par *Fichier > Ouvrir…* ou colle dans le panneau Code.
 
 Avant d'écrire, lire `references/api.md` (signatures exactes ; ce qui n'y est pas n'existe pas),
-`references/mecanismes.md` si quelque chose bouge ou se clipse, `references/impression-3d.md` pour les cotes. Puis
+`references/mecanismes.md` si quelque chose bouge, se clipse, se replie ou a plusieurs couleurs, `references/impression-3d.md` pour les cotes. Puis
 partir de l'exemple le plus proche : tous compilent et sont vérifiés (solides fermés, course sans
 contact, sauf les dents d'un clip au passage).
 
@@ -21,6 +21,8 @@ contact, sauf les dents d'un clip au passage).
 | `examples/equerre.ml` | esquisse contrainte `let%sketch` sur `Plane.xz`, gousset, trous fraisés |
 | `examples/molette.ml` | révolution, réseau circulaire, taraudage ISO, texte gravé |
 | `examples/boite_clipsee.ml` | couvercle à crochets (`Snap`), retourné par son port, texte gravé sous une pièce |
+| `examples/porte_nom.ml` | deux couleurs : texte en vraie police incrusté à fleur, chanfrein du tour d'une face |
+| `examples/boite_a_plat.ml` | boîte imprimée à plat puis repliée : charnières en place, étapes de pliage |
 | `examples/reducteur.ml` | engrenages : phase, couplages, roues clipsées sur leurs axes |
 | `examples/coffret.ml` | charnière imprimée en place, deux coques |
 | `examples/boite_vissee.ml` | filets imprimés, liaison vis, pièce retournée pour l'impression |
@@ -54,7 +56,7 @@ let model : Shape.t Doc.t =
 ```
 
 - Une valeur **`model`** au niveau supérieur, annotée `Shape.t Doc.t` (une pièce, ou plusieurs corps
-  posés côte à côte) ou `Assembly.t Doc.t` (mécanisme, avec `open Cad_mech`).
+  posés côte à côte) ou `Assembly.t Doc.t` (mécanisme, ou pièce en plusieurs couleurs, avec `open Cad_mech`).
 - `let%param nom = valeur [@range min, max] [@unit "mm"] in` : la valeur est un **littéral**, seul dans
   l'expression. Flottant pour une cote (`5.`, bornes flottantes), entier pour un compte (`3`, bornes
   entières, rend un `int`). Unités : `"mm"`, `"°"` ; aucune pour un compte ou un rapport. `let%param f = 0.4` sans
