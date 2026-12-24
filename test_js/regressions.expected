@@ -1,0 +1,22 @@
+pièce + ou - cube plat : ok
+pièce + ou - cylindre de rayon 0 : ok
+pièce + ou - cylindre de hauteur 0 : ok
+pièce + ou - sphère de rayon 0 : ok
+pièce + ou - extrusion de hauteur 0 : ok
+pièce + ou - disque de rayon 0 : ok
+pièce + ou - disque de rayon négatif : ok
+pièce + ou - polygone sans point : ok
+pièce + ou - profil vide : ok
+pièce + ou - révolution de 0° : ok
+pièce + ou - révolution d'un profil vide : ok
+pièce + ou - échelle 0 : ok
+pièce + ou - dépouille d'un profil plat : ok
+pièce + ou - décalage qui vide le profil : ok
+polygone donné dans le sens horaire : ok
+balayage : coude en biais du profil : ok
+balayage : chemin gauche : ok
+lissage losange vers triangle : pas d'étranglement : ok
+carré vrillé d'un tour, dans les deux sens : ok
+révolution de -90° : du côté y < 0 : ok
+révolution de 10° : autant de facettes que demandé : ok
+dépouille plus forte que la pièce : vide : ok

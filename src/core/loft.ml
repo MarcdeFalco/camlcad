@@ -1,9 +1,17 @@
 open Geom
 
+(* Contour sans sommets consécutifs confondus. *)
+let distinct ps =
+  let same a b = V2.dist a b < 1e-9 in
+  match List.rev (List.fold_left (fun acc p -> match acc with q :: _ when same p q -> acc | _ -> p :: acc) [] ps) with
+  | p0 :: _ :: _ as l -> (match List.rev l with q :: r when same p0 q -> List.rev r | _ -> l)
+  | l -> l
+
 let rec outline ~segments p =
   let ( >>| ) o f = Option.map f o in
   match Profile.view p with
-  | Profile.Polygon ps -> Some ps
+  | Profile.Polygon ps -> Some (distinct ps)
+  | Circle r when not (r > 0.) -> Some []
   | Circle r ->
       Some
         (List.init segments (fun i ->
@@ -21,26 +29,36 @@ let area (ps : V2.t array) =
 
 let ccw ps = if area ps < 0. then Array.of_list (List.rev (Array.to_list ps)) else ps
 
-(* n sommets : ceux du contour, plus des points répartis sur les côtés au prorata des longueurs. *)
-let resample n (ps : V2.t array) =
-  let m = Array.length ps in
-  if m >= n then ps
-  else begin
-    let len i = V2.dist ps.(i) ps.((i + 1) mod m) in
-    let per = Array.fold_left ( +. ) 0. (Array.init m len) in
-    let extra = n - m in
-    let ideal = Array.init m (fun i -> float extra *. len i /. per) in
-    let k = Array.map (fun x -> int_of_float (Float.floor x)) ideal in
-    let rest = extra - Array.fold_left ( + ) 0 k in
-    let order = List.sort (fun i j -> compare (ideal.(j) -. Float.floor ideal.(j)) (ideal.(i) -. Float.floor ideal.(i))) (List.init m Fun.id) in
-    List.iteri (fun r i -> if r < rest then k.(i) <- k.(i) + 1) order;
-    Array.concat
-      (List.init m (fun i ->
-           let a = ps.(i) and b = ps.((i + 1) mod m) in
-           Array.init (k.(i) + 1) (fun j ->
-               let t = float j /. float (k.(i) + 1) in
-               V2.add a (V2.scale t (V2.sub b a)))))
-  end
+(* Contours de tailles différentes : même abscisse curviligne depuis l'axe x vu du centre, à
+   toutes les abscisses où l'un d'eux a un sommet. *)
+let resample secs =
+  let secs = List.map (Contour.start_at (V2.v 1. 0.)) secs in
+  let s = List.map Contour.params secs in
+  let ts = Contour.thin 1e-6 (List.concat_map (fun s -> List.filter (fun t -> t < 1. -. 1e-6) (Array.to_list s)) s) in
+  List.map2 (fun ps s -> Contour.sample ps s (Array.of_list ts)) secs s
+
+(* Deux côtés qui se correspondent sans être coplanaires tendent une surface réglée gauche ; deux
+   triangles s'en écartent du quart de la distance entre leurs diagonales. Côtés découpés
+   jusqu'à [tol], en 48 au plus. *)
+let refine tol secs =
+  let n = Array.length (snd secs.(0)) in
+  let at (f, ps) j = let p : V2.t = ps.(j mod n) in Frame.apply f (V3.v p.x p.y 0.) in
+  let cuts j =
+    let gap = ref 0. in
+    for i = 0 to Array.length secs - 2 do
+      let a = at secs.(i) j and b = at secs.(i) (j + 1) and d = at secs.(i + 1) j and c = at secs.(i + 1) (j + 1) in
+      let w = V3.cross (V3.sub c a) (V3.sub d b) in
+      if V3.norm w > 1e-12 then gap := Float.max !gap (Float.abs (V3.dot (V3.sub b a) (V3.normalize w)))
+    done;
+    max 1 (min 48 (int_of_float (Float.ceil (!gap /. (4. *. tol)))))
+  in
+  let k = Array.init n cuts in
+  Array.map
+    (fun (f, (ps : V2.t array)) ->
+      (f, Array.concat (List.init n (fun j ->
+              let a = ps.(j) and b = ps.((j + 1) mod n) in
+              Array.init k.(j) (fun r -> V2.add a (V2.scale (float r /. float k.(j)) (V2.sub b a)))))))
+    secs
 
 (* Départ au sommet le plus proche de l'axe x vu du centre (moyenne des sommets). *)
 let align (ps : V2.t array) =
@@ -91,7 +109,7 @@ let ears (ps : V2.t array) =
 let triangulate = ears
 
 let offset_outline d c =
-  let ps = ccw (Array.of_list c) in
+  let ps = ccw (Array.of_list (distinct c)) in
   let n = Array.length ps in
   if n < 3 then c
   else
@@ -103,12 +121,31 @@ let offset_outline d c =
            let k = 1. +. V2.dot n1 n2 in
            if k < 1e-9 then p else V2.add p (V2.scale (d /. k) (V2.add n1 n2))))
 
-let mesh sections =
+let offset_valid c c' =
+  let a = ccw (Array.of_list c) and b = Array.of_list c' in
+  let n = Array.length a in
+  let side t i = V2.sub t.((i + 1) mod n) t.(i) in
+  let left p q r = V2.cross (V2.sub q p) (V2.sub r p) in
+  let crossing i j =
+    let p = b.(i) and q = b.((i + 1) mod n) and r = b.(j) and s = b.((j + 1) mod n) in
+    left p q r *. left p q s < 0. && left r s p *. left r s q < 0.
+  in
+  n >= 3 && Array.length b = n
+  && List.for_all (fun i -> V2.dot (side a i) (side b i) > 0.) (List.init n Fun.id)
+  && not (List.exists (fun i -> List.exists (fun j -> crossing i j) (List.init (n - i - 1) (fun k -> i + 1 + k))) (List.init n Fun.id))
+
+let mesh ?(matched = false) sections =
   let secs = List.map (fun (f, ps) -> (f, ccw (Array.of_list ps))) sections in
   if List.length secs < 2 || List.exists (fun (_, ps) -> Array.length ps < 3) secs then Mesh.empty
   else begin
-    let n = List.fold_left (fun m (_, ps) -> max m (Array.length ps)) 0 secs in
-    let secs = Array.of_list (List.map (fun (f, ps) -> (f, align (resample n ps))) secs) in
+    let sizes = List.sort_uniq compare (List.map (fun (_, ps) -> Array.length ps) secs) in
+    let secs =
+      if matched then secs
+      else if List.length sizes = 1 then List.map (fun (f, ps) -> (f, align ps)) secs
+      else List.map2 (fun (f, _) ps -> (f, ps)) secs (resample (List.map snd secs))
+    in
+    let secs = Array.of_list secs in
+    let secs = if List.length sizes = 1 || not matched then refine 0.02 secs else secs in
     let k = Array.length secs in
     let n = Array.length (snd secs.(0)) in
     if Array.exists (fun (_, ps) -> Array.length ps <> n) secs then Mesh.empty
@@ -157,11 +194,20 @@ let sweep_sections profile path =
       let c = V3.cross d.(0) V3.ez in
       if V3.norm c < 1e-9 then V3.ex else V3.normalize c
     in
+    (* Transport parallèle : la rotation d'axe [a × b] qui amène la direction [a] sur [b]. *)
+    let transport a b v =
+      let w = V3.cross a b in
+      let k = 1. +. V3.dot a b in
+      if k < 1e-9 then v
+      else V3.add (V3.add (V3.scale (V3.dot a b) v) (V3.cross w v)) (V3.scale (V3.dot w v /. k) w)
+    in
+    (* [x] : axe x du profil dans le plan normal au tronçon courant. *)
     let x = ref x0 in
     List.init n (fun i ->
         let t = tangent i in
-        let xi = V3.normalize (V3.sub !x (V3.scale (V3.dot !x t) t)) in
-        x := xi;
+        let before = d.(max 0 (i - 1)) in
+        let xi = V3.normalize (transport before t !x) in
+        if i > 0 && i < n - 1 then x := transport before d.(i) !x;
         let yi = V3.cross t xi in
         (* Coude : étirement 1 / cos(φ/2) selon la direction du coude dans le plan de coupe. *)
         let stretch v =

@@ -10,6 +10,8 @@ SRC=$PREFIX/src
 if [ -f "$PREFIX/lib/libmanifoldc.a" ]; then echo "Manifold déjà installé dans $PREFIX"; exit 0; fi
 mkdir -p "$PREFIX"
 [ -d "$SRC" ] || git clone -q --depth 1 --branch "$VERSION" https://github.com/elalish/manifold.git "$SRC"
+# GCC 13 signale à tort un débordement (stringop-overflow) dans quickhull.cpp, que -Werror rend fatal.
+CXXFLAGS="${CXXFLAGS:-} -Wno-error=stringop-overflow"; export CXXFLAGS
 cmake -S "$SRC" -B "$SRC/build" \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
   -DBUILD_SHARED_LIBS=OFF -DMANIFOLD_CBIND=ON -DMANIFOLD_PAR=OFF -DMANIFOLD_TEST=OFF \

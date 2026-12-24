@@ -1,0 +1,28 @@
+; Propriétés sur valeurs aléatoires (graine fixe), noyau natif seulement : Manifold requis.
+; Lancement : dune build @test_native/runtest-native ; plus loin à la main :
+; PROPS_SEED=7 PROPS_FACTOR=20 _build/default/test_native/props/run_parts.exe
+(library
+ (name kernel_props)
+ (modules gen primitives booleans parts files)
+ (libraries geom cad cad_parts cad_export kernel_manifold_native qcheck-core))
+
+(executables
+ (names run_primitives run_booleans run_parts run_files)
+ (modules run_primitives run_booleans run_parts run_files)
+ (libraries kernel_props))
+
+(rule
+ (alias runtest-native)
+ (action (run ./run_primitives.exe)))
+
+(rule
+ (alias runtest-native)
+ (action (run ./run_booleans.exe)))
+
+(rule
+ (alias runtest-native)
+ (action (run ./run_parts.exe)))
+
+(rule
+ (alias runtest-native)
+ (action (run ./run_files.exe)))

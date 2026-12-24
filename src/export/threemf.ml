@@ -63,7 +63,7 @@ let model_xml objs =
       p "  <object id=\"%d\" name=\"%s\" type=\"model\"%s>\n   <mesh>\n    <vertices>\n" (i + 2) (escape o.name) mat;
       for v = 0 to Cad.Mesh.n_vertices o.mesh - 1 do
         let q = Cad.Mesh.vertex o.mesh v in
-        p "     <vertex x=\"%.6g\" y=\"%.6g\" z=\"%.6g\"/>\n" q.x q.y q.z
+        p "     <vertex x=\"%.9g\" y=\"%.9g\" z=\"%.9g\"/>\n" q.x q.y q.z
       done;
       p "    </vertices>\n    <triangles>\n";
       for t = 0 to Cad.Mesh.n_triangles o.mesh - 1 do
@@ -78,7 +78,7 @@ let model_xml objs =
       let f = o.transform in
       let x = Geom.Frame.x_axis f and y = Geom.Frame.y_axis f and z = Geom.Frame.z_axis f
       and t = Geom.Frame.origin f in
-      p "  <item objectid=\"%d\" transform=\"%g %g %g %g %g %g %g %g %g %g %g %g\"/>\n" (i + 2) x.x x.y x.z
+      p "  <item objectid=\"%d\" transform=\"%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\"/>\n" (i + 2) x.x x.y x.z
         y.x y.y y.z z.x z.y z.z t.x t.y t.z)
     objs;
   p " </build>\n</model>\n";
