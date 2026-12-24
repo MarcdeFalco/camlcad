@@ -127,7 +127,7 @@ test('Practical 2 au clic humain', async ({ page }) => {
     await page.keyboard.press('Escape');
     expect(await page.evaluate(() => window.camlcadSketch.pts.map((p) => [p.x, p.y, p.fixed]))).toEqual([[-20, 35, true], [25, 10, true]]); // sommets de la pièce
     await shot(page, 'cmp2-22-ligne');
-    await page.locator('#sketch-rib').click();
+    await cmd(page, 'Nervure');
     await expect(page.locator('#dialog .drow', { hasText: 'Étendue' }).locator('select')).toHaveValue('plane');
     await expect(page.locator('#dialog .drow', { hasText: 'Épaisseur' }).locator('input')).toHaveValue('5');
     await shot(page, 'cmp2-23-nervure');

@@ -22,7 +22,7 @@ test('Practice 2 : coude', async ({ page }) => {
     await shot(page, '330-coude-chemin');
   });
   await step('tuyau', async () => {
-    await page.locator('#sketch-pipe').click();
+    await cmd(page, 'Tuyau');
     await expect(page.locator('#dialog')).toContainText('TUYAU');
     await row(page, 'Rayon').locator('input').fill('20'); await row(page, 'Paroi').locator('input').fill('2');
     await shot(page, '331-coude-apercu');

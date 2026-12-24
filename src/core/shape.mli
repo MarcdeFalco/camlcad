@@ -8,8 +8,13 @@ type t
 
 val empty : t
 val cube : ?center:bool -> Geom.V3.t -> t
+(** Boîte [V3.v longueur largeur hauteur], un coin à l'origine ; [~center:true] la centre. *)
+
 val cylinder : ?center:bool -> r:float -> h:float -> unit -> t
+(** Cylindre d'axe z, de z = 0 à [h] ; le [()] final est obligatoire. *)
+
 val sphere : r:float -> t
+(** Sphère centrée à l'origine. *)
 
 val extrude : ?twist:float -> ?scale_top:float -> ?taper:float -> h:float -> Profile.t -> t
 (** Extrusion le long du z local du plan [Geom.Plane.xy]. [taper] (degrés, Black Book ch. 3,
@@ -23,16 +28,25 @@ val revolve : ?deg:float -> Profile.t -> t
 (** Défaut : 360. Un angle négatif tourne dans l'autre sens ; au-delà d'un tour, un tour. *)
 
 val union : t list -> t
+(** Réunion ; pour deux solides : [a + b], différence [a - b], intersection [a * b]. *)
+
 val ( + ) : t -> t -> t
 val ( - ) : t -> t -> t
 val ( * ) : t -> t -> t
 val place : Geom.Frame.t -> t -> t
+(** Amène l'origine et les axes du solide sur le repère donné. *)
+
 val on : Geom.Plane.t -> t -> t
 (** Synonyme de [place], lisible pour les extrusions d'esquisse. *)
 
 val translate : Geom.V3.t -> t -> t
+(** Déplacement, en mm : [s |> translate (V3.v x y z)]. *)
+
 val rotate : axis:Geom.V3.t -> deg:float -> t -> t
+(** Rotation, en degrés, autour d'un axe passant par l'origine. *)
+
 val mirror : normal:Geom.V3.t -> t -> t
+(** Symétrie par rapport au plan de normale [normal] passant par l'origine. *)
 
 val scale : ?about:Geom.V3.t -> Geom.V3.t -> t -> t
 (** [scale ~about f s] : affinité de centre [about] (l'origine par défaut), de facteurs
