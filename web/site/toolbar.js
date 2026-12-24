@@ -27,7 +27,7 @@ export function groupMenus() {
 export const SHORTCUTS = [
   ['S', 'Esquisse'], ['E', 'Extrusion'], ['Q', 'Pousser / tirer'], ['H', 'Perçage'], ['M', 'Mesurer'], ['J', 'Liaison'],
   ['F', 'Ajuster la vue'], ['Suppr', 'Supprimer la feature (ou les éléments d’esquisse)'], ['Ctrl+Z / Ctrl+Maj+Z', 'Annuler / rétablir'],
-  ['Ctrl+E', 'Afficher le code'], ['Clic droit (vue)', 'Menu circulaire'], ['Échap', 'Annuler la commande'],
+  ['Ctrl+E', 'Afficher le code'], ['Ctrl+S / Ctrl+O', 'Enregistrer / ouvrir le .ml'], ['Clic droit (vue)', 'Menu circulaire'], ['Échap', 'Annuler la commande'],
   ['Esquisse : R L C A P D S', 'Rectangle, contour, cercle, arc, polygone, cote, sélection'],
 ];
 export function shortcutsHelp(dialogs) {
