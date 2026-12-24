@@ -51,6 +51,8 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `cote_labels.js` : noms des cotes du dialogue « Modifier », valeurs techniques repliées.
   - `sketch_grid.js` : quadrillage du plan d'esquisse et son pas.
   - `status.js` : ligne d'état (encombrement, triangles).
+  - `api.js` : aide au code (complétion, survol, conseil ajouté aux erreurs), d'après `api.json`.
+- `web/gen_api` : `api.json` tiré des `.mli` ; après avoir changé un `.mli` visible des modèles, `dune build @web/gen_api/runtest` puis `dune promote`.
 - `skills/camlcad/` : skill Claude « écrire un fichier camlcad » (SKILL.md, `references/`, `examples/` compilés en bibliothèque, testés par `test/test_skill.ml`, `test_js/skill*.ml|mjs`). Toute évolution d'API visible des modèles se reporte dans `references/api.md`.
 - `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/`.
 - Suivi du sprint : `SPRINT.md`.

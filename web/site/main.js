@@ -17,7 +17,7 @@ import { markingMenu } from './marking.js';
 import { initFiles, saveBlob } from './files.js'; import { initDocuments } from './documents.js'; import { openParams as paramsDialog } from './params.js'; import { showSketch, hideSketch, refreshSketches } from './sketch_overlay.js'; import { importStl, sendImports } from './imports.js'; import { sketchUndo, sketchRedo, savedSketch } from './sketch_history.js'; import { appearanceDialog, applyLook } from './appearance.js'; import { thicknessDialog } from './thickness.js';
 import { jointDialog, linkDialog } from './mech_joint.js'; import { motionStudy } from './mech_study.js';
 import { Timeline, replaceCode, notify, stlBlob, fmt } from './timeline.js';
-import { Viewport } from './viewport.js'; import { showStatus } from './status.js';
+import { Viewport } from './viewport.js'; import { showStatus } from './status.js'; import { apiHelp, explain } from './api.js';
 import { Dialogs } from './dialogs.js';
 import { Mech } from './mech.js';
 import { loftProfiles } from './dialogs_loft.js'; import { shellDialog } from './dialogs_shell.js'; import { offsetPlane, anglePlane } from './dialogs_planes.js';
@@ -104,7 +104,7 @@ let debounce = null; const core = new Compartment(); // basicSetup : retiré pui
 const view = new EditorView({
   parent: $('code'),
   extensions: [
-    core.of(basicSetup), StreamLanguage.define(oCaml), featLine,
+    core.of(basicSetup), StreamLanguage.define(oCaml), featLine, apiHelp,
     EditorView.updateListener.of((u) => {
       if (u.docChanged) { clearTimeout(debounce); debounce = setTimeout(evalCode, 250); }
       if (u.selectionSet && !u.docChanged && journal && u.view.hasFocus) {
@@ -338,7 +338,8 @@ let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résul
   lastStatus = showStatus($('status'), m, ntri); if (!m.ok) $('export-stl').disabled = $('export-3mf').disabled = $('print3d').disabled = $('drawing').disabled = true; // pas d'export de l'ancienne pièce sous un code en erreur
   const diags = [];
   if (m.error) {
-    notify(m.error.message.trim().split('\n').slice(-3).join('\n'), true);
+    const help = explain(m.error, view.state.doc);
+    notify(m.error.message.trim().split('\n').slice(-3).join('\n') + (help ? `\n→ ${help}` : ''), true);
     if (m.error.line > 0) {
       const l0 = view.state.doc.line(Math.min(m.error.line, view.state.doc.lines));
       const from = Math.min(l0.from + m.error.col, l0.to);

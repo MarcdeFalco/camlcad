@@ -63,6 +63,10 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 .cm-feat-line { background:color-mix(in srgb, var(--accent) 18%, transparent); }
 .paneltitle { padding:6px 10px; font-size:10px; font-weight:700; letter-spacing:.08em; color:var(--muted); border-bottom:1px solid var(--line); }
 
+.api-tip { max-width:460px; padding:4px 8px; font-size:12px; }
+.api-tip code { white-space:pre-wrap; }
+.cm-tooltip.cm-completionInfo { max-width:320px; }
+
 /* Navigateur */
 .tree, .tree ul { list-style:none; margin:0; padding:0; }
 .tree ul { padding-left:14px; }

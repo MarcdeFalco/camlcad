@@ -1,0 +1,35 @@
+; Index de l'API (nom, type, première phrase de documentation) lu dans les .mli, pour la complétion
+; et les messages de l'éditeur : web/site/api.json. Après une évolution de l'API : dune promote.
+
+(executable
+ (name gen_api))
+
+(rule
+ (with-stdout-to
+  api.gen
+  (run
+   ./gen_api.exe
+   %{dep:../../src/core/shape.mli}
+   %{dep:../../src/core/profile.mli}
+   %{dep:../../src/core/doc.mli}
+   %{dep:../../src/core/sketch.mli}
+   %{dep:../../src/core/face.mli}
+   %{dep:../../src/geom/v2.mli}
+   %{dep:../../src/geom/v3.mli}
+   %{dep:../../src/geom/plane.mli}
+   %{dep:../../src/geom/frame.mli}
+   %{dep:../../src/geom/axis.mli}
+   %{dep:../../src/parts/gear.mli}
+   %{dep:../../src/parts/gearing.mli}
+   %{dep:../../src/parts/pivot.mli}
+   %{dep:../../src/parts/text.mli}
+   %{dep:../../src/parts/thread.mli}
+   %{dep:../../src/parts/worm.mli}
+   %{dep:../../src/mech/part.mli}
+   %{dep:../../src/mech/joint.mli}
+   %{dep:../../src/mech/assembly.mli})))
+
+(rule
+ (alias runtest)
+ (action
+  (diff ../site/api.json api.gen)))
