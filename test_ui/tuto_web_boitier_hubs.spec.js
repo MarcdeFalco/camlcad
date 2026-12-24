@@ -45,4 +45,36 @@ test('boîtier Hubs : deux moitiés aux coins arrondis, chanfreinées, en coque'
   // Le chanfrein : 3 de moins sur le dessus, sur tout le tour (devant, derrière, côtés, coins).
   expect(rayHits(top.tris, [0, -40, 7.99], [0, 1, 0])[0]).toBeCloseTo(10 + 2.99, 1);
   expect(rayHits(top.tris, [0, -40, 4], [0, 1, 0])[0]).toBeCloseTo(10, 2);
+  // 4. Moitié basse : la face du dessous cliquée (vue par le cube), Extrusion de 8 vers le bas en
+  // nouveau corps ; puis chanfrein de 1 sur tout son bord du bas.
+  await page.locator('#home').click(); await settle(); await page.locator('.cubeface', { hasText: 'Avant' }).click(); await settle(); await page.locator('.cubearrow.down').click(); await settle(); await fit();
+  await humanClick(page, await worldPoint(page, [10, 5, 0])); await page.keyboard.press('e');
+  await expect(page.locator('#dialog')).toContainText('EXTRUSION');
+  await row(page, 'Opération').locator('select').selectOption({ label: 'Nouveau corps' });
+  await page.locator('#dialog input[type=number]').first().fill('8'); await page.keyboard.press('Enter'); await settle();
+  await expect(page.locator('#tree')).toContainText('corps 2'); await fit(); await shot(page, 'web-hubs-4-bas');
+  await cmd(page, 'Chanfrein'); await humanClick(page, await worldPoint(page, [0, -30, -8]));
+  await expect(page.locator('#dialog')).toContainText('bord entier de la face');
+  await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type('1'); await page.keyboard.press('Enter'); await settle();
+  await home(); await shot(page, 'web-hubs-5-deux-moities');
+  // 5. Coque de 2,4 : moitié basse ouverte par le haut (la moitié haute, transparente, laisse cliquer).
+  const shell = async (at) => {
+    await cmd(page, 'Coque'); await page.locator('#dialog input[type=number]').fill('2.4');
+    await humanClick(page, await worldPoint(page, at)); await expect(page.locator('#shell-faces li button')).toHaveCount(1);
+    const t = await triangles(page); await page.getByRole('button', { name: 'OK' }).click(); await expect.poll(() => triangles(page), { timeout: 60000 }).not.toBe(t); await settle();
+  };
+  await shell([10, 5, 0]); await shot(page, 'web-hubs-6-coque-bas');
+  await page.getByRole('button', { name: 'Terminer le composant' }).click(); await settle();
+  // Moitié haute ouverte par le bas : son composant ouvert (double-clic), la basse en transparence.
+  await page.locator('#tree .row', { hasText: /^⏚corps 1/ }).dblclick(); await settle();
+  await expect(page.getByRole('button', { name: 'Terminer le composant' })).toBeVisible();
+  await page.locator('#home').click(); await settle(); await page.locator('.cubeface', { hasText: 'Avant' }).click(); await settle(); await page.locator('.cubearrow.down').click(); await settle(); await fit();
+  await shell([10, 5, 0]); await home(); await shot(page, 'web-hubs-7-coque-haut');
+  // Deux coques de 2,4 qui se referment : fond à -8 et -5,6, dessus à 5,6 et 8 ; parois de 2,4 sur le côté.
+  await page.getByRole('button', { name: 'Terminer le composant' }).click(); await settle();
+  const all = await exportStl(page);
+  const z = rayHits(all.tris, [0, 0, -20], [0, 0, 1]).map((t) => Math.round((t - 20) * 100) / 100);
+  expect(z).toEqual([-8, -5.6, 5.6, 8]);
+  const y = rayHits(all.tris, [0, -40, 4], [0, 1, 0]).map((t) => Math.round((t - 40) * 100) / 100);
+  expect(y.slice(0, 2)).toEqual([-30, -27.6]);
 });
