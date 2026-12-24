@@ -111,12 +111,12 @@ export const withExtrude = (Base) => class extends Base {
         const eps = P.op === 'cut' && P.dir !== 'sym' && openAt(this.ctx.mesh?.(), sk.frame, P.dir === 'flip' ? 1 : -1); // l'outil dépasse d'une face, jamais d'un plan dans la matière
         let shape; const PL = named(sk.planeCode) ? sk.planeCode : plan;
         const hc = P.to && P.h === P.to.h ? `(Float.abs (${P.to.upto(PL)}))` : dimCode(P.hx, P.h);
-        const tp = P.taper ? `~taper:${P.tx ? `(${P.tx})` : litp(P.taper)} ` : '';
-        if (more.active()) shape = more.code({ hc, esq, tp, PL, eps });
-        else if (P.dir === 'one' && !eps) shape = `Shape.(extrude ${tp}~h:${hc} ${esq} |> place ${PL})`;
+        const tp = P.taper ? `~taper:${P.tx ? 'depouille' : litp(P.taper)} ` : '', tx = P.taper && P.tx; // nommée avec h : un paramètre appelé h garde sa valeur
+        if (more.active()) shape = more.code({ hc, esq, tx, tp, PL, eps });
+        else if (P.dir === 'one' && !eps) shape = `Shape.(extrude ${tx ? `~taper:(${tx}) ` : tp}~h:${hc} ${esq} |> place ${PL})`;
         else {
           const off = P.dir === 'sym' ? '(-. h /. 2.)' : P.dir === 'flip' ? '(-. h)' : eps ? '(-0.01)' : '0.';
-          shape = `let h = ${hc} in\n    Shape.(extrude ${tp}~h:${eps ? '(h +. 0.01)' : 'h'} ${esq} |> translate (Geom.V3.v 0. 0. ${off}) |> place ${PL})`;
+          shape = `let h = ${hc}${tx ? ` and depouille = ${tx}` : ''} in\n    Shape.(extrude ${tp}~h:${eps ? '(h +. 0.01)' : 'h'} ${esq} |> translate (Geom.V3.v 0. 0. ${off}) |> place ${PL})`;
         }
         const code = `${planDecl(plan, sk.planeCode)}${sk.existing ? '' : `  let%sketch ${sname} =\n${sk.code}  in\n`}  let%feat ${name} =\n    ${shape}\n  in\n`;
         this.ctx.insert(code, name, P.op, n);
