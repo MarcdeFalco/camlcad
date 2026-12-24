@@ -189,7 +189,7 @@ export class Timeline {
       this.eye(originOn, 'Afficher la grille et les axes', () => { this.ctx.toggleOrigin(); this.renderTree(); })));
     if (this.planes?.length)
       kids.push(this.folder('planes', `Construction (${this.planes.length})`, this.planes.map((k) =>
-        this.leaf('▱', k, { title: 'Nouvelle esquisse sur ce plan', onclick: () => this.ctx.sketchOn(k) }))));
+        this.leaf('▱', k, { title: 'Nouvelle esquisse sur ce plan · clic droit : supprimer', onclick: () => this.ctx.sketchOn(k), onmenu: (x, y) => this.menuAt([['Esquisse sur ce plan', () => this.ctx.sketchOn(k)], ['Supprimer', () => this.ctx.deletePlane(k)]], x, y) }))));
     if (this.sketches.length)
       kids.push(this.folder('sketches', `Esquisses (${this.sketches.length})`, this.sketches.map((s) =>
         this.leaf('✎', s.name, { title: 'Clic : aller au code (pendant Extrusion : extruder ses régions) · double-clic : modifier l’esquisse', onclick: () => this.ctx.sketchClick(s), ondblclick: () => this.ctx.editSketch(s.name), onmenu: (x, y) => this.menuAt([

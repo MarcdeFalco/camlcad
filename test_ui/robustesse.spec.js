@@ -346,3 +346,28 @@ test('changer de document pendant une esquisse dessinée : refusé, rien n’est
   await expect(page.locator('#notice')).toContainText('Esquisse en cours'); // pas « Nouveau document »
   expect(await page.evaluate(() => window.camlcadSketch.active)).toBe(true);
 });
+
+test('menu d’un plan de construction : supprimer, refusé tant qu’une esquisse y est posée', async ({ page }) => {
+  await open(page, 'nouveau');
+  for (const d of ['10', '20']) {
+    await page.getByRole('button', { name: 'Plan décalé' }).click();
+    await page.locator('#dialog .drow', { hasText: 'Distance' }).locator('input').fill(d);
+    await page.getByRole('button', { name: 'OK' }).click();
+  }
+  await expect.poll(() => code(page)).toContain('Geom.Plane.offset 20.');
+  const row = (n) => page.locator('#tree .row', { hasText: n });
+  // Une esquisse gardée sur plan1.
+  await row('plan1').click();
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -10, -10); await clickSketch(page, 0, 0);
+  await page.getByRole('button', { name: 'Terminer l\'esquisse' }).click();
+  await expect(page.locator('#tree .row', { hasText: /^\W*esquisse\d/ })).toHaveCount(1);
+  await row('plan1').click({ button: 'right' });
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(page.locator('#notice')).toContainText('sert encore');
+  await row('plan2').click({ button: 'right' });
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(row('plan2')).toHaveCount(0);
+  expect(await code(page)).not.toContain('offset 20.');
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+});
