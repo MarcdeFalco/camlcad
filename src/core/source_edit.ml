@@ -261,20 +261,27 @@ let promote src loc i ~name =
     let unit_ = if l.int then "" else if l.label = Some "~deg" then " [@unit \"°\"]" else " [@unit \"mm\"]" in
     let kw = b.toks.(b.kw).s in
     let indent = String.make (kw - bol src kw) ' ' in
-    let decl =
-      Printf.sprintf "let%%param %s = %s [@range %s, %s]%s in\n%s" name (float_literal v) (float_literal lo)
-        (float_literal hi) unit_ indent
-    in
-    let use = if l.int then "(Float.to_int " ^ name ^ ")" else name in
-    Ok (apply src [ (kw, kw, decl); (l.range.start, l.range.stop, use) ])
+    let lit x = if l.int then string_of_int (Float.to_int x) else float_literal x in
+    let decl = Printf.sprintf "let%%param %s = %s [@range %s, %s]%s in\n%s" name (lit v) (lit lo) (lit hi) unit_ indent in
+    Ok (apply src [ (kw, kw, decl); (l.range.start, l.range.stop, name) ])
 
 let use_param src loc i ~name =
   let* b, l = nth_literal src loc i in
   let kw = b.toks.(b.kw).s and t = tokens src in
-  let declared = ref false in
-  Array.iteri (fun j tk -> if tk.txt = "let%param" && tk.s < kw && is_id t (j + 1) name then declared := true) t;
-  if not !declared then Error (Printf.sprintf "« %s » n'est pas un paramètre déclaré avant cette étape" name)
-  else Ok (apply src [ (l.range.start, l.range.stop, if l.int then "(Float.to_int " ^ name ^ ")" else name) ])
+  let integer = ref None in
+  let is_int j =
+    let j = if is_sym t j "-" then j + 1 else j in
+    match tok_opt t j with Some { k = Num false; _ } -> true | _ -> false
+  in
+  Array.iteri (fun j tk -> if tk.txt = "let%param" && tk.s < kw && is_id t (j + 1) name then integer := Some (is_int (j + 3))) t;
+  let use =
+    match !integer with
+    | None -> Error (Printf.sprintf "« %s » n'est pas un paramètre déclaré avant cette étape" name)
+    | Some p when p = l.int -> Ok name
+    | Some true -> Ok ("(float " ^ name ^ ")")
+    | Some false -> Ok ("(Float.to_int " ^ name ^ ")")
+  in
+  Result.map (fun use -> apply src [ (l.range.start, l.range.stop, use) ]) use
 
 (* ---------- Suppression temporaire ---------- *)
 

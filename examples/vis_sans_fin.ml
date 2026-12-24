@@ -7,13 +7,13 @@ open Cad_parts
 
 let model : Assembly.t Doc.t =
   let%param module_ = 2. [@range 1.5, 3.] [@unit "mm"] in
-  let%param filets = 1. [@range 1., 3.] in
-  let%param dents = 24. [@range 18., 60.] in
+  let%param filets = 1 [@range 1, 3] in
+  let%param dents = 24 [@range 18, 60] in
   let%param diametre_vis = 18. [@range 15., 30.] [@unit "mm"] in
   let%param epaisseur = 8. [@range 5., 12.] [@unit "mm"] in
   let%param axe = 3. [@range 2., 6.] [@unit "mm"] in
   let%param jeu = 0.3 [@range 0.2, 0.6] [@unit "mm"] in
-  let starts = Float.to_int (Float.round filets) and teeth = Float.to_int (Float.round dents) in
+  let starts = filets and teeth = dents in
   let d = diametre_vis in
   let a = Worm.center_distance ~module_ ~d ~teeth in
   let r_ext = (d /. 2.) +. module_ and r_arbre = Float.min 5. ((d /. 2.) -. (1.25 *. module_) -. 0.5) in

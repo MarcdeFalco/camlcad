@@ -9,18 +9,18 @@ function tokens(text) {
 }
 
 // Saisie → { value, expr } (expr : code OCaml, absent pour un simple nombre) ou null.
-// params : [{ name, value }] (journal).
+// params : [{ name, value, integer }] (journal) ; un paramètre entier devient « float dents ».
 export function parseDim(text, params) {
   const t = String(text).trim().replace(/(\d),(\d)/g, '$1.$2'); // virgule décimale
   if (t === '') return null;
   if (/^-?\d+(\.\d*)?(e[-+]?\d+)?$/i.test(t)) return { value: Number(t) };
-  const toks = tokens(t), vals = new Map(params.map((p) => [p.name, p.value]));
+  const toks = tokens(t), vals = new Map(params.map((p) => [p.name, p.value])), ints = new Set(params.filter((p) => p.integer).map((p) => p.name));
   if (!toks) return null;
   toks.forEach((k, i) => { const l = k[0].toLowerCase() + k.slice(1); if (!vals.has(k) && vals.has(l)) toks[i] = l; }); // « D » : le paramètre d
   let js = '', ml = [], prev = null;
   for (const k of toks) {
     if (/^\d/.test(k)) { js += k; ml.push(/[.e]/.test(k) ? k : k + '.'); }
-    else if (/^[a-z_]/.test(k)) { if (!vals.has(k)) return null; js += `(${vals.get(k)})`; ml.push(k); }
+    else if (/^[a-z_]/.test(k)) { if (!vals.has(k)) return null; js += `(${vals.get(k)})`; ml.push(ints.has(k) ? `float ${k}` : k); }
     else if (k === '-' && (prev == null || /^[-+*/(]$/.test(prev))) { js += '-'; ml.push('-.'); }
     else if ('+-*/'.includes(k)) { js += k; ml.push(k + '.'); }
     else { js += k; ml.push(k); }
@@ -36,7 +36,7 @@ export function parseDim(text, params) {
 // Expression OCaml (écrite par parseDim) → valeur, avec les paramètres ; NaN si illisible.
 export function evalExpr(expr, params) {
   const vals = new Map(params.map((p) => [p.name, p.value]));
-  const js = expr.replace(/([+*/-])\./g, '$1').replace(/[a-z_][\w']*/g, (n) => (vals.has(n) ? `(${vals.get(n)})` : 'NaN'));
+  const js = expr.replace(/\bfloat (?=[a-z_])/g, '').replace(/([+*/-])\./g, '$1').replace(/[a-z_][\w']*/g, (n) => (vals.has(n) ? `(${vals.get(n)})` : 'NaN'));
   if (!/^[\d\s.()+*/eE-]+$|NaN/.test(js)) return NaN;
   try { return Function(`"use strict"; return (${js});`)(); } catch { return NaN; }
 }

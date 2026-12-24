@@ -7,15 +7,14 @@ open Cad_parts
 
 let model : Assembly.t Doc.t =
   let%param module_ = 1.5 [@range 1., 3.] [@unit "mm"] in
-  let%param dents_soleil = 12. [@range 10., 30.] in
-  let%param dents_satellite = 15. [@range 12., 30.] in
-  let%param satellites = 3. [@range 2., 6.] in
+  let%param dents_soleil = 12 [@range 10, 30] in
+  let%param dents_satellite = 15 [@range 12, 30] in
+  let%param satellites = 3 [@range 2, 6] in
   let%param epaisseur = 10. [@range 6., 25.] [@unit "mm"] in
   let%param helice = 25. [@range 0., 35.] [@unit "°"] in
   let%param axe = 3. [@range 2., 6.] [@unit "mm"] in
   let%param jeu = 0.25 [@range 0.1, 0.5] [@unit "mm"] in
-  let entier x = Float.to_int (Float.round x) in
-  let zs = entier dents_soleil and zp = entier dents_satellite and n = entier satellites in
+  let zs = dents_soleil and zp = dents_satellite and n = satellites in
   let zc = zs + (2 * zp) in
   let a = Gear.center_distance ~module_ zs zp in
   let deg i = V2.rotate ~deg:i (V2.v a 0.) in
