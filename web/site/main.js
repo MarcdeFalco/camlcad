@@ -363,7 +363,7 @@ let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résul
     if (selected != null && selected >= journal.features.length) selected = null;
   }
   // Pièce devenue vide (perçage plus large qu'elle, congé trop grand…) : dit, sinon la vue se vide sans explication.
-  if (m.ok && m.mode !== 'mech' && !ntri && lastTri && journal?.features.length) notify(`La pièce est devenue vide (dernière étape : « ${journal.features.filter((f) => !/^resultat\d+$/.test(f.name)).at(-1)?.name} ») : vérifiez ses dimensions, ou Ctrl+Z.`, true);
+  if (m.ok && m.mode !== 'mech' && !ntri && lastTri && journal?.features.length) { const off = journal.features.at(-1).suppressed && journal.features.at(-1).name; notify(off ? `« ${off} » est supprimée temporairement : c'est le résultat, la pièce est donc vide (clic droit sur l'étape : Réactiver).` : `La pièce est devenue vide (dernière étape : « ${journal.features.filter((f) => !/^resultat\d+$/.test(f.name)).at(-1)?.name} ») : vérifiez ses dimensions, ou Ctrl+Z.`, true); }
   if (m.ok) lastTri = m.mode === 'mech' ? 0 : ntri; const fj = m.ok && faceJumps(evaluatedCode ?? '', journal, docName()); if (fj) notify(fj, true); // esquisse posée sur une face renumérotée
   if (m.ok) { showMesh(asm.onResult(m)); if (selected != null && lastMesh) featureMesh(selected, 0); }
   if (!sketch.active) showTab(null);
@@ -393,6 +393,6 @@ async function loadDoc(name, code) {
   const first = !view.state.doc.length; // premier document de la session : rien avant lui à annuler (Ctrl+Z ramène sinon le document précédent)
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code } }); if (first) { view.dispatch({ effects: core.reconfigure([]) }); view.dispatch({ effects: core.reconfigure(basicSetup) }); }
 }
-const docs = initDocuments({ load: loadDoc, notify });
+const docs = initDocuments({ load: loadDoc, notify, code: () => view.state.doc.toString() });
 if (innerWidth < 1100) toggleCode();
-if (!initFiles({ view, load: loadDoc, name: docName, download, notify })()) docs.fresh();
+if (!initFiles({ view, load: docs.load, name: docName, download, notify })()) docs.fresh();
