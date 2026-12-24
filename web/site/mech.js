@@ -34,6 +34,19 @@ export class Mech {
     if (!vp.fitted) { meshes.forEach((o) => o.updateMatrixWorld(true)); vp.fit(meshes); vp.fitted = true; }
   }
 
+  // L'assemblage en un maillage, pièces à leur pose (mise en plan) ; triangle → pièce.
+  assemblyMesh() {
+    const s = this.state;
+    if (!s?.base) return null;
+    const V = [], T = [], part = [], v = new THREE.Vector3();
+    s.meshes.forEach((o, i) => {
+      const p = o.geometry.attributes.position, b = V.length / 3;
+      for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k).applyMatrix4(o.matrix); V.push(v.x, v.y, v.z); }
+      for (let k = 0; k + 2 < p.count; k += 3) { T.push(b + k, b + k + 1, b + k + 2); part.push(i); }
+    });
+    return { vertices: new Float32Array(V), triangles: new Uint32Array(T), partOf: Int32Array.from(part), names: s.parts.map((p) => p.name) };
+  }
+
   onPose(m) {
     this.inflight = false;
     if (this.next) { const d = this.next; this.next = null; this.send(d); }
