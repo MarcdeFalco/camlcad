@@ -8,13 +8,13 @@ import { setDiagnostics } from '@codemirror/lint';
 import { StateEffect, StateField, Compartment } from '@codemirror/state';
 import { Decoration } from '@codemirror/view';
 import * as paths from './dialogs_paths.js';
-import { SketchEditor, toggleConstruction, planarFace, basePlanes, frameCode } from './sketch.js'; import { startsDim } from './sketch_input.js';
+import { SketchEditor, toggleConstruction, planarFace, frameCode } from './sketch.js'; import { startsDim } from './sketch_input.js';
 import { faceLoops, modelPoints, faceSketch, faceCorners } from './planes.js'; import { section as planeSection, sectionLoops, sectionCorners } from './rib_plane.js'; import { useParams } from './dim_input.js';
 import { FaceCommands } from './face_commands.js';
 import { groupMenus, shortcutsHelp, foldablePalette } from './toolbar.js';
 import { markingMenu } from './marking.js';
 import { initFiles, saveBlob } from './files.js'; import { initDocuments } from './documents.js'; import { openParams as paramsDialog } from './params.js'; import { showSketch, hideSketch, refreshSketches } from './sketch_overlay.js'; import { importStl, missingFile, sendImports } from './imports.js'; import { drawingSolid } from './dialogs_drawing.js'; import { importDrawing } from './sketch_import.js'; import { sketchUndo, sketchRedo, savedSketch } from './sketch_history.js'; import { appearanceDialog, applyLook } from './appearance.js'; import { thicknessDialog } from './thickness.js'; import { faceJumps } from './face_watch.js';
-import { initAssembly } from './assembly.js'; import { cycleImages } from './exploded.js'; import { Timeline, replaceCode, clearKept, notify, fmt } from './timeline.js';
+import { initAssembly } from './assembly.js'; import { cycleImages } from './exploded.js'; import { Timeline, replaceCode, clearKept, notify } from './timeline.js';
 import { Viewport } from './viewport.js'; import { showStatus } from './status.js'; import { apiHelp, explain } from './api.js'; import { codePanel } from './code_panel.js';
 import { Dialogs } from './dialogs.js'; import { gear } from './dialogs_gear.js';
 import { loftProfiles } from './dialogs_loft.js'; import { springDialog } from './dialogs_spring.js'; import { shellDialog } from './dialogs_shell.js'; import { offsetPlane, anglePlane } from './dialogs_planes.js'; import { tangentPlane, pathPlane } from './dialogs_planes_on.js';
@@ -27,7 +27,8 @@ import * as feats from './dialogs_features.js'; import { pattern } from './dialo
 
 const $ = (id) => document.getElementById(id);
 // ---------- Worker ----------
-const worker = new Worker('worker.js', { type: 'module' });
+// Par un blob : le worker hérite ainsi de la Content-Security-Policy de la page (un modèle ouvert ne parle pas au réseau).
+const worker = new Worker(URL.createObjectURL(new Blob([`import ${JSON.stringify(new URL('worker.js', location.href).href)};`], { type: 'text/javascript' })), { type: 'module' });
 let ready = false, nextId = 1, pending = null, inflight = false;
 let overrides = new Map(); // nom -> valeur (essais de paramètres non écrits)
 let journal = null, lastMesh = null, selected = null, rollbackAt = null, lastStatus = '';

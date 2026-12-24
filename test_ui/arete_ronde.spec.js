@@ -17,7 +17,10 @@ const cylindre = async (page, r, h, z = '0') => {
   await page.getByRole('button', { name: 'OK' }).click();
   await expect.poll(() => triangles(page)).not.toBe(n); // pièce affichée et cadrée avant de viser son bord
 };
+// Pièce à jour à l'écran : sinon le clic suivant tombe sur la vue d'avant (échecs vus en CI).
+const calculee = (page) => page.waitForFunction(() => window.camlcadView.upToDate() && window.camlcadView.part);
 const arete = async (page, outil, p, texte, cote) => {
+  await calculee(page);
   await cmd(page, 'Ajuster'); await cmd(page, outil);
   await clickAt(page, await worldPoint(page, p));
   await expect(page.locator('#dialog')).toContainText(texte);
