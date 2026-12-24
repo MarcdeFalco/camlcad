@@ -50,6 +50,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `features.spec.js` | Black Book ch. 4 : perçage à lamage sur une face cliquée, réseau 4 × 2 du perçage, symétrie de la boîte |
 | `edition.spec.js` | Black Book ch. 6 : étapes combinées dans la frise (badge Joindre), retour arrière, Combiner (couper), Déplacer |
 | `inspecter.spec.js` | Black Book ch. 8 : propriétés (volume ≈ 12 cm³ de l'équerre), mesure de 15 mm à la souris, coupe |
+| `mesurer.spec.js` | Black Book ch. 8 (Measure) au clic humain : diamètre et entraxe de trous, alésage, axe à la face, arête, sommet ; entre deux pièces d'un mécanisme : écart des diamètres, faces parallèles, mesure qui suit l'animation |
 | `impression.spec.js` | Black Book ch. 1 (3D Print) : face posée sur le plateau, encombrement, STL orienté (z de 0 à 25) |
 | `esquisse_copies.spec.js` | Black Book ch. 2 : symétrie d'un rectangle et d'un cercle par rapport à une ligne de construction, réseau d'un cercle |
 | `esquisse_modifier.spec.js` | Black Book ch. 2 (Edit Sketch) : esquisse extrudée rouverte (navigateur, menu de la frise), cote changée, l'extrusion suit |
@@ -96,6 +97,9 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `couches.spec.js` | Impression 3D : 150 couches de 0,2 mm sur l'équerre, première couche (contour), couche du milieu au clavier, couches de 0,3 mm |
 | `esquisse_construction.spec.js` | Black Book ch. 2 : hexagone circonscrit (apothème), rectangle passé en construction (X) puis rétabli, seul l'hexagone extrudé |
 | `importer.spec.js` | Black Book ch. 1 : STL binaire choisi au sélecteur de fichiers, corps importé (volume), revenu après rechargement |
+| `importer_maillage.spec.js` | 3MF exporté puis réinséré (volume), 3MF compressé en pouces à objet composé et symétrique, STL abîmé réparé, maillage ouvert montré, refusé, bouché sur demande, fichier tronqué |
+| `importer_maillage.spec.js` | 3MF exporté puis réinséré (volume), 3MF compressé en pouces à objet composé et symétrique, STL abîmé réparé, maillage ouvert montré, refusé, bouché sur demande, fichier tronqué |
+| `importer_dessin.spec.js` | Black Book ch. 2 (Insert SVG, DXF) : plaque SVG à coins ronds, trou et lumière en Béziers, oblong DXF en pouces avec blocs, extrudés (volumes calculés) ; gros dessin extrudé d'un bloc ; dessin sans trait refusé |
 | `exemplaires.spec.js` | Impression 3D : 4 puis 16 équerres en grille, encombrement, écart, STL à 4 × les triangles |
 | `copier.spec.js` | Black Book ch. 6 : pavé copié à 30 mm, puis la paire copiée tournée de 90° (volume × 4) |
 | `trou_serrure.spec.js` | Black Book ch. 2 : cercle et rectangle ajustés en trou de serrure (un contour lignes + arc, aire) |

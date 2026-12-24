@@ -14,9 +14,18 @@ let normalize a =
   let n = norm a in
   if n = 0. then invalid_arg "V2.normalize : vecteur nul" else scale (1. /. n) a
 
+(* cos (π/2) vaut 6e-17 en flottants : un perçage tourné d'un quart de tour ne débouchait plus tout à
+   fait sur la face, une pellicule sans épaisseur bouchait la moitié du trou. *)
+let cos_sin deg =
+  let q = deg /. 90. in
+  if Float.is_integer q then
+    match (int_of_float (Float.rem q 4.) + 4) mod 4 with 0 -> (1., 0.) | 1 -> (0., 1.) | 2 -> (-1., 0.) | _ -> (0., -1.)
+  else
+    let t = deg *. Float.pi /. 180. in
+    (Float.cos t, Float.sin t)
+
 let rotate ~deg a =
-  let t = deg *. Float.pi /. 180. in
-  let c = Float.cos t and s = Float.sin t in
+  let c, s = cos_sin deg in
   { x = (c *. a.x) -. (s *. a.y); y = (s *. a.x) +. (c *. a.y) }
 
 let dist a b = norm (sub a b)

@@ -59,7 +59,7 @@ export class Dialogs {
     this.box.querySelector('input,select')?.focus();
   }
   get key() { return this.box.hidden ? null : this.current?.key; }
-  ok() { const c = this.current, bad = this.box.querySelector('.bad:not([hidden])'); if (bad && !bad.disabled) { bad.focus(); bad.select(); this.ctx.notify('Cote illisible : un nombre, un calcul ou une expression de paramètres.', true); return; } if (c?.ok && c.ok() === false) return; this.close(); }
+  ok() { const c = this.current, bad = this.box.querySelector('.dimfield.bad:not([hidden])'); if (bad && !bad.disabled) { bad.focus(); bad.select(); this.ctx.notify('Cote illisible : un nombre, un calcul ou une expression de paramètres.', true); return; } if (c?.ok && c.ok() === false) return; this.close(); }
   cancel() { const c = this.current; if (typeof c?.cancel === 'function') c.cancel(); this.close(); }
   close(silent) {
     this.setPreview(null);
