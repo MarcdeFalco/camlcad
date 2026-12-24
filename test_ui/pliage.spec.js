@@ -133,3 +133,11 @@ test('cube à chiffres incrustés : « Replier » en un clic trouve l’ordre, p
     await page.waitForTimeout(800); await cmd(page, 'Replier'); await ordre(); await page.locator('#fold-close').click(); await expect(verdict).toHaveText(free, { timeout: 60000 }); await expect(page.locator('#fold-at')).toHaveText('replié');
   });
 });
+
+test('« Replier » en un clic ailleurs : coffret aux angles négatifs, bielle où une seule articulation est libre', async ({ page }) => {
+  for (const [ex, moves, says] of [['coffret', { ouverture: [1, -90] }, /^Se replie sans collision, sans forcer\.$/], ['bielle', { manivelle: [1, 90], bielle: [0], coulisseau: [0] }, /^Se replie sans collision ; ça risque de frotter entre bati et manivelle/]]) {
+    await open(page, ex); await expect(page.locator('#status')).toContainText('triangles', { timeout: 60000 }); await mechTab(page); await cmd(page, 'Replier');
+    await page.locator('#fold-close').click(); await expect(page.locator('#fold-verdict')).toHaveText(says, { timeout: 60000 }); await expect(page.locator('#fold-at')).toHaveText('replié');
+    for (const [n, [k, to]] of Object.entries(moves)) { await expect(line(page, n).locator('select')).toHaveValue(String(k)); if (k) await expect(line(page, n).locator('input[type=number]')).toHaveValue(String(to)); }
+  }
+});

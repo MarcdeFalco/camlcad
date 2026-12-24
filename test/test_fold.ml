@@ -96,3 +96,26 @@ let%expect_test "regards supplémentaires autour d'une rencontre" =
   let p = Clash.{ pair = ("a", "b"); gap = 0.; volume = 1.; thickness = 0.1; first = 1.; last = 1.; worst = 1. } in
   print_endline (String.concat " " (List.map (Printf.sprintf "%g") (Clash.around ~step:0.1 [ p ])));
   [%expect {| 0.92 0.94 0.96 0.98 1 1.02 1.04 1.06 1.08 |}]
+
+let%expect_test "articulations libres : toutes dans un arbre, une seule dans un quatre-barres ou un engrenage" =
+  let show name model =
+    match Cad.Doc.run model with
+    | Error _ -> print_endline "erreur"
+    | Ok (a, _) ->
+        let goals = List.map (fun (c : Joint.coord) -> (c.coord, match c.limits with Some (lo, hi) when Float.abs (hi -. c.init) < Float.abs (lo -. c.init) -> lo | Some (_, hi) -> hi | None -> 90.)) (Assembly.coords a) in
+        Printf.printf "%s : %s sur %d\n" name (String.concat " " (List.map fst (Folding.independent a goals))) (List.length goals)
+  in
+  show "cube" Cad_examples.Cube_pliant.model;
+  show "coffret" Cad_examples.Coffret.model;
+  show "quatre barres" Cad_examples.Quatre_barres.model;
+  show "bielle" Cad_examples.Bielle.model;
+  show "engrenages" Cad_examples.Engrenages.model;
+  show "planétaire" Cad_examples.Planetaire.model;
+  [%expect {|
+    cube : droite arriere gauche avant couvercle sur 5
+    coffret : ouverture sur 1
+    quatre barres : manivelle sur 3
+    bielle : manivelle sur 3
+    engrenages : roue1 sur 2
+    planétaire : soleil sur 5
+    |}]

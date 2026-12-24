@@ -18,7 +18,7 @@ export function foldDialog(a, post) {
   const coord = (n) => s.coords.find((c) => c.name === n), far = (c) => (Math.abs(c.lo) > Math.abs(c.hi) ? c.lo : c.hi);
   // Une ligne par articulation et par étape où elle bouge ; sans étapes, une articulation après l'autre.
   const known = s.stages.flatMap((l, k) => l.map(([name, to]) => ({ name, k: k + 1, to })));
-  const lines = s.coords.flatMap((c, i) => { const l = known.filter((x) => x.name === c.name); return l.length ? l : [{ name: c.name, k: known.length ? 0 : i + 1, to: Math.abs(far(c)) >= 180 && c.unit === '°' ? 90 : far(c) }]; });
+  const lines = s.coords.flatMap((c, i) => { const l = known.filter((x) => x.name === c.name); return l.length ? l : [{ name: c.name, k: known.length ? 0 : i + 1, to: Math.abs(far(c)) >= 180 && c.unit === '°' ? 90 * (Math.sign(far(c)) || 1) : far(c) }]; });
   // Étapes dans l'ordre, sans numéro sauté.
   const stages = () => [...new Set(lines.filter((x) => x.k).map((x) => x.k))].sort((x, y) => x - y).map((k) => lines.filter((x) => x.k === k).map((x) => [x.name, x.to]));
   const count = () => stages().length;
@@ -59,7 +59,7 @@ export function foldDialog(a, post) {
   });
   // En un clic : l'ordre s'il n'est pas choisi, le pliage, et le verdict de tout le trajet.
   const foldAll = async () => {
-    if (!chosen) { const me = run + 1, ok = await search(); if (run !== me) return; chosen = true; u = 0; if (!ok) a.notify('Aucun ordre sans collision trouvé : pliage une charnière après l’autre.', true); }
+    if (!chosen) { const me = run + 1, ok = await search(true); if (run !== me) return; chosen = true; u = 0; if (!ok) a.notify('Aucun ordre sans collision trouvé : pliage une charnière après l’autre.', true); }
     if (!count()) { a.notify('Donnez une étape à au moins une articulation.', true); return; }
     if (found) { play(count()); return; }
     if (u < 1e-6) { check({ end: count(), pace: SPEED / PER_STAGE }); return; } // le contrôle parcourt le pliage : on le regarde se faire
@@ -86,17 +86,18 @@ export function foldDialog(a, post) {
     mech.muted = false; found = m.passes; go(end); report();
   };
   // Ordre sans collision, cherché par le worker ; les lignes prennent les étapes trouvées → vrai s'il y en a un.
-  const search = () => new Promise((done) => {
+  const search = (auto = false) => new Promise((done) => {
     halt(); const me = run, goals = new Map(lines.filter((x) => x.k).map((x) => [x.name, x.to])); found = null;
     if (!goals.size) { a.notify('Donnez une étape à au moins une articulation.', true); done(false); return; }
     list.replaceChildren(el('li', { textContent: 'Recherche d’un ordre sans collision…' })); order.disabled = true;
     mech.onOrder = (m) => {
       mech.onOrder = null; order.disabled = false; if (me !== run) { report(); done(false); return; }
-      if (!m.stages) { list.replaceChildren(el('li', { className: 'bad', textContent: 'Aucun ordre trouvé : pliées l’une après l’autre, des pièces se touchent toujours. « Contrôler » montre lesquelles.' })); done(false); return; }
+      if (auto) for (const x of lines) if (!m.free.includes(x.name)) { x.k = 0; goals.delete(x.name); } // elle suit les autres
+      if (!m.stages) { if (auto) draw(); list.replaceChildren(el('li', { className: 'bad', textContent: 'Aucun ordre trouvé : pliées l’une après l’autre, des pièces se touchent toujours. « Contrôler » montre lesquelles.' })); done(false); return; }
       const rest = lines.filter((x) => !x.k && !goals.has(x.name)); lines.splice(0, lines.length, ...m.stages.flatMap((l, k) => l.map(([name, to]) => ({ name, k: k + 1, to }))), ...rest);
       chosen = true; draw(); done(true);
     };
-    post({ kind: 'order', goals: [...goals], grip: tolerance.grip + 0.005, search: Math.max(tolerance.gap, 0.05) });
+    post({ kind: 'order', auto, goals: [...goals], grip: tolerance.grip + 0.005, search: Math.max(tolerance.gap, 0.05) });
   });
   // Articulations qui font bouger une pièce par rapport à l'autre : celles du chemin qui les relie.
   const between = (a, b) => {

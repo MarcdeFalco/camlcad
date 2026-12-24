@@ -6,7 +6,7 @@
            {kind:"pose", id, overrides, check} (mécanisme : pilotes → pose résolue ; check : interférences même longues)
            {kind:"pull", id, part, point, origin, dir} (pièce tirée : point du repère de la pièce, rayon de la souris → "pose")
            {kind:"fold", id, u, stages:[[[liaison, valeur]]], search, first} (pliage à l'avancement u → "pose" ; search : contrôle cumulé de pas step, dans passes ; around : avancements à regarder encore)
-           {kind:"order", id, goals:[[liaison, valeur]], grip, search} (ordre de pliage sans recouvrement plus épais que grip → {kind:"order", id, stages})
+           {kind:"order", id, goals:[[liaison, valeur]], grip, search, auto} (ordre de pliage sans recouvrement plus épais que grip → {kind:"order", id, stages, free} ; auto : sans les articulations qui suivent les autres)
            {kind:"rims", id}                  (cercles de chaque pièce où accrocher une liaison)
            {kind:"gaps", id, search}          (jeux sous search mm entre pièces, à la pose courante)
            {kind:"pick", id, point:[x,y,z], only} (feature sous un point de la surface ; only : ids admis, ou null)
