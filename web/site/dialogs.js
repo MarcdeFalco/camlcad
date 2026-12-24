@@ -2,7 +2,7 @@
 // paramétrique) : extrusion, boîte, cylindre, sphère, modification d'une feature,
 // paramètres. Un OK écrit le code ; l'aperçu est dessiné par three.js en attendant.
 import * as THREE from 'three';
-import { el, fmt, KIND } from './timeline.js';
+import { el, digits, KIND } from './timeline.js';
 import { basePlanes, faceSketch, openAt } from './planes.js';
 import { distanceHandle } from './gizmo.js'; import { dimInput } from './dim_input.js'; import { draggable } from './dialog_drag.js';
 import { paramName } from './params.js'; import { extrudeMore } from './extrude_more.js'; import { coteLabels, stepKind } from './cote_labels.js';
@@ -24,7 +24,7 @@ const OP_COLOR = { join: 0x2ecc71, cut: 0xe74c3c, intersect: 0x3d8bff, new: 0xe6
 
 // ---------- Contrôles ----------
 export function num(value, onchange, { step = 'any', min } = {}) {
-  const i = el('input', { type: 'number', value: fmt(value), step });
+  const i = el('input', { type: 'number', value: digits(value), step });
   if (min != null) i.min = min;
   i.oninput = () => { const v = Number(i.value); if (i.value !== '' && Number.isFinite(v)) onchange(v); };
   return i;

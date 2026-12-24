@@ -12,6 +12,11 @@ import { center, project } from './drawing_geom.js';
 const TOOLS = [['sel', 'Sélection', '↖'], ['base', 'Vue de base', '▭'], ['proj', 'Vue projetée', '⊞'], ['cut', 'Coupe', '⊟'], ['marks', 'Repères de centre', '⊕'], ['dim', 'Cote', '↔'], ['bom', 'Nomenclature', '☰']];
 const r2 = (x) => Math.round(x * 100) / 100;
 
+const KEY = 'camlcad-plan:';
+const stored = (name) => { try { return JSON.parse(localStorage.getItem(KEY + name) ?? 'null'); } catch { return null; } };
+// Vrai si une mise en plan est gardée sous ce nom de document.
+export const hasSheet = (name) => !!stored(name)?.views?.length;
+
 export class DrawingWorkspace {
   // ctx : mesh(), name(), download(blob, ext, name), notify(msg, err)
   constructor(ctx) {
@@ -32,7 +37,7 @@ export class DrawingWorkspace {
     window.addEventListener('pointerup', () => { if (this.drag) { this.drag = null; this.save(); this.draw(); } });
     document.addEventListener('keydown', (e) => {
       if (this.box.hidden || e.target.closest('input,select,textarea')) return;
-      if (e.key === 'Escape') { if (this.pick?.length || this.parent) { this.pick = []; this.parent = null; this.hover(''); } else this.setTool('sel'); }
+      if (e.key === 'Escape') { if (this.pick?.length || this.parent || this.cutAt) { this.pick = []; this.parent = this.cutAt = null; this.hover(''); this.setHint(); } else this.setTool('sel'); }
       if ((e.key === 'Delete' || e.key === 'Backspace') && this.sel) { this.remove(); e.preventDefault(); }
     });
   }
@@ -40,13 +45,19 @@ export class DrawingWorkspace {
   get sheet() {
     const k = this.ctx.name();
     if (!this.sheets.has(k)) {
-      let s = null;
-      try { s = JSON.parse(localStorage.getItem('camlcad-plan:' + k) ?? 'null'); } catch { /* stockage indisponible */ }
-      this.sheets.set(k, s ?? newSheet(k));
+      this.sheets.set(k, stored(k) ?? newSheet(k));
     }
     return this.sheets.get(k);
   }
-  save() { try { localStorage.setItem('camlcad-plan:' + this.ctx.name(), JSON.stringify(this.sheet)); } catch { /* stockage plein */ } }
+  // Document renommé : sa feuille le suit (elle est gardée sous le nom du document).
+  renamed(from, to) {
+    if (from === to) return;
+    const s = this.sheets.get(from) ?? stored(from); if (!s?.views.length) return;
+    if (s.title.name === from) s.title.name = to;
+    this.sheets.delete(from); this.sheets.set(to, s);
+    try { localStorage.removeItem(KEY + from); localStorage.setItem(KEY + to, JSON.stringify(s)); } catch { /* stockage plein */ }
+  }
+  save() { try { localStorage.setItem(KEY + this.ctx.name(), JSON.stringify(this.sheet)); } catch { /* stockage plein */ } }
 
   open() {
     const m = this.ctx.mesh();
@@ -59,7 +70,7 @@ export class DrawingWorkspace {
   close() { this.box.hidden = true; this.save(); }
 
   setTool(t) {
-    this.tool = t; this.pick = []; this.parent = null;
+    this.tool = t; this.pick = []; this.parent = this.cutAt = null;
     for (const b of this.box.querySelectorAll('.dws-tool')) b.classList.toggle('on', b.dataset.dtool === t);
     this.drawPanel(); this.draw();
   }
@@ -217,7 +228,7 @@ export class DrawingWorkspace {
     const S = this.sheet;
     if (this.sel.view) removeView(S, this.sel.view);
     if (this.sel.dim) S.dims = S.dims.filter((d) => d.id !== this.sel.dim);
-    this.sel = null; this.done();
+    this.sel = this.parent = this.cutAt = null; this.pick = []; this.done(); // le geste en cours partait peut-être de la vue effacée
   }
   auto() { const S = this.sheet; autoSheet(S, this.mesh); this.done(); this.setTool('sel'); }
   export(kind) {

@@ -2,7 +2,7 @@
 // valeurs essayées en direct puis écrites dans le code ; ajout d'un paramètre dont le nom
 // est ramené à un identifiant OCaml sûr (« Épaisseur totale » → epaisseur_totale) et refusé
 // s'il est réservé ou déjà pris. Chaque paramètre dit s'il est utilisé ; sinon, comment le lier.
-import { el, fmt } from './timeline.js';
+import { el, digits } from './timeline.js';
 import { num, choice } from './dialogs.js';
 
 const KEYWORDS = new Set(('and as assert begin class constraint do done downto else end exception external false for fun function functor if in include inherit initializer lazy let match method module mutable new nonrec object of open or private rec sig struct then to true try type val virtual when while with'
@@ -39,7 +39,7 @@ export function openParams(ctx) {
     const slider = el('input', { type: 'range', min: lo, max: hi, step: p.integer ? 1 : 10 ** Math.floor(Math.log10((hi - lo) / 100)), value: v });
     const box = num(v, (x) => { const y = p.integer ? Math.round(x) : x; slider.value = y; preview(p, y); });
     if (p.integer) box.addEventListener('change', () => { if (box.value !== '') box.value = Math.round(Number(box.value)); });
-    slider.oninput = () => { box.value = fmt(Number(slider.value)); preview(p, Number(slider.value)); };
+    slider.oninput = () => { box.value = digits(Number(slider.value)); preview(p, Number(slider.value)); };
     return el('div', { className: 'prow' + (n ? '' : ' unused') },
       el('span', { className: 'pname', textContent: p.name, title: n ? `utilisé ${n} fois dans le code` : 'pas encore utilisé' }), box,
       el('span', { className: 'unit', textContent: p.unit ?? '' }), el('span', { className: 'range' }, slider, ...(n ? [] : [drop(p.name)])));
@@ -64,13 +64,13 @@ export function openParams(ctx) {
     // disparaîtrait du dialogue, qu'on ne pourrait plus corriger qu'au code).
     for (const p of j.params) {
       const v = overrides.get(p.name);
-      if (v != null && p.range && (v < p.range[0] || v > p.range[1])) { err.textContent = `${p.name} : ${fmt(v)} hors de [${fmt(p.range[0])}, ${fmt(p.range[1])}]`; err.hidden = false; return false; }
+      if (v != null && p.range && (v < p.range[0] || v > p.range[1])) { err.textContent = `${p.name} : ${digits(v)} hors de [${digits(p.range[0])}, ${digits(p.range[1])}]`; err.hidden = false; return false; }
     }
     const changes = [];
     for (const p of j.params) {
       const v = overrides.get(p.name);
       if (v == null || !p.loc) continue;
-      let lit = p.integer ? String(Math.round(v)) : fmt(v); if (!p.integer && !/[.e]/.test(lit)) lit += '.';
+      let lit = p.integer ? String(Math.round(v)) : String(Number(v.toPrecision(12))); if (!p.integer && !/[.e]/.test(lit)) lit += '.';
       changes.push({ ...ctx.locRange(p.loc), insert: lit });
     }
     overrides.clear();

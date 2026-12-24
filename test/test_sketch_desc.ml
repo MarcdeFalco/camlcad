@@ -56,6 +56,19 @@ let%expect_test "résolution et code" =
         Sketch.(loop [ p0; p1; p2; p3 ] - disk c0)
     |}]
 
+(* Une cote s'écrit telle qu'elle est tapée : Ø3.25 devenait un rayon de 1.62, donc un trou de 3.24. *)
+let%expect_test "cotes au millième" =
+  let d = { rect_trou with circles = [| (4, 1.625) |];
+            constraints = Sketch_desc.[ { kind = "radius"; refs = [ 0 ]; value = Some 1.625; expr = None };
+              { kind = "length"; refs = [ 0 ]; value = Some 123.4567; expr = None }; { kind = "hdistance"; refs = [ 0; 4 ]; value = Some (-0.125); expr = None } ] } in
+  let mots = String.split_on_char '\n' (Sketch_desc.to_code d) |> List.map String.trim in
+  List.iter (fun l -> if String.contains l ']' || String.contains l ';' then print_endline l) mots;
+  [%expect {|
+    Sketch.[ radius c0 1.625;
+    length l0 123.4567;
+    hdistance p0 p4 (-0.125) ]
+    Sketch.(loop [ p0; p1; p2; p3 ] - disk c0) |}]
+
 let%expect_test "erreurs de description" =
   let bad k refs = { rect_trou with constraints = [ { Sketch_desc.kind = k; refs; value = None; expr = None } ] } in
   List.iter
