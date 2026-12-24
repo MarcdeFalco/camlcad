@@ -54,7 +54,12 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `bin/cad_tree` : `dune exec cad-tree -- PIÈCE -D nom=valeur` → JSON.
 - `web/` : éditeur web (toplevel OCaml + ppx dans un worker, three.js, CodeMirror), voir `web/README.md`.
 - `web/site/` (une ligne par module, pour que deux PR n'entrent pas en conflit) :
-  - `main.js` : worker, code, commandes.
+  - `main.js` : worker, code, commandes, résultats.
+  - `sketch_open.js` : choix du plan ou de la face, ouvrir et rouvrir une esquisse.
+  - `sketch_buttons.js` : boutons d'esquisse, terminer en…, abandonner.
+  - `shortcuts.js` : lancer une commande : boutons, clic droit, clavier.
+  - `code_errors.js` : message et soulignement d'une erreur du code.
+  - `feature_line.js` : ligne de l'étape choisie, surlignée dans le code.
   - `viewport.js` : vue, pièce affichée, plans d'origine.
   - `view_camera.js` : cadrage, cube de vue.
   - `view_styles.js` : styles d'affichage, zébrures, dépouille.
