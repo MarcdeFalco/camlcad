@@ -2,7 +2,7 @@
 // du travail ou bloquaient. Chaque test a d'abord échoué sur l'interface d'avant la correction.
 // Dialogues et saisies : Échap, valeurs hors plage ou impossibles, noms libres, touches.
 import { test, expect } from './fixtures.js';
-import { open, clickSketch, worldPoint, clickAt, code, triangles, cmd } from './lib.js';
+import { open, dblclickDim, clickSketch, worldPoint, clickAt, code, triangles, cmd } from './lib.js';
 
 test('Échap dans le champ de distance annule l’extrusion', async ({ page }) => {
   await open(page, 'nouveau');
@@ -94,4 +94,27 @@ test('supprimer un paramètre qui ne sert à rien, depuis le dialogue', async ({
   await expect.poll(() => code(page)).not.toContain('let%param essai');
   await expect(page.locator('#dialog .prow', { hasText: 'essai' })).toHaveCount(0); // dialogue rouvert sans lui
   await expect(page.locator('#status')).not.toHaveClass(/err/);
+});
+
+test('cote d’esquisse nulle ou négative : refusée, le dessin ne s’écrase pas', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -25, -10); await clickSketch(page, 5, 10);
+  await page.locator('[data-tool=dim]').click();
+  await clickSketch(page, -10, -10); // côté du bas, 30 mm
+  const ask = page.locator('#sketch-ask input');
+  await expect(ask).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type('0'); await page.keyboard.press('Enter');
+  await expect(ask).toHaveClass(/bad/); // champ gardé, marqué
+  await expect(page.locator('#sketch-dims .dim')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type('30'); await page.keyboard.press('Enter');
+  await expect(page.locator('#sketch-dims .dim')).toHaveText(['30']);
+  // Cote existante passée à -5 : rien ne change.
+  await dblclickDim(page.locator('#sketch-dims .dim', { hasText: '30' }));
+  await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type('-5'); await page.keyboard.press('Enter');
+  await expect(page.locator('#sketch-dims .dim')).toHaveText(['30']);
+  const width = () => page.evaluate(() => { const xs = window.camlcadSketch.pts.map((p) => p.x); return Math.round(Math.max(...xs) - Math.min(...xs)); });
+  expect(await width()).toBe(30);
 });

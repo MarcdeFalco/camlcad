@@ -3,7 +3,7 @@
 // "sketch") ; « Terminer l'esquisse » passe la main à la boîte d'extrusion, qui écrit le code.
 import * as THREE from 'three'; import { SketchMarks } from './sketch_marks.js';
 import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick, ellipseClick, ellipseOutline } from './sketch_tools.js';
-import { parseDim } from './expr.js'; import { splitIntoFaces, closesByEnds } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo, forgetSketch } from './sketch_history.js';
+import { parseDim, dimOk } from './expr.js'; import { splitIntoFaces, closesByEnds } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo, forgetSketch } from './sketch_history.js';
 import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js'; import { snapPoint, faceCornerPoint, gridPoint } from './sketch_snap.js';
 import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc, fillet } from './sketch_arcs.js';
 import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { rayFlip, drawnAngle } from './sketch_angle.js'; import { dropAuto } from './sketch_auto.js';
@@ -369,7 +369,7 @@ export class SketchEditor extends SketchMarks {
       i.value = fmt(a.value); i.title = 'Nombre, ou expression avec des paramètres (largeur/2)'; ok.textContent = 'OK';
       const go = () => {
         const d = parseDim(i.value, this.ctx.params?.() ?? []);
-        if (!d) { i.classList.add('bad'); return; }
+        if (!d || !dimOk(a.kind, d.value)) { i.classList.add('bad'); i.title = 'Valeur invalide : une longueur ou un rayon est strictement positif.'; return; }
         a.value = d.value; this.asked = d.expr ? { expr: d.expr } : null; this.addConstraint([a.kind, a.label, a.refs, a.value]);
       };
       i.onkeydown = (e) => { if (e.key === 'Enter') go(); if (e.key === 'Escape') { this.asking = null; this.redraw(); } };

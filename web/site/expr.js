@@ -38,3 +38,6 @@ export function evalExpr(expr, params) {
   if (!/^[\d\s.()+*/eE-]+$|NaN/.test(js)) return NaN;
   try { return Function(`"use strict"; return (${js});`)(); } catch { return NaN; }
 }
+// Valeur acceptable pour une cote d'esquisse : longueur, distance et rayon strictement positifs
+// (0 écraserait le tracé, un signe moins n'a pas de sens pour eux) ; nombre fini pour les autres.
+export const dimOk = (kind, v) => Number.isFinite(v) && (!['length', 'distance', 'radius', 'arc_radius'].includes(kind) || v > 0);
