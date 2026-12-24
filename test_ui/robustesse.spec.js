@@ -225,3 +225,25 @@ test('deux modifications enchaînées vite : la seconde attend la réévaluation
   await expect.poll(() => code(page)).toContain('[@@suppress]');
   await expect(page.locator('#notice')).not.toContainText('réessayez');
 });
+
+test('valeurs impossibles refusées : boîte plate, congé plus large que la face', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.locator('#dialog .drow', { hasText: 'Longueur' }).locator('input').fill('0');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('strictement positives');
+  await expect(page.locator('#dialog')).toContainText('BOÎTE'); // le dialogue reste ouvert
+  await page.locator('#dialog .drow', { hasText: 'Longueur' }).locator('input').fill('20');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  // Congé de 50 mm sur une arête de boîte 20 × 20 × 10 : refusé (la pièce disparaissait).
+  await cmd(page, 'Congé');
+  await clickAt(page, await worldPoint(page, [10, 10, 10]));
+  await clickAt(page, await worldPoint(page, [10, 0, 5]));
+  await page.locator('#dialog .drow', { hasText: 'Rayon' }).locator('input').fill('50');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('Rayon trop grand : au plus 10 mm');
+  await page.locator('#dialog .drow', { hasText: 'Rayon' }).locator('input').fill('4');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBeGreaterThan(12);
+});
