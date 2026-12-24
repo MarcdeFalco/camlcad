@@ -46,6 +46,12 @@ ressort conique : 5 de rayon en haut                         ok
 pointe : pyramide                                            ok
 pointe vers le bas                                           ok
 lissage terminé en pointe : un seul corps                   ok
+congé du tour d'une boîte : volume, coins en onglet        ok
+congé du tour : pièce de même encombrement                ok
+chanfrein du tour d'une boîte : volume                      ok
+congé 3,5 sur des coins de rayon 4                          ok
+congé plus grand que l'arrondi du coin : refusé            ok
+chanfrein du bord d'une poche, face inclinée                ok
 texte en relief sur un arbre : volume au rayon moyen 10,5    ok
 texte gravé sur un arbre : volume au rayon moyen 9,5        ok
 texte sur un arbre : un seul corps, haut de 1                ok

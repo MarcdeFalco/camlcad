@@ -119,6 +119,7 @@
     { "n": "names", "t": "Shape.t -> string option list", "d": "Nom complet de chaque face de planes, dans le même ordre : Some \"\" pour une facette sans nom, None si le nom désigne plusieurs plans." },
     { "n": "point_x", "t": "Shape.t -> string -> string -> float", "d": "" },
     { "n": "point_y", "t": "Shape.t -> string -> string -> float", "d": "point_x s \"haut\" \"p3\", point_y s \"haut\" \"p3\" : corner_x et corner_y par nom, dans le repère on s \"haut\"." },
+    { "n": "outline", "t": "Shape.t -> string -> string -> Geom.V2.t list", "d": "outline s \"haut\" \"p3\" : le contour de la face qui passe par ce sommet (nommé comme pour point_x ; le premier, si plusieurs contours y passent), dans le repère on s \"haut\", arcs en facettes." },
     { "n": "named_corners", "t": "Shape.t -> (string * Geom.V3.t) list list", "d": "Sommets de toutes les faces de planes, dans l'ordre de corners, avec leur nom." }
   ],
   "Rim": [
@@ -204,6 +205,10 @@
     { "n": "profile", "t": "?steps:int -> base:float -> offset:float -> (float -> float) -> Cad.Profile.t", "d": "Courbe parallèle à la trajectoire du centre du galet, à la distance offset : négatif, la came que suit un galet de rayon -offset ; positif, le bord extérieur d'une rainure." },
     { "n": "min_curvature", "t": "?steps:int -> base:float -> (float -> float) -> float", "d": "Plus petit rayon de courbure de la trajectoire, creux ou bosse : le galet doit être plus petit, sinon la came est rognée." },
     { "n": "max_pressure_angle", "t": "?steps:int -> base:float -> (float -> float) -> float", "d": "Plus grand angle entre la poussée du galet et le guidage du suiveur : au-delà de 30° environ, un suiveur imprimé coince." }
+  ],
+  "Cad_parts.Edges": [
+    { "n": "fillet", "t": "?hole:bool -> r:float -> Geom.Frame.t -> Geom.V2.t list -> Cad.Shape.t", "d": "Congé de rayon r, en facettes d'au plus 5°." },
+    { "n": "chamfer", "t": "?hole:bool -> d:float -> Geom.Frame.t -> Geom.V2.t list -> Cad.Shape.t", "d": "Chanfrein à 45° de côté d." }
   ],
   "Cad_parts.Gear": [
     { "n": "pitch_radius", "t": "module_:float -> teeth:int -> float", "d": "" },

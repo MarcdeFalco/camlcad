@@ -7,6 +7,7 @@ import { dims } from './dim_input.js';
 import { lit, litp, v3, v3n } from './dialogs_features.js';
 import { planarFace, faceLoops } from './planes.js';
 import { RayBvh } from './ray_bvh.js';
+import { extent } from './dialogs_edge_loop.js';
 
 // ---------- Congé et chanfrein d'arête (ch. 6, Fillet / Chamfer) ----------
 // Arête droite commune à deux faces planes cliquées (fa, fb : planarFace ; la, lb : leurs
@@ -56,7 +57,8 @@ export function overrun(bvh, q, dir, b1, b2, t) {
   return !exit || exit > Math.max(10, 4 * t) ? 0 : Math.min(exit + 1, Math.max(0, next - 0.05));
 }
 
-export function edgeFinish(d, kind, fa, la, fb, lb, mesh) {
+// whole : passer au tour entier de la face (dialogs_edge_loop.js), ou null.
+export function edgeFinish(d, kind, fa, la, fb, lb, mesh, whole = null) {
   const edge = sharedEdge(fa, la, fb);
   if (!edge) { d.ctx.notify('Ces deux faces n’ont pas d’arête droite commune.', true); return; }
   const d1 = edge.inward(fa, la), d2 = edge.inward(fb, lb);
@@ -83,6 +85,7 @@ export function edgeFinish(d, kind, fa, la, fb, lb, mesh) {
   d.open(fillet ? 'CONGÉ D’ARÊTE' : 'CHANFREIN', [
     row('Arête', el('span', { className: 'hint', textContent: `${fmt(Math.round(edge.len * 100) / 100)} mm, ${fmt(Math.round((theta * 180) / Math.PI))}°, ${convex ? 'vive' : 'rentrante'}` })),
     row(fillet ? 'Rayon' : 'Distance', C.input('r', { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
+    ...(whole ? [extent('one', whole)] : []),
   ], {
     key: kind,
     ok: () => {

@@ -80,8 +80,8 @@ let model : Shape.t Doc.t =
   **−Y** : le décaler par `Plane.offset`.
 - Un outil de coupe **dépasse** la matière de 1 mm ; deux corps à réunir **se pénètrent** (0,01 mm au
   moins) : des faces seulement confondues laissent une peau ou deux morceaux.
-- Pas de congé ni de chanfrein 3D : arrondi vertical par `Profile.offset`, chanfrein par le profil d'une
-  révolution, `~scale_top` ou `~taper`.
+- Congé et chanfrein 3D : seulement sur le tour entier d'une face plane (`Cad_parts.Edges`). Sinon,
+  arrondi vertical par `Profile.offset`, chanfrein par le profil d'une révolution, `~scale_top` ou `~taper`.
 - **Les bornes des paramètres** : l'utilisateur ira aux deux bouts de chaque curseur. Lier les cotes
   dépendantes par le calcul, resserrer les `[@range]`, et pour les combinaisons impossibles,
   `Doc.fail` avec un message qui dit quoi changer, **avant** la construction. Une fonction de

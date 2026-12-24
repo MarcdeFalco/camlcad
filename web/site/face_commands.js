@@ -8,6 +8,7 @@ import { threadRod, threadFace } from './dialogs_thread.js';
 import { cylinderFace } from './cylinder_face.js';
 import { edgeFinish, edgeUnder, edgeMark, sharedEdge } from './dialogs_edge.js';
 import { roundEdge, roundFinish, roundMark } from './dialogs_edge_round.js';
+import { loopEdge, loopFinish, loopMark } from './dialogs_edge_loop.js';
 import { textDialog, cylinderText } from './dialogs_text.js';
 import { bossDialog, snapDialog } from './dialogs_fasten.js';
 import { gridDialog } from './dialogs_grid.js';
@@ -29,9 +30,14 @@ export class FaceCommands {
     // Congé, chanfrein : un clic sur l'arête ; sinon une face, puis l'autre.
     const edge = (kind) => {
       const finish = (f1, f2, picked) => {
-        const l1 = faceLoops(mesh(), f1), e = !picked && sharedEdge(f1, l1, f2), round = picked || (e && roundEdge(mesh(), f1, f2, e.p0.clone().addScaledVector(e.e, e.len / 2)));
-        if (round) roundFinish(dialogs, kind, round);
-        else edgeFinish(dialogs, kind, f1, l1, f2, faceLoops(mesh(), f2), mesh());
+        const l1 = faceLoops(mesh(), f1), e = sharedEdge(f1, l1, f2), mid = e && e.p0.clone().addScaledVector(e.e, e.len / 2);
+        const round = picked?.round ?? (!picked && e && roundEdge(mesh(), f1, f2, mid));
+        if (round) { roundFinish(dialogs, kind, round); return; }
+        // Le tour entier de la face : d'office si l'arête se prolonge sans angle, sinon au choix.
+        const loop = picked?.loop ?? (e && loopEdge(mesh(), f1, f2, mid));
+        const whole = loop && (() => loopFinish(dialogs, kind, loop, picked?.curved ? null : single));
+        const single = () => edgeFinish(dialogs, kind, f1, l1, f2, faceLoops(mesh(), f2), mesh(), whole);
+        if (loop?.smooth) whole(); else single();
       };
       this.start('Cliquez une arête, ou l’une de ses deux faces', (h1, f1) => setTimeout(() => {
         ctx.showFace?.(f1);
@@ -96,24 +102,28 @@ export class FaceCommands {
     if (!this.edge) return;
     const { viewport: vp } = this.ctx, u = e.buttons ? null : edgeUnder(vp, this.ctx.mesh(), e, (this.cache ??= {}));
     this.unmark();
-    const round = u?.curved && this.roundOf(u);
+    const { round, loop } = u ? this.contourOf(u) : {};
     if (round) vp.scene.add((this.mark = roundMark(vp, round)));
+    else if (loop?.smooth) vp.scene.add((this.mark = loopMark(loop)));
     else if (u && !u.curved) vp.scene.add((this.mark = edgeMark(vp, u.a, u.b)));
   }
-  // Bord rond entier sous la souris (gardé tant qu'on reste sur la même facette).
-  roundOf(u) {
+  // Bord rond entier, ou tour de face, sous la souris (gardé tant qu'on reste sur la même facette).
+  contourOf(u) {
     const k = this.cache, mid = u.a.clone().add(u.b).multiplyScalar(0.5);
-    if (k.round?.f1 !== u.f1 || k.round.mid.distanceTo(mid) > 1e-6) k.round = { f1: u.f1, mid, edge: roundEdge(this.ctx.mesh(), u.f1, u.f2, mid) };
-    return k.round.edge;
+    if (k.at?.f1 !== u.f1 || k.at.mid.distanceTo(mid) > 1e-6) {
+      const round = u.curved ? roundEdge(this.ctx.mesh(), u.f1, u.f2, mid) : null;
+      k.at = { f1: u.f1, mid, round, loop: round ? null : loopEdge(this.ctx.mesh(), u.f1, u.f2, mid) };
+    }
+    return k.at;
   }
   unmark() { if (this.mark) { this.ctx.viewport.scene.remove(this.mark); this.mark.geometry.dispose(); this.mark = null; } }
   // Clic pendant Congé ou Chanfrein : vrai s'il a pris une arête.
   pickEdge(e) {
     const u = this.edge && edgeUnder(this.ctx.viewport, this.ctx.mesh(), e, (this.cache ??= {}));
     if (!u) return false;
-    const round = u.curved && this.roundOf(u);
-    if (u.curved && !round) { this.ctx.notify('Congé et chanfrein : arêtes droites et bords ronds entiers seulement.', true); return true; }
-    const finish = this.edge; this.cancel(); finish(u.f1, u.f2, round);
+    const { round, loop } = this.contourOf(u);
+    if (u.curved && !round && !loop) { this.ctx.notify('Congé et chanfrein : arêtes droites, bords ronds et tours de faces planes seulement.', true); return true; }
+    const finish = this.edge; this.cancel(); finish(u.f1, u.f2, { round, loop, curved: u.curved });
     return true;
   }
   start(text, act) {

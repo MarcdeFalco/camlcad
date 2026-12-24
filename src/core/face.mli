@@ -113,6 +113,13 @@ val point_y : Shape.t -> string -> string -> float
     solide vide. Lèvent [Invalid_argument], en nommant les sommets connus, si la face ou le
     sommet n'existe pas ou n'est pas unique. *)
 
+val outline : Shape.t -> string -> string -> Geom.V2.t list
+(** [outline s "haut" "p3"] : le contour de la face qui passe par ce sommet (nommé comme pour
+    {!point_x} ; le premier, si plusieurs contours y passent), dans le repère {!on}[ s "haut"], arcs en
+    facettes. Il suit les paramètres : c'est le tour que [Cad_parts.Edges] arrondit. Comme pour
+    {!corners}, rien n'est découpé. [[]] pour le solide vide. Lève [Invalid_argument] comme {!on}, ou en
+    nommant les sommets connus si celui-ci n'existe pas (un cercle n'a pas de sommet : voir {!Rim}). *)
+
 val named_corners : Shape.t -> (string * Geom.V3.t) list list
 (** Sommets de toutes les faces de {!planes}, dans l'ordre de {!corners}, avec leur nom. Calculés
     en une fois : pour un parcours complet, à préférer à {!corners} face par face. *)
