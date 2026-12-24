@@ -182,3 +182,15 @@ test('cote qui contredit les autres : refusée, l’esquisse reste résolue et s
   await page.locator('#sketch-extrude').click(); // l'esquisse se termine
   await expect(page.locator('#dialog')).toContainText('EXTRUSION');
 });
+
+test('texte vide : le message dit de taper le texte', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click(); await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  await cmd(page, 'Texte');
+  await clickAt(page, await worldPoint(page, [10, 10, 10]));
+  await page.locator('#dialog .drow', { hasText: 'Texte' }).locator('input, textarea').first().fill('  ');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('Texte vide');
+  await expect(page.locator('#dialog')).toBeVisible();
+});

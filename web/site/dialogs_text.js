@@ -70,7 +70,8 @@ export function textDialog(d, p, face, fs = {}) {
   ], {
     key: 'text',
     ok: () => {
-      if (!P.text.trim() || !(P.size > 0 && P.depth > 0)) return false;
+      if (!P.text.trim()) { d.ctx.notify('Texte vide : tapez le texte à écrire.', true); return false; }
+      if (!(P.size > 0 && P.depth > 0)) return false;
       const n = d.ctx.nextIndex(), name = `texte${n}`, plan = `plan${n}`, text = P.text.replace(/\s+$/, ''), size = C.code('size');
       const lines = text.includes('\n') ? `~align:${{ left: 'Left', center: 'Center', right: 'Right' }[P.align]} ${P.line === 1 && !C.any('line') ? '' : `~line:${C.code('line')} `}` : '';
       const prof = P.font ? `Cad_parts.Font.(profile ~center:true ${lines}~size:${size} (of_file ${JSON.stringify(P.font)}) ${ocamlString(text)})` : `Cad_parts.Text.profile ~center:true ~size:${size} ${ocamlString(text)}`;
