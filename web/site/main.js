@@ -229,7 +229,7 @@ function hint(t) { $('hint').hidden = !t; $('hint').textContent = t ?? ''; }
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => sketch.setTool(b.dataset.tool);
 $('sketch-finish').onclick = () => sketch.finish('keep') || notify('Esquisse vide ou en erreur : rien à enregistrer.', true); $('sketch-extrude').onclick = () => sketch.finish();
 $('sketch-revolve').onclick = () => sketch.finish('revolve'); $('sketch-rib').onclick = () => sketch.finish('rib'); $('sketch-pipe').onclick = () => sketch.finish('pipe'); $('sketch-loft').onclick = () => sketch.finish('loft'); $('sketch-sweep').onclick = () => sketch.finish('sweep'); $('sketch-construct').onclick = () => { if (toggleConstruction(sketch)) sketch.changed(); }; $('sketch-holes').onclick = () => sketch.finish('holes'); $('sketch-delete').onclick = () => sketch.remove(); $('sketch-project').onclick = () => sketch.project(); $('sketch-scale').onclick = () => { sketch.asking = { kind: 'scale', label: 'Facteur d’échelle', refs: [], value: 2 }; sketch.redraw(); };
-$('sketch-cancel').onclick = () => sketch.stop();
+$('sketch-cancel').onclick = (e) => { const b = e.currentTarget, reset = () => { delete b.dataset.armed; b.lastChild.textContent = 'Abandonner'; }; if (!sketch.hist?.past.length || b.dataset.armed) { reset(); sketch.stop(); return; } b.dataset.armed = 1; b.lastChild.textContent = 'Confirmer ?'; notify('Cliquez encore pour abandonner l’esquisse : tout ce qui est dessiné sera perdu.'); setTimeout(reset, 4000); }; // un clic de travers ne perd plus les tracés (sans changement : abandon direct)
 // ---------- Barre d'outils ----------
 function showTab(tab) {
   const t = tab ?? (mech.active ? 'mech' : 'solid');

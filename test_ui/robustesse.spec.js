@@ -302,3 +302,16 @@ test('code en erreur : pas d’export de l’ancienne pièce', async ({ page }) 
   await expect(page.locator('#status')).not.toHaveClass(/err/);
   await expect(page.locator('#export-stl')).toBeEnabled();
 });
+
+test('Abandonner une esquisse dessinée demande un second clic', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 0, 10);
+  await page.locator('#sketch-cancel').click();
+  await expect(page.locator('#notice')).toContainText('Cliquez encore pour abandonner');
+  expect(await page.evaluate(() => window.camlcadSketch.active)).toBe(true); // rien de perdu
+  await page.locator('#sketch-cancel').click();
+  await expect.poll(() => page.evaluate(() => window.camlcadSketch.active)).toBe(false);
+});
