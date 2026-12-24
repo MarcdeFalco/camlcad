@@ -167,35 +167,6 @@ let find ?(eps = 1e-4) s q =
 
 (* ---------- Sommets ---------- *)
 
-(* Noms des sommets d'un polygone, d'après ceux de ses côtés : entre « p1-p3 » et « p3-p7 »,
-   « p3 » ; à défaut (facettes d'arc, polygone sans esquisse) son numéro dans la face. *)
-let vertex_names first (sides : string list) =
-  let a = Array.of_list (List.map (fun n -> match String.split_on_char '-' n with [ x; y ] -> [ x; y ] | _ -> []) sides) in
-  let n = Array.length a in
-  let common x y = match List.filter (fun e -> List.mem e y) x with [ e ] -> Some e | _ -> None in
-  let other x y = Option.bind (common x y) (fun e -> List.find_opt (( <> ) e) x) in
-  List.init n (fun i ->
-      let at k = a.((i + k + n + n) mod n) in
-      let ( ||| ) o f = match o with None -> f () | some -> some in
-      common (at (-1)) (at 0) ||| (fun () -> other (at 0) (at 1)) ||| (fun () -> other (at (-1)) (at (-2)))
-      |> Option.value ~default:(string_of_int (first + i)))
-
-(* Sommets nommés des polygones d'un profil, un contour par polygone ; numéros à la suite. *)
-let contours p =
-  let rec go first (p : Profile.t) =
-    match Profile.view p with
-    | Polygon ps when List.length ps >= 3 ->
-        let sides = match Profile.sides p with [] -> List.map (fun _ -> "") ps | l -> l in
-        [ List.combine (vertex_names first sides) ps ]
-    | Polygon _ | Circle _ | Offset _ -> []
-    | Union (a, b) | Intersection (a, b) | Difference (a, b) ->
-        let l = go first a in
-        l @ go (first + List.length (List.concat l)) b
-    | Translate (d, q) -> List.map (List.map (fun (n, v) -> (n, V2.add d v))) (go first q)
-    | Rotate (deg, q) -> List.map (List.map (fun (n, v) -> (n, V2.rotate ~deg v))) (go first q)
-  in
-  go 0 p
-
 let numbered l = [ List.mapi (fun i v -> (string_of_int i, v)) l ]
 
 (* Contours des faces, sommets nommés, dans l'ordre de [named]. *)
@@ -213,7 +184,7 @@ let rec own_outlines (s : Shape.t) : (string * V3.t) list list list =
           [ c f f f; c f t f; c f t t; c f f t ]; [ c t f f; c t t f; c t t t; c t f t ] ]
   | Cylinder _ -> [ []; [] ]
   | Extrude { profile; h; twist; scale_top; taper } ->
-      let cs = contours profile in
+      let cs = Profile_corners.contours profile in
       let vs = List.concat cs in
       let at z (u : V2.t) = V3.v u.x u.y z in
       let ends = List.map (fun z -> List.map (List.map (fun (n, u) -> (n, at z u))) cs) [ 0.; h ] in
@@ -230,7 +201,7 @@ let rec own_outlines (s : Shape.t) : (string * V3.t) list list list =
         ends @ List.map flank (List.filter (fun e -> e.exact) (sides 1. profile))
   | Loft { sections = (f0, p0) :: _ as l; _ } ->
       let f1, p1 = List.nth l (List.length l - 1) in
-      let pts f p = List.map (List.map (fun (n, (u : V2.t)) -> (n, Frame.apply f (V3.v u.x u.y 0.)))) (contours p) in
+      let pts f p = List.map (List.map (fun (n, (u : V2.t)) -> (n, Frame.apply f (V3.v u.x u.y 0.)))) (Profile_corners.contours p) in
       if List.length l < 2 then [] else [ pts f0 p0; pts f1 p1 ]
   | Union (a, b) | Intersection (a, b) | Difference (a, b) -> own_outlines a @ own_outlines b
   | Place (f, c) -> map (Frame.apply f) (own_outlines c)
@@ -329,24 +300,46 @@ let locate fn s name =
         p
 
 let gone s = is_empty (source s)
-let on s name = if gone s then Frame.world else frame_of_plane (locate "on" s name)
+
+(* « p1-p2^haut » : la face, et celle vers laquelle pointe l'axe y (« ^-haut » : à l'opposé). *)
+let split_up name =
+  match String.index_opt name '^' with
+  | None -> (name, None)
+  | Some i ->
+      let up = String.sub name (i + 1) (String.length name - i - 1) in
+      let neg = String.starts_with ~prefix:"-" up in
+      (String.sub name 0 i, Some ((if neg then String.sub up 1 (String.length up - 1) else up), neg))
+
+let oriented fn s name =
+  let face, up = split_up name in
+  let p = locate fn s face in
+  let f = frame_of_plane p in
+  match up with
+  | None -> f
+  | Some (u, neg) ->
+      let n = Frame.z_axis f and m = (locate fn s u).normal in
+      let y = V3.sub m (V3.scale (V3.dot m n) n) in
+      if V3.norm y < 1e-6 then invalid_arg (Printf.sprintf "Face.%s : la face « %s » est parallèle à « %s », elle ne l'oriente pas" fn u face);
+      Frame.make ~origin:(Frame.origin f) ~x:(V3.cross (if neg then V3.neg y else y) n) ~z:n
+
+let on s name = if gone s then Frame.world else oriented "on" s name
 
 let at s name v =
   if gone s then Frame.translate v Frame.world
   else
-    let f = frame_of_plane (locate "at" s name) in
+    let f = oriented "at" s name in
     let l = Frame.apply (Frame.inverse f) v in
     Frame.compose f (Frame.at l.x l.y 0.)
 
 let upto f s name =
-  if gone s then 0. else V3.dot (V3.sub (locate "upto" s name).point (Frame.origin f)) (Frame.z_axis f)
+  if gone s then 0. else V3.dot (V3.sub (locate "upto" s (fst (split_up name))).point (Frame.origin f)) (Frame.z_axis f)
 
 let meet f s a b =
-  if is_empty s then V2.zero
+  if gone s then V2.zero
   else
     let inv = Frame.inverse f in
     let line name =
-      let p = transform inv (locate "meet" s name) in
+      let p = transform inv (locate "meet" s (fst (split_up name))) in
       (p.normal.x, p.normal.y, V3.dot p.normal p.point)
     in
     let ax, ay, ad = line a and bx, by, bd = line b in
@@ -354,7 +347,8 @@ let meet f s a b =
     if Float.abs det < 1e-9 then invalid_arg (Printf.sprintf "Face.meet : les faces « %s » et « %s » ne se croisent pas dans ce plan" a b)
     else V2.v (((ad *. by) -. (ay *. bd)) /. det) (((ax *. bd) -. (ad *. bx)) /. det)
 
-let point fn s face corner =
+let point fn s name corner =
+  let face = fst (split_up name) in
   let p = locate fn s face in
   let l = List.combine (List.map (fun x -> (x.n, x.p)) (named s)) (all_corners s) in
   let is_named (n, _) = n = face || ends_with ~suffix:("/" ^ face) n in
@@ -369,21 +363,22 @@ let point fn s face corner =
   match (match find own with [] -> find on_plane | l -> l) with
   | [] -> fail "pas de sommet"
   | (_, v) :: r ->
-      if List.for_all (fun (_, w) -> V3.dist v w < 1e-6) r then Frame.apply (Frame.inverse (frame_of_plane p)) v
+      if List.for_all (fun (_, w) -> V3.dist v w < 1e-6) r then Frame.apply (Frame.inverse (oriented fn s name)) v
       else fail "plusieurs sommets"
 
 let point_x s face corner = if gone s then 0. else (point "point_x" s face corner).x
 let point_y s face corner = if gone s then 0. else (point "point_y" s face corner).y
 
-let outline s face corner =
+let outline s name corner =
   if gone s then []
   else
+    let face = fst (split_up name) in
     let p = locate "outline" s face in
     let here = List.filter (fun (x, _) -> (x.n = face || ends_with ~suffix:("/" ^ face) x.n) && same p x.p) (List.combine (named s) (all_outlines s)) in
     let all = List.concat_map snd here in
     match List.find_opt (List.exists (fun (n, _) -> n = corner)) all with
     | Some c ->
-        let f = Frame.inverse (frame_of_plane p) in
+        let f = Frame.inverse (oriented "outline" s name) in
         List.map (fun (_, v) -> let q : V3.t = Frame.apply f v in V2.v q.x q.y) c
     | None ->
         invalid_arg

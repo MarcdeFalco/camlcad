@@ -240,3 +240,24 @@ let%expect_test "contour croisé par ses cotes : erreur claire sur un flanc" =
   [%expect {|
     Face.on : le contour de la face « c0 » se croise avec ces cotes
     5 |}]
+
+let%expect_test "face inclinée par un paramètre : son repère ne bascule plus" =
+  (* Rampe extrudée selon y, de pente [deg] ; un point du repère, vu dans le monde. *)
+  let ramp deg =
+    let h = 20. *. Float.tan (deg *. Float.pi /. 180.) in
+    Shape.(extrude ~h:30. (Profile.polygon [ V2.v 0. 0.; V2.v 20. 0.; V2.v 20. h ]) |> rotate ~axis:V3.ex ~deg:90.) in
+  let at name deg = let s = ramp deg in
+    (Frame.x_axis (Face.on s name), Face.point_x s name "2/haut")
+  in
+  List.iter
+    (fun name ->
+      let (x, a) = at name 25. and (x', a') = at name 27. in
+      Printf.printf "%s : x tourne de %.0f°, le coin passe de %.2f à %.2f\n" name (Float.acos (V3.dot x x') *. 180. /. Float.pi) a a')
+    [ "c2"; "c2^haut"; "c2^-c1" ];
+  (match Face.on (ramp 25.) "haut^bas" with _ -> print_endline "?" | exception Invalid_argument m -> print_endline m);
+  [%expect {|
+    c2 : x tourne de 90°, le coin passe de 22.07 à 30.00
+    c2^haut : x tourne de 2°, le coin passe de -22.07 à -22.45
+    c2^-c1 : x tourne de 0°, le coin passe de -30.00 à -30.00
+    Face.on : la face « bas » est parallèle à « haut », elle ne l'oriente pas
+    |}]

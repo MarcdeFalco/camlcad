@@ -6,19 +6,24 @@ const REF = /Face\.(on|at|upto|point_[xy]|outline|meet)\b|Edge\.(between|length)
 export const FACE_REF = String.raw`Face\.(?:frame [a-z_][\w']* \d+|on [a-z_][\w']* "[^"]*")`; // repère de face dans le code
 
 // Étape et numéro de la face désignée par « Face.frame f k » ou « Face.on f "nom" », ou null.
+// « Face.on f "nom^autre" » (« ^-autre ») : up = { k, neg }, la face qui oriente l'axe y.
 export function faceIndex(journal, text) {
   const m = /Face\.(?:frame\s+([a-z_][\w']*)\s+(\d+)|on\s+([a-z_][\w']*)\s+"([^"]*)")/.exec(text);
   const ft = m && journal?.features?.find((f) => f.name === (m[1] ?? m[3]));
   if (!ft?.faces) return null;
   const at = (k) => (ft.faces[k] ? { ft, k, arg: m[1] ? m[2] : `"${m[4]}"` } : null);
   if (m[1]) return at(Number(m[2]));
-  const names = ft.face_names ?? [], k = names.indexOf(m[4]);
-  if (k >= 0) return at(k);
-  const ends = names.flatMap((n, i) => (n?.endsWith(`/${m[4]}`) ? [i] : []));
-  return ends.length === 1 ? at(ends[0]) : null;
+  const [name, up] = m[4].split('^'), r = at(indexOf(ft, name));
+  if (!r || up == null) return r;
+  const neg = up.startsWith('-'), k = indexOf(ft, neg ? up.slice(1) : up);
+  return k >= 0 ? { ...r, up: { k, neg } } : null;
 }
-// La face elle-même : [nx, ny, nz, px, py, pz, sommets…].
-export const faceOfRef = (journal, text) => { const r = faceIndex(journal, text); return r && r.ft.faces[r.k]; };
+function indexOf(ft, name) {
+  const names = ft.face_names ?? [], k = names.indexOf(name);
+  if (k >= 0) return k;
+  const ends = names.flatMap((n, i) => (n?.endsWith(`/${name}`) ? [i] : []));
+  return ends.length === 1 ? ends[0] : -1;
+}
 // Coordonnée ('x', 'y') du sommet i de cette face, à écrire dans le code : par nom si la face en a un.
 export function cornerCode({ ft, k, arg }, axis, i) {
   const n = ft.corner_names?.[k]?.[i], byName = arg.startsWith('"') && n != null && ft.corner_names[k].indexOf(n) === ft.corner_names[k].lastIndexOf(n);
@@ -68,6 +73,8 @@ export function renameSides(code, sketch, trace, lines) {
   if (!trace || !REF.test(code)) return code;
   const dirs = (path) => path.split('/').filter((x) => /^[gd]$/.test(x)); // « decale: » (Profile.offset) : même esquisse
   const face = (f, path, n) => `${path}${/^p\d+-p\d+$/.test(n) && drawnBy(code, f, dirs(path), sketch) ? newName(n, trace, lines) : n}`;
+  // « g/p1-p2^-haut » : la face et celle qui l'oriente.
+  const oriented = (f, full) => full.split('^').map((n) => { const [, s, path, last] = /^(-?)((?:[gd]\/)*(?:decale:)*)(.*)$/.exec(n); return s + face(f, path, last); }).join('^');
   const point = (c) => c.replace(/^p(\d+)(?=\/|$)/, (all, i) => { const j = trace.p.indexOf(Number(i)); return j >= 0 ? `p${j}` : `${all} supprimé`; });
   return code
     // Arête de deux faces : « Edge.between extrusion1 "haut" "p3-p7" ».
@@ -75,8 +82,7 @@ export function renameSides(code, sketch, trace, lines) {
     // Face ronde à fileter, coin d'une coupe : « Thread.cut tour1 "p3-p7" », « Face.meet plan1 extrusion1 "haut" "p3-p7" ».
     .replace(/(Thread\.cut\b[^"\n]*?\b([a-z_][\w']*)\s+)"((?:[gd]\/)*)(p\d+-p\d+)"/g, (_, head, f, path, n) => `${head}"${face(f, path, n)}"`)
     .replace(/(Face\.meet\s+(?:[a-z_][\w']*|\([^)]*\))\s+([a-z_][\w']*)\s+)"((?:[gd]\/)*(?:decale:)*)([^"/:]*)"\s+"((?:[gd]\/)*(?:decale:)*)([^"/:]*)"/g, (_, head, f, p1, n1, p2, n2) => `${head}"${face(f, p1, n1)}" "${face(f, p2, n2)}"`)
-    .replace(/(Face\.(?:on|at|upto\s+\S+)\s+([a-z_][\w']*)\s+")((?:[gd]\/)*(?:decale:)*)(p\d+-p\d+)"/g, (all, head, f, path, n) =>
-      (drawnBy(code, f, dirs(path), sketch) ? `${head}${path}${newName(n, trace, lines)}"` : all))
-    .replace(/(Face\.(?:point_[xy]|outline)\s+([a-z_][\w']*)\s+")((?:[gd]\/)*)([^"/]*)"\s+"([^"]*)"/g, (all, head, f, path, n, c) =>
-      (drawnBy(code, f, dirs(path), sketch) ? `${head}${path}${/^p\d+-p\d+$/.test(n) ? newName(n, trace, lines) : n}" "${point(c)}"` : all));
+    .replace(/(Face\.(?:on|at|upto\s+\S+)\s+([a-z_][\w']*)\s+)"([^"]*)"/g, (_, head, f, n) => `${head}"${oriented(f, n)}"`)
+    .replace(/(Face\.(?:point_[xy]|outline)\s+([a-z_][\w']*)\s+)"([^"]*)"\s+"([^"]*)"/g, (_, head, f, n, c) =>
+      `${head}"${oriented(f, n)}" "${drawnBy(code, f, dirs(/^(?:[gd]\/)*/.exec(n)[0]), sketch) ? point(c) : c}"`);
 }

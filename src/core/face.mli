@@ -90,8 +90,12 @@ val find : ?eps:float -> Shape.t -> plane -> int option
     Une étape supprimée temporairement garde ses noms, seule ou dans une combinaison : ce qui est
     posé sur ses faces ne bouge pas. {!planes} et {!names} ne listent pas ses faces.
 
-    Limite : le repère d'une face que l'on incline par un paramètre tourne de 90° sur lui-même
-    quand elle passe de debout à couchée (voir {!frame_of_plane}). *)
+    Orientation. Le repère d'une face que l'on incline par un paramètre tourne de 90° sur
+    lui-même quand elle passe de debout à couchée (voir {!frame_of_plane}). Pour l'éviter, le nom
+    est suivi de celui d'une autre face, vers laquelle pointe l'axe y : [Face.on toit "p1-p2^haut"] ;
+    ["p1-p2^-haut"] : à l'opposé. L'origine ne change pas. Accepté par {!on}, {!at}, {!outline}, {!point_x} et
+    {!point_y} (et par {!upto}, sans effet). Lève [Invalid_argument] si les deux faces sont
+    parallèles. *)
 
 val on : Shape.t -> string -> Geom.Frame.t
 (** [on s nom] : repère d'esquisse ({!frame_of_plane}) de la face nommée. [Frame.world] pour
