@@ -66,8 +66,8 @@ export class FaceCommands {
   start(text, act) {
     const m = this.ctx.mesh();
     if (!m || !m.triangles.length) { this.ctx.notify('Pas de pièce.', true); return; }
-    this.act = act; this.ctx.hint(`${text} (Échap pour annuler).`);
+    this.act = act; document.body.classList.add('pick-face'); this.ctx.hint(`${text} (Échap pour annuler).`);
   }
-  cancel() { this.act = null; this.ctx.hint(null); }
+  cancel() { this.act = null; document.body.classList.remove('pick-face'); this.ctx.hint(null); }
   onFace(hit, f) { const a = this.act; this.cancel(); a(hit, f); }
 }
