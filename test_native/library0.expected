@@ -1,0 +1,18 @@
+cremaillere : jeu de cremaillere +0.2 / -0.2
+reducteur : jeu de sortie +0.4 / -0.4
+planetaire : jeu de satellite2 +1.2 / -1.2
+vis_sans_fin : jeu de roue +0.7 / -0.7
+cremaillere : 3 pièces, défauts aucun ; 37 poses, contacts aucun ; jeu 0.24 (pignon/cremaillere)
+cremaillere dents_pignon=12 module_=2 : 3 pièces, défauts aucun ; 37 poses, contacts aucun ; jeu 0.24 (pignon/cremaillere)
+cremaillere dents_pignon=40 dents_cremaillere=21 module_=1 : 3 pièces, défauts aucun ; 37 poses, contacts aucun ; jeu 0.24 (pignon/cremaillere)
+cremaillere jeu=0.1 epaisseur=15 : 3 pièces, défauts aucun ; 37 poses, contacts aucun ; jeu 0.09 (pignon/cremaillere)
+cremaillere module_=3 axe=5 jeu=0.5 : 3 pièces, défauts aucun ; 37 poses, contacts aucun ; jeu 0.47 (pignon/cremaillere)
+quatre_barres : 4 pièces, défauts aucun ; 37 poses, contacts aucun ; jeu 0.29 (balancier/bielle)
+quatre_barres manivelle=12 bielle=60 balancier=35 : 4 pièces, défauts aucun ; 37 poses, contacts aucun ; jeu 0.29 (manivelle/bielle)
+quatre_barres epaisseur=8 axe=4 manivelle=25 bielle=80 balancier=60 entraxe=80 : 4 pièces, défauts aucun ; 37 poses, contacts aucun ; jeu 0.30 (socle/balancier)
+quatre_barres jeu=0.15 axe=2 epaisseur=3 : 4 pièces, défauts aucun ; 37 poses, contacts aucun ; jeu 0.14 (balancier/bielle)
+croix_de_malte : 3 pièces, défauts aucun ; 73 poses, contacts aucun ; jeu 0.24 (plateau/croix)
+croix_de_malte rainures=5 entraxe=60 : 3 pièces, défauts aucun ; 73 poses, contacts aucun ; jeu 0.24 (plateau/croix)
+croix_de_malte rainures=6 entraxe=70 jeu=0.4 : 3 pièces, défauts aucun ; 73 poses, contacts aucun ; jeu 0.39 (plateau/croix)
+croix_de_malte rainures=8 entraxe=90 doigt=4 : 3 pièces, défauts aucun ; 73 poses, contacts aucun ; jeu 0.24 (plateau/croix)
+croix_de_malte epaisseur=10 doigt=2 jeu=0.15 : 3 pièces, défauts aucun ; 73 poses, contacts aucun ; jeu 0.14 (plateau/croix)

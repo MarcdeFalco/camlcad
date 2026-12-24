@@ -28,7 +28,7 @@
   <button id="toggle-code" class="on" title="Afficher ou masquer le code (Ctrl+E)">&lt;/&gt; Code</button>
   <button data-cmd="help" class="hist" title="Raccourcis clavier (?)">?</button>
   <button id="print3d" disabled title="Préparer l'impression : face sur le plateau, volume, surplombs, STL orienté">🖨 Impression 3D</button>
-  <button id="drawing" disabled title="Mise en plan : vues de face, dessus, gauche, cotes d'encombrement (SVG) ; capture de la vue">📐 Plan</button>
+  <button id="drawing" disabled title="Mise en plan : feuille avec vues alignées, coupes, repères de centre, cotes, cartouche ; SVG et PDF à l'échelle">📐 Plan</button>
   <button id="export-stl" disabled>STL</button>
   <button id="export-3mf" disabled>3MF</button>
 </header>
@@ -98,6 +98,7 @@
         <button data-more data-cmd="thickness" title="Épaisseur : parois trop fines pour l'impression (seuil réglable)"><i>▤</i>Épaisseur</button>
         <button data-more data-cmd="draft" title="Analyse de dépouille selon +z (démoulage)"><i>◭</i>Dépouille</button>
         <button data-more data-cmd="props" title="Propriétés : volume, centre de gravité, masse imprimée"><i>⚖</i>Propriétés</button>
+        <button data-more data-cmd="capture" title="Capture de la vue 3D telle qu'affichée (PNG)"><i>📷</i>Capture de la vue</button>
       </div><span>INSPECTER</span></div>
     </div>
     <div class="tabpanel" data-panel="sketch" hidden>
