@@ -140,7 +140,11 @@ module Make (K : Kernel.S) = struct
           | Place (f, a) -> K.transform f (solid c a)
           | Mirror (n, a) -> K.mirror ~normal:n (solid c a)
           | Scale (f, a) -> K.scale f (solid c a)
-          | Cavity { t; openings; body } -> K.of_mesh (Hollow.cavity ~t ~openings (K.to_mesh (solid c body)))
+          | Cavity { t; openings; body } ->
+              let m = K.to_mesh (solid c body) in
+              let v = Hollow.cavity ~t ~openings m in
+              (* Paroi plus épaisse que la pièce : il ne reste pas de vide, la coque est pleine. *)
+              if Mesh.volume v <= 1e-6 *. Mesh.volume m || Hollow.folded_area m v > 0.25 then K.empty else K.of_mesh v
           | Loft { sections = l; smooth } ->
               let outline p = Loft.outline ~segments:(segments q ~r:(radius p) ~deg:360.) p in
               let ls = List.filter_map (fun (f, p) -> Option.map (fun o -> (f, o)) (outline p)) l in

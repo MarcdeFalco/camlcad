@@ -17,6 +17,7 @@ let tooth_half_angle ?(pressure_angle = 20.) ?(backlash = 0.) ~module_ ~teeth r 
 let spur ?(pressure_angle = 20.) ?(backlash = 0.) ?(flank_points = 8) ~module_ ~teeth () =
   if teeth < 4 then invalid_arg "Gear.spur : au moins 4 dents";
   if module_ <= 0. then invalid_arg "Gear.spur : module > 0";
+  if flank_points < 1 then invalid_arg "Gear.spur : au moins un point par flanc";
   let rp = pitch_radius ~module_ ~teeth in
   let rb = rp *. cos (rad pressure_angle) in
   let ra = tip_radius ~module_ ~teeth and rf = root_radius ~module_ ~teeth in

@@ -44,5 +44,9 @@ module Make (K : Cad.Kernel.S) = struct
     check "révolution de -90° : du côté y < 0"
       (let b = K.bbox (solid (Shape.revolve ~deg:(-90.) ring)) in near 1e-6 b.max.y 0. && near 1e-6 b.min.y (-9.));
     check "révolution de 10° : autant de facettes que demandé" (Mesh.n_triangles (K.to_mesh (solid (Shape.revolve ~deg:10. ring))) < 60);
+    let box = Shape.cube (v 20. 20. 40.) in
+    check "coque plus épaisse que la pièce : pleine"
+      (List.for_all (fun t -> near 1e-6 (vol (Shape.shell ~t ~openings:[] box)) 16000. && K.genus (solid (Shape.shell ~t ~openings:[] box)) = 0) [ 10.; 11.; 21.; 50. ]);
+    check "balayage qui revient sur ses pas : vide" (K.is_empty (solid (Shape.sweep rect [ v 0. 0. 0.; v 0. 0. 10.; v 0. 0. 0. ])));
     check "dépouille plus forte que la pièce : vide" (K.is_empty (solid (Shape.extrude ~taper:45. ~h:30. (Profile.rect ~w:20. ~h:20. ()))))
 end

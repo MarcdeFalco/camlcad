@@ -41,4 +41,4 @@ val sweep_sections : Geom.V2.t list -> Geom.V3.t list -> (Geom.Frame.t * Geom.V2
     parallèlement depuis le départ (x initial horizontal : [z × ez], ou [ex] si le chemin part
     à la verticale). Aux coudes, le contour est étiré dans le plan du coude de [1 / cos(φ/2)]
     (coupe d'onglet) : le volume vaut l'aire du contour fois la longueur du chemin. Liste vide
-    si le chemin a moins de deux points distincts. À passer à {!mesh} avec [~matched:true]. *)
+    si le chemin a moins de deux points distincts ou revient sur ses pas (coude à 180°). À passer à {!mesh} avec [~matched:true]. *)

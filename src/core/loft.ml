@@ -182,7 +182,11 @@ let sweep_sections profile path =
   (* Points confondus consécutifs retirés. *)
   let pts = Array.of_list (List.rev (Array.fold_left (fun acc p -> match acc with q :: _ when V3.dist p q < 1e-9 -> acc | _ -> p :: acc) [] pts)) in
   let n = Array.length pts in
-  if n < 2 || profile = [] then []
+  let turns_back =
+    List.exists (fun i -> V3.dot (V3.normalize (V3.sub pts.(i) pts.(i - 1))) (V3.normalize (V3.sub pts.(i + 1) pts.(i))) < -1. +. 1e-6)
+      (List.init (max 0 (n - 2)) succ)
+  in
+  if n < 2 || profile = [] || turns_back then []
   else begin
     let fold f = List.fold_left (fun a (p : V2.t) -> f a p) in
     let lo = fold (fun (a : V2.t) p -> V2.v (Float.min a.x p.x) (Float.min a.y p.y)) (List.hd profile) profile

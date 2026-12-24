@@ -3,12 +3,12 @@
 ; PROPS_SEED=7 PROPS_FACTOR=20 _build/default/test_native/props/run_parts.exe
 (library
  (name kernel_props)
- (modules gen primitives booleans parts files)
+ (modules gen primitives booleans parts files regions faces)
  (libraries geom cad cad_parts cad_export kernel_manifold_native qcheck-core))
 
 (executables
- (names run_primitives run_booleans run_parts run_files)
- (modules run_primitives run_booleans run_parts run_files)
+ (names run_primitives run_booleans run_parts run_files run_regions)
+ (modules run_primitives run_booleans run_parts run_files run_regions)
  (libraries kernel_props))
 
 (rule
@@ -26,3 +26,7 @@
 (rule
  (alias runtest-native)
  (action (run ./run_files.exe)))
+
+(rule
+ (alias runtest-native)
+ (action (run ./run_regions.exe)))

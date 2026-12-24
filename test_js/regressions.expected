@@ -19,4 +19,6 @@ lissage losange vers triangle : pas d'étranglement : ok
 carré vrillé d'un tour, dans les deux sens : ok
 révolution de -90° : du côté y < 0 : ok
 révolution de 10° : autant de facettes que demandé : ok
+coque plus épaisse que la pièce : pleine : ok
+balayage qui revient sur ses pas : vide : ok
 dépouille plus forte que la pièce : vide : ok
