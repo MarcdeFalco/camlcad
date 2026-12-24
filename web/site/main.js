@@ -18,7 +18,7 @@ import { initAssembly } from './assembly.js'; import { cycleImages } from './exp
 import { Viewport } from './viewport.js'; import { showStatus } from './status.js'; import { apiHelp, explain } from './api.js'; import { codePanel } from './code_panel.js';
 import { Dialogs } from './dialogs.js'; import { gear } from './dialogs_gear.js';
 import { loftProfiles } from './dialogs_loft.js'; import { springDialog } from './dialogs_spring.js'; import { shellDialog } from './dialogs_shell.js'; import { offsetPlane, anglePlane } from './dialogs_planes.js'; import { tangentPlane, pathPlane } from './dialogs_planes_on.js';
-import { codeEdits, locRangeIn } from './code_edit.js';
+import { codeEdits, locRangeIn, step } from './code_edit.js';
 import { Bodies } from './bodies.js';
 import { Inspect } from './inspect.js'; import { Measure } from './measure.js'; import { Section } from './section.js';
 import { Print3D } from './print.js'; import { Exporter } from './export.js'; import { DrawingWorkspace } from './drawing_ws.js';
@@ -186,7 +186,7 @@ const sketch = new SketchEditor({
   finish: (data) => {
     vp.threeQuarter(data.frame, data.drawing);
     if (data.editing?.reuse) { dialogs.extrude({ ...data, existing: data.editing.name }, () => sketch.stop()); return; } // esquisse existante : extrusion seule
-    if (data.editing) { const b = findSketch(view.state.doc.toString(), data.editing.name); if (b) { view.dispatch({ changes: { from: b.from, to: b.to, insert: data.code } }); clearTimeout(debounce); evalCode(); } return; } (['rib', 'pipe', 'holes', 'loft', 'sweep', 'keep'].includes(data.kind) ? (d, b) => paths[data.kind](dialogs, d, b) : (d, b) => dialogs[data.kind === 'revolve' ? 'revolve' : 'extrude'](d, b))(data, () => sketch.resume()); },
+    if (data.editing) { const b = findSketch(view.state.doc.toString(), data.editing.name); if (b) { view.dispatch({ changes: { from: b.from, to: b.to, insert: data.code }, annotations: step }); clearTimeout(debounce); evalCode(); } return; } (['rib', 'pipe', 'holes', 'loft', 'sweep', 'keep'].includes(data.kind) ? (d, b) => paths[data.kind](dialogs, d, b) : (d, b) => dialogs[data.kind === 'revolve' ? 'revolve' : 'extrude'](d, b))(data, () => sketch.resume()); },
   done: () => showFace(null),
 });
 useParams(() => journal?.params ?? []); window.camlcadSketch = sketch; window.camlcadCode = () => view.state.doc.toString(); // inspection (tests)
@@ -333,7 +333,7 @@ function renderTimeline() {
 }
 // ---------- Paramètres ----------
 let afterEval = null; // une fois le code réévalué (dialogue des paramètres rouvert après un ajout)
-function openParams() { paramsDialog({ dialogs, journal: () => journal, overrides: () => overrides, setOverrides: (m) => { overrides = m; }, evalParams, code: () => view.state.doc.toString(), write: (changes) => view.dispatch({ changes }), locRange, addParam: insertParam, afterEval: (f) => { afterEval = f; } }); }
+function openParams() { paramsDialog({ dialogs, journal: () => journal, overrides: () => overrides, setOverrides: (m) => { overrides = m; }, evalParams, code: () => view.state.doc.toString(), write: (changes) => view.dispatch({ changes, annotations: step }), locRange, addParam: insertParam, afterEval: (f) => { afterEval = f; } }); }
 // ---------- Résultats ----------
 let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résultat (pièce devenue vide)
   const ntri = m.mode === 'mech' ? m.parts.reduce((n, p) => n + p.triangles.length / 3, 0) : m.triangles.length / 3;
