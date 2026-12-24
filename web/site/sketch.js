@@ -5,7 +5,7 @@ import * as THREE from 'three'; import { SketchMarks } from './sketch_marks.js';
 import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick, ellipseClick, ellipseOutline } from './sketch_tools.js';
 import { parseDim } from './expr.js'; import { splitIntoFaces, closesByEnds } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo, forgetSketch } from './sketch_history.js';
 import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js'; import { snapPoint, faceCornerPoint, gridPoint } from './sketch_snap.js';
-import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc, fillet } from './sketch_arcs.js';
+import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc } from './sketch_arcs.js'; import { filletClick, filletApply } from './sketch_fillet.js';
 import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { rayFlip, drawnAngle } from './sketch_angle.js'; import { dropAuto } from './sketch_auto.js';
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
 import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf } from './sketch_parse.js'; import { curveCandidates, addCurveConstraint } from './sketch_curve_cons.js'; import { intersectPart, slice, splitFixed } from './sketch_intersect.js';
@@ -28,7 +28,7 @@ export class SketchEditor extends SketchMarks {
     this.plane = plane; this.planeCode = planeCode; this.editing = editing; this.faceLoops = faceLoops;
     this.pts = []; this.lines = []; this.circles = []; this.arcs = []; this.ellipses = []; this.cons = []; this.loops = []; this.refKeys = null;
     if (data) Object.assign(this, structuredClone(data));
-    this.tool = data ? 'select' : 'rect'; /* rouverte : on y modifie d'abord */ this.chain = null; this.pending = null; this.hover = null; this.sel = []; this.dof = null; this.error = null; this.asking = null; this.code = null;
+    this.tool = data ? 'select' : 'rect'; this.chain = null; this.pending = null; this.hover = null; this.sel = []; this.dof = null; this.error = null; this.asking = null; this.code = null;
     this.show(); this.hist = null; record(this);
     if (data) this.changed();
   }
@@ -150,9 +150,7 @@ export class SketchEditor extends SketchMarks {
       if (n && n.kind === 'l') { this.asking = { kind: 'offset', label: 'Décalage (> 0 : intérieur)', refs: [n.i], value: 2 }; this.sel = [{ kind: 'l', i: n.i }]; }
       this.redraw();
     } else if (this.tool === 'fillet' || this.tool === 'chamfer') {
-      const n = this.nearest(q), ch = this.tool === 'chamfer';
-      if (n && n.kind === 'p') { this.asking = { kind: this.tool, label: ch ? 'Longueur du chanfrein' : 'Rayon du congé', refs: [n.i], value: ch ? 2 : 3 }; this.sel = [{ kind: 'p', i: n.i }]; }
-      this.redraw();
+      filletClick(this, q); this.redraw();
     } else if (CLICK1[this.tool]) {
       if (CLICK1[this.tool](this, q)) this.changed(); else this.redraw();
     } else if (this.tool === 'point') {
@@ -187,7 +185,7 @@ export class SketchEditor extends SketchMarks {
   }
   project() { if (projectFace(this)) this.changed(); } intersect() { const e = intersectPart(this); if (e) { this.toolError = e; this.redraw(); } else this.changed(); } // Intersecter : section de la pièce par le plan
   remove() { if (deleteSelection(this)) { this.asking = null; this.changed(); } }
-  setTool(t) { this.toolError = null; this.dropPending(); this.tool = t; this.chain = null; this.spl = null; this.redraw(); }
+  setTool(t) { this.toolError = this.filletFrom = null; this.dropPending(); this.tool = t; this.chain = null; this.spl = null; this.redraw(); }
   // Premier clic d'un rectangle ou d'un cercle abandonné : retire le point s'il ne sert à rien.
   dropPending() {
     const i = this.pending; this.pending = null; this.pending2 = null;
@@ -275,8 +273,7 @@ export class SketchEditor extends SketchMarks {
     }
     if (kind === 'scale' && this.asking) { const k = this.asking.value; this.asking = null; if (k > 0) { scaleSketch(this, k); this.changed(); } else this.redraw(); return; }
     if ((kind === 'fillet' || kind === 'chamfer') && this.asking) {
-      const r = this.asking.value; this.asking = null; this.sel = [];
-      const err = Number.isFinite(r) && r > 0 ? fillet(this, refs[0], r, kind === 'chamfer') : 'Congé : rayon invalide.';
+      const err = filletApply(this, this.asking, kind === 'chamfer'); this.asking = null; this.sel = [];
       if (err) { this.toolError = err; this.redraw(); } else this.changed();
       return;
     }

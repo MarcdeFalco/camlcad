@@ -12,18 +12,23 @@ type t
 type coupling = { driver : string; driven : string; ratio : float }
 (** [q driven = ratio × q driver] (engrenages : [ratio = - z1 / z2]). *)
 
-val make : ?loops:Joint.t list -> ?couplings:coupling list -> ground:Part.t -> Joint.t list -> t
+type law = { input : string; output : string; f : float -> float }
+(** Transmission quelconque : [q output = f (q input)]. Came et suiveur, croix de Malte,
+    cliquet : ce qu'un rapport constant ne dit pas. [f] doit être définie partout ; elle peut
+    avoir des paliers et des sauts. Piloter [output] ne marche que là où [f] s'inverse. *)
+
+val make : ?loops:Joint.t list -> ?couplings:coupling list -> ?laws:law list -> ground:Part.t -> Joint.t list -> t
 (** [joints] doit former un arbre couvrant enraciné en [ground] (chaque autre
     pièce est l'enfant d'exactement une liaison, sans cycle). Les [loops] ne
     peuvent être que [Revolute] ou [Fixed]. Lève [Invalid_argument] sinon. *)
 
-val assemble : ?couplings:coupling list -> ?ground:Part.t -> Part.t list -> Joint.t list -> t
+val assemble : ?couplings:coupling list -> ?laws:law list -> ?ground:Part.t -> Part.t list -> Joint.t list -> t
 (** [assemble pièces liaisons] : comme on assemble dans un modeleur, sans penser à l'arbre.
     Les liaisons viennent dans n'importe quel ordre et dans n'importe quel sens (la valeur
     d'une coordonnée garde le sens parent → enfant de la liaison) ; [assemble] en tire
     un arbre depuis la pièce fixe [ground] (la première par défaut) et fait des autres des
     fermetures de boucle. Entrent d'abord dans l'arbre les encastrements, les vis, les liaisons
-    d'un couplage, puis les glissières, les pivots sur la pièce fixe (la manivelle qu'on veut
+    d'un couplage ou d'une loi, puis les glissières, les pivots sur la pièce fixe (la manivelle qu'on veut
     piloter), ceux qui ont des butées, et enfin les autres.
 
     Les pièces que rien ne relie à [ground] restent où elles sont : la première de chaque
@@ -32,7 +37,7 @@ val assemble : ?couplings:coupling list -> ?ground:Part.t -> Part.t list -> Join
 
     Lève [Invalid_argument] si deux pièces ou deux liaisons ont le même nom, si une liaison
     relie une pièce à elle-même ou une pièce absente de la liste, si une vis fermerait une
-    boucle, ou si un couplage désigne une liaison qui n'est pas une coordonnée. *)
+    boucle, ou si un couplage ou une loi désigne une liaison qui n'est pas une coordonnée. *)
 
 val parts : t -> Part.t list
 (** [make] : [ground] d'abord, puis dans l'ordre de l'arbre ; [assemble] : l'ordre donné. *)
