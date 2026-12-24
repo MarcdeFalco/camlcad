@@ -14,7 +14,7 @@ let locate text digits stop =
   let stop = if stop <= String.length text then back stop else 0 in
   if stop >= n && String.sub text (stop - n) n = digits then Some (stop - n, stop) else None
 
-let instrument ~offset ~text ~getter str =
+let instrument ~offset ~len ~first ~text ~getter str =
   let slots = ref [] and n = ref 0 in
   let map =
     object
@@ -27,6 +27,7 @@ let instrument ~offset ~text ~getter str =
           let digits = if neg then String.sub s 1 (String.length s - 1) else s in
           match locate text digits e.pexp_loc.loc_end.pos_cnum with
           | None -> super#expression e
+          | Some (start, stop) when start < offset || stop > offset + len -> super#expression e
           | Some (start, stop) ->
               let i = !n in
               incr n;
@@ -34,7 +35,7 @@ let instrument ~offset ~text ~getter str =
               let loc = { e.pexp_loc with loc_ghost = true } in
               let open Ast_builder.Default in
               let call f x = pexp_apply ~loc (pexp_ident ~loc { txt = f; loc }) [ (Nolabel, x) ] in
-              let v = call (Longident.parse (getter ~int)) (eint ~loc i) in
+              let v = call (Longident.parse (getter ~int)) (eint ~loc (first + i)) in
               let v = if neg then call (Ldot (Lident "Stdlib", if int then "~-" else "~-.")) v else v in
               { v with pexp_loc = e.pexp_loc; pexp_attributes = super#attributes e.pexp_attributes }
         in
@@ -130,6 +131,6 @@ let relocate t (l : Cad.Loc.t) =
         let b' = shift b in
         { l with start_col = shift (b + l.start_col) - b'; end_col = shift (b + l.end_col) - b' }
 
-let journal t (j : Cad.Doc.journal) : Cad.Doc.journal =
-  { params = List.map (fun (p : Cad.Doc.param_info) -> { p with p_loc = relocate t p.p_loc }) j.params;
-    features = List.map (fun (f : Cad.Doc.feature_info) -> { f with f_loc = relocate t f.f_loc }) j.features }
+let journal place (j : Cad.Doc.journal) : Cad.Doc.journal =
+  { params = List.map (fun (p : Cad.Doc.param_info) -> { p with p_loc = place p.p_loc }) j.params;
+    features = List.map (fun (f : Cad.Doc.feature_info) -> { f with f_loc = place f.f_loc }) j.features }
