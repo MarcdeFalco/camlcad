@@ -79,7 +79,7 @@ test('perçage : rayon et position d’abord, le reste replié', async ({ page }
   await clickAt(page, await worldPoint(page, [12, 8, 10]));
   await page.getByRole('button', { name: 'OK' }).click();
   await step(page, 'percage2').dblclick();
-  await expect(shown(page)).toHaveText(['Rayon', 'Position x', 'Position y', 'Position z']);
+  await expect(shown(page)).toHaveText(['Rayon', 'Distance au bord (x)', 'Distance au bord (y)', 'Position z']); // placé depuis un coin de la face
   await expect(page.locator('#dialog details')).not.toHaveAttribute('open', '');
 });
 
