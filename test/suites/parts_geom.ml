@@ -171,4 +171,21 @@ module Make (K : Cad.Kernel.S) = struct
     check "texte sur un arbre : se lit de l'extérieur" (dans l (-2.1) 2. && dans l 1.8 (-3.) && not (dans l 2.1 2.));
     let couche = Text.on_cylinder ~turn:90. ~r:10. ~depth:1. ~size:6. "L" in
     check "texte couché le long de l'axe" (dans couche (-2.) (-2.) && dans couche 3. 1.8 && not (dans couche (-2.) 2.1))
+
+  (* Chanfrein et congé de tout le bord d'une face : rectangle 40 × 20 à coins de rayon 5. *)
+  let () =
+    let open Cad in
+    let v = Geom.V3.v in
+    let coin cx cy a0 = List.init 9 (fun k -> let a = (a0 +. (90. *. float_of_int k /. 8.)) *. Float.pi /. 180. in Geom.V2.v (cx +. (5. *. cos a)) (cy +. (5. *. sin a))) in
+    let c = coin 15. 5. 0. @ coin (-15.) 5. 90. @ coin (-15.) (-5.) 180. @ coin 15. (-5.) 270. in
+    let per = (2. *. (30. +. 10.)) +. (2. *. Float.pi *. 5.) and bloc = Shape.(translate (v 0. 0. (-10.)) (extrude ~h:10. (Profile.polygon c))) in
+    let ch = Cad_parts.Edge_band.chamfer ~d:2. c and cg = Cad_parts.Edge_band.fillet ~r:2. c in
+    let bb = bbox ch in
+    check "chanfrein du bord : outil entre z = -2 et 0, au bord du contour" (near 0.02 bb.min.z (-2.) && near 0.02 bb.max.z 0. && near 0.05 bb.max.x 20.);
+    (* Matière retirée d'un bloc à ce contour : triangle 2 × 2 le long du bord (coins arrondis : un peu moins). *)
+    let pris t = vol bloc -. vol Shape.(bloc - t) in
+    check "chanfrein du bord : volume du triangle 2 × 2 sur le tour, à 4 %" (near (0.04 *. per *. 2.) (pris ch) (per *. 2.));
+    check "congé du bord : volume du coin de 2 moins le quart de disque, à 6 %" (near (0.06 *. per *. 0.858) (pris cg) (per *. 4. *. (1. -. (Float.pi /. 4.))));
+    check "chanfrein retiré d'un bloc : une seule pièce" (K.genus (solid Shape.(bloc - ch)) = 0);
+    check "chanfrein trop grand (plus que le demi-côté) : outil vide" (vol (Cad_parts.Edge_band.chamfer ~d:11. c) = 0.)
 end

@@ -51,3 +51,8 @@ texte gravé sur un arbre : volume au rayon moyen 9,5        ok
 texte sur un arbre : un seul corps, haut de 1                ok
 texte sur un arbre : se lit de l'extérieur                  ok
 texte couché le long de l'axe                               ok
+chanfrein du bord : outil entre z = -2 et 0, au bord du contour ok
+chanfrein du bord : volume du triangle 2 × 2 sur le tour, à 4 % ok
+congé du bord : volume du coin de 2 moins le quart de disque, à 6 % ok
+chanfrein retiré d'un bloc : une seule pièce               ok
+chanfrein trop grand (plus que le demi-côté) : outil vide  ok

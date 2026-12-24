@@ -7,7 +7,7 @@ import { hole } from './dialogs_hole.js';
 import { threadRod, threadFace } from './dialogs_thread.js';
 import { cylinderFace } from './cylinder_face.js';
 import { edgeFinish, edgeUnder, edgeMark, sharedEdge } from './dialogs_edge.js';
-import { roundEdge, roundFinish, roundMark } from './dialogs_edge_round.js';
+import { roundEdge, roundFinish, roundMark } from './dialogs_edge_round.js'; import { loopEdge, loopFinish } from './dialogs_edge_loop.js';
 import { textDialog, cylinderText } from './dialogs_text.js';
 import { bossDialog, snapDialog } from './dialogs_fasten.js';
 import { gridDialog } from './dialogs_grid.js';
@@ -37,7 +37,7 @@ export class FaceCommands {
         ctx.showFace?.(f1);
         this.start('Cliquez la seconde face de l’arête', (h2, f2) => { ctx.showFace?.(null); finish(f1, f2); });
       }));
-      if (this.act) this.edge = finish;
+      if (this.act) { this.edge = finish; this.edgeKind = kind; }
     };
     // Clic près du centre d'un bord rond, ou du centre de la face : perçage centré (accroche de 12 pixels).
     const centred = (hit, f) => {
@@ -110,7 +110,8 @@ export class FaceCommands {
   pickEdge(e) {
     const u = this.edge && edgeUnder(this.ctx.viewport, this.ctx.mesh(), e, (this.cache ??= {}));
     if (!u) return false;
-    const round = u.curved && this.roundOf(u);
+    const round = u.curved && this.roundOf(u), chain = !round && loopEdge(this.ctx.mesh(), u);
+    if (chain) { const k = this.edgeKind; this.cancel(); loopFinish(this.ctx.dialogs, k, chain); return true; } // bord lisse : tout le contour
     if (u.curved && !round) { this.ctx.notify('Congé et chanfrein : arêtes droites et bords ronds entiers seulement.', true); return true; }
     const finish = this.edge; this.cancel(); finish(u.f1, u.f2, round);
     return true;
