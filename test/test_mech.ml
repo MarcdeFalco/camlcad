@@ -221,4 +221,9 @@ let%expect_test "course : réduite par les butées de ce qu'on entraîne" =
   show (make ~couplings:[ { driver = "pignon"; driven = "cremaillere"; ratio = -0.5 } ] ());
   show (make ~limits:(0., 30.) ~couplings:[ { driver = "pignon"; driven = "cremaillere"; ratio = 0.5 } ] ());
   show (make ~laws:[ { input = "pignon"; output = "cremaillere"; f = (fun q -> Float.abs q) } ] ());
-  [%expect {||}]
+  [%expect {|
+    pignon -180.000 180.000  cremaillere -10.000 20.000
+    pignon -20.000 40.000  cremaillere -10.000 20.000
+    pignon -40.000 20.000  cremaillere -10.000 20.000
+    pignon 0.000 30.000  cremaillere -10.000 20.000
+    pignon -20.000 20.000  cremaillere -10.000 20.000 |}]

@@ -88,8 +88,9 @@ module Profile : sig
 end
 ```
 
-Un profil **simple** est un `polygon` ou un `circle`, déplacé ou tourné : `Shape.loft`, `Shape.sweep`,
-`extrude ~taper` et `Swept` n'acceptent que ceux-là et rendent un solide vide pour les autres.
+`Shape.loft`, `Shape.sweep`, `extrude ~taper` et `Swept` demandent un profil **simple** : `polygon`, `rect`
+ou `circle`, déplacé ou tourné, ou l'un d'eux élargi par `offset` (rectangle arrondi). Une union ou un
+trou y donnent un solide vide. Pour une pièce creuse, faire deux lissages et les soustraire.
 
 ```ocaml
 (* Rectangle centré à coins arrondis de rayon r. *)
@@ -142,8 +143,18 @@ let fraise ~x ~y ~d ~e =
   Shape.(percage ~x ~y ~d ~e + (extrude ~h:(r +. 0.01) ~scale_top:2. (Profile.circle ~r) |> translate (V3.v x y (e -. r))))
 (* Cylindre couché le long de x, de x0 à x1, axe à la hauteur z. *)
 let tube_x ~r ~x0 ~x1 ~z = Shape.(cylinder ~r ~h:(x1 -. x0) () |> rotate ~axis:V3.ey ~deg:90. |> translate (V3.v x0 0. z))
-(* Nervure triangulaire dans le plan XZ, épaisse de t, centrée en y = 0. *)
-let nervure ~l ~h ~t = Shape.(extrude ~h:t (Profile.polygon [ V2.v 0. 0.; V2.v l 0.; V2.v 0. h ]) |> place (Plane.offset (-.t /. 2.) Plane.xz))
+(* Profil du plan XZ extrudé sur t, centré en y = 0. *)
+let debout ~t p = Shape.(extrude ~h:t p |> place (Plane.offset (-.t /. 2.) Plane.xz))
+let nervure ~l ~h ~t = debout ~t (Profile.polygon [ V2.v 0. 0.; V2.v l 0.; V2.v 0. h ])
+(* Texte en relief de t sur une façade verticale qui regarde -Y, en y = y0 ; centré en (x, z), lisible de face. *)
+let etiquette ~y0 ~x ~z ~size ~t s =
+  Shape.(extrude ~h:(t +. 0.01) (Text.profile ~center:true ~size s) |> place (Plane.offset (-0.01) Plane.xz) |> translate (V3.v x y0 z))
+(* Entonnoir carré arrondi en bas, rond en haut, à paroi mince : deux lissages. *)
+let entonnoir ~cote ~d ~h ~paroi =
+  let forme r_moins = [ (Plane.xy, arrondi ~w:(cote -. (2. *. r_moins)) ~h:(cote -. (2. *. r_moins)) ~r:(10. -. r_moins));
+                        (Plane.offset h Plane.xy, Profile.circle ~r:((d /. 2.) -. r_moins)) ] in
+  let etire = V3.v 1. 1. 1.02 in   (* le vide dépasse en haut et en bas *)
+  Shape.(loft (forme 0.) - (loft (forme paroi) |> scale ~about:(V3.v 0. 0. (h /. 2.)) etire))
 ```
 
 ## Face et Rim : s'appuyer sur une face, un bord rond
@@ -254,12 +265,13 @@ module Gear : sig
   val tip_radius : module_:float -> teeth:int -> float   val root_radius : module_:float -> teeth:int -> float
   val center_distance : module_:float -> int -> int -> float
   val spur : ?pressure_angle:float -> ?backlash:float -> ?flank_points:int -> module_:float -> teeth:int -> unit -> Profile.t
-    (* contour 2D, une dent centrée sur +x ; 4 dents au moins, 12 pour un bon engrènement *)
+    (* contour 2D, une dent centrée sur +x ; 4 dents au moins, 12 pour un bon engrènement ; backlash 0.15 à 0.2 *)
   val wheel : ?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float * float -> module_:float -> teeth:int -> width:float -> unit -> Shape.t
     (* bore : diamètre ; hub : diamètre et longueur du moyeu, SOUS la denture (de z = 0 à sa longueur) *)
   val bevel_mount : module_:float -> teeth:int -> mate:int -> float
   val bevel : ?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float -> ?mount:float -> module_:float -> teeth:int -> mate:int -> width:float -> unit -> Shape.t
-    (* roue conique, axes perpendiculaires, base à z = 0, sommet du cône à z = mount *)
+    (* roue conique, axes perpendiculaires, base à z = 0, sommet du cône à z = mount, dent sur +x ; width le long du cône,
+       un tiers de sa longueur au plus ; bore et hub : diamètres. Montage : [coniques] dans mecanismes.md *)
 end
 (* Filetage ISO à 60°, axe Z de 0 à h. *)
 module Thread : sig
@@ -285,6 +297,8 @@ end
 (* Grille d'aération, allègement : ouvertures entières qui tiennent dans la région. *)
 module Grid : sig
   type shape = Hex | Round | Square
+    (* size : plat à plat, diamètre ou côté ; wall : matière entre deux ouvertures ; margin : jusqu'au bord, wall par
+       défaut ; hexagones pointe vers +y. Aucune ne tient : profil vide, donc rien à retrancher. *)
   val holes : ?shape:shape -> ?margin:float -> size:float -> wall:float -> Profile.t -> Profile.t
   val centres : ?shape:shape -> ?margin:float -> size:float -> wall:float -> Profile.t -> V2.t list
 end
@@ -305,6 +319,12 @@ module Swept : sig
   val point : h:float -> Plane.t -> Profile.t -> Shape.t   (* pointe à h au-dessus du profil *)
 end
 ```
+
+- **Filets** : à droite ; `tap` évide aussi l'âme ; profondeur 0,61 × pas. `rod` et `tap` de même pas,
+  tracés depuis le même z = 0, s'emboîtent. Décalés de `dz` le long de l'axe, il faut les tourner de
+  `360. *. dz /. pas` : le mettre dans le port (`Frame.at 0. 0. dz |> Frame.shift ~deg:(360. *. dz /. pas)`).
+- **Tête de vis fraisée** : diamètre 2 × celui de la vis (M3 : 6, M4 : 8), cône à 90°.
+- **Clip de couvercle** : `Snap`, dans `mecanismes.md`, avec un exemple.
 
 Clips (`Snap`), axes (`Pivot`), queue d'aronde (`Slide`), couronnes et crémaillères (`Gearing`), vis
 sans fin (`Worm`), cames (`Cam`) : `mecanismes.md`.

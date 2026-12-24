@@ -11,7 +11,7 @@ montre une étape par `let%feat` et un curseur par `let%param`. Livrable : **un 
 complet**, que l'utilisateur ouvre par *Fichier > Ouvrir…* ou colle dans le panneau Code.
 
 Avant d'écrire, lire `references/api.md` (signatures exactes ; ce qui n'y est pas n'existe pas),
-`references/mecanismes.md` si quelque chose bouge, `references/impression-3d.md` pour les cotes. Puis
+`references/mecanismes.md` si quelque chose bouge ou se clipse, `references/impression-3d.md` pour les cotes. Puis
 partir de l'exemple le plus proche : tous compilent et sont vérifiés (solides fermés, course sans
 contact).
 
@@ -57,7 +57,7 @@ let model : Shape.t Doc.t =
 - `let%param nom = valeur [@range min, max] [@unit "mm"] in` : la valeur est un **littéral**, seul dans
   l'expression. Flottant pour une cote (`5.`, bornes flottantes), entier pour un compte (`3`, bornes
   entières, rend un `int`). Unités : `"mm"`, `"°"` ; aucune pour un compte. `let%param f = 0.4` sans
-  bornes n'a pas de curseur.
+  bornes n'a pas de curseur. Pas de booléen : un entier 0/1, et `Shape.empty` si l'option est absente.
 - `let%feat nom = solide in` : une étape de la frise, au nom parlant et unique. Le résultat final en est
   une aussi. Noms en minuscules sans accent, hors mots-clés OCaml (`module_` et non `module`).
 - `let%sketch p = profil ~cote in` : résout une fonction qui rend `Sketch.region Sketch.t`, et donne un
@@ -88,10 +88,11 @@ let model : Shape.t Doc.t =
 
 ## Impression 3D
 
-- Pièce posée à **z = 0**, plus grande face plane en bas, dessinée dans sa position d'impression.
+- Pièce (`Shape.t`) posée à **z = 0**, plus grande face plane en bas, dessinée dans sa position d'impression.
   Plusieurs corps : côte à côte, tous à z = 0, écartés de 5 mm au moins.
 - Parois ≥ 1,2 mm (2 mm pour un boîtier), surplombs ≤ 45°, ponts courts.
-- Jeu : un `let%param jeu` ; 0,2 mm pour un emboîtement, 0,3 pour ce qui bouge ou se visse.
+- Jeu : un `let%param` par usage ; 0,2 mm pour un emboîtement, 0,3 pour ce qui bouge ou se visse,
+  0,15 à 0,2 entre dents d'engrenage, 0,5 autour d'une carte ou d'un objet du commerce.
 - L'éditeur contrôle surplombs, épaisseurs, corps que la hauteur de couche souderait et interférences :
   *Impression 3D* et *Interférences*.
 

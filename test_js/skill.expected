@@ -12,3 +12,8 @@ fraise : volume 56 mm3, fermé true, genre 0, boîte 6.0 x 6.0 x 6.0, zmin -1.0
 tube_x : volume 125 mm3, fermé true, genre 0, boîte 10.0 x 4.0 x 4.0, zmin 0.0
 nervure : volume 450 mm3, fermé true, genre 0, boîte 20.0 x 3.0 x 15.0, zmin 0.0
 patte (dof 0, redondantes 0) : volume 1323 mm3, fermé true, genre 1, boîte 46.0 x 16.0 x 2.0, zmin 0.0
+entonnoir : volume 11023 mm3, fermé true, genre 1, boîte 60.0 x 60.0 x 40.0, zmin 0.0
+etiquette : volume 26 mm3, fermé true, genre 1, boîte 10.2 x 0.8 x 7.2, zmin 1.4
+joues : volume 600 mm3, fermé true, genre -1, boîte 30.0 x 14.6 x 5.0, zmin 0.0
+clip : en place 0.000 mm3, tiré de 1 mm true
+coniques : 0 poses en contact sur 11 ; roue décalée de 4° : true

@@ -3,8 +3,10 @@
 
 val outline : segments:int -> Profile.t -> Geom.V2.t list option
 (** Contour d'un profil simple (polygone ou cercle à [segments] côtés, éventuellement
-    déplacé ou tourné), dans le sens direct. [None] pour un profil booléen (union, trou,
-    décalage) : le lissage ne porte que sur des contours simples. *)
+    déplacé ou tourné), dans le sens direct. Un contour convexe élargi par [Profile.offset]
+    (rectangle à coins arrondis), et ce qu'on lui retire ensuite sans dépasser cet arrondi, est
+    simple aussi. [None] pour un profil booléen (union, trou) ou un autre décalage : le lissage
+    ne porte que sur des contours simples. *)
 
 val offset_outline : float -> Geom.V2.t list -> Geom.V2.t list
 (** [offset_outline d c] : contour [c] (sens direct) décalé de [d] vers l'extérieur ([d < 0] :

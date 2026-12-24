@@ -16,9 +16,9 @@ let%expect_test "pièces de la skill" =
       match Doc.run model with Error e -> Printf.printf "%s : erreur %s\n" name e.message | Ok (_, j) -> journal name j)
     [ ("boitier", S.Boitier.model); ("equerre", S.Equerre.model); ("molette", S.Molette.model) ];
   [%expect {|
-    == boite
-      params : longueur=80 largeur=50 hauteur=30 paroi=2 rayon=5 jeu=0.2 levre=4
-      features : coque@22 cavite@24 boite@25 plaque@28 levre@29 couvercle@35
+    == boitier
+      params : carte_l=65 carte_w=30 entraxe_l=58 entraxe_w=23 vis_carte=2.5 hauteur=18 paroi=2 vis=3 jeu=0.5
+      features : bac@38 colonnes@39 pieds@40 grille@41 connecteur@46 boitier@49 couvercle@50 piece@60
     == equerre
       params : longueur=50 hauteur=40 largeur=30 epaisseur=5 renfort=3 vis=4
       features : corps@39 gousset@42 trous_semelle@57 trous_aile@64 equerre@65
@@ -30,7 +30,7 @@ let%expect_test "boîtier : garde-fou Doc.fail" =
   (match Doc.run ~overrides:[ ("carte_l", 40.) ] S.Boitier.model with
   | Ok _ -> print_endline "ok ?"
   | Error e -> print_endline e.message);
-  [%expect {||}]
+  [%expect {| les trous de la carte sortent de la carte : réduisez l'entraxe ou agrandissez la carte |}]
 
 let%expect_test "équerre : profil en L totalement contraint" =
   (match Sketch.solve (S.Equerre.profil_l ~longueur:50. ~hauteur:40. ~epaisseur:5.) with

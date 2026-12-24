@@ -40,4 +40,32 @@ module Make (K : Cad.Kernel.S) = struct
     match Sketch.solve (X.patte ~entraxe:30. ~r:8. ~d:5.) with
     | Error e -> print_endline e
     | Ok s -> show (Printf.sprintf "patte (dof %d, redondantes %d)" s.dof s.redundant) (plat s.profile)
+
+  (* Montages décrits par la documentation : rien ne se pénètre, et ce qui doit retenir retient. *)
+  let () =
+    let entonnoir = X.entonnoir ~cote:60. ~d:20. ~h:40. ~paroi:2. in
+    show "entonnoir" entonnoir;
+    show "etiquette" (X.etiquette ~y0:0. ~x:10. ~z:5. ~size:6. ~t:0.8 "M3");
+    show "joues" (X.joues ~l:30. ~w:10. ~h:5. ~jeu:0.3 ~t:2.);
+    let commun a b = K.volume (E.solid cache Shape.(a * b)) in
+    let crochet, logement = X.clip_monte ~h:20. in
+    let boitier = Shape.((cube ~center:true (Geom.V3.v 20. 12. 20.) |> translate (Geom.V3.v 0. 0. 10.)) - logement) in
+    let pose dz = Shape.(crochet |> rotate ~axis:Geom.V3.ey ~deg:180. |> translate (Geom.V3.v 0. 0. (20. +. dz))) in
+    Printf.printf "clip : en place %.3f mm3, tiré de 1 mm %b\n" (commun boitier (pose 0.)) (commun boitier (pose 1.) > 0.1);
+    let open Cad_mech in
+    let module C = Assembly.Check (K) in
+    let z1 = 12 and z2 = 24 and module_ = 2. in
+    let roue, pignon = X.coniques ~module_ ~z1 ~z2 ~sommet:(Geom.V3.v 5. 0. 40.) in
+    let bati = Part.make "bati" (Shape.cube (Geom.V3.v 1. 1. 1.)) ~ports:[ ("roue", roue); ("pignon", pignon) ] in
+    let conique n teeth mate = Part.make n (Cad_parts.Gear.bevel ~backlash:0.15 ~module_ ~teeth ~mate ~width:8. ()) ~ports:[ ("axe", Geom.Frame.world) ] in
+    let r = conique "roue" z2 z1 and p = conique "pignon" z1 z2 in
+    let a =
+      Assembly.assemble [ bati; r; p ]
+        [ Joint.revolute ~name:"pignon" Part.(bati @: "pignon") Part.(p @: "axe"); Joint.revolute ~name:"roue" Part.(bati @: "roue") Part.(r @: "axe") ]
+        ~couplings:[ { driver = "pignon"; driven = "roue"; ratio = -0.5 } ]
+    in
+    let poses = Assembly.sweep ~steps:10 a ~driver:"pignon" (0., 60.) in
+    let touche = function Ok (_, pose) -> C.interferences ~solid:(E.solid cache) a pose <> [] | Error _ -> true in
+    let decale = match poses with Ok (_, pose) :: _ -> C.interferences ~solid:(E.solid cache) a (List.map (fun (n, q) -> (n, if n = "roue" then q +. 4. else q)) pose) <> [] | _ -> false in
+    Printf.printf "coniques : %d poses en contact sur %d ; roue décalée de 4° : %b\n" (List.length (List.filter touche poses)) (List.length poses) decale
 end

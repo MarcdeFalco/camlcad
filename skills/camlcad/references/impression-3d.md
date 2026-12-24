@@ -35,7 +35,7 @@ Les trous horizontaux sortent légèrement ovales (le haut s'affaisse) : donner 
 - Poser la plus grande face plane sur le plateau, à **z = 0** (la boîte englobante doit
   commencer à z = 0). Plusieurs corps imprimés ensemble : tous à z = 0, séparés d'au
   moins 5 à 10 mm.
-- Surplomb ≤ 45° sans support. Un dessous à 45° (chanfrein) s'imprime, un congé horizontal
+- Surplomb ≤ 45°, compté depuis la verticale, sans support. Un dessous à 45° (chanfrein) s'imprime, un congé horizontal
   non : préférer les chanfreins sous la pièce, les arrondis dessus.
 - Pont (bord à bord, horizontal) : ≤ 10 à 20 mm.
 - Les couches sont le point faible : orienter pour que l'effort ne les sépare pas (une
