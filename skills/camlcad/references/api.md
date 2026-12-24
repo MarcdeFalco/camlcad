@@ -179,7 +179,7 @@ module Face : sig
   val point_x : Shape.t -> string -> string -> float  (* sommet d'une face, par noms, dans le repère [on s face] *)
   val point_y : Shape.t -> string -> string -> float
   val meet : Frame.t -> Shape.t -> string -> string -> V2.t   (* croisement de deux faces dans le plan : coin de la coupe, bout d'une [Shape.rib] *)
-  val outline : Shape.t -> string -> string -> V2.t list  (* contour de la face passant par ce sommet, dans [on s face] *)
+  val outline : Shape.t -> string -> string -> V2.t list  (* contour de la face passant par ce sommet, dans [on s face] ; contour arrondi par Profile.offset : "r0" *)
 end
 module Rim : sig
   val frame : Shape.t -> int -> Frame.t               (* centre du k-ième bord rond, z vers l'extérieur *)
@@ -337,10 +337,10 @@ module Gear : sig
 end
 (* Filetage ISO à 60°, axe Z de 0 à h. *)
 module Thread : sig
-  val pitch : float -> float   (* pas gros, de M2 à M24 *)
+  val pitch : float -> float   (* pas gros, M2 à M24, interpolé entre deux diamètres normalisés *)
   val rod : ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t
-  val tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t   (* à SOUSTRAIRE ; dépasse déjà un peu *)
-  val coarse : float -> float   (* pas gros du diamètre normalisé le plus proche, M2 à M64 *)
+  val tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t   (* à SOUSTRAIRE ; dépasse de 0,01 à chaque bout *)
+  val coarse : float -> float   (* pas (mm) du diamètre normalisé le plus proche, M2 à M64 : jamais refusé *)
   val cut : ?span:int -> ?clearance:float -> ?pitch:float -> ?h:float -> ?far:bool -> Shape.t -> string -> Shape.t
     (* outil à SOUSTRAIRE pour fileter une face ronde de la pièce, arbre ou trou : Shape.(corps - Cad_parts.Thread.cut corps "d/flanc").
        Diamètre, longueur visible et place lus sur la pièce, donc suivis ; h : filet partiel, far:true : depuis l'autre bout.

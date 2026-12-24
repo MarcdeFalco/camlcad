@@ -5,7 +5,9 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const [top, dir, ...docs] = process.argv.slice(2);
+const [top, dir, police, ...docs] = process.argv.slice(2).map((f) => path.resolve(f));
+// Sous Node, le toplevel lit les vrais fichiers : la police que l'éditeur fournit (web/site/fonts.js) est dans le dossier courant.
+process.chdir(path.dirname(police));
 const wasm = await Module(); wasm.setup(); globalThis.__manifold = wasm;
 let resolve;
 globalThis.postMessage = (m) => resolve(m);

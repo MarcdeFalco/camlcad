@@ -1,3 +1,4 @@
+boite_a_plat : mécanisme ; params cote=30 epaisseur=5 jeu=0.3 serrage=0.1 axe=2 ; pièces fond,est,nord,ouest,sud,couvercle ; coordonnées pli_est,pli_nord,pli_ouest,pli_sud,pli_couvercle ; interférences 0
 boite_clipsee : mécanisme ; params piles=4 diametre_pile=14.5 longueur_pile=50.5 jeu_pile=0.5 paroi=1.6 couvercle_e=3 jeu_clip=0.2 course=25 ; pièces boite,couvercle ; coordonnées couvercle ; interférences 0
 boite_vissee : mécanisme ; params diametre=40 hauteur=35 paroi=2 pas=3 tours=2.5 jeu=0.3 ; pièces boite,couvercle ; coordonnées vissage ; interférences 0
 boitier : true ; params carte_l=65 carte_w=30 entraxe_l=58 entraxe_w=23 vis_carte=2.5 hauteur=18 paroi=2 vis=3 jeu=0.5 ; features bac@38 colonnes@39 pieds@40 grille@41 connecteur@46 boitier@49 couvercle@50 piece@60
@@ -5,6 +6,7 @@ came : mécanisme ; params levee=10 rayon=20 montee=110 palier=60 doigt=3 axe=3 
 coffret : mécanisme ; params longueur=60 largeur=40 hauteur=24 paroi=2 rayon=4 noeuds=5 jeu=0.3 ; pièces boite,couvercle ; coordonnées ouverture ; interférences 0
 equerre : true ; params longueur=50 hauteur=40 largeur=30 epaisseur=5 renfort=3 vis=4 ; features corps@39 gousset@42 trous_semelle@57 trous_aile@64 equerre@65
 molette : true ; params diametre=30 hauteur=10 chanfrein=1 crans=18 filetage=6 gravure=0.6 ; features disque@16 crantage@23 taraudage@27 marquage@31 molette@36
+porte_nom : mécanisme ; params capitales=9 marge=5 epaisseur=3 encre=0.6 chanfrein=0.6 trou=4 ; pièces plaque,lettres ; coordonnées  ; interférences 0
 quatre_barres : mécanisme ; params manivelle=18 bielle=50 balancier=40 entraxe=55 epaisseur=5 axe=2.5 jeu=0.3 ; pièces socle,manivelle,balancier,bielle ; coordonnées manivelle,balancier,bielle ; interférences 0
 reducteur : mécanisme ; params module_=1.5 z1=14 z2=28 z3=14 z4=35 epaisseur=5 axe=3 jeu=0.2 ; pièces socle,roue1,roue_double,sortie ; coordonnées entree,intermediaire,sortie ; interférences 0
 SKILL.md : true ; params longueur=60 epaisseur=4 diametre=5 trous=3 ; features plaque@13 percages@14 piece@20

@@ -76,10 +76,11 @@
 (rule
  (alias runtest-js)
  (deps skill_worker.mjs %{dep:../web/toplevel.bc.js} (glob_files ../skills/camlcad/examples/*.ml)
+  ../web/site/fonts/FiraCode-Bold.ttf
   ../skills/camlcad/SKILL.md ../skills/camlcad/references/mecanismes.md (source_tree node_modules))
  (action
   (progn
-   (with-stdout-to skill_worker.output (run node skill_worker.mjs ../web/toplevel.bc.js ../skills/camlcad/examples
+   (with-stdout-to skill_worker.output (run node skill_worker.mjs ../web/toplevel.bc.js ../skills/camlcad/examples ../web/site/fonts/FiraCode-Bold.ttf
     ../skills/camlcad/SKILL.md ../skills/camlcad/references/mecanismes.md))
    (diff skill_worker.expected skill_worker.output))))
 

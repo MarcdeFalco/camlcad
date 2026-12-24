@@ -119,5 +119,17 @@ module Make (K : Cad.Kernel.S) = struct
     let vis f = Shape.(Cad_parts.Thread.rod ~d:20. ~pitch:pas ~h:30. () |> place f) in
     Printf.printf "filet décalé de -7 mm : en phase %.3f mm3, sans le tour %b\n" (commun ecrou (vis (X.port_filet ~dz:(-7.) ~pas)))
       (commun ecrou (vis (Geom.Frame.at 0. 0. (-7.))) > 1.);
+    (* Deux couleurs : le motif et le corps se partagent la matière, au-dessus comme au-dessous. *)
+    let corps = Shape.(cube ~center:true (Geom.V3.v 40. 20. 4.) |> translate (Geom.V3.v 0. 0. 2.)) in
+    let dessin = Profile.(rect ~w:6. ~h:10. () |> translate (Geom.V2.v 5. (-5.))) in
+    List.iter
+      (fun (nom, motif) ->
+        let p, e, collage = X.incruste "plaque" ~color:(0, 0, 0) ~encre:(255, 0, 0) corps motif in
+        let a = Assembly.assemble [ p; e ] [ collage ] in
+        let b = Mesh.bbox (E.mesh cache e.Part.shape) in
+        Printf.printf "incrustation %s : %.2f + %.2f mm3, commun %.3f, encre x de %g à %g, z de %g à %g, liaisons mobiles %d\n" nom
+          (K.volume (E.solid cache p.Part.shape)) (K.volume (E.solid cache e.Part.shape)) (commun p.Part.shape e.Part.shape)
+          b.min.x b.max.x b.min.z b.max.z (List.length (Assembly.coords a)))
+      [ ("dessus", X.motif_dessus ~e:4. ~prof:0.6 dessin); ("dessous", X.motif_dessous ~prof:0.6 dessin) ];
     show "vase" (X.vase ~cote:50. ~h:80. ~twist:60. ~evase:1.3 ~paroi:2. ~fond:3.)
 end
