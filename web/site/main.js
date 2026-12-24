@@ -382,7 +382,7 @@ const download = (blob, ext, name) => saveBlob(blob, `${name ?? (docName())}.${e
 $('export-3mf').onclick = () => worker.postMessage({ kind: 'export3mf', id: 0, overrides: [] });
 // ---------- Documents ----------
 async function loadDoc(name, code) {
-  if (sketch.active) sketch.stop();
+  if (sketch.active && sketch.hist?.past.length) { notify('Esquisse en cours : terminez-la (ou abandonnez-la) avant de changer de document.', true); return false; } if (sketch.active) sketch.stop();
   dialogs.close(true); stopPicking();
   $("status").textContent = lastStatus = `ouverture de « ${name} »…`; $('status').classList.remove('err');
   $('export-stl').disabled = $('export-3mf').disabled = $('print3d').disabled = $('drawing').disabled = true; // rien à exporter avant le premier résultat
