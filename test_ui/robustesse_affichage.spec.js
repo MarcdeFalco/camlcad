@@ -1,0 +1,40 @@
+// Chasse aux bugs (décembre 2026) : gestes hors des parcours des tutoriels, qui faisaient perdre
+// du travail ou bloquaient. Chaque test a d'abord échoué sur l'interface d'avant la correction.
+// Affichage : fenêtre étroite, mode sombre.
+import { test, expect } from './fixtures.js';
+import { open, shot } from './lib.js';
+
+test('fenêtre étroite : la vue prend toute la largeur', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await open(page, 'support');
+  const r = await page.locator('#view').boundingBox();
+  expect(r.width).toBeGreaterThan(850);
+  await shot(page, '200-fenetre-etroite');
+});
+
+test('fenêtre étroite : les boutons de droite de la barre restent accessibles', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await open(page, 'support');
+  const bar = page.locator('#appbar');
+  await page.locator('#export-stl').scrollIntoViewIfNeeded();
+  const b = await page.locator('#export-stl').boundingBox(), r = await bar.boundingBox();
+  expect(b.x + b.width).toBeLessThanOrEqual(r.x + r.width + 1); // visible dans la barre (défilée)
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#export-stl').click()]);
+  expect(dl.suggestedFilename()).toBe('support.stl');
+});
+
+test('mode sombre : nom du document et boutons des dialogues lisibles', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page, 'support');
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  // Luminance du texte contre celle du fond effectif (en remontant aux parents si transparent).
+  const contrast = (sel) => page.evaluate((sel) => {
+    const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    let e = document.querySelector(sel); const fg = lum(getComputedStyle(e).color);
+    while (e && /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(e).backgroundColor)) e = e.parentElement;
+    return Math.abs(fg - lum(getComputedStyle(e ?? document.body).backgroundColor));
+  }, sel);
+  expect(await contrast('#docname')).toBeGreaterThan(100);
+  expect(await contrast('#dialog .padd button')).toBeGreaterThan(100); // « + Ajouter »
+  expect(await contrast('#param-new-name')).toBeGreaterThan(100);
+});

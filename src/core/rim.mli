@@ -14,6 +14,9 @@
       l'outil dépasse) ; puis ceux de l'outil, retournés (fond d'un trou borgne) ;
     - [Place], [Mirror], [Scale] (uniforme) : ceux de l'enfant, transformés.
 
+    Viennent en dernier, après tous ceux-là, les bords nés des réunions : cylindre enfoncé dans
+    une face plane de l'autre solide (maneton dans son flasque).
+
     Comme pour [Face], rien n'est découpé : un cercle recouvert par une union, ou l'embouchure
     d'un trou qui n'atteint pas la face, restent dans la liste. *)
 

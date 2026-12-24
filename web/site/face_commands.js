@@ -8,7 +8,9 @@ import { threadRod, threadFace } from './dialogs_thread.js';
 import { cylinderFace } from './cylinder_face.js';
 import { edgeFinish, edgeUnder, edgeMark, sharedEdge } from './dialogs_edge.js';
 import { roundEdge, roundFinish, roundMark } from './dialogs_edge_round.js';
-import { textDialog } from './dialogs_text.js';
+import { textDialog, cylinderText } from './dialogs_text.js';
+import { bossDialog, snapDialog } from './dialogs_fasten.js';
+import { gridDialog } from './dialogs_grid.js';
 
 // Centre de gravité d'un contour (coordonnées de la face), au centième.
 function centre(l) {
@@ -53,7 +55,10 @@ export class FaceCommands {
         if (c) threadFace(dialogs, c, hit.point.clone()); else ctx.notify('Filetage : cette face n’est pas un cylindre. Pour une vis seule, « Tige filetée ».', true);
       }),
       rod: () => threadRod(dialogs),
-      text: () => this.start('Cliquez la face plane où écrire (centre du texte)', (hit, f) => textDialog(dialogs, hit.point.clone(), f.frame, sketchOf(f))),
+      text: () => this.start('Cliquez où écrire, au centre du texte : face plane ou flanc d’un arbre', (hit, f) => { const c = cylinderFace(mesh(), hit.faceIndex); if (c) cylinderText(dialogs, hit.point.clone(), c); else textDialog(dialogs, hit.point.clone(), f.frame, sketchOf(f)); }),
+      boss: () => this.start('Cliquez la face plane où poser le bossage', (hit, f) => bossDialog(dialogs, hit.point.clone(), f, faceLoops(mesh(), f))),
+      snap: () => this.start('Cliquez la face plane où poser le clip', (hit, f) => snapDialog(dialogs, hit.point.clone(), f, faceLoops(mesh(), f))),
+      grid: () => this.start('Cliquez la face plane à ajourer', (hit, f) => gridDialog(dialogs, hit.point.clone(), f, faceLoops(mesh(), f), mesh())),
       // Plan milieu (ch. 3, Midplane) : entre deux faces planes parallèles.
       midplane: () => this.start('Cliquez la première face', (h1, f1) => setTimeout(() => this.start('Cliquez la seconde face (parallèle)', (h2, f2) => {
         const n = f1.frame.z;

@@ -7,7 +7,7 @@ import { TWO_CLICK, rubberShape } from './sketch_tools.js';
 import { snapPoint } from './sketch_snap.js';
 import { tangentRubber, tangentAt, tangentGeom } from './sketch_tangent.js';
 import { arcPoints, loopPoints, loopOutline } from './sketch_arcs.js';
-import { parseDim } from './expr.js';
+import { parseDim, dimOk } from './expr.js';
 
 const tangentLabel = (ed, a, q) => { const t = tangentAt(ed, a), g = t && tangentGeom(ed.pts[a], t.dir, q); return t ? (g ? `R ${fmt(g.r)} mm` : 'arc tangent') : 'partir du bout d’une ligne ou d’un arc'; };
 const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
@@ -134,7 +134,7 @@ export class SketchMarks {
     input.value = c.expr && k === 1 ? c.expr.replace(/([+*/-])\./g, '$1') : fmt(k * c.value); input.className = 'dim-edit';
     input.style.left = el.style.left; input.style.top = el.style.top;
     let closed = false;
-    const done = (ok) => { if (closed) return; closed = true; input.remove(); if (!this.group) return; if (ok && input.value !== '') { const d = parseDim(input.value, this.ctx.params?.() ?? []); if (!d) { this.redraw(); return; } c.value = d.value / k; if (d.expr) c.expr = k === 2 ? `(${d.expr}) /. 2.` : d.expr; else delete c.expr; this.changed(); } else this.redraw(); };
+    const done = (ok) => { if (closed) return; closed = true; input.remove(); if (!this.group) return; if (ok && input.value !== '') { const d = parseDim(input.value, this.ctx.params?.() ?? []); if (!d || !dimOk(c.kind, d.value)) { this.redraw(); return; } c.value = d.value / k; if (d.expr) c.expr = k === 2 ? `(${d.expr}) /. 2.` : d.expr; else delete c.expr; this.changed(); } else this.redraw(); };
     input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
     input.onblur = () => done(true);
     el.replaceWith(input); input.select();

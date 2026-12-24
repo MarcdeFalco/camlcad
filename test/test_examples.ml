@@ -53,21 +53,21 @@ let%expect_test "arbres des pièces de référence" =
       feat 4 support        deps=[0,1,2,3]  l.23  «let%feat support = Shape.(semelle + aile - trous_semelle - trou_aile)»
     == engrenage
       param module_    = 1.5    l.6  «1.5»
-      param dents      = 24     l.7  «24.»
+      param dents      = 24     l.7  «24»
       param epaisseur  = 6      l.8  «6.»
       param alesage    = 5      l.9  «5.»
       param jeu        = 0.1    l.10  «0.1»
-      feat 0 roue           deps=[]  l.12  «let%feat roue =»
-      feat 1 alesage        deps=[]  l.15  «let%feat alesage_ = Shape.cylinder ~r:(alesage /. 2.) ~h:epaisseur () [@name "alesage"]»
-      feat 2 clavette       deps=[]  l.16  «let%feat clavette =»
-      feat 3 engrenage      deps=[0,1,2]  l.19  «let%feat engrenage = Shape.(roue - alesage_ - clavette)»
+      feat 0 roue           deps=[]  l.11  «let%feat roue =»
+      feat 1 alesage        deps=[]  l.14  «let%feat alesage_ = Shape.cylinder ~r:(alesage /. 2.) ~h:epaisseur () [@name "alesage"]»
+      feat 2 clavette       deps=[]  l.15  «let%feat clavette =»
+      feat 3 engrenage      deps=[0,1,2]  l.18  «let%feat engrenage = Shape.(roue - alesage_ - clavette)»
     == charniere
       param longueur   = 40     l.6  «40.»
       param largeur    = 15     l.7  «15.»
       param epaisseur  = 2      l.8  «2.»
       param rayon      = 4      l.9  «4.»
       param jeu        = 0.4    l.10  «0.4»
-      param noeuds     = 5      l.11  «5.»
+      param noeuds     = 5      l.11  «5»
       feat 0 axe            deps=[]  l.24  «let%feat axe = tube r_axe 0. longueur»
       feat 1 aile_a         deps=[0]  l.25  «let%feat aile_a =»
       feat 2 aile_b         deps=[]  l.30  «let%feat aile_b =»

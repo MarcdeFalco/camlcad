@@ -54,7 +54,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `viewport.js` : vue, cube de vue.
   - `timeline.js` : frise, navigateur, menu.
   - `dialogs.js` : dialogues de commande.
-  - `dialogs_features.js` : perçage, réseau, symétrie, combiner, déplacer, échelle.
+  - `dialogs_features.js` : combiner, déplacer, échelle.
   - `dialogs_paths.js` : nervure, tuyau, lissage et balayage depuis l'esquisse.
   - `rib_plane.js` : nervure dans le plan, jusqu'à la pièce.
   - `dialogs_text.js` : texte.
@@ -143,7 +143,19 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `dim_input.js` : champ de cote : nombre, calcul ou expression de paramètres.
   - `sketch_fillet.js` : outil Congé : sommet, ou deux courbes sans sommet commun.
   - `export.js` : export STL et 3MF, corps séparés compris.
+  - `dialogs_fasten.js` : bossages de vissage, clips.
+  - `dialogs_grid.js` : motif de trous sur une région.
+  - `dialogs_pattern.js` : réseau.
+  - `dialogs_mirror.js` : symétrie par un plan ou une face.
+  - `repeat.js` : aperçu des copies.
+  - `dialogs_planes_on.js` : plans tangent à un cylindre, perpendiculaire à un chemin.
+  - `dialogs_spring.js` : ressort.
 - `web/gen_api` : `api.json` tiré des `.mli` ; après avoir changé un `.mli` visible des modèles, `dune build @web/gen_api/runtest` puis `dune promote`.
+- `src/parts/boss` (`Cad_parts.Boss`) : bossages de vissage ; `web/site/dialogs_fasten.js` : leur dialogue ; `test/suites/parts_geom.ml` : géométrie des pièces de `Cad_parts` sur les deux noyaux (`test_js/parts.expected`).
+- `src/parts/snap` (`Cad_parts.Snap`) : clip d’assemblage, crochet et logement (retenue et passage vérifiés dans `parts_geom.ml`).
+- `src/parts/grid` (`Cad_parts.Grid`) : motif de trous réparti sur une région (hexagones, ronds, carrés) ; `web/site/dialogs_grid.js` : son dialogue.
+- `src/parts/repeat` (`Cad_parts.Repeat`) : copies autour d’un axe quelconque ou le long d’un chemin ; `web/site/dialogs_pattern.js` : dialogue Réseau, `dialogs_mirror.js` : Symétrie (plan ou face), `repeat.js` : aperçu, `cylinder_face.js` : axe d’un cylindre cliqué.
+- `src/parts/swept` (`Cad_parts.Swept`) : balayage vrillé, réduit ou partiel, ressort, pointe d’un lissage ; `web/site/dialogs_spring.js` : dialogue Ressort.
 - `skills/camlcad/` : skill Claude « écrire un fichier camlcad » (SKILL.md, `references/`, `examples/` compilés en bibliothèque, testés par `test/test_skill.ml`, `test_js/skill*.ml|mjs`). Toute évolution d'API visible des modèles se reporte dans `references/api.md`.
 - `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/`.
 - `docs/couverture-ch3-ch4.md` : outils des chapitres 3 et 4 du Black Book, présents, testés, à faire ou écartés ; à tenir à jour.

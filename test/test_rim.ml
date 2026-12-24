@@ -89,3 +89,25 @@ let%expect_test "repères : retourner, décaler, plan milieu" =
     o (1 0 22) x (0 1 0) z (0 0 1)
     o (0 0 10) x (1 0 0) z (0 0 1)
     |}]
+
+let%expect_test "réunion : bord d'un cylindre enfoncé dans une face" =
+  show Shape.(cube (v 10. 10. 5.) + (cylinder ~r:2. ~h:10. () |> translate (v 5. 5. 3.)));
+  [%expect {|
+    0 : r 2 centre (5 5 3) n (0 0 -1)
+    1 : r 2 centre (5 5 13) n (0 0 1)
+    2 : r 2 centre (5 5 5) n (0 0 1)
+    |}]
+
+let%expect_test "réunion puis perçage : le bord né de la réunion reste numéroté en dernier" =
+  show Shape.(cube (v 10. 10. 5.) + (cylinder ~r:2. ~h:10. () |> translate (v 5. 5. 3.)) - (cylinder ~r:1. ~h:20. () |> translate (v 5. 5. (-1.))));
+  [%expect {|
+    0 : r 2 centre (5 5 3) n (0 0 -1)
+    1 : r 2 centre (5 5 13) n (0 0 1)
+    2 : r 1 centre (5 5 0) n (0 0 -1)
+    3 : r 1 centre (5 5 5) n (0 0 1)
+    4 : r 1 centre (5 5 3) n (0 0 -1)
+    5 : r 1 centre (5 5 13) n (0 0 1)
+    6 : r 1 centre (5 5 -1) n (0 0 1)
+    7 : r 1 centre (5 5 19) n (0 0 -1)
+    8 : r 2 centre (5 5 5) n (0 0 1)
+    |}]

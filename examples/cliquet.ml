@@ -8,13 +8,13 @@ open Cad_parts
 let deg = 180. /. Float.pi
 
 let model : Assembly.t Doc.t =
-  let%param dents = 14. [@range 8., 30.] in
+  let%param dents = 14 [@range 8, 30] in
   let%param rayon = 26. [@range 18., 60.] [@unit "mm"] in
   let%param hauteur_dent = 4. [@range 2., 6.] [@unit "mm"] in
   let%param epaisseur = 6. [@range 4., 12.] [@unit "mm"] in
   let%param axe = 3. [@range 2., 5.] [@unit "mm"] in
   let%param jeu = 0.3 [@range 0.15, 0.5] [@unit "mm"] in
-  let n = Float.to_int (Float.round dents) and e = epaisseur and h = hauteur_dent in
+  let n = dents and e = epaisseur and h = hauteur_dent in
   let pas = 360. /. float n in
   let r0 = rayon -. h in
   let moyeu = Pivot.head_radius ~clearance:jeu axe +. 1.8 in

@@ -40,6 +40,7 @@
     { "n": "map", "t": "('a -> 'b) -> 'a t -> 'b t", "d": "" },
     { "n": "both", "t": "'a t -> 'b t -> ('a * 'b) t", "d": "" },
     { "n": "param", "t": "?loc:Loc.t -> ?range:float * float -> ?unit_:string -> string -> float -> float t", "d": "param name default : valeur de l'override s'il existe, sinon default." },
+    { "n": "param_int", "t": "?loc:Loc.t -> ?range:int * int -> ?unit_:string -> string -> int -> int t", "d": "Paramètre entier (nombre de dents, de trous…) : comme param, mais rend un int ; p_integer est vrai et l'éditeur règle la valeur par pas de 1." },
     { "n": "feature", "t": "?loc:Loc.t -> ?suppressed:bool -> name:string -> Shape.t -> Shape.t t", "d": "Enregistre une feature nommée et rend la forme inchangée." },
     { "n": "fail", "t": "?loc:Loc.t -> string -> 'a t", "d": "" },
     { "n": "run", "t": "?overrides:(string * float) list -> 'a t -> ('a * journal, error) result", "d": "Un override qui ne correspond à aucun paramètre déclaré est une erreur, détectée après l'exécution complète : son journal est alors complet." }
@@ -179,6 +180,11 @@
     { "n": "y", "t": "t", "d": "" },
     { "n": "z", "t": "t", "d": "" }
   ],
+  "Cad_parts.Boss": [
+    { "n": "hole", "t": "fit -> float -> float", "d": "Diamètre du trou pour une vis Md : - Tap : avant-trou de taraudage d - pas (pas gros ISO, Thread.pitch) ; - Insert : M2 3,2 ; M3 4 ; M4 5,6 ; M5 6,4 ; M6 8 (cotes courantes des fabricants d'inserts ; à vérifier sur la fiche de l'insert) ; - Clearance : ISO 273, série moyenne, de M2 (2,4) à M12 (13,5)." },
+    { "n": "post", "t": "?fit:fit -> ?wall:float -> ?depth:float -> ?ribs:int -> d:float -> h:float -> unit -> Cad.Shape.t", "d": "Fût d'axe z, posé sur z = 0, de hauteur h, percé depuis le dessus sur depth (défaut : toute la hauteur)." },
+    { "n": "outer", "t": "?fit:fit -> ?wall:float -> d:float -> unit -> float", "d": "Diamètre extérieur du fût de post." }
+  ],
   "Cad_parts.Cam": [
     { "n": "rest_to_rest", "t": "lift:float -> rise:float -> high:float -> fall:float -> float -> float", "d": "rest_to_rest ~lift ~rise ~high ~fall t : levée à l'angle t (modulo 360)." },
     { "n": "point", "t": "base:float -> (float -> float) -> float -> Geom.V2.t", "d": "point ~base law t : centre du galet, dans le repère de la came, quand celle-ci a tourné de t : le suiveur est du côté +y, à base + law t de l'axe." },
@@ -207,6 +213,10 @@
     { "n": "rack_phase", "t": "int -> float", "d": "Angle d'un pignon placé au-dessus (côté +y) d'une rack dont une dent est face à lui." },
     { "n": "rack_travel", "t": "module_:float -> teeth:int -> float", "d": "Avance de la crémaillère (mm, vers +x) par degré d'un pignon placé au-dessus d'elle." }
   ],
+  "Cad_parts.Grid": [
+    { "n": "centres", "t": "?shape:shape -> ?margin:float -> size:float -> wall:float -> Cad.Profile.t -> Geom.V2.t list", "d": "Centres des ouvertures entières qui tiennent dans la région, à au moins margin (défaut wall) de son bord et de ses trous ; aucune ouverture coupée." },
+    { "n": "holes", "t": "?shape:shape -> ?margin:float -> size:float -> wall:float -> Cad.Profile.t -> Cad.Profile.t", "d": "Réunion des ouvertures de centres, à retirer de la région ou à extruder en outil de coupe ; profil vide (polygone sans point) si aucune ne tient." }
+  ],
   "Cad_parts.Pivot": [
     { "n": "axle", "t": "?clearance:float -> ?grip:float -> r:float -> e:float -> unit -> Cad.Shape.t", "d": "L'axe, à ajouter à A : de z = 0 à z <= clearance + e." },
     { "n": "bore", "t": "?clearance:float -> ?grip:float -> r:float -> e:float -> unit -> Cad.Shape.t", "d": "L'outil à retirer de B, B occupant 0 <= z <= e dans son repère : alésage et chambrage vers le haut." },
@@ -217,20 +227,37 @@
     { "n": "socket", "t": "?clearance:float -> r:float -> unit -> Cad.Shape.t", "d": "L'empreinte à retirer, dans le même repère que la cone qu'elle reçoit." },
     { "n": "link", "t": "l:float -> w:float -> h:float -> Cad.Shape.t", "d": "Barre à bouts ronds de largeur w et d'épaisseur h : axes en (0, 0) et (l, 0), base à z = 0." }
   ],
+  "Cad_parts.Repeat": [
+    { "n": "around", "t": "?deg:float -> ?center:bool -> ?skip:int list -> at:Geom.V3.t -> axis:Geom.V3.t -> n:int -> Cad.Shape.t -> Cad.Shape.t", "d": "Réunion de n copies autour de l'axe passant par at, de direction axis." },
+    { "n": "mirror", "t": "Geom.Plane.t -> Cad.Shape.t -> Cad.Shape.t", "d": "Image de la forme par la symétrie par rapport à un plan quelconque, original non compris (Shape.mirror : plans passant par l'origine)." },
+    { "n": "outline", "t": "Cad.Profile.t -> Geom.V2.t list", "d": "Contour d'un profil simple (polygone, cercle à 360 côtés, déplacé ou tourné), chemin fermé de along." },
+    { "n": "along", "t": "?align:bool -> ?closed:bool -> ?step:float -> ?skip:int list -> from:Geom.V2.t -> n:int -> Geom.Frame.t -> Geom.V2.t list -> Cad.Shape.t -> Cad.Shape.t", "d": "along ~from ~n repere chemin s : n copies de s le long de la ligne brisée chemin, tracée dans le plan xy de repere." }
+  ],
   "Cad_parts.Slide": [
     { "n": "rail", "t": "?w:float -> ?h:float -> float -> Cad.Shape.t", "d": "rail l : de x = 0 à l, pied de largeur w (défaut 4) à z = 0, hauteur h (défaut 3), tête plus large de 4 h / 3." },
     { "n": "groove", "t": "?clearance:float -> ?w:float -> ?h:float -> float -> Cad.Shape.t", "d": "L'outil à retirer de la pièce mobile, dans son repère : face en regard à z = 0, posée à clearance (défaut 0.3) au-dessus du pied du rail." },
     { "n": "width", "t": "?clearance:float -> ?w:float -> ?h:float -> unit -> float", "d": "Largeur de la rainure au plus large : la pièce doit garder de la matière autour." }
   ],
   "Cad_parts.Snap": [
+    { "n": "hook", "t": "?catch:float -> w:float -> l:float -> t:float -> d:float -> unit -> Cad.Shape.t", "d": "Crochet de longueur totale l, dent comprise, avec un congé au pied du côté tendu." },
+    { "n": "socket", "t": "?catch:float -> ?clearance:float -> w:float -> l:float -> t:float -> d:float -> unit -> Cad.Shape.t", "d": "Logement du crochet de mêmes cotes : outil à retirer de l'autre pièce, de z = 0 vers z < 0, agrandi de clearance (défaut 0,2) et ouvert de d derrière la lame, qui fléchit pour passer." },
+    { "n": "free_length", "t": "?catch:float -> l:float -> d:float -> unit -> float", "d": "Longueur de lame du pied à la dent." },
+    { "n": "hook_strain", "t": "?catch:float -> l:float -> t:float -> d:float -> unit -> float", "d": "Allongement maximal au pied quand la dent s'efface : 1,5 t d / free_length² (poutre encastrée, section constante), sans unité ; 0,02 = 2 %." },
     { "n": "arm", "t": "?lead:float -> ?release:float -> l:float -> t:float -> w:float -> hook:float -> unit -> Cad.Shape.t", "d": "Languette le long de x, encastrée en x = 0, épaisseur t (de y = 0 vers -t), largeur w (z de 0 à w), crochet saillant de hook vers +y dont la face de retenue est à x = l." },
     { "n": "reach", "t": "?lead:float -> ?release:float -> l:float -> hook:float -> unit -> float", "d": "Longueur totale, crochet compris." },
     { "n": "strain", "t": "l:float -> t:float -> hook:float -> float", "d": "Allongement à l'encastrement quand le bout s'efface de hook : 1.5 t hook / l²." }
   ],
+  "Cad_parts.Swept": [
+    { "n": "sweep", "t": "?twist:float -> ?scale_end:float -> ?length:float -> Cad.Profile.t -> Geom.V3.t list -> Cad.Shape.t", "d": "Comme Cad.Shape.sweep (profil simple, recentré, perpendiculaire au départ du chemin, coudes en onglet), avec en plus : twist, rotation totale du profil d'un bout à l'autre, dans le sens direct vu du bout d'arrivée ; scale_end (défaut 1), échelle du profil à l'arrivée, atteinte linéairement ; length, longueur balayée depuis le départ (défaut, et au-delà : tout le chemin)." },
+    { "n": "spring", "t": "?wire:wire -> ?left:bool -> ?r_end:float -> r:float -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t", "d": "Ressort d'axe Z : fil de section ronde ou carrée (Square : côté d, une face vers l'axe), perpendiculaire à l'hélice, de diamètre d, dont le centre monte de z = 0 à z = h en h / pitch tours, depuis l'axe x > 0." },
+    { "n": "point", "t": "h:float -> Geom.Plane.t -> Cad.Profile.t -> Cad.Shape.t", "d": "Pointe : solide réglé d'un profil simple jusqu'au point situé à h au-dessus de son centre de gravité le long de z du plan (h < 0 : en dessous)." },
+    { "n": "skin", "t": "first:Geom.V2.t array -> last:Geom.V2.t array -> Geom.V3.t array list -> Cad.Shape.t", "d": "Peau tendue sur des anneaux successifs, tous du même nombre de sommets et joints sommet à sommet, fermée aux deux bouts." }
+  ],
   "Cad_parts.Text": [
     { "n": "strokes", "t": "string -> Geom.V2.t list list", "d": "Traits du texte en unités de la grille (ligne brisée ; un seul point : un point carré), lettre i décalée de 5 i en x, ligne de base en y = 0." },
     { "n": "width", "t": "size:float -> string -> float", "d": "Largeur du texte (mm), hors épaisseur de trait : (5 n - 1) × size / 6 pour n caractères (0 si vide)." },
-    { "n": "profile", "t": "?center:bool -> ?stroke:float -> size:float -> string -> Cad.Profile.t", "d": "Profil du texte de hauteur de capitale size (mm), trait stroke (défaut size / 7)." }
+    { "n": "profile", "t": "?center:bool -> ?stroke:float -> size:float -> string -> Cad.Profile.t", "d": "Profil du texte de hauteur de capitale size (mm), trait stroke (défaut size / 7)." },
+    { "n": "on_cylinder", "t": "?stroke:float -> ?cut:bool -> ?turn:float -> r:float -> depth:float -> size:float -> string -> Cad.Shape.t", "d": "Texte enroulé sur le flanc d'un arbre de rayon r et d'axe Z, centré au point (r, 0, 0) : il se lit de l'extérieur, en tournant dans le sens direct, le haut des lettres vers +z." }
   ],
   "Cad_parts.Thread": [
     { "n": "pitch", "t": "float -> float", "d": "Pas gros ISO pour un diamètre nominal (M2 … M24), par exemple pitch 6." },

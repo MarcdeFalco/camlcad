@@ -40,11 +40,11 @@ test('tore et ressort', async ({ page }) => {
   await field(page, 'Pas').fill('5'); await field(page, 'Tours').fill('4');
   await shot(page, '105-ressort-apercu');
   await page.getByRole('button', { name: 'OK' }).click();
-  await expect.poll(() => bbox(page)).toEqual([[-11.5, -11.5, 0], [11.5, 11.5, 20]]);
+  await expect.poll(() => bbox(page)).toEqual([[-11.5, -11.5, -1.5], [11.5, 11.5, 21.5]]); // fil d'épaisseur vraie, centré à 0 et 20
   await cmd(page, 'Tore');
   await field(page, 'Rayon (axe)').fill('15'); await field(page, 'Rayon du tube').fill('2');
   await page.getByRole('button', { name: 'OK' }).click();
-  await expect.poll(() => bbox(page)).toEqual([[-17, -17, -2], [17, 17, 20]]);
+  await expect.poll(() => bbox(page)).toEqual([[-17, -17, -2], [17, 17, 21.5]]);
   await page.getByRole('button', { name: 'Ajuster' }).click();
   await shot(page, '106-tore-ressort');
 });
