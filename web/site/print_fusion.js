@@ -93,6 +93,19 @@ export function fusions({ vertices: V, triangles: T }, { count, body }, h) {
   return [...found.values()].sort((p, q) => q.area - p.area);
 }
 
+// Corps qui commencent en l'air (maillons d'une chaîne, bouchon) : [{ body, z }], la pièce étant
+// posée à z = 0. Sans support, ils tombent.
+export function floating({ vertices: V, triangles: T }, { count, body }) {
+  const lo = new Array(count).fill(Infinity);
+  for (let t = 0; t < T.length; t++) { const b = body[Math.floor(t / 3)]; lo[b] = Math.min(lo[b], V[3 * T[t] + 2]); }
+  return lo.map((z, b) => ({ body: b, z })).filter((f) => f.z > 0.01 && f.z < Infinity);
+}
+export function floatingText(list, { names }) {
+  if (!list.length) return '';
+  const mm = (z) => String(Math.round(z * 100) / 100).replace('.', ','), one = list.length === 1;
+  return `✗ En l'air : ${list.slice(0, 3).map((f) => `${names ? `« ${names[f.body]} »` : `corps ${f.body + 1}`} (à ${mm(f.z)} mm)`).join(', ')}${list.length > 3 ? '…' : ''}. ${one ? 'Il lui' : 'Il leur'} faut des supports, ou une autre orientation.`;
+}
+
 // Phrase du dialogue : [texte, alerte]. names : noms des corps (pièces d'un mécanisme), sinon absents.
 export function fusionText(list, { count, names }, h) {
   if (count < 2) return ['', false];
