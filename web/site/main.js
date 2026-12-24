@@ -14,7 +14,7 @@ import { faceLoops, modelPoints, faceSketch, faceCorners } from './planes.js';
 import { FaceCommands } from './face_commands.js';
 import { groupMenus, shortcutsHelp, foldablePalette } from './toolbar.js';
 import { markingMenu } from './marking.js';
-import { initFiles, saveBlob } from './files.js'; import { initDocuments } from './documents.js'; import { openParams as paramsDialog } from './params.js'; import { showSketch, hideSketch, refreshSketches } from './sketch_overlay.js'; import { importStl, sendImports } from './imports.js'; import { sketchUndo, sketchRedo, savedSketch } from './sketch_history.js'; import { appearanceDialog, applyLook } from './appearance.js'; import { thicknessDialog } from './thickness.js';
+import { initFiles, saveBlob } from './files.js'; import { initDocuments } from './documents.js'; import { openParams as paramsDialog } from './params.js'; import { showSketch, hideSketch, refreshSketches } from './sketch_overlay.js'; import { importStl, sendImports } from './imports.js'; import { sketchUndo, sketchRedo, savedSketch } from './sketch_history.js'; import { appearanceDialog, applyLook } from './appearance.js'; import { thicknessDialog } from './thickness.js'; import { faceJumps } from './face_watch.js';
 import { jointDialog, linkDialog } from './mech_joint.js'; import { motionStudy } from './mech_study.js';
 import { Timeline, replaceCode, notify, stlBlob, fmt } from './timeline.js';
 import { Viewport } from './viewport.js';
@@ -360,7 +360,7 @@ let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résul
   }
   // Pièce devenue vide (perçage plus large qu'elle, congé trop grand…) : dit, sinon la vue se vide sans explication.
   if (m.ok && m.mode !== 'mech' && !ntri && lastTri && journal?.features.length) notify(`La pièce est devenue vide (dernière étape : « ${journal.features.filter((f) => !/^resultat\d+$/.test(f.name)).at(-1)?.name} ») : vérifiez ses dimensions, ou Ctrl+Z.`, true);
-  if (m.ok) lastTri = m.mode === 'mech' ? 0 : ntri;
+  if (m.ok) lastTri = m.mode === 'mech' ? 0 : ntri; const fj = m.ok && faceJumps(evaluatedCode ?? '', journal, docName()); if (fj) notify(fj, true); // esquisse posée sur une face renumérotée
   if (m.ok && m.mode === 'mech') {
     mech.show(m); lastMesh = null;
     $('export-stl').disabled = $('print3d').disabled = $('drawing').disabled = true; $('export-3mf').disabled = false;

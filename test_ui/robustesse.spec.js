@@ -371,3 +371,14 @@ test('menu d’un plan de construction : supprimer, refusé tant qu’une esquis
   expect(await code(page)).not.toContain('offset 20.');
   await expect(page.locator('#status')).not.toHaveClass(/err/);
 });
+
+test('une esquisse posée sur une face renumérotée est signalée', async ({ page }) => {
+  await open(page, 'nouveau');
+  const model = (pts) => `open Cad\nlet model : Shape.t Doc.t =\n  let%feat e = Shape.(extrude ~h:10. (Profile.polygon [ ${pts} ])) in\n  let p = Face.frame e 2 in\n  let%feat c = Shape.(cylinder ~r:2. ~h:5. () |> translate (Geom.V3.v 5. 5. 0.) |> place p) in\n  Doc.return Shape.(e + c)\n`;
+  const type = async (t) => { await page.locator('.cm-content').click(); await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.insertText(t); };
+  await type(model('Geom.V2.v 0. 0.; Geom.V2.v 20. 0.; Geom.V2.v 20. 20.; Geom.V2.v 0. 20.'));
+  await expect.poll(() => triangles(page)).toBeGreaterThan(12); // pavé et cylindre évalués
+  // Un sommet ajouté au début du profil : le flanc 2 n'est plus celui de devant.
+  await type(model('Geom.V2.v 0. 0.; Geom.V2.v 10. (-5.); Geom.V2.v 20. 0.; Geom.V2.v 20. 20.; Geom.V2.v 0. 20.'));
+  await expect(page.locator('#notice')).toContainText('la face e 2 n\'est plus la même');
+});
