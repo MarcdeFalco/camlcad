@@ -21,9 +21,11 @@ export function jointDialog(a, k = null) {
   const legacy = call.kind === 'make' && !old, first = legacy ? parts.filter((p) => p.ports.length) : [];
   // Une extrémité : pièce (identifiant), port nommé ou accroche cliquée.
   const S = { a: { id: old?.a ?? first[0]?.id ?? null, port: old?.pa ?? first[0]?.ports[0] ?? null, pick: null }, b: { id: old?.b ?? first[1]?.id ?? null, port: old?.pb ?? first[1]?.ports[0] ?? null, pick: null } };
-  const P = { kind: old?.kind ?? 'revolute', z: 0, deg: 0, flip: false }; let side = old ? null : 'a', between = null;
+  const P = { kind: old?.kind ?? 'revolute', z: 0, deg: 0, flip: false, here: old?.here ?? false }; let side = old ? null : 'a', between = null;
   const part = (id) => parts.find((p) => p.id === id), index = (id) => (id ? mech.index(part(id).name) : -1);
-  const matrix = (q) => { const e = S[q]; if (e.pick) return e.pick.matrix; const m = mech.state?.parts[index(e.id)]?.ports.find((p) => p.name === e.port)?.matrix; return m ? new THREE.Matrix4().fromArray(m) : null; };
+  const drawn = (i) => new THREE.Matrix4().fromArray(mech.state.parts[i].at); // place dessinée (~at)
+  // En place : la pièce 2 est saisie là où passe l'accroche de la pièce 1, dans les positions dessinées.
+  const matrix = (q) => { const e = S[q]; if (P.here && q === 'b') { const A = matrix('a'), i = index(S.a.id), j = index(e.id); return A && j >= 0 ? drawn(j).invert().multiply(drawn(i)).multiply(A) : null; } if (e.pick) return e.pick.matrix; const m = mech.state?.parts[index(e.id)]?.ports.find((p) => p.name === e.port)?.matrix; return m ? new THREE.Matrix4().fromArray(m) : null; };
 
   // ---------- Contrôles ----------
   const cell = () => el('span', { className: 'cell' }), cells = { a: { part: cell(), port: cell() }, b: { part: cell(), port: cell() } };
@@ -35,7 +37,7 @@ export function jointDialog(a, k = null) {
         Object.assign(el('button', { className: 'pickside' + (side === q ? ' on' : ''), textContent: '◎', title: 'Cliquer l’accroche dans la vue' }), { onclick: () => aim(q) }));
       c.port.replaceChildren(choice({ ...(e.pick ? { [PICK]: e.pick.label } : e.port ? {} : { '': 'cliquez dans la vue' }), ...Object.fromEntries(ports.map((x) => [x, x])) }, e.pick ? PICK : e.port ?? '', (v) => { if (v !== PICK) Object.assign(e, { port: v || null, pick: null }); fill(); }));
     }
-    hint.textContent = between ? 'Entre deux faces : cliquez la seconde face de la même pièce.' : side ? `Cliquez dans la vue l’accroche de la pièce ${side === 'a' ? 1 : 2} : ${P.kind === 'ball' ? 'sphère (son centre), ' : ''}bord rond, face, sommet ou milieu d’arête.` : S.a.id && S.b.id && linked() && !old ? 'Ces pièces sont déjà reliées : leur position actuelle est reprise (sens, décalage, angle), la liaison ferme une boucle.' : 'Vérifiez l’aperçu : « Retourner » si la pièce est à l’envers.';
+    hint.textContent = P.here && side === 'b' ? 'Cliquez la pièce 2, n’importe où : elle reste là où elle est dessinée.' : P.here && !side ? 'Les pièces restent là où elles sont dessinées ; la liaison passe par l’accroche de la pièce 1. 0 est cette position.' : aligned() ? 'Les deux accroches ont déjà le même axe : cochez « En place » pour garder les pièces où elles sont dessinées.' : between ? 'Entre deux faces : cliquez la seconde face de la même pièce.' : side ? `Cliquez dans la vue l’accroche de la pièce ${side === 'a' ? 1 : 2} : ${P.kind === 'ball' ? 'sphère (son centre), ' : ''}bord rond, face, sommet ou milieu d’arête.` : S.a.id && S.b.id && linked() && !old ? 'Ces pièces sont déjà reliées : leur position actuelle est reprise (sens, décalage, angle), la liaison ferme une boucle.' : 'Vérifiez l’aperçu : « Retourner » si la pièce est à l’envers.';
     preview();
   };
   // Pièce déjà choisie de l'autre côté : elle ne s'accroche plus.
@@ -52,28 +54,36 @@ export function jointDialog(a, k = null) {
       const o = new THREE.Vector3().setFromMatrixPosition(A.matrix), h = new THREE.Vector3().setFromMatrixPosition(p.matrix).sub(o).dot(z) / 2;
       p = { ...A, r: null, code: `Geom.Frame.between (${A.code}) (${p.code})`, matrix: A.matrix.clone().setPosition(o.addScaledVector(z, h)), label: 'milieu de deux faces' }; between = null; two.checked = false;
     }
-    Object.assign(S[side], { id: own.id, pick: p });
-    if (side === 'b' && !old) P.flip = flip.checked = !p.ball; // face contre face ; deux sphères gardent leur sens
+    Object.assign(S[side], { id: own.id, pick: p.matrix ? p : null, port: null });
+    if (side === 'b' && !old && !P.here) P.flip = flip.checked = !p.ball; // face contre face ; deux sphères gardent leur sens
     side = side === 'a' && !(S.b.pick || S.b.port) ? 'b' : null; if (!side) { snap.pause(); asBuilt(); }
     if (side) snap.start(onPick, taken()); fill();
+  };
+  // Pièces libres dessinées sur le même axe (charnière imprimée en place, à un jeu près) : on le propose.
+  const aligned = () => {
+    if (old || P.here || side || !S.a.id || !S.b.id || linked()) return false; const A = matrix('a'), B = matrix('b'); if (!A || !B) return false;
+    const wa = drawn(index(S.a.id)).multiply(A), wb = drawn(index(S.b.id)).multiply(B), z = new THREE.Vector3().setFromMatrixColumn(wa, 2), o = new THREE.Vector3().setFromMatrixPosition(wb).sub(new THREE.Vector3().setFromMatrixPosition(wa));
+    return Math.abs(z.dot(new THREE.Vector3().setFromMatrixColumn(wb, 2))) > 0.9999 && o.lengthSq() > 1e-6 && o.cross(z).length() < 1e-3;
   };
   const field = (id, v = '', ph = '—') => el('input', { type: 'number', step: 'any', placeholder: ph, id, className: 'noenter', value: v ?? '' });
   const name = el('input', { value: old?.name ?? '', placeholder: 'automatique', className: 'noenter' });
   const lo = field('joint-lo', old?.limits?.[0]), hi = field('joint-hi', old?.limits?.[1]), init = field('joint-init', old?.init), pitch = field('joint-pitch', old?.pitch ?? 1), from = field('joint-from', old?.travel?.[0]), upto = field('joint-upto', old?.travel?.[1]), tilt = field('joint-tilt', old?.tilt);
-  const off = field('joint-offset', '', '0'), ang = field('joint-angle', '', '0'), flip = el('input', { type: 'checkbox', id: 'joint-flip' }), two = el('input', { type: 'checkbox', id: 'joint-between' });
+  const off = field('joint-offset', '', '0'), ang = field('joint-angle', '', '0'), flip = el('input', { type: 'checkbox', id: 'joint-flip' }), two = el('input', { type: 'checkbox', id: 'joint-between' }), here = el('input', { type: 'checkbox', id: 'joint-here', checked: P.here });
   off.oninput = () => { P.z = Number(off.value) || 0; preview(); }; ang.oninput = () => { P.deg = Number(ang.value) || 0; preview(); };
   flip.onchange = () => { P.flip = flip.checked; preview(); }; two.onchange = () => { between = null; if (!side) side = S.a.pick ? 'b' : 'a'; if (two.checked) snap.start(onPick, taken()); fill(); };
   for (const i of [init, from, upto]) i.oninput = () => preview();
   const unit = () => (P.kind === 'prismatic' ? 'mm' : '°'), moving = [row('Limites', lo, el('span', { className: 'unit', textContent: 'à' }), hi), row('Position initiale', init)], pas = row('Pas', pitch, el('span', { className: 'unit', textContent: 'mm/tour' }));
   const run = row('Course', from, el('span', { className: 'unit', textContent: 'à' }), upto, el('span', { className: 'unit', textContent: 'mm' })), lean = row('Débattement ±', tilt, el('span', { className: 'unit', textContent: '°' }));
-  const shape = () => { for (const r of moving) r.hidden = P.kind === 'fixed'; pas.hidden = P.kind !== 'screw'; run.hidden = !SLIDES.includes(P.kind); lean.hidden = P.kind !== 'ball'; };
+  const seat = [row('Entre 2 faces', two), row('Retourner', flip), row('Décalage', off, el('span', { className: 'unit', textContent: 'mm' })), row('Angle', ang, el('span', { className: 'unit', textContent: '°' }))], portB = row('Port 2', cells.b.port);
+  here.onchange = () => { P.here = here.checked; if (P.here) { off.value = ang.value = ''; P.z = P.deg = 0; P.flip = flip.checked = two.checked = false; between = null; } shape(); fill(); };
+  const shape = () => { for (const r of [...seat, portB]) r.hidden = P.here; for (const r of moving) r.hidden = P.kind === 'fixed'; pas.hidden = P.kind !== 'screw'; run.hidden = !SLIDES.includes(P.kind); lean.hidden = P.kind !== 'ball'; };
 
   // ---------- Aperçu : le groupe qui n'est pas tenu par la pièce fixe vient en place ----------
   const linked = () => { const i = index(S.a.id), j = index(S.b.id); return i >= 0 && j >= 0 && mech.cluster(i).has(j); };
   // Pièces déjà reliées, donc en place (piston dans son alésage) : sens, décalage et angle repris de
   // leur position actuelle (Black Book ch. 7, As-Built Joint), pour que la boucle se ferme.
   function asBuilt() {
-    const i = index(S.a.id), j = index(S.b.id), A = matrix('a'), B = matrix('b'); if (old || !A || !B || !linked()) return;
+    const i = index(S.a.id), j = index(S.b.id), A = matrix('a'), B = matrix('b'); if (old || P.here || !A || !B || !linked()) return;
     const z = (M) => new THREE.Vector3().setFromMatrixColumn(M, 2), wa = mech.state.base[i].clone().multiply(A), wb = mech.state.base[j].clone().multiply(B), c = z(wa).dot(z(wb)); if (Math.abs(c) < 0.9999) return;
     P.flip = flip.checked = c < 0; const r = wa.invert().multiply(P.flip ? flipMatrix(wb) : wb).elements, round = (v, k) => Math.round(v * k) / k + 0;
     P.z = round(r[14], 1e4); P.deg = round((Math.atan2(r[1], r[0]) * 180) / Math.PI, 1e3); if (P.deg === -180) P.deg = 180;
@@ -100,14 +110,13 @@ export function jointDialog(a, k = null) {
 
   d.open(old ? 'MODIFIER LA LIAISON' : 'LIAISON', [
     row('Type', choice(KINDS, P.kind, (v) => { P.kind = v; shape(); fill(); })),
-    row('Pièce 1', cells.a.part), row('Port 1', cells.a.port), row('Pièce 2', cells.b.part), row('Port 2', cells.b.port),
-    row('Entre 2 faces', two), row('Retourner', flip), row('Décalage', off, el('span', { className: 'unit', textContent: 'mm' })), row('Angle', ang, el('span', { className: 'unit', textContent: '°' })),
+    row('Pièce 1', cells.a.part), row('Port 1', cells.a.port), row('Pièce 2', cells.b.part), portB, row('En place', here), ...seat,
     pas, ...moving, run, lean, row('Nom', name), hint,
   ], {
     key: 'joint',
     ok: () => {
       const bad = (t) => { a.notify(`Liaison : ${t}`, true); return false; };
-      if (!S.a.id || !S.b.id || !(S.a.pick || S.a.port) || !(S.b.pick || S.b.port)) return bad('choisissez une accroche sur chaque pièce.');
+      if (!S.a.id || !S.b.id || !(S.a.pick || S.a.port) || !(P.here || S.b.pick || S.b.port)) return bad('choisissez une accroche sur chaque pièce.');
       if (S.a.id === S.b.id) return bad('deux pièces différentes.');
       const mv = P.kind !== 'fixed';
       if (mv && has(lo) !== has(hi)) return bad('donnez les deux limites, ou aucune.');
@@ -129,9 +138,9 @@ export function jointDialog(a, k = null) {
         if (r.change) c = applyChanges(c, [r.change]); return r.name;
       };
       const sh = [['z', P.z], ['deg', P.deg]].filter(([, v]) => v).map(([x, v]) => ` ~${x}:${num(v)}`).join('');
-      const pa = port(S.a, (x) => (sh ? `${x} |> Geom.Frame.shift${sh}` : x)), pb = port(S.b, (x) => (P.flip ? flipCode(x) : x));
-      if (!pa || !pb) return bad('pièce écrite à la main, ajoutez le port dans le code.');
-      const made = { kind: P.kind, name: nm, pitch: P.kind === 'screw' ? Number(pitch.value) : null, limits: mv && has(lo) ? [Number(lo.value), Number(hi.value)] : null, travel: slides && has(from) ? [Number(from.value), Number(upto.value)] : null, tilt: P.kind === 'ball' && has(tilt) ? Number(tilt.value) : null, init: mv && has(init) ? Number(init.value) : null, a: S.a.id, pa, b: S.b.id, pb }, text = jointCode(made);
+      const pa = port(S.a, (x) => (sh ? `${x} |> Geom.Frame.shift${sh}` : x)), pb = P.here ? null : port(S.b, (x) => (P.flip ? flipCode(x) : x));
+      if (!pa || !(pb || P.here)) return bad('pièce écrite à la main, ajoutez le port dans le code.');
+      const made = { kind: P.kind, name: nm, pitch: P.kind === 'screw' ? Number(pitch.value) : null, limits: mv && has(lo) ? [Number(lo.value), Number(hi.value)] : null, travel: slides && has(from) ? [Number(from.value), Number(upto.value)] : null, tilt: P.kind === 'ball' && has(tilt) ? Number(tilt.value) : null, init: mv && has(init) ? Number(init.value) : null, a: S.a.id, pa, b: S.b.id, pb, here: P.here }, text = jointCode(made);
       const now = assemblyCall(c); a.write(applyChanges(c, old ? [{ from: now.jointItems[k].from, to: now.jointItems[k].to, insert: text }, ...(old.name ? relink(c, follow(old, made)) : [])] : addJoints(c, [text])));
     },
   });
@@ -139,6 +148,7 @@ export function jointDialog(a, k = null) {
   let refit = false;
   d.ctx.onCloseExtra = () => { snap.stop(); mech.shiftParts(null); vp.setInset(0); if (refit) mech.fit(); };
   vp.setInset(d.box.offsetWidth + 24); if (mech.state && !vp.sees(mech.state.meshes)) { mech.fit(); refit = true; }
+  snap.whole = () => P.here && side === 'b';
   shape(); if (side && !legacy) snap.start(onPick); else side = null; fill();
 }
 

@@ -31,3 +31,9 @@ val port : t -> string -> Geom.Frame.t
 
 val ( @: ) : t -> string -> t * string
 (** [piece @: "pivot"] : désigne un port, pour les liaisons. *)
+
+val in_place : t -> t * string -> t * string
+(** [in_place b (a @: "axe")] : [b], saisie là où passe le port "axe" de [a] quand les deux
+    pièces sont à leur place dessinée ([at]). [Joint.revolute (a @: "axe") (Part.in_place b
+    (a @: "axe"))] articule ainsi deux pièces dessinées assemblées, ou imprimées en place, sans
+    les déplacer (« As-built Joint ») : un seul port à définir, qui suit les paramètres. *)

@@ -15,6 +15,7 @@ module Part : sig
   val down : t -> V3.t option                                            (* normale de ~bed *)
   val port : t -> string -> Frame.t
   val ( @: ) : t -> string -> t * string                                 (* Part.(piece @: "axe") *)
+  val in_place : t -> t * string -> t * string                           (* saisie là où elle est dessinée, voir plus bas *)
 end
 (* Une liaison, de la pièce qui porte vers celle qui bouge. L'axe est le z du port. *)
 module Joint : sig
@@ -34,13 +35,14 @@ module Joint : sig
   val ball : ?name:string -> ?limits:float * float -> ?tilt:float -> ?init:float -> Part.t * string -> Part.t * string -> t
     (* nom.x, nom.y : inclinaisons ; tilt borne l'angle entre les deux z, en degrés *)
 end
+module Stages : sig type t = (string * float) list list end   (* une liste par étape : liaison, valeur atteinte *)
 module Assembly : sig
   type t
   type coupling = { driver : string; driven : string; ratio : float }        (* q driven = ratio × q driver *)
   type law = { input : string; output : string; f : float -> float }         (* q output = f (q input) *)
-  val assemble : ?couplings:coupling list -> ?laws:law list -> ?ground:Part.t -> Part.t list -> Joint.t list -> t
-    (* pièce fixe : ground, sinon la première de la liste *)
-  val make : ?loops:Joint.t list -> ?couplings:coupling list -> ?laws:law list -> ground:Part.t -> Joint.t list -> t
+  val assemble : ?couplings:coupling list -> ?laws:law list -> ?stages:Stages.t -> ?ground:Part.t -> Part.t list -> Joint.t list -> t
+    (* pièce fixe : ground, sinon la première de la liste ; stages : étapes d'un pliage *)
+  val make : ?loops:Joint.t list -> ?couplings:coupling list -> ?laws:law list -> ?stages:Stages.t -> ground:Part.t -> Joint.t list -> t
     (* forme plus stricte, celle de plusieurs exemples : liaisons en arbre depuis ground, boucles à part *)
 end
 ```
@@ -57,6 +59,12 @@ end
 - Le **z du port** est l'axe de la liaison. Axe vertical en (x, y, z) : `Frame.at x y z`. Axe X :
   `Frame.make ~origin ~x:V3.ey ~z:V3.ex`. Axe Y : `Frame.make ~origin ~x:V3.ez ~z:V3.ey`. Les deux
   ports d'une liaison ont la même orientation dans la pose assemblée.
+- **Imprimé en place, à replier** (patron de boîte, charnières en place) : dessiner toutes les pièces dans le
+  repère commun, là où elles s'impriment, et articuler sans les déplacer avec `Part.in_place` :
+  `Joint.revolute ~name:"pli" ~limits:(0., 90.) Part.(fond @: "axe") (Part.in_place mur Part.(fond @: "axe"))`.
+  Un seul port, sur l'une des deux pièces ; 0° est la position dessinée. `~stages:[ [ ("pli", 90.); ("pli_2", 90.) ];
+  [ ("couvercle", 90.) ] ]` donne les étapes : l'éditeur (« Replier ») les rejoue et contrôle collisions, serrages et jeux.
+  Axe à mi-épaisseur r : arrêter les plaques à r + jeu de l'axe, nœuds de rayon r. Voir l'exemple `boite_a_plat`.
 - `Assembly.assemble [ pieces ] [ liaisons ]` accepte les liaisons dans n'importe quel ordre et ferme
   seule les boucles (bielle-manivelle, quatre barres). Une liaison qui ferme une boucle
   n'est ni une glissière ni une vis ; donner alors aux autres un `~init` proche de la vraie pose de départ. Les angles non pilotés suivent

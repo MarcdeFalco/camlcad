@@ -5,6 +5,7 @@ import { prepareEdit } from './sketch_parse.js';
 import { loopOutline, arcPoints } from './sketch_arcs.js';
 import { ellipseOutline } from './sketch_tools.js';
 import { freeOvals } from './sketch_curves.js';
+import { inside } from './polygon.js';
 
 const circle = (x, y, r) => Array.from({ length: 72 }, (_, i) => ({ x: x + r * Math.cos((i / 36) * Math.PI), y: y + r * Math.sin((i / 36) * Math.PI) }));
 
@@ -45,7 +46,6 @@ export function readPaths(ctx) {
   });
 }
 
-const inside = (p, l) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) c = !c; } return c; };
 
 // Esquisse visée par un clic : celle dont un contour passe à moins de 8 pixels du curseur (la
 // plus proche) ; à défaut, la région la plus proche de la caméra sous le curseur.

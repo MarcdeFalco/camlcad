@@ -2,7 +2,7 @@
 // nomenclature (repère, quantité, désignation, matière) et bulles reliées à chaque pièce
 // de la vue choisie. Les pièces de même nom (aux chiffres de fin près) font une ligne.
 const r2 = (x) => Math.round(x * 100) / 100;
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 export function bomItems(names) {
   const rows = [], idx = new Map();

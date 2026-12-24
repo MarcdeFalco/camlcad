@@ -36,7 +36,7 @@ export class Mech {
       o.matrixAutoUpdate = false; o.userData.part = i; o.userData.source = { name: p.name, mesh: { vertices: p.vertices, triangles: p.triangles } }; this.group.add(o); return o;
     });
     const same = JSON.stringify(this.lastCoords) === JSON.stringify(m.coords); this.lastCoords = m.coords;
-    this.state = { meshes, coords: m.coords, links: m.links ?? [], parts: m.parts, pose: new Map(), inter: [] };
+    this.state = { meshes, coords: m.coords, links: m.links ?? [], stages: m.stages ?? [], parts: m.parts, pose: new Map(), inter: [] };
     const known = new Set(m.coords.map((c) => c.name)), names = new Set(m.parts.map((p) => p.name));
     for (const k of [...this.drivers.keys()]) if (!known.has(k)) this.drivers.delete(k);
     for (const n of [...this.selected]) if (!names.has(n)) this.selected.delete(n);
@@ -44,7 +44,7 @@ export class Mech {
     const late = this.inflight && this.drivers.size > 0; this.inflight = false; this.next = null;
     this.onPose(m);
     if (late) this.send(this.drivers); // geste fait pendant l'évaluation : il compte
-    if (!same && this.ctx.dialogs?.key === 'motion') this.panel(); // liaison changée panneau ouvert : ses curseurs aussi
+    if (this.ctx.dialogs?.key === 'fold') this.onStale?.(same); if (!same && this.ctx.dialogs?.key === 'motion') this.panel(); // liaison changée panneau ouvert : ses curseurs aussi
     if (!vp.fitted && !this.only) { this.fit(); vp.fitted = true; }
   }
   // Ouvre un composant (ou revient à l'assemblage : null) sans réévaluer.
@@ -55,6 +55,12 @@ export class Mech {
     const out = new Set([i]), l = this.state.links;
     for (let n = -1; n !== out.size;) { n = out.size; for (const { a, b } of l) if (out.has(a) || out.has(b)) { out.add(a); out.add(b); } }
     return out;
+  }
+  // Deux pièces (noms) qui ne bougent pas l'une par rapport à l'autre : reliées par des encastrements.
+  welded(a, b) {
+    const g = new Set([this.index(a)]), l = this.state.links.filter((x) => x.kind === 'fixed');
+    for (let n = -1; n !== g.size;) { n = g.size; for (const x of l) if (g.has(x.a) || g.has(x.b)) { g.add(x.a); g.add(x.b); } }
+    return g.has(this.index(b));
   }
   // Le groupe de la pièce i est-il tenu par la pièce fixe ? (elle est la première des racines)
   grounded(i) { return this.cluster(i).has(this.state.parts.findIndex((p) => p.root)); }
@@ -109,12 +115,13 @@ export class Mech {
     const w = this.waiting ?? []; this.waiting = []; setTimeout(() => w.forEach((f) => f(m)));
     const s = this.state;
     if (!s) return;
-    if (!m.ok) { s.inter = [m.error]; this.refresh(); return; }
+    if (!m.ok) { s.inter = [m.error]; this.refresh(); this.onFail?.(m.error); return; }
     s.base = s.meshes.map((_, i) => new THREE.Matrix4().fromArray(m.matrices.slice(16 * i, 16 * i + 16)));
     this.place(); this.frameGroup();
     s.pose = new Map(m.pose);
     // Contrôle trop long pour suivre le geste : redemandé quand le mouvement s'arrête.
     clearTimeout(this.idle);
+    s.overlaps = m.interferences ? m.overlaps : null;
     if (m.interferences) s.inter = m.interferences; else this.idle = setTimeout(() => { if (!this.inflight) this.send(new Map(), true); }, 200); // jamais à la place d'une pose qui attend
     this.refresh(); this.paint(); this.onMove?.();
   }
@@ -160,6 +167,8 @@ export class Mech {
   send(d, check = false) { this.post(() => this.ctx.pose(d, check)); }
   // Pose demandée avec contrôle ; promesse de la réponse (ou du prochain résultat d'évaluation).
   ask(d = new Map()) { return new Promise((ok) => { (this.waiting ??= []).push(ok); this.send(d, true); }); }
+  // Demande quelconque (f envoie le message) ; promesse de SA réponse : rien d'autre n'est en route.
+  async ask2(f) { while (this.inflight) await new Promise((ok) => setTimeout(ok, 2)); return new Promise((ok) => { (this.waiting ??= []).push(ok); this.post(f); }); }
 
   // Pose demandée ; promesse tenue quand les pièces y sont.
   async settle(d) { while (this.inflight) await new Promise((ok) => setTimeout(ok, 5)); return new Promise((ok) => { this.posed = ok; this.send(d); }); }

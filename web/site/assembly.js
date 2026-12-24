@@ -5,6 +5,7 @@ import { JointSnap } from './joint_snap.js';
 import { mechDrag } from './mech_drag.js';
 import { jointDialog, linkDialog } from './mech_joint.js';
 import { interPanel, gapsPanel } from './mech_check.js';
+import { foldDialog } from './fold.js';
 import { motionStudy } from './mech_study.js';
 import { explodePanel } from './exploded.js';
 import { el } from './timeline.js';
@@ -24,7 +25,7 @@ export function initAssembly(ctx) {
     const f = o ? comps.scope(ctx.journal())?.features ?? [] : []; comps.active = was; return f;
   };
   const snap = new JointSnap({ mech, viewport: vp, requestRims: () => post({ kind: 'rims' }), features }); window.camlcadSnap = snap; // inspection (tests)
-  mechDrag({ mech, viewport: vp, comps, code: ctx.code, write: ctx.write, pull: (m) => post({ kind: 'pull', ...m }), busy: () => ['joint', 'measure', 'section'].includes(dialogs.key) });
+  mechDrag({ mech, viewport: vp, comps, code: ctx.code, write: ctx.write, pull: (m) => post({ kind: 'pull', alone: dialogs.key === 'fold', ...m }), busy: () => ['joint', 'measure', 'section'].includes(dialogs.key) });
   const shared = { dialogs, notify, code: ctx.code, write: ctx.write, mech, snap };
   const joint = (k) => { if (comps.active) comps.finish(); jointDialog(shared, k); };
 
@@ -47,9 +48,9 @@ export function initAssembly(ctx) {
     blocked(cmd) { const t = solid.has(cmd) && comps.target(); if (t?.error) notify(t.error, true); return !!t?.error; },
     commands: {
       component: () => comps.create(), copycomp: () => comps.copy(), joint: () => joint(), link: () => linkDialog(shared, mech.state?.coords ?? []),
-      motion: () => mech.panel(), study: () => motionStudy(mech, dialogs), explode: () => explodePanel(mech, { viewport: vp, dialogs, notify, name: ctx.docName, download: ctx.download }), interference: () => interPanel(mech, dialogs), gaps: () => gapsPanel(mech, dialogs, (search) => post({ kind: 'gaps', search })),
+      motion: () => mech.panel(), study: () => motionStudy(mech, dialogs), fold: () => { if (comps.active) comps.finish(); foldDialog(shared, post); }, explode: () => explodePanel(mech, { viewport: vp, dialogs, notify, name: ctx.docName, download: ctx.download }), interference: () => interPanel(mech, dialogs), gaps: () => gapsPanel(mech, dialogs, (search) => post({ kind: 'gaps', search })),
     },
-    onMessage(m) { if (m.kind === 'pose') mech.onPose(m); else if (m.kind === 'rims') snap.onRims(m); else if (m.kind === 'gaps') mech.onGaps?.(m); else return false; return true; },
+    onMessage(m) { if (m.kind === 'pose') mech.onPose(m); else if (m.kind === 'rims') snap.onRims(m); else if (m.kind === 'gaps') mech.onGaps?.(m); else if (m.kind === 'order') mech.onOrder?.(m); else return false; return true; },
     // Résultat d'évaluation : rend le maillage du composant ouvert, ou null (assemblage).
     onResult(m) {
       if (m.mode !== 'mech') { mech.clear(); comps.active = null; showBar(); return m; }
