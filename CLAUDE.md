@@ -85,7 +85,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `print_fusion.js` : corps que la hauteur de couche souderait, corps en l'air.
   - `drawing.js` : mise en plan SVG.
   - `face_commands.js` : commandes sur une face cliquée.
-  - `imports.js` : STL insérés.
+  - `imports.js` : STL et 3MF insérés.
   - `appearance.js` : apparence.
   - `thickness.js` : analyse d'épaisseur.
   - `ray_bvh.js` : lancer de rayon dans un maillage.
@@ -105,6 +105,15 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `sketch_grid.js` : quadrillage du plan d'esquisse et son pas.
   - `status.js` : ligne d'état (encombrement, triangles).
   - `api.js` : aide au code (complétion, survol, conseil ajouté aux erreurs), d'après `api.json`.
+  - `measure.js` : mesurer entre deux éléments cliqués, mécanismes compris.
+  - `mesh_entities.js` : sommet, arête, cercle, face, cylindre reconnus sur un maillage.
+  - `measure_math.js` : distance minimale, angles, entraxe, jeu.
+  - `mesh_read.js` : lecture STL, 3MF.
+  - `mesh_repair.js` : soudure, orientation, trous.
+  - `import_store.js` : fichiers gardés, IndexedDB.
+  - `sketch_import.js` : SVG, DXF dans l'esquisse.
+  - `svg_read.js`, `dxf_read.js`, `drawing_curves.js` : lecture des dessins.
+  - `dialogs_drawing.js` : gros dessin extrudé d'un bloc, `Profile.path`.
 - `web/gen_api` : `api.json` tiré des `.mli` ; après avoir changé un `.mli` visible des modèles, `dune build @web/gen_api/runtest` puis `dune promote`.
 - `skills/camlcad/` : skill Claude « écrire un fichier camlcad » (SKILL.md, `references/`, `examples/` compilés en bibliothèque, testés par `test/test_skill.ml`, `test_js/skill*.ml|mjs`). Toute évolution d'API visible des modèles se reporte dans `references/api.md`.
 - `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/`.

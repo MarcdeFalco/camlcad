@@ -252,3 +252,4 @@ ol.picklist li:not(.hint) span::before { counter-increment:p; content:counter(p)
 /* Sélection par fenêtre en esquisse : trait plein (entièrement dedans), pointillé (touché). */
 #sketch-box { position:absolute; z-index:3; pointer-events:none; border:1px solid #1f6feb; background:rgba(31,111,235,.08); }
 #sketch-box.cross { border-style:dashed; background:rgba(46,204,113,.08); }
+.measure-main { color:var(--text); font-weight:600; font-size:13px; margin:2px 0; }
