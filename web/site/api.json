@@ -18,6 +18,7 @@
     { "n": "sweep", "t": "Profile.t -> Geom.V3.t list -> t", "d": "Balayage (Black Book ch. 3, Sweep) d'un profil simple le long d'une ligne brisée : le profil, centré sur le départ du chemin dans son plan normal, suit le chemin, coudes en onglet (voir Loft.sweep_sections)." },
     { "n": "cavity", "t": "t:float -> openings:Geom.Plane.t list -> t -> t", "d": "Le vide d'une coque d'épaisseur t : le solide rentré de t, débouchant par les faces planes openings (chacune donnée par un plan qui la porte, z sortant : Face.on corps \"haut\")." },
     { "n": "shell", "t": "t:float -> openings:Geom.Plane.t list -> t -> t", "d": "Coque (Black Book ch. 6, Shell) : shell ~t ~openings s = s - cavity ~t ~openings s." },
+    { "n": "rib", "t": "?extend:bool -> t:float -> on:Geom.Plane.t -> from:Geom.V2.t -> upto:Geom.V2.t -> t -> t", "d": "Nervure jusqu'à la pièce (Black Book ch. 4, Rib) : rib ~t ~on ~from ~upto corps est la région du plan on entre la ligne from-upto (coordonnées du plan) et corps, du côté e gauche de la ligne quand on va de from à upto, épaissie de t / 2 de part et d'autre du plan." },
     { "n": "of_mesh", "t": "Mesh.t -> t", "d": "Solide d'un maillage fermé et orienté, par exemple un STL importé (Cad_export.Stl.of_file) ; solide vide si ce n'est pas une variété close." }
   ],
   "Profile": [
@@ -119,7 +120,8 @@
     { "n": "names", "t": "Shape.t -> string option list", "d": "Nom complet de chaque face de planes, dans le même ordre : Some \"\" pour une facette sans nom, None si le nom désigne plusieurs plans." },
     { "n": "point_x", "t": "Shape.t -> string -> string -> float", "d": "" },
     { "n": "point_y", "t": "Shape.t -> string -> string -> float", "d": "point_x s \"haut\" \"p3\", point_y s \"haut\" \"p3\" : corner_x et corner_y par nom, dans le repère on s \"haut\"." },
-    { "n": "named_corners", "t": "Shape.t -> (string * Geom.V3.t) list list", "d": "Sommets de toutes les faces de planes, dans l'ordre de corners, avec leur nom." }
+    { "n": "named_corners", "t": "Shape.t -> (string * Geom.V3.t) list list", "d": "Sommets de toutes les faces de planes, dans l'ordre de corners, avec leur nom." },
+    { "n": "sides", "t": "Profile.t -> (string * Geom.V2.t * Geom.V2.t * Geom.V2.t) list", "d": "Côtés des polygones d'un profil : nom (vide pour une facette), normale sortante (non unitaire), départ, arrivée." }
   ],
   "Rim": [
     { "n": "all", "t": "Shape.t -> t list", "d": "" },
@@ -277,7 +279,9 @@
     { "n": "pitch", "t": "float -> float", "d": "Pas gros ISO pour un diamètre nominal de M2 à M24, par exemple pitch 6." },
     { "n": "section", "t": "?segments:int -> d:float -> pitch:float -> unit -> Cad.Profile.t", "d": "Section à z = 0 : diamètre extérieur d, profondeur du filet 0.6134 pitch (filetage extérieur ISO), crête à 180°." },
     { "n": "rod", "t": "?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t", "d": "Tige filetée (vis) de hauteur h." },
-    { "n": "tap", "t": "?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t", "d": "Outil de taraudage à retirer d'une pièce (filetage intérieur) : la tige agrandie de clearance au rayon (défaut 0.15, jeu d'impression), un peu plus haute (h + 0.02, décalée de 0.01 vers le bas) pour ne pas laisser de peau aux faces d'entrée et de sortie." }
+    { "n": "tap", "t": "?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t", "d": "Outil de taraudage à retirer d'une pièce (filetage intérieur) : la tige agrandie de clearance au rayon (défaut 0.15, jeu d'impression), un peu plus haute (h + 0.02, décalée de 0.01 vers le bas) pour ne pas laisser de peau aux faces d'entrée et de sortie." },
+    { "n": "coarse", "t": "float -> float", "d": "Pas gros ISO du diamètre normalisé le plus proche (M2 à M64), sans erreur en dehors." },
+    { "n": "cut", "t": "?span:int -> ?clearance:float -> ?pitch:float -> ?h:float -> ?far:bool -> Cad.Shape.t -> string -> Cad.Shape.t", "d": "cut corps \"d/flanc\" : outil à retirer de corps pour fileter sa face cylindrique nommée (Cad.Round.on, dont span) : corps - cut corps \"d/flanc\"." }
   ],
   "Cad_parts.Worm": [
     { "n": "lead", "t": "module_:float -> starts:int -> float", "d": "Avance par tour : pi × module × filets." },

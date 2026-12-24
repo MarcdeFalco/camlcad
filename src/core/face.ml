@@ -78,6 +78,11 @@ let rec named (s : Shape.t) =
           V3.dot z p.normal > 0.99999 && Float.abs (V3.dot z (V3.sub p.point (Frame.origin f))) < 1e-3) openings
       in
       on_planes (fun p -> { p with point = V3.add p.point (V3.scale (if is_open p then Hollow.overshoot else -.t) p.normal) }) (named body)
+  | Rib { t; on; from; upto; _ } ->
+      let d = V2.sub upto from in
+      List.map (fun (n, p) -> (n, transform on p))
+        [ ("bas", pl (V3.neg V3.ez) (V3.v 0. 0. (-.t /. 2.))); ("haut", pl V3.ez (V3.v 0. 0. (t /. 2.)));
+          ("ligne", pl (V3.v d.y (-.d.x) 0.) (V3.v from.x from.y 0.)) ]
   | Union (a, b) | Intersection (a, b) -> under "g" (named a) @ under "d" (named b)
   | Difference (a, b) -> under "g" (named a) @ under "d" (on_planes flip (named b))
   | Place (f, c) -> on_planes (transform f) (named c)
@@ -204,7 +209,7 @@ let rec named_corners (s : Shape.t) : (string * V3.t) list list =
   | Scale (k, c) ->
       if k.x = 0. || k.y = 0. || k.z = 0. then []
       else map (fun (v : V3.t) -> V3.v (k.x *. v.x) (k.y *. v.y) (k.z *. v.z)) (named_corners c)
-  | Revolve _ | Cavity _ -> List.map (fun _ -> []) (planes s) (* numéros alignés sur [planes] ; sommets non calculés *)
+  | Revolve _ | Cavity _ | Rib _ -> List.map (fun _ -> []) (planes s) (* numéros alignés sur [planes] ; sommets non calculés *)
   | Empty | Sphere _ | Loft { sections = []; _ } | Sweep _ | Mesh _ -> []
 
 
@@ -311,3 +316,5 @@ let point fn s face corner =
 
 let point_x s face corner = if is_empty s then 0. else (point "point_x" s face corner).x
 let point_y s face corner = if is_empty s then 0. else (point "point_y" s face corner).y
+
+let sides p = List.map (fun { name; m; u; w } -> (name, m, u, w)) (sides 1. p)

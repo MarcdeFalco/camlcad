@@ -127,6 +127,9 @@ module Shape : sig
     (* profils simples, chacun dans son plan ; smooth : flancs lisses ; start, finish : départ perpendiculaire au profil *)
   val sweep : Profile.t -> V3.t list -> t                           (* profil simple, centré sur une ligne brisée *)
   val shell : t:float -> openings:Plane.t list -> t -> t            (* coque de paroi t, ouverte par des faces planes *)
+  val rib : ?extend:bool -> t:float -> on:Plane.t -> from:V2.t -> upto:V2.t -> t -> t
+    (* nervure d'épaisseur t dans le plan [on], de la ligne from-upto jusqu'à la pièce, du côté GAUCHE en allant de from
+       à upto ; suit la pièce : Shape.(corps + rib ~t:3. ~on:plan ~from ~upto corps). extend:true : ligne prolongée jusqu'aux parois *)
   val cavity : t:float -> openings:Plane.t list -> t -> t           (* le vide seul de cette coque, à retrancher *)
 end
 ```
@@ -318,6 +321,11 @@ module Thread : sig
   val pitch : float -> float   (* pas gros, de M2 à M24 *)
   val rod : ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t
   val tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t   (* à SOUSTRAIRE ; dépasse déjà un peu *)
+  val coarse : float -> float   (* pas gros du diamètre normalisé le plus proche, M2 à M64 *)
+  val cut : ?span:int -> ?clearance:float -> ?pitch:float -> ?h:float -> ?far:bool -> Shape.t -> string -> Shape.t
+    (* outil à SOUSTRAIRE pour fileter une face ronde de la pièce, arbre ou trou : Shape.(corps - Cad_parts.Thread.cut corps "d/flanc").
+       Diamètre, longueur visible et place lus sur la pièce, donc suivis ; h : filet partiel, far:true : depuis l'autre bout.
+       Noms : cylinder "flanc" ; extrude d'un cercle "cercle0", "cercle1"… ; revolve le côté du profil, "c1" ; g/ et d/ comme pour Face *)
 end
 (* Texte à traits : A-Z avec accents, 0-9 espace - . , : / + = ? ! ( ) _ & , apostrophe et guillemet droits ; minuscules prises en capitales. *)
 module Text : sig
