@@ -175,9 +175,17 @@ jobs:
           dpkg -L fonts-ipafont-gothic fonts-freefont-ttf fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei \
             | grep -E '\.(ttf|otf|ttc)$' | xargs -I{} cp -L {} ~/.local/share/fonts/playwright/
       - run: fc-cache -f ~/.local/share/fonts
+      # Modules des CDN servis depuis npm : une page ne reste plus bloquée sur un CDN muet.
+      # (Les vrais CDN sont contrôlés après chaque déploiement, voir pages.yml.)
+      - uses: actions/cache@v4
+        with:
+          path: _cdn
+          key: cdn-${{ hashFiles('scripts/cdn-local.sh') }}
+      - run: scripts/cdn-local.sh _cdn
       - working-directory: test_ui
         env:
           CAMLCAD_SITE: ${{ github.workspace }}/site
+          CAMLCAD_CDN: ${{ github.workspace }}/_cdn
           PLAYWRIGHT_JSON_OUTPUT_NAME: rapport/rapport.json
         run: npx playwright test --reporter=list,json ${{ matrix.lot.files }}
       - if: always()
