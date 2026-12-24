@@ -229,6 +229,8 @@ let plaque_arrondie ~l = conge_arete ~r:3. (Shape.cube (V3.v l 20. 8.)) "haut" "
   repères des autres détails sur `corps`, le solide plein, dont les noms sont les plus simples.
 - Sommets pour `point_x` et `point_y` : `"p3"` (point de l'esquisse) sur le dessus ou le dessous,
   `"p3/haut"` sur un flanc, un numéro (`"2"`) pour un cube ou un `Profile.polygon`.
+- Face inclinée par un paramètre : ajouter au nom la face vers laquelle pointe y, `Face.on toit "p1-p2^haut"`
+  (`^-haut` : à l'opposé) ; sinon le repère tourne de 90° sur lui-même quand la normale passe à 26° de la verticale.
 - `Face.frame s k` et `Face.distance f s k`, par numéro, se lisent dans d'anciens fichiers : préférer les noms,
   un numéro désigne une autre face dès qu'un côté s'ajoute au profil.
 - Bords ronds : cylindre bas, haut ; extrusion d'un disque bas, haut ; différence : ceux de gauche puis

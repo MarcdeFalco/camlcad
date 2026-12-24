@@ -1,6 +1,6 @@
 // Faces planes de la pièce et plans d'origine : repères d'esquisse et leur code.
 import * as THREE from 'three';
-import { faceIndex, faceOfRef, designation, FACE_REF, cornerCode as pointCode } from './face_names.js';
+import { faceIndex, designation, FACE_REF, cornerCode as pointCode } from './face_names.js';
 
 // Points au micromètre, directions à 1e-5 (au centième, un plan incliné dévierait d'un demi-degré).
 const lit = (x, k) => { const s = String(Math.round(x * k) / k + 0), t = s.includes('.') ? s : s + '.'; return x < 0 && t !== '0.' ? `(${t})` : t; };
@@ -64,6 +64,28 @@ export function frameOfPlane(n0, p) {
   return frameOf(origin, x, n);
 }
 const faceVec = (a, i) => new THREE.Vector3(a[i], a[i + 1], a[i + 2]);
+// Repère de la face k d'une étape ; up = { k, neg } : y tourné vers une autre face (Cad.Face.on f "nom^autre").
+function namedFrame({ ft, k, up }) {
+  const a = ft.faces[k], F = frameOfPlane(faceVec(a, 0), faceVec(a, 3));
+  if (!up) return F;
+  const m = faceVec(ft.faces[up.k], 0), y = m.addScaledVector(F.z, -m.dot(F.z)).multiplyScalar(up.neg ? -1 : 1);
+  return y.length() < 1e-6 ? F : frameOf(F.origin, y.normalize().cross(F.z), F.z);
+}
+// Face en pente : son repère tournerait de 90° si un paramètre la faisait passer de debout à
+// couchée. On écrit donc une face vers laquelle pointe déjà son axe y (« ^haut », « ^-haut »), de
+// préférence un bout ou une face de boîte, sinon un flanc. '' si aucune ne convient.
+function orientation(ft, k) {
+  const a = ft.faces[k], F = frameOfPlane(faceVec(a, 0), faceVec(a, 3)), nz = Math.abs(F.z.z);
+  if (nz < 1e-6 || nz > 1 - 1e-9) return '';
+  let best = '';
+  ft.faces.forEach((b, i) => {
+    const n = ft.face_names?.[i]; if (!n || (best && /p\d+-p\d+$/.test(n))) return;
+    const m = faceVec(b, 0), y = m.addScaledVector(F.z, -m.dot(F.z)); if (y.length() < 0.1) return;
+    const c = y.normalize().dot(F.y);
+    if (Math.abs(c) > 1 - 1e-9 && (!best || /p\d+-p\d+$/.test(best))) best = `^${c < 0 ? '-' : ''}${n}`;
+  });
+  return best;
+}
 // Plan d'esquisse paramétrique d'une face cliquée : la première feature du journal qui porte ce
 // plan (faces de Cad.Face.planes) → « Face.on feature "haut" », qui suit les paramètres (par numéro,
 // « Face.frame feature k », si son nom est ambigu). Sinon (face hors de l'arbre, facette d'arc, ou origine ramenée au centre d'une face lointaine) : le repère littéral.
@@ -76,7 +98,7 @@ export function faceRef(features, plane) {
   for (const ft of features) {
     if (ft.suppressed) continue;
     const k = (ft.faces ?? []).findIndex((a, i) => designation(ft, i) && faceVec(a, 0).distanceTo(plane.n) < 1e-4 && Math.abs(plane.n.dot(faceVec(a, 3).sub(plane.p))) < 1e-3);
-    if (k >= 0) { const a = ft.faces[k], r = designation(ft, k); return { frame: frameOfPlane(faceVec(a, 0), faceVec(a, 3)), code: `Face.${r.on} ${ft.name} ${r.arg}`, ref: [ft.name, r.arg], upto: (plane) => `Face.${r.upto} ${plane} ${ft.name} ${r.arg}` }; }
+    if (k >= 0) { const a = ft.faces[k], r = designation(ft, k), arg = r.on === 'on' ? r.arg.replace(/"$/, `${orientation(ft, k)}"`) : r.arg; return { frame: frameOfPlane(faceVec(a, 0), faceVec(a, 3)), code: `Face.${r.on} ${ft.name} ${arg}`, ref: [ft.name, arg], upto: (plane) => `Face.${r.upto} ${plane} ${ft.name} ${r.arg}` }; }
   }
   return null;
 }
@@ -92,8 +114,8 @@ export function faceRepere(f, fs) {
 export function facePlanes(code, journal) {
   const out = {};
   for (const m of code.matchAll(new RegExp(`let\\s+([a-z_][\\w']*)\\s*=\\s*(${FACE_REF})\\s+in\\b`, 'g'))) {
-    const a = faceOfRef(journal, m[2]);
-    if (a) out[m[1]] = { frame: frameOfPlane(faceVec(a, 0), faceVec(a, 3)), code: m[1], label: m[1], face: true, ref: m[2] };
+    const r = faceIndex(journal, m[2]);
+    if (r) out[m[1]] = { frame: namedFrame(r), code: m[1], label: m[1], face: true, ref: m[2] };
   }
   return out;
 }
