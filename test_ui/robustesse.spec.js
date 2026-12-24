@@ -391,3 +391,14 @@ test('rechargement juste après une modification : elle est gardée', async ({ p
   await expect(page.locator('#status')).toContainText('triangles', { timeout: 90_000 });
   await expect.poll(() => code(page)).toContain('let%feat boite1');
 });
+
+test('fenêtre étroite : les boutons de droite de la barre restent accessibles', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await open(page, 'support');
+  const bar = page.locator('#appbar');
+  await page.locator('#export-stl').scrollIntoViewIfNeeded();
+  const b = await page.locator('#export-stl').boundingBox(), r = await bar.boundingBox();
+  expect(b.x + b.width).toBeLessThanOrEqual(r.x + r.width + 1); // visible dans la barre (défilée)
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#export-stl').click()]);
+  expect(dl.suggestedFilename()).toBe('support.stl');
+});
