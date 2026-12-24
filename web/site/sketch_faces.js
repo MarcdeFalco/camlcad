@@ -23,6 +23,13 @@ function profileSets(ed) {
   }
   return { lines, arcs };
 }
+// Vrai si des lignes et des arcs de profil, mis bout à bout, se referment (un cycle, sans rien couper).
+export function closesByEnds(ed) {
+  const { lines, arcs } = profileSets(ed), up = ed.pts.map((P) => ed.pts.findIndex((o) => near(o, P)));
+  const root = (i) => { while (up[i] !== i) i = up[i]; return i; };
+  const join = (a, b) => { const r = root(a), s = root(b); up[r] = s; return r === s; };
+  return ed.lines.some(([a, b]) => lines.has(key(a, b)) && join(a, b)) || [...arcs].some((k) => ed.arcs[k] && join(ed.arcs[k].a, ed.arcs[k].b));
+}
 // Point d'intersection : un point existant s'il est là, sinon un nouveau.
 function pointAtXY(ed, P) {
   const i = ed.pts.findIndex((o) => near(o, P));

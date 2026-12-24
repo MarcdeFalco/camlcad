@@ -3,7 +3,7 @@
 // "sketch") ; « Terminer l'esquisse » passe la main à la boîte d'extrusion, qui écrit le code.
 import * as THREE from 'three'; import { SketchMarks } from './sketch_marks.js';
 import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick, ellipseClick, ellipseOutline } from './sketch_tools.js';
-import { parseDim } from './expr.js'; import { splitIntoFaces } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo, forgetSketch } from './sketch_history.js';
+import { parseDim } from './expr.js'; import { splitIntoFaces, closesByEnds } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo, forgetSketch } from './sketch_history.js';
 import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js'; import { snapPoint } from './sketch_snap.js';
 import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { rayFlip, drawnAngle } from './sketch_angle.js';
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
@@ -388,7 +388,7 @@ export class SketchEditor extends SketchMarks {
     $('sketch-rib').disabled = !(this.openLines().length && !this.error);
     $('sketch-pipe').disabled = $('sketch-sweep').disabled = !(this.pipeSegments().length && !this.error); // tuyau, balayage : coudes en arc, contours fermés aussi
     $('sketch-finish').disabled = !(this.code && !this.error && (this.pts.length > 1 || this.circles.length));
-    $('sketch-revolve').disabled = $('sketch-loft').disabled = $('sketch-extrude').disabled = !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length || this.arcs.length || this.lines.length > 2)); // contour de lignes et d'arcs : reconnu à la fin (finish)
+    $('sketch-revolve').disabled = $('sketch-loft').disabled = $('sketch-extrude').disabled = !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length || closesByEnds(this))); // contour de lignes et d'arcs bout à bout : ses régions sont reconnues à la fin (finish)
     this.rubber = null; this.drawRubber(); this.drawLabels();
   }
 }
