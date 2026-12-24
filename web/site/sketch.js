@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { SketchMarks } from './sketch_marks.js';
 import { snapPoint } from './sketch_snap.js';
 import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick, ellipseClick, ellipseOutline } from './sketch_tools.js';
-import { parseDim } from './expr.js'; import { splitIntoFaces } from './sketch_faces.js'; import { typedDims } from './sketch_input.js';
+import { parseDim } from './expr.js'; import { splitIntoFaces } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo } from './sketch_history.js';
 import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js';
 import { deleteSelection } from './sketch_delete.js';
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js';
@@ -32,7 +32,7 @@ export class SketchEditor extends SketchMarks {
     this.pts = []; this.lines = []; this.circles = []; this.arcs = []; this.ellipses = []; this.cons = []; this.loops = [];
     if (data) Object.assign(this, structuredClone(data));
     this.tool = 'rect'; this.chain = null; this.pending = null; this.hover = null; this.sel = []; this.dof = null; this.error = null; this.asking = null; this.code = null; this.busy = 0;
-    this.show();
+    this.show(); this.hist = null; record(this);
     if (data) this.changed();
   }
 
@@ -175,7 +175,9 @@ export class SketchEditor extends SketchMarks {
   }
 
   key(e) {
-    if (e.target.closest('input:not([type=checkbox]),select,.cm-editor') || typedDims(this, e)) return;
+    if (e.target.closest('input:not([type=checkbox]),select,.cm-editor')) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); (e.shiftKey ? sketchRedo : sketchUndo)(this); return; }
+    if (typedDims(this, e)) return;
     if (e.key === 'Escape') {
       // Échap annule le tracé en cours, puis revient à Sélection ; il ne quitte jamais l'esquisse (le travail serait perdu).
       if (this.chain || this.pending != null) { this.dropPending(); this.chain = null; this.redraw(); } else { this.sel = []; if (this.tool !== 'select') this.setTool('select'); else this.redraw(); }
@@ -197,7 +199,7 @@ export class SketchEditor extends SketchMarks {
 
   desc() { return descOf(this); }
 
-  changed() { this.toolError = null; this.busy = (this.busy ?? 0) + 1; this.ctx.solve(this.desc()); this.redraw(); }
+  changed() { record(this); this.toolError = null; this.busy = (this.busy ?? 0) + 1; this.ctx.solve(this.desc()); this.redraw(); }
 
   onSolved(m) {
     this.busy = Math.max(0, (this.busy ?? 0) - 1);
@@ -208,7 +210,7 @@ export class SketchEditor extends SketchMarks {
       this.dof = m.dof; this.redundant = m.redundant; this.code = m.code; this.error = null;
     } else this.error = m.error;
     this.redraw();
-    if (this.pendingFinish && !this.busy) { const k = this.pendingFinish; this.pendingFinish = null; if (m.ok) { this.split = !this.early; this.early = false; this.finish(k); } } // découpé une fois : pas de nouvelle découpe
+    if (this.pendingFinish && !this.busy) { const k = this.pendingFinish; this.pendingFinish = null; if (m.ok) { this.split = !this.early; this.early = false; if (!this.finish(k)) { this.toolError = 'Le contour n’est pas fermé : reliez ses extrémités.'; this.redraw(); } } } // découpé une fois : pas de nouvelle découpe
   }
 
   // Contraintes applicables à la sélection courante.
@@ -382,7 +384,7 @@ export class SketchEditor extends SketchMarks {
     $('sketch-rib').disabled = $('sketch-sweep').disabled = !(this.openLines().length && !this.error);
     $('sketch-pipe').disabled = !(this.pipeSegments().length && !this.error); // tuyau : coudes en arc, contours fermés aussi
     $('sketch-finish').disabled = !(this.code && !this.error && (this.pts.length > 1 || this.circles.length));
-    $('sketch-revolve').disabled = $('sketch-loft').disabled = $('sketch-extrude').disabled = !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length));
+    $('sketch-revolve').disabled = $('sketch-loft').disabled = $('sketch-extrude').disabled = !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length || this.lines.length + this.arcs.length > 1)); // lignes et arcs : contour cherché à la fin
     this.rubber = null; this.drawRubber(); this.drawLabels();
   }
 }

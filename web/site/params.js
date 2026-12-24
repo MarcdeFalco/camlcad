@@ -47,11 +47,17 @@ export function openParams(ctx) {
     const r = paramName(nName.value, ctx.code()), v = Number(nVal.value);
     const e = r.error ?? (nVal.value === '' || !Number.isFinite(v) ? 'La valeur doit être un nombre.' : null);
     if (e) { err.textContent = e; err.hidden = false; return; }
-    commit(); d.close(true);
+    if (commit() === false) return; d.close(true);
     ctx.afterEval(() => openParams(ctx));
     ctx.addParam(r.name, v, nUnit.value);
   };
   const commit = () => {
+    // Valeur hors de la plage [@range] : refusée ici (le modèle échouerait et le paramètre
+    // disparaîtrait du dialogue, qu'on ne pourrait plus corriger qu'au code).
+    for (const p of j.params) {
+      const v = overrides.get(p.name);
+      if (v != null && p.range && (v < p.range[0] || v > p.range[1])) { err.textContent = `${p.name} : ${fmt(v)} hors de [${fmt(p.range[0])}, ${fmt(p.range[1])}]`; err.hidden = false; return false; }
+    }
     const changes = [];
     for (const p of j.params) {
       const v = overrides.get(p.name);

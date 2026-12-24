@@ -1,0 +1,89 @@
+// Chasse aux bugs (décembre 2026) : gestes hors des parcours des tutoriels, qui faisaient perdre
+// du travail ou bloquaient. Chaque test a d'abord échoué sur l'interface d'avant la correction.
+import { test, expect } from './fixtures.js';
+import { open, shot, clickSketch, worldPoint, clickAt, code, triangles } from './lib.js';
+
+test('Échap dans le champ de distance annule l’extrusion', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 0, 10);
+  await page.getByRole('button', { name: 'Extruder' }).click();
+  await expect(page.locator('#dialog')).toContainText('EXTRUSION');
+  await expect(page.locator('#gizmo-field')).toBeFocused(); // la frappe va au champ flottant
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#dialog')).toBeHidden();
+  await expect(page.locator('#gizmo-field')).toHaveCount(0);
+});
+
+test('un paramètre hors de sa plage est refusé, le dialogue reste utilisable', async ({ page }) => {
+  await open(page, 'support');
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  const row = (n) => page.locator('#dialog .prow', { hasText: n }).locator('input[type=number]');
+  await row('diametre').fill('0');
+  await page.getByRole('button', { name: 'OK' }).click();
+  // Refusé : le dialogue reste ouvert avec le motif, le code n'a pas changé.
+  await expect(page.locator('#param-error')).toContainText('diametre : 0 hors de [2, 10]');
+  await expect(page.locator('#dialog')).toContainText('PARAMÈTRES');
+  expect(await code(page)).toContain('let%param diametre = 5.');
+  await row('diametre').fill('8');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => code(page)).toContain('let%param diametre = 8.');
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await expect(row('diametre')).toHaveValue('8');
+});
+
+test('annuler s’arrête au premier document, sans vider l’éditeur', async ({ page }) => {
+  await open(page, 'nouveau');
+  const blank = await code(page);
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '↶' }).click();
+  await expect.poll(() => code(page)).toBe(blank); // pas plus loin que le document vide
+  await expect(page.locator('#status')).toContainText('0 triangles');
+  // Exemple ouvert par-dessus : Ctrl+Z ramène le document précédent (rien n'est perdu), pas plus loin.
+  await page.locator('#examples').selectOption('support');
+  await expect(page.locator('#status')).toContainText('468 triangles');
+  await page.getByRole('button', { name: '↶' }).click();
+  await expect.poll(() => code(page)).toBe(blank);
+  await page.getByRole('button', { name: '↶' }).click();
+  await page.waitForTimeout(500);
+  expect(await code(page)).toBe(blank);
+});
+
+test('fenêtre étroite : la vue prend toute la largeur', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await open(page, 'support');
+  const r = await page.locator('#view').boundingBox();
+  expect(r.width).toBeGreaterThan(850);
+  await shot(page, '200-fenetre-etroite');
+});
+
+test('annuler en esquisse retire le dernier tracé, sans toucher au code', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  const before = await code(page);
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 0, 10);
+  await page.locator('[data-tool=circle]').click();
+  await clickSketch(page, 10, 0); await clickSketch(page, 14, 0);
+  const count = () => page.evaluate(() => [window.camlcadSketch.lines.length, window.camlcadSketch.circles.length]);
+  await expect.poll(count).toEqual([4, 1]);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(count).toEqual([4, 0]);
+  await page.getByRole('button', { name: '↶' }).click(); // bouton de la barre : même effet en esquisse
+  await expect.poll(count).toEqual([0, 0]);
+  expect(await code(page)).toBe(before); // la boîte est toujours là
+  await page.getByRole('button', { name: '↷' }).click();
+  await expect.poll(count).toEqual([4, 0]);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect.poll(count).toEqual([4, 1]);
+  await expect(page.locator('#sketch-status')).toContainText('degré');
+});
