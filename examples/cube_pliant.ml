@@ -50,7 +50,8 @@ let model : Assembly.t Doc.t =
   let large = c -. e -. jeu in
   let prise = Float.min (2. *. taquet +. 6.) (haut -. e -. 4.) in
   (* Taquet debout sur le dessus en (x, y), long de [prise] selon x ; son logement est un
-     peu plus long : en se fermant, le taquet arrive de biais. Dans l'autre sens, il serre. *)
+     peu plus long : en se fermant, le taquet arrive de biais. Dans l'autre sens, il serre
+     (0,02 mm de chaque côté) : c'est ce qui tient le cube fermé. Les plaques, elles, gardent [jeu]. *)
   let taquet_x x y = Shape.(extrude ~taper:3. ~h:taquet (Profile.rect ~center:true ~w:prise ~h:taquet ()) |> translate (v x y e)) in
   let taquet_y x y = Shape.(extrude ~taper:3. ~h:taquet (Profile.rect ~center:true ~w:taquet ~h:prise ()) |> translate (v x y e)) in
   let jeu_taquet = aisance *. taquet /. 2. in
@@ -119,6 +120,7 @@ let model : Assembly.t Doc.t =
     let colle a b = Joint.fixed ~name:("encre_" ^ b.Part.name) Part.(a @: "plat") Part.(b @: "plat") in
     Doc.return
       (Assembly.assemble ~ground:pf
+         ~stages:[ [ ("gauche", 90.) ]; [ ("arriere", 90.); ("avant", 90.) ]; [ ("droite", 90.) ]; [ ("couvercle", 90.) ] ]
          [ pf; pd; pc; pr; pg; pa; n1; n2; n3; n4; n5; n6 ]
          [ pivot "droite" Part.(pf @: "charniere0") Part.(pd @: "fond");
            pivot "couvercle" Part.(pd @: "couvercle") Part.(pc @: "droite");
