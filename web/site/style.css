@@ -257,4 +257,7 @@ ol.picklist li:not(.hint) span::before { counter-increment:p; content:counter(p)
 .dws-main { filter:drop-shadow(0 2px 6px rgba(0,0,0,.3)); }
 .dws-over { pointer-events:none; }
 .dws-main .dim.sel, .dws-main .dim.sel text { stroke:#1f6feb; fill:#1f6feb; }
+/* « Plus d'options » : dans le pied du dialogue, qui ne s'allonge pas tant qu'elles sont fermées. */
+.dbody details:not([open]) { height:0; }
+.dbody details > summary { position:absolute; left:10px; bottom:14px; cursor:pointer; color:var(--muted); font-size:12px; }
 .measure-main { color:var(--text); font-weight:600; font-size:13px; margin:2px 0; }

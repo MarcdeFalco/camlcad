@@ -26,14 +26,15 @@ function describe(e) {
 }
 
 export class Measure {
-  // ctx : viewport, dialogs, notify, targets() → [{ object, mesh, name? }] (pièces affichées et leur maillage)
+  // ctx : viewport, dialogs, notify, targets() → [{ object, mesh, name? }] (pièces affichées et leur maillage),
+  // visible(point) : faux pour ce qu'une coupe retire
   constructor(ctx) { this.ctx = ctx; this.active = false; this.picks = []; this.marks = null; this.glow = null; }
 
-  start() {
+  start(done) {
     if (!this.ctx.targets().length) { this.ctx.notify('Pas de pièce à mesurer.', true); return; }
-    this.active = true; this.picks = [];
+    this.picks = [];
     this.ctx.dialogs.open('MESURER', [el('div', { id: 'measure-out', className: 'hint', textContent: HINT })], { key: 'measure', okLabel: 'Fermer', cancel: false });
-    this.ctx.dialogs.ctx.onCloseExtra = () => this.stop();
+    this.ctx.dialogs.ctx.onCloseExtra = () => { this.stop(); done?.(); }; this.active = true;
     const follow = () => { if (!this.active) return; if (this.stamp() !== this.seen) this.update(); this.loop = requestAnimationFrame(follow); };
     this.seen = this.stamp(); follow();
   }
@@ -44,13 +45,15 @@ export class Measure {
   under(e) {
     const vp = this.ctx.viewport, rc = vp.ray(e), H = vp.renderer.domElement.clientHeight, px = (d) => (2 * d * Math.tan((vp.camera.fov * Math.PI) / 360)) / H;
     const targets = this.ctx.targets(); let first = null, near = null;
-    for (const t of targets) { t.object.updateMatrixWorld(true); const h = rc.intersectObject(t.object, false)[0]; if (h && (!first || h.distance < first.h.distance)) first = { t, h }; }
-    for (const t of first ? [first.t] : targets) {
-      const inv = t.object.matrixWorld.clone().invert(), ray = rc.ray.clone().applyMatrix4(inv), h = first && { point: first.h.point.clone().applyMatrix4(inv), faceIndex: first.h.faceIndex, distance: first.h.distance };
-      const ent = entityAt(t.mesh, ray, h, px);
+    for (const t of targets) { t.object.updateMatrixWorld(true); const h = rc.intersectObject(t.object, false).find((x) => this.ctx.visible(x.point)); if (h && (!first || h.distance < first.h.distance)) first = { t, h }; }
+    // La face est celle de la pièce touchée ; une arête peut être à la pièce voisine, si elle n'est pas derrière.
+    for (const t of targets) {
+      const M = t.object.matrixWorld, inv = M.clone().invert(), ray = rc.ray.clone().applyMatrix4(inv), h = first?.t === t ? { point: first.h.point.clone().applyMatrix4(inv), faceIndex: first.h.faceIndex, distance: first.h.distance } : null;
+      const ent = entityAt(t.mesh, ray, h, px, (p) => this.ctx.visible(p.clone().applyMatrix4(M)));
       if (!ent) continue;
-      const q = ent.kind === 'vertex' ? ent.p : ent.tris ? h.point : this.onCurve(ent, ray), d = q.distanceTo(ray.origin);
-      if (!near || d < near.d) near = { ent, target: t, p: q.clone(), d };
+      const q = ent.kind === 'vertex' ? ent.p : ent.tris ? h.point : this.onCurve(ent, ray), d = q.distanceTo(ray.origin), face = !!ent.tris;
+      if (first && first.t !== t && d > first.h.distance + 12 * px(d)) continue;
+      if (!near || (near.face && !face) || (near.face === face && d < near.d)) near = { ent, target: t, p: q.clone(), d, face };
     }
     return near;
   }

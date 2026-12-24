@@ -122,19 +122,19 @@ export function edgeEntity(m, e) {
 
 // Élément désigné : ray (THREE.Ray) et hit ({ point, faceIndex, distance } ou null) dans le repère
 // de la pièce, px : taille d'un pixel (mm) à la distance d de l'œil. Sommet à moins de 9 pixels, sinon arête à
-// moins de 6, sinon face. Une arête cachée par la pièce ne compte pas.
-export function entityAt(m, ray, hit, px) {
+// moins de 6, sinon face. Une arête cachée par la pièce, ou retirée par une coupe (visible(point) faux), ne compte pas.
+export function entityAt(m, ray, hit, px, visible = () => true) {
   const { sharp } = topology(m), onRay = new THREE.Vector3(), onEdge = new THREE.Vector3();
   let best = null, score = Infinity, u0 = null;
   for (const e of sharp) {
-    const d = Math.sqrt(ray.distanceSqToSegment(vertexOf(m, e.i), vertexOf(m, e.j), onRay, onEdge)), depth = onRay.distanceTo(ray.origin), u = px(depth);
-    if (d > 6 * u || (hit && depth > hit.distance + 12 * u)) continue;
-const s = d / u + depth / (4 * (u0 ??= u)); // à visée égale, l'arête de devant (les deux bords d'un trou vu de face)
+    const d = Math.sqrt(Math.max(0, ray.distanceSqToSegment(vertexOf(m, e.i), vertexOf(m, e.j), onRay, onEdge))), depth = onRay.distanceTo(ray.origin), u = px(depth);
+    if (d > 6 * u || (hit && depth > hit.distance + 12 * u) || !visible(onEdge)) continue;
+    const s = d / u + depth / (4 * (u0 ??= u)); // à visée égale, l'arête de devant (les deux bords d'un trou vu de face)
     if (s < score) { score = s; best = e; }
   }
   if (best) {
     const ent = edgeEntity(m, best);
-    for (const p of ent.ends) { const u = px(p.distanceTo(ray.origin)); if (ray.distanceToPoint(p) < 9 * u) return { kind: 'vertex', p, pts: [p] }; }
+    for (const p of ent.ends) { const u = px(p.distanceTo(ray.origin)); if (ray.distanceToPoint(p) < 9 * u && visible(p)) return { kind: 'vertex', p, pts: [p] }; }
     return ent;
   }
   return hit ? faceEntity(m, hit.faceIndex) : null;
