@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { el, fmt, KIND } from './timeline.js';
 import { basePlanes, faceSketch, openAt } from './planes.js';
-import { distanceHandle } from './gizmo.js'; import { dimInput } from './dim_input.js';
-import { paramName } from './params.js'; import { extrudeMore } from './extrude_more.js';
+import { distanceHandle } from './gizmo.js'; import { dimInput } from './dim_input.js'; import { draggable } from './dialog_drag.js';
+import { paramName } from './params.js'; import { extrudeMore } from './extrude_more.js'; import { coteLabels, stepKind } from './cote_labels.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(12)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 export const dimCode = (x, v) => (x ? `(${x})` : lit(v)); // cote : expression de paramètres, sinon nombre
@@ -41,7 +41,7 @@ const xyz = (p, on) => el('span', { className: 'xyz' }, ...['x', 'y', 'z'].map((
 export class Dialogs {
   // ctx : scene, insert(code, feat, op), nextIndex(), run(msg, done), edit(msg), journal(), onClose()
   constructor(ctx) {
-    this.ctx = ctx; this.box = document.getElementById('dialog'); this.preview = null; this.current = null;
+    this.ctx = ctx; this.box = document.getElementById('dialog'); this.place = draggable(this.box); this.preview = null; this.current = null;
     document.addEventListener('keydown', (e) => {
       if (this.box.hidden || e.target.closest('.cm-editor')) return;
       if (e.key === 'Escape') this.cancel();
@@ -53,10 +53,11 @@ export class Dialogs {
     this.current = { ok, cancel, key };
     const okB = el('button', { className: 'primary', textContent: okLabel }); okB.onclick = () => this.ok();
     const ca = el('button', { textContent: cancelLabel }); ca.onclick = () => this.cancel();
-    const head = el('div', { className: 'dhead' }, el('span', { textContent: title }));
+    const head = el('div', { className: 'dhead', title: 'Glisser pour déplacer, double-clic pour remettre à sa place' }, el('span', { textContent: title }));
     this.box.replaceChildren(head, el('div', { className: 'dbody' }, ...rows), el('div', { className: 'dfoot' }, ...(cancel === false ? [] : [ca]), okB));
-    this.box.hidden = false;
-    this.box.querySelector('input,select')?.focus();
+    this.box.hidden = false; this.place();
+    const first = this.box.querySelector('input,select');
+    first?.focus(); first?.select?.(); // la frappe remplace la valeur proposée
   }
   get key() { return this.box.hidden ? null : this.current?.key; }
   ok() { const c = this.current, bad = this.box.querySelector('.dimfield.bad:not([hidden])'); if (bad && !bad.disabled) { bad.focus(); bad.select(); this.ctx.notify('Cote illisible : un nombre, un calcul ou une expression de paramètres.', true); return; } if (c?.ok && c.ok() === false) return; this.close(); }
@@ -76,6 +77,8 @@ export class Dialogs {
     this.preview = obj;
     if (!obj) return;
     obj.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, flatShading: true }); });
+    // Matière retirée : visible à travers la pièce (un perçage était caché dedans jusqu'à OK).
+    if (color === OP_COLOR.cut) obj.traverse((o) => { if (o.isMesh) { o.material.depthTest = false; o.renderOrder = 2; } });
     this.ctx.scene.add(obj);
   }
 
@@ -246,7 +249,7 @@ export class Dialogs {
       const pts = sk.loops.length ? sk.loops.flat() : sk.circles, f = sk.frame;
       const c = pts.reduce((a, p) => ({ x: a.x + p.x / pts.length, y: a.y + p.y / pts.length }), { x: 0, y: 0 });
       origin0 = f.origin.clone().addScaledVector(f.x, c.x).addScaledVector(f.y, c.y); origin = origin0.clone();
-      this.gizmo = distanceHandle(this.ctx.viewport, { origin, dir: f.z, value: P.h, onClick: (e) => regionClick?.(e), onChange: (v) => {
+      this.gizmo = distanceHandle(this.ctx.viewport, { origin, dir: f.z, value: P.h, drawing: sk.drawing, onClick: (e) => regionClick?.(e), onChange: (v) => {
         if (v < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (v > 0 && P.dir === 'flip') { P.dir = 'one'; dirSel.value = 'one'; }
         P.h = Math.abs(v); P.hx = null; hIn.value = String(P.h); preview();
       }, onType: (x, ex, text) => {
@@ -325,11 +328,12 @@ export class Dialogs {
     name.onkeydown = (e) => { if (e.key === 'Enter') rename(); }; name.onchange = rename;
     const sup = el('input', { type: 'checkbox', checked: f.suppressed });
     sup.onchange = () => this.ctx.run({ op: 'suppress', fid, on: sup.checked });
-    const rows = r.literals.map((l, i) => {
+    const labels = coteLabels(r.literals, KIND[f.op] ?? f.op);
+    const all = r.literals.map((l, i) => {
       const input = num(l.value, () => {}, { step: l.int ? 1 : 'any' });
       input.oninput = null;
       input.onchange = () => { const v = Number(input.value); if (input.value !== '' && Number.isFinite(v) && v !== l.value) this.ctx.run({ op: 'set_literal', fid, index: i, value: v }); };
-      const label = l.label ? l.label.slice(1) + (l.label === '~deg' ? ' (°)' : '') : `cote ${i + 1}`;
+      const { name: label, tech } = labels[i];
       const ctx = el('code', { className: 'ctx', title: l.before + l.text + l.after });
       ctx.append('…' + l.before, el('b', { textContent: l.text }), l.after + '…');
       const promote = el('button', { textContent: 'ƒx', title: 'Remplacer cette cote par un paramètre (let%param)' });
@@ -348,12 +352,14 @@ export class Dialogs {
         const ok = el('button', { textContent: 'créer' }); ok.onclick = go;
         promote.replaceWith(el('span', { className: 'promote' }, pn, list, ok)); pn.select();
       };
-      return el('div', { className: 'lit' }, row(label, input, promote), ctx);
+      return el('div', { className: tech ? 'lit tech' : 'lit' }, row(label, input, promote), ctx);
     });
-    this.open(`MODIFIER · ${(KIND[f.op] ?? f.op).toUpperCase()}`, [
-      row('Nom', name), row('Supprimée temp.', sup),
-      ...(rows.length ? rows : [el('div', { className: 'hint', textContent: 'Aucune cote littérale : cette feature dépend seulement de paramètres et d’autres features.' })]),
-    ], { key: 'edit:' + f.name, okLabel: 'Fermer', cancel: false });
+    const rows = all.filter((_, i) => !labels[i].tech), tech = all.filter((_, i) => labels[i].tech);
+    this.open(`MODIFIER · ${stepKind(f).toUpperCase()}`, [
+      ...(rows.length ? rows : [el('div', { className: 'hint', textContent: 'Aucune cote littérale : cette feature dépend seulement de paramètres et d’autres étapes.' })]),
+      ...(tech.length ? [el('details', {}, el('summary', { textContent: `Valeurs techniques (${tech.length})` }), ...tech)] : []),
+      row('Nom', name), row('Désactivée', sup),
+    ], { key: 'edit:' + f.name, okLabel: 'Fermer', cancel: false, ok: () => { document.activeElement?.blur(); } }); // Entrée : la cote en cours de frappe est prise
     if (focusName) name.select();
   }
 

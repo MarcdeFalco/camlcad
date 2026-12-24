@@ -54,7 +54,7 @@ test('Chapitre 9, Practical 2 (cruche) au clic humain', async ({ page }) => {
   await page.keyboard.press('s'); await page.locator('#tree .row', { hasText: 'Plan XZ' }).click();
   await page.keyboard.press('a'); await humanSketch(page, -17, 19.5); await humanSketch(page, -10, 29.25); await humanSketch(page, -10, 9.75);
   await shot(page, 'cmp9-cruche-4-arc');
-  await page.getByRole('button', { name: 'Balayage' }).click();
+  await cmd(page, 'Balayage');
   await expect(page.locator('#dialog')).toContainText('BALAYAGE'); await shot(page, 'cmp9-cruche-5-anse');
   await ok();
 

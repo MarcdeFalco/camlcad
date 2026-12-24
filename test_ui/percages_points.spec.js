@@ -16,7 +16,7 @@ test('perçages aux points d’esquisse', async ({ page }) => {
   await page.getByRole('button', { name: 'Esquisse' }).click();
   await page.locator('[data-tool=point]').click();
   for (const [x, y] of [[5, 5], [35, 5], [5, 25], [35, 25]]) await clickSketch(page, x, y);
-  await page.locator('#sketch-holes').click();
+  await cmd(page, 'Perçages');
   await expect(page.locator('#dialog')).toContainText('4 point(s)');
   await field(page, 'Diamètre').fill('3.4');
   await page.getByRole('button', { name: 'OK' }).click();

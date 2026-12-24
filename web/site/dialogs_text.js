@@ -1,6 +1,6 @@
 // Texte sur une face (Black Book ch. 2, Text ; ch. 3, Emboss) : police à traits de
 // Cad_parts.Text, en relief (Joindre) ou gravé (Couper), centré au point cliqué. Sur une face
-// de la pièce (fs.ref), le texte est posé dans « Face.frame feature k » : il suit la face.
+// de la pièce (fs.ref), le texte est posé dans « Face.on feature "nom" » : il suit la face.
 import * as THREE from 'three';
 import { el } from './timeline.js';
 import { num, choice, row } from './dialogs.js';

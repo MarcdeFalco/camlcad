@@ -28,11 +28,17 @@ val sides : t -> string list
 (** Noms des côtés d'un polygone ; [[]] pour [polygon] et pour les autres profils. *)
 
 val rect : ?center:bool -> w:float -> h:float -> unit -> t
+(** Rectangle, un coin à l'origine ; [~center:true] le centre. Le [()] final est obligatoire. *)
+
 val circle : r:float -> t
+(** Disque centré à l'origine. *)
+
 val union : t -> t -> t
 val difference : t -> t -> t
 val intersection : t -> t -> t
 val offset : float -> t -> t
+(** Contour décalé vers l'extérieur (positif) ou l'intérieur (négatif), en mm. *)
+
 val translate : Geom.V2.t -> t -> t
 val rotate : deg:float -> t -> t
 

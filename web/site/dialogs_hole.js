@@ -10,7 +10,7 @@ import { holeRefs, atDistances } from './hole_refs.js';
 
 // Perçage au point `p` d'une face plane de repère `frame` (z = normale sortante).
 // through : profondeur pour « traversant » (diagonale de la pièce).
-// fs : face de la pièce (faceSketch) : le perçage est posé dans « Face.frame feature k » et suit la face.
+// fs : face de la pièce (faceSketch) : le perçage est posé dans « Face.on feature "nom" » et suit la face.
 // exact : le point est déjà accroché à un centre, ses distances ne s'arrondissent pas.
 // loops : contours de la face (faceLoops), pour placer le trou à des distances de ses bords.
 export function hole(d, p, frame, through, loops = [], fs = {}, exact = false) {

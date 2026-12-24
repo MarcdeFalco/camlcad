@@ -9,6 +9,10 @@ import { designation } from './face_names.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 
+// « Dessus de boite1 » plutôt que « face 2 de boite1 » : d'après la normale, dans les vues du cube.
+const SIDES = [['Droite', 1, 0, 0], ['Gauche', -1, 0, 0], ['Arrière', 0, 1, 0], ['Avant', 0, -1, 0], ['Dessus', 0, 0, 1], ['Dessous', 0, 0, -1]];
+const faceName = (n, ref) => `${SIDES.find(([, x, y, z]) => n.x * x + n.y * y + n.z * z > 0.99)?.[0] ?? 'Face inclinée'}${ref ? ` (${ref[0]})` : ''}`;
+
 // face : face plane déjà cliquée ; feat : feature choisie dans la frise (son dessus est ouvert d'office).
 export function shellDialog(d, { face, feat }) {
   const vp = d.ctx.viewport, journal = d.ctx.journal();
@@ -25,7 +29,7 @@ export function shellDialog(d, { face, feat }) {
     if (had) { drop(had); return; }
     const m = d.ctx.mesh(), V = m.vertices, T = m.triangles;
     const mesh = vp.faceOverlay(f.tris.flatMap((t) => [0, 1, 2].flatMap((k) => { const i = T[3 * t + k]; return [V[3 * i], V[3 * i + 1], V[3 * i + 2]]; })));
-    open.push({ code: s.code, label: s.ref ? `face ${/^\d+$/.test(s.ref[1]) ? Number(s.ref[1]) + 1 : s.ref[1].replace(/"/g, '')} de ${s.ref[0]}` : 'face plane', mesh }); refresh();
+    open.push({ code: s.code, label: faceName(f.frame.z, s.ref), mesh }); refresh();
   };
   // Corps à évider seul : les features qui ajoutent de la matière.
   const cutBy = new Set(journal.features.filter((r) => r.op === 'difference').flatMap((r) => r.deps.slice(1)));
@@ -43,6 +47,7 @@ export function shellDialog(d, { face, feat }) {
       const n = d.ctx.nextIndex(), name = `coque${n}`, all = d.ctx.resultExpr();
       const body = P.body || (/^[a-z_][\w']*$/.test(all) ? all : `(${all})`);
       d.ctx.insert(`  let%feat ${name} =\n    Shape.cavity ~t:${lit(P.t)} ~openings:[ ${open.map((o) => o.code).join('; ')} ] ${body}\n  in\n`, name, 'cut', n);
+      if (!open.length) d.ctx.notify('Pièce creuse, sans ouverture : vue de dehors, rien ne change. « Coupe » montre le vide.');
     },
   });
   d.canvasClick = (e) => { const f = d.ctx.faceAt(e); if (f) toggle(f); return !!f; };
@@ -50,7 +55,7 @@ export function shellDialog(d, { face, feat }) {
   if (face) toggle(face);
   else if (feat) { // le dessus de la feature : sa face plane la plus haute, tournée vers le haut
     const k = (feat.faces ?? []).reduce((b, a, i) => (a[2] > 0.99 && designation(feat, i) && (b < 0 || a[5] > feat.faces[b][5]) ? i : b), -1);
-    if (k >= 0) { const r = designation(feat, k); open.push({ code: `Face.${r.on} ${feat.name} ${r.arg}`, label: `dessus de ${feat.name}` }); refresh(); }
+    if (k >= 0) { const r = designation(feat, k); open.push({ code: `Face.${r.on} ${feat.name} ${r.arg}`, label: `Dessus (${feat.name})` }); refresh(); }
   }
   refresh();
 }

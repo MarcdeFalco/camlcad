@@ -89,7 +89,8 @@ val on : Shape.t -> string -> Geom.Frame.t
     plusieurs plans différents le portent. *)
 
 val upto : Geom.Frame.t -> Shape.t -> string -> float
-(** {!distance} jusqu'à la face nommée ; 0 pour le solide vide. Lève [Invalid_argument] comme {!on}. *)
+(** [upto f s nom] : distance signée, le long de l'axe z de [f], de l'origine de [f] à la face
+    nommée de [s]. 0 pour le solide vide. Lève [Invalid_argument] comme {!on}. *)
 
 val names : Shape.t -> string option list
 (** Nom complet de chaque face de {!planes}, dans le même ordre : [Some ""] pour une facette

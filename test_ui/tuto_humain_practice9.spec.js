@@ -42,7 +42,7 @@ test('Practice 9 (ch. 5) au clic humain', async ({ page }) => {
   const plane = async () => { await page.locator('#tree .row', { hasText: 'Plan XZ' }).click(); await expect(page.locator('#palette')).toBeVisible(); await page.waitForTimeout(400); await fit(); };
   await plane();
   await page.keyboard.press('l'); await humanSketch(page, 40, 40); await humanSketch(page, 125, 25); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-  await page.locator('#sketch-rib').click(); await expect(page.locator('#dialog')).toContainText('NERVURE');
+  await cmd(page, 'Nervure'); await expect(page.locator('#dialog')).toContainText('NERVURE');
   await row(page, 'Épaisseur').locator('input').fill('10'); await shot(page, 'pr9-7-nervure'); await page.keyboard.press('Enter'); await feats(4); await home();
   for (const [at, d, n] of [[[0, -3, 40], 40, 5], [[150, -2, 25], 25, 6]]) {
     await page.getByRole('button', { name: 'Perçage' }).click(); await humanClick(page, await worldPoint(page, at)); await expect(page.locator('#dialog')).toContainText('centre du bord rond');
