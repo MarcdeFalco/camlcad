@@ -30,13 +30,14 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/core` (`Cad`) : Loc, Mesh, Kernel (signature), Profile, Shape, Eval, Doc.
 - `src/export` (`Cad_export`) : Stl (export, relecture, `of_file` des STL importés), Threemf.
 - `test/` : contrats exécutables ; `Fake_kernel` sert à tester `Eval` sans noyau réel.
-- `src/kernel_manifold_native` : Manifold v3.2.1 (même version que le JS) par sa C API, stubs maison ; sans `_manifold/` la bibliothèque compile mais `available () = false`.
+- `src/kernel_manifold_native` : Manifold v3.5.5 (même version que le JS) par sa C API, stubs maison ; après une montée de version, `dune clean` (dune ne suit pas la bibliothèque externe) ; sans `_manifold/` la bibliothèque compile mais `available () = false`.
 - `test/suites` (`Kernel_suites`) : lois, géométrie des exemples, mécanismes, en foncteurs sur le noyau.
 - `src/kernel_manifold_js` : noyau manifold-3d (WASM) via js_of_ocaml ; `test_js/` : lois du noyau + géométrie des exemples.
 - `src/core/sketch`, `nlsolve` : esquisses contraintes (monade, poignées typées), Gauss-Newton à pas de norme minimale.
 - `src/core/face` : faces planes d'un solide calculées sur l'arbre ; `Face.frame feature k` = plan d'esquisse sur une face, qui suit les paramètres (l'éditeur l'écrit pour une esquisse sur une face).
 - `src/core/rim` : bords ronds d'un solide calculés sur l'arbre ; `Rim.frame feature k` = repère de liaison au centre d'un cercle.
 - `src/core/sketch_desc` : esquisse décrite par l'éditeur (indices, contraintes nommées) → résolution et code `let%sketch`.
+- `src/core/common_frame` : booléens entre solides posés sur un même plan incliné, calculés dans leur repère commun (parois confondues exactes) ; appliqué par `Eval`.
 - `src/core/loft` : lissage et balayage (contours → maillage fermé), passé au noyau par `of_mesh` ; `loft_smooth` : flancs lisses par plusieurs profils ; `hollow` : vide intérieur d'une coque (faces planes ouvertes).
 - `src/core/contour` : contours paramétrés par abscisse curviligne, correspondance entre sections de lissage.
 - `web/live` (`Cad_live`), `web/live_compile.ml` : changer un nombre du code sans recompiler (littéraux lus dans une table) ; `Cad_steps`, `web/step_compile.ml` : modèle découpé en étapes, seules les nouvelles sont compilées ; toute erreur repasse par la compilation ordinaire.
