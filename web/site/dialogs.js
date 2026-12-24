@@ -350,7 +350,9 @@ export class Dialogs {
     try { r = await this.ctx.edit({ op: 'literals', fid }); } catch (e) { this.ctx.notify(e.message, true); return; }
     if (!r.ok) { this.ctx.notify(r.error, true); return; }
     const name = el('input', { value: f.name, spellcheck: false, className: 'noenter' });
-    name.onkeydown = (e) => { if (e.key === 'Enter' && name.value !== f.name) this.ctx.run({ op: 'rename', fid, name: name.value }); };
+    // Nom tapé librement (« trous de fixation ») : ramené à un identifiant OCaml, comme un paramètre.
+    let last = f.name; const rename = () => { if (name.value === last) return; const n = paramName(name.value, this.ctx.codeText()); if (n.error) { this.ctx.notify(n.error, true); return; } name.value = n.name; if (n.name !== last) { last = n.name; this.ctx.run({ op: 'rename', fid, name: n.name }); } };
+    name.onkeydown = (e) => { if (e.key === 'Enter') rename(); }; name.onchange = rename;
     const sup = el('input', { type: 'checkbox', checked: f.suppressed });
     sup.onchange = () => this.ctx.run({ op: 'suppress', fid, on: sup.checked });
     const rows = r.literals.map((l, i) => {

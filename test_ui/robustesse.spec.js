@@ -87,3 +87,16 @@ test('annuler en esquisse retire le dernier tracé, sans toucher au code', async
   await expect.poll(count).toEqual([4, 1]);
   await expect(page.locator('#sketch-status')).toContainText('degré');
 });
+
+test('renommer avec un nom libre : ramené à un identifiant', async ({ page }) => {
+  await open(page, 'support');
+  await page.locator('#timeline .feat').filter({ hasText: /^\W*trous_semelle$/ }).click({ button: 'right' });
+  await page.getByRole('button', { name: 'Renommer…' }).click();
+  const name = page.locator('#dialog input').first();
+  await name.fill('Trous de fixation');
+  await name.press('Enter');
+  await expect.poll(() => code(page)).toContain('let%feat trous_de_fixation = Shape.(trou_vertical 10.');
+  expect(await code(page)).toContain('- trous_de_fixation - trou_aile');
+  await expect(page.locator('#timeline .feat', { hasText: 'trous_de_fixation' })).toBeVisible();
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+});
