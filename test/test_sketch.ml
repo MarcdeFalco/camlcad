@@ -96,3 +96,28 @@ let%expect_test "indépendance à la position initiale" =
       | Error _ -> false
       | Ok s -> Geom.V2.equal ~eps:1e-6 s.points.(2) (Geom.V2.v 40. 25.));
   [%expect {| |}]
+
+let%expect_test "congé R8 tangent à un cercle Ø70 et à une ligne : par l'extérieur ; arc dans un cercle : par l'intérieur" =
+  let fillet inside =
+    let* o = Sketch.point ~fixed:true 0. 0. in
+    let* hub = Sketch.circle o 35. in
+    (* ligne y = 20 ; congé du bout de la ligne vers le cercle *)
+    let* a = Sketch.point ~fixed:true 60. 20. and* b = Sketch.point 40. 20. in
+    let* l = Sketch.line a b in
+    let* c = Sketch.point (if inside then 20. else 39.) (if inside then 5. else 13.) and* e = Sketch.point 32. 15. in
+    let* f = Sketch.arc c b e in
+    let* () =
+      Sketch.constrain
+        Sketch.[ radius hub 35.; horizontal l; arc_radius f 8.; tangent_arc l f; on_circle e hub; tangent_circle_arc hub f ]
+    in
+    let+ () = Sketch.constrain [] in
+    Sketch.disk hub
+  in
+  let dist (s : Sketch.solved) = Geom.V2.norm s.points.(3) in
+  List.iter (fun inside -> match Sketch.solve (fillet inside) with
+    | Ok s -> Printf.printf "centre à %.3f du centre du cercle\n" (dist s)
+    | Error e -> print_endline e) [ false; true ];
+  [%expect {|
+    centre à 43.000 du centre du cercle
+    centre à 27.000 du centre du cercle
+    |}]

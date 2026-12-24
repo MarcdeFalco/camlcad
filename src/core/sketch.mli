@@ -96,6 +96,16 @@ val tangent_arc : line -> arc -> constr
 (** Distance du centre de l'arc à la droite support = rayon de l'arc ; si la ligne s'arrête
     à une extrémité de l'arc, rayon perpendiculaire à la ligne en ce point. *)
 
+val tangent_circle_arc : circle -> arc -> constr
+(** Cercle et arc tangents : distance des centres = somme des rayons (tangents par l'extérieur)
+    ou leur différence (l'un dans l'autre), le cas le plus proche des positions courantes. *)
+
+val tangent_arcs : arc -> arc -> constr
+(** Deux arcs tangents, comme {!tangent_circle_arc}. *)
+
+val tangent_circles : circle -> circle -> constr
+(** Deux cercles tangents, comme {!tangent_circle_arc}. *)
+
 val symmetric : point -> point -> line -> constr
 (** [symmetric p q l] : [q] est le symétrique de [p] par rapport à la droite support de [l]
     (milieu de [pq] sur la droite, [pq] perpendiculaire à la droite). *)

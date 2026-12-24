@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { el } from './timeline.js';
 import { num, choice, row, BODY_OPS } from './dialogs.js';
-import { sketchPlane } from './sketch_parse.js';
+import { sketchPlane, prepareEdit } from './sketch_parse.js';
 import { readSketch } from './sketch_read.js';
 import { loftPreview, sweepSections, sweptPreview } from './loft_preview.js';
 import { section, sweptRegion, ribSide } from './rib_plane.js';
@@ -221,15 +221,20 @@ export function loft(d, sk, back) {
 // Balayage (ch. 3, Sweep) : le profil d'une esquisse du code suit le chemin formé par les
 // lignes et arcs ouverts de l'esquisse qu'on termine (un seul chemin), posé perpendiculaire
 // à son départ (Shape.sweep). Le chemin est écrit dans le plan de l'esquisse.
+// Segment qui en recouvre un autre (même droite, le contient) : la ligne d'origine d'un congé,
+// restée en construction, que l'esquisse relue ne distingue plus du chemin.
+const onSeg = (p, [a, b]) => { const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1; return Math.abs((p.x - a.x) * dy - (p.y - a.y) * dx) / L < 1e-6 && (p.x - a.x) * dx + (p.y - a.y) * dy >= -1e-9 && (p.x - b.x) * -dx + (p.y - b.y) * -dy >= -1e-9; };
+const dropCovering = (ribs) => ribs.filter((s, i) => !ribs.some((t, j) => j !== i && onSeg(t[0], s) && onSeg(t[1], s) && Math.hypot(t[1].x - t[0].x, t[1].y - t[0].y) < Math.hypot(s[1].x - s[0].x, s[1].y - s[0].y) - 1e-6));
 export function sweep(d, sk, back) {
   const key = (p) => `${Math.round(p.x * 1e6)},${Math.round(p.y * 1e6)}`, adj = new Map(), at = new Map();
-  for (const [a, b] of sk.ribs) for (const [p, q] of [[a, b], [b, a]]) { at.set(key(p), p); adj.set(key(p), [...(adj.get(key(p)) ?? []), key(q)]); }
+  for (const [a, b] of dropCovering(sk.ribs)) for (const [p, q] of [[a, b], [b, a]]) { at.set(key(p), p); adj.set(key(p), [...(adj.get(key(p)) ?? []), key(q)]); }
   const ends = [...adj].filter(([, v]) => v.length === 1).map(([k]) => k);
   if ([...adj.values()].some((v) => v.length > 2) || ends.length !== 2) { d.ctx.notify('Balayage : le chemin doit être d’un seul tenant et ouvert (lignes et arcs bout à bout).', true); back(); return; }
   const path = [ends[0]];
-  while (path.length <= sk.ribs.length) path.push(adj.get(path[path.length - 1]).find((k) => k !== path[path.length - 2]));
+  const nseg = [...adj.values()].reduce((n, v) => n + v.length, 0) / 2;
+  while (path.length <= nseg) path.push(adj.get(path[path.length - 1]).find((k) => k !== path[path.length - 2]));
   const pts = path.map((k) => at.get(k));
-  const others = sketchTargets(d);
+  const others = sketchTargets(d).filter((o) => o.name !== sk.editing?.name); // pas le chemin lui-même (commande Balayage hors esquisse)
   if (!others.length) { d.ctx.notify('Balayage : gardez d’abord une esquisse de profil (bouton Garder).', true); back(); return; }
   const P = { prof: others[others.length - 1].name, op: 'join', twist: 0, scale: 1, length: null };
   const special = () => P.twist !== 0 || P.scale !== 1 || P.length != null;
@@ -259,4 +264,14 @@ export function sweep(d, sk, back) {
     },
   });
   preview();
+}
+
+// Balayage hors esquisse (ch. 6) : le chemin est la dernière esquisse sans contour fermé,
+// rouverte puis terminée en balayage (edit(nom, 'sweep')) ; le profil se choisit au dialogue.
+export function sweepPath(code, planes, params, edit, notify) {
+  const n = [...code.matchAll(/let%sketch\s+(\w+)/g)].map((m) => m[1]).reverse().find((k) => {
+    const r = prepareEdit(code, k, planes, params);
+    return typeof r !== 'string' && !r.data.loops.length && !r.data.circles.length && (r.data.lines.length || r.data.arcs.length);
+  });
+  if (n) edit(n, 'sweep'); else notify('Balayage : dessinez d’abord le chemin (lignes et arcs ouverts) dans une esquisse, et le profil dans une autre.', true);
 }

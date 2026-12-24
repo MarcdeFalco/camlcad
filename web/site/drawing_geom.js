@@ -210,3 +210,5 @@ export function center(mesh) {
   return { c: lo.map((l, k) => (l + hi[k]) / 2), size: hi.map((h, k) => h - lo[k]) };
 }
 export { dot, sub, add, cross, unit, len };
+// Section du maillage par un plan (cut { p0, n }), contours dans le repère cam { r, u } : l'Intersecter des esquisses.
+export const sectionLoops = (mesh, cut, cam) => section(topo(mesh), cut, cam);

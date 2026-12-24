@@ -1,8 +1,8 @@
 // Practical 3 (Black Book ch. 5, roue à rochet) comme un utilisateur (captures « cmp3-* ») :
 // cercles tapés, ligne de 10 (touche L), arc par trois points coté R60 et corde 35, réseau
 // circulaire ×10 (la ligne courte et l'arc se sélectionnent malgré leurs cotes), ajuster,
-// moyeu extrudé symétrique 15, puis l'esquisse reprise du navigateur (redessinée) pour la
-// couronne symétrique 13. Esquisse de ~90 contraintes : le code est écrit par paquets.
+// moyeu extrudé symétrique 15, puis Répéter l'extrusion au clic droit (esquisse redessinée)
+// pour la couronne symétrique 13. Esquisse de ~90 contraintes : le code est écrit par paquets.
 import { test, expect } from './fixtures.js';
 import { cmd, open, shot, sketchPoint, worldPoint, code, triangles, humanClick, humanSketch } from './lib.js';
 const step = async (name, f) => f();
@@ -78,10 +78,11 @@ test('Practical 3 au clic humain', async ({ page }) => {
     await expect.poll(() => triangles(page), { timeout: 60000 }).toBeGreaterThan(0); // pas de « Stack overflow »
     expect(await code(page)).toMatch(/let\* \(\) =\n\s+Sketch\.constrain/); // contraintes par paquets
   });
-  await step('fig. 33-34 couronne : esquisse reprise, symétrique 13', async () => {
+  await step('fig. 33-34 couronne : clic droit, Répéter l’extrusion, symétrique 13', async () => {
     const before = await triangles(page);
-    await page.keyboard.press('e');
-    await page.locator('#tree .row', { hasText: 'esquisse1' }).click();
+    const c = await worldPoint(page, [0, 0, 8]); await page.mouse.move(c[0] + 150, c[1] - 140);
+    await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' });
+    await page.locator('#marking button', { hasText: 'Répéter' }).click();
     await expect(page.locator('#dialog')).toContainText('EXTRUSION');
     await page.mouse.move(...await worldPoint(page, [0, 0, 0])); for (let i = 0; i < 10; i++) { await page.mouse.wheel(0, 200); await page.waitForTimeout(60); }
     // L'esquisse déjà utilisée est redessinée le temps du dialogue : on y voit la région à cliquer.
