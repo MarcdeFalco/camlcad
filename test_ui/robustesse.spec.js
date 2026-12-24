@@ -331,3 +331,18 @@ test('supprimer un paramètre qui ne sert à rien, depuis le dialogue', async ({
   await expect(page.locator('#dialog .prow', { hasText: 'essai' })).toHaveCount(0); // dialogue rouvert sans lui
   await expect(page.locator('#status')).not.toHaveClass(/err/);
 });
+
+test('changer de document pendant une esquisse dessinée : refusé, rien n’est perdu', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 0, 10);
+  await page.locator('#examples').selectOption('support');
+  await expect(page.locator('#notice')).toContainText('Esquisse en cours');
+  expect(await page.evaluate(() => [window.camlcadSketch.active, window.camlcadSketch.lines.length])).toEqual([true, 4]);
+  await expect(page.locator('#docname')).toHaveValue('sans titre');
+  await page.getByRole('button', { name: 'Nouveau' }).click();
+  await expect(page.locator('#notice')).toContainText('Esquisse en cours'); // pas « Nouveau document »
+  expect(await page.evaluate(() => window.camlcadSketch.active)).toBe(true);
+});
