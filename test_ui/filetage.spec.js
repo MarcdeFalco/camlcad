@@ -26,7 +26,7 @@ test('taraudage et tige filetée', async ({ page }) => {
   await expect.poll(() => triangles(page)).toBeGreaterThan(1000);
   expect(await code(page)).toContain('Cad_parts.Thread.tap ~d:6. ~pitch:1.');
 
-  await cmd(page, 'Filetage');
+  await cmd(page, 'Tige filetée');
   await expect(page.locator('#dialog')).toContainText('TIGE FILETÉE');
   await field(page, 'Taille').selectOption('M6');
   await field(page, 'Longueur').fill('20');

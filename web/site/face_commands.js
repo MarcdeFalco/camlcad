@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import * as feats from './dialogs_features.js';
 import { faceLoops, frameCode } from './planes.js';
+import { hole } from './dialogs_hole.js';
+import { threadRod, threadFace } from './dialogs_thread.js';
+import { cylinderFace } from './cylinder_face.js';
 import { textDialog } from './dialogs_text.js';
 
 export class FaceCommands {
@@ -15,10 +18,15 @@ export class FaceCommands {
     const edge = (kind) => this.start('Cliquez la première face de l’arête', (h1, f1) =>
       setTimeout(() => this.start('Cliquez la seconde face de l’arête', (h2, f2) => feats.edgeFinish(dialogs, kind, f1, faceLoops(mesh(), f1), f2, faceLoops(mesh(), f2), mesh()))));
     this.commands = {
-      hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => feats.hole(dialogs, hit.point.clone(), f.frame, through(hit.point, f.frame.z))),
+      hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => hole(dialogs, hit.point.clone(), f.frame, through(hit.point, f.frame.z), faceLoops(mesh(), f))),
       presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => feats.pressPull(dialogs, f, faceLoops(mesh(), f))),
       fillet: () => edge('fillet'), chamfer: () => edge('chamfer'),
-      thread: () => feats.threadRod(dialogs),
+      // Filetage d'une face cylindrique (arbre ou trou) ; tige seule : « Tige filetée ».
+      thread: () => this.start('Cliquez la face cylindrique à fileter (arbre ou trou)', (hit) => {
+        const c = cylinderFace(mesh(), hit.faceIndex);
+        if (c) threadFace(dialogs, c, hit.point.clone()); else ctx.notify('Filetage : cette face n’est pas un cylindre. Pour une vis seule, « Tige filetée ».', true);
+      }),
+      rod: () => threadRod(dialogs),
       text: () => this.start('Cliquez la face plane où écrire (centre du texte)', (hit, f) => textDialog(dialogs, hit.point.clone(), f.frame)),
       // Plan milieu (ch. 3, Midplane) : entre deux faces planes parallèles.
       midplane: () => this.start('Cliquez la première face', (h1, f1) => setTimeout(() => this.start('Cliquez la seconde face (parallèle)', (h2, f2) => {
