@@ -7,15 +7,13 @@ open Cad_parts
 
 let model : Assembly.t Doc.t =
   let%param module_ = 1.5 [@range 1., 3.] [@unit "mm"] in
-  let%param z1 = 14. [@range 12., 30.] in
-  let%param z2 = 28. [@range 16., 60.] in
-  let%param z3 = 14. [@range 12., 30.] in
-  let%param z4 = 35. [@range 16., 60.] in
+  let%param z1 = 14 [@range 12, 30] in
+  let%param z2 = 28 [@range 16, 60] in
+  let%param z3 = 14 [@range 12, 30] in
+  let%param z4 = 35 [@range 16, 60] in
   let%param epaisseur = 5. [@range 3., 12.] [@unit "mm"] in
   let%param axe = 3. [@range 2., 6.] [@unit "mm"] in
   let%param jeu = 0.2 [@range 0.1, 0.5] [@unit "mm"] in
-  let entier x = Float.to_int (Float.round x) in
-  let z1 = entier z1 and z2 = entier z2 and z3 = entier z3 and z4 = entier z4 in
   let a12 = Gear.center_distance ~module_ z1 z2 and a34 = Gear.center_distance ~module_ z3 z4 in
   let x2 = a12 and x3 = a12 +. a34 in
   let r_pied = axe +. 3. in

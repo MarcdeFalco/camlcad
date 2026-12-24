@@ -1,0 +1,53 @@
+bossage M3 : percé de part en part (genre 1)                ok
+bossage M3 : volume (8,5² − 2,5²) à 1 %                 ok
+bossage à insert : borgne (genre 0)                         ok
+bossage à insert : volume                                   ok
+bossage nervuré : une seule pièce, posée sur z = 0        ok
+bossage nervuré : nervures de 4,25 de débord               ok
+clip à 45° : crochet d'un seul tenant, haut de 15, dent de 1 ok
+clip à 45° : logement borgne                               ok
+clip à 45° : en place, sans toucher                        ok
+clip à 45° : retenu si on tire de 0,5                      ok
+clip à 45° : passe quand la lame s'efface de 1             ok
+clip à 90° : crochet d'un seul tenant, haut de 15, dent de 1 ok
+clip à 90° : logement borgne                               ok
+clip à 90° : en place, sans toucher                        ok
+clip à 90° : retenu si on tire de 0,5                      ok
+clip à 90° : passe quand la lame s'efface de 1             ok
+motif hexagones : 36 ouvertures, genre et volume             ok
+motif ronds : 36 ouvertures, genre et volume                 ok
+motif carrés : 36 ouvertures, genre et volume               ok
+autour d'un axe décentré : 4 copies                        ok
+autour : copie 1 omise                                       ok
+autour : secteur de 90° centré, 2 copies                   ok
+contour fermé : 4 copies aux milieux des côtés            ok
+contour fermé : l'écart au chemin est gardé sans rotation ok
+contour fermé : avec rotation, l'écart tourne aussi        ok
+contour fermé : copies tournées de 90°                    ok
+contour fermé : pas plus d'un tour                          ok
+chemin ouvert : jusqu'au bout                                ok
+chemin ouvert : parcouru depuis l'autre bout                 ok
+chemin ouvert : pas de 20, rien au-delà du bout             ok
+symétrie par un plan penché : x et z échangés            ok
+symétrie par sa propre face : un seul corps, volume doublé ok
+cercle : 8 copies orientées, à 0,01 près                  ok
+chemin dans un autre plan                                    ok
+balayage sans option : celui du noyau                        ok
+balayage vrillé : volume gardé à 0,5 %                    ok
+balayage vrillé : profil tourné de 90° à l'arrivée      ok
+balayage vrillé : sens direct                               ok
+balayage réduit de moitié : tronc de cône                 ok
+balayage partiel : 30 puis 20 après le coude                ok
+ressort : longueur de l'hélice × section, à 1 %           ok
+ressort à droite : au quart de tour, côté y > 0           ok
+ressort à gauche : côté y < 0                             ok
+ressort carré : volume                                      ok
+ressort conique : 5 de rayon en haut                         ok
+pointe : pyramide                                            ok
+pointe vers le bas                                           ok
+lissage terminé en pointe : un seul corps                   ok
+texte en relief sur un arbre : volume au rayon moyen 10,5    ok
+texte gravé sur un arbre : volume au rayon moyen 9,5        ok
+texte sur un arbre : un seul corps, haut de 1                ok
+texte sur un arbre : se lit de l'extérieur                  ok
+texte couché le long de l'axe                               ok

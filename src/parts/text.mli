@@ -16,3 +16,13 @@ val profile : ?center:bool -> ?stroke:float -> size:float -> string -> Cad.Profi
 (** Profil du texte de hauteur de capitale [size] (mm), trait [stroke] (défaut [size / 7]).
     Coin bas gauche en l'origine, ou centré si [center]. Lève [Invalid_argument] si
     [size <= 0] ou [stroke <= 0]. Texte vide : profil vide. *)
+
+val on_cylinder : ?stroke:float -> ?cut:bool -> ?turn:float -> r:float -> depth:float -> size:float -> string -> Cad.Shape.t
+(** Texte enroulé sur le flanc d'un arbre de rayon [r] et d'axe Z, centré au point (r, 0, 0) : il se
+    lit de l'extérieur, en tournant dans le sens direct, le haut des lettres vers +z. [turn]
+    (degrés, défaut 0) tourne le texte autour de son centre, dans le sens direct vu de
+    l'extérieur : 90 le couche le long de l'axe. L'épaisseur [depth] se mesure suivant le rayon,
+    partout la même : vers l'extérieur, un peu enfoncée pour se joindre à l'arbre, ou vers
+    l'intérieur avec [cut:true] (outil à soustraire, qui dépasse un peu). Lève [Invalid_argument]
+    si une cote est négative ou nulle, si [cut] et [depth >= r], ou si le texte fait plus d'un
+    tour. *)

@@ -263,6 +263,13 @@ du cache Playwright).
   le long de l'hélice (144 triangles par tour au lieu de 5 000). Vue redessinée à la demande. Mémoire
   du noyau rendue après chaque pose (`Eval.sweep`). Accroches : bord de devant prioritaire, éclats
   de filet ignorés. Cotes des pièces inventées (les fichiers du livre ne sont pas fournis).
+- Chapitre 7, lot 3 (24/12) : **Practice 2 (vilebrequin, quatre pistons)** au clic humain, du
+  document vide au 3MF : vingt pièces, quatre boucles fermées, course des pistons égale à la formule
+  bielle-manivelle, aucune collision sur un tour, jeux de 0,24 à 0,29 mm. Liaison entre pièces déjà
+  en place : sens, décalage et angle repris de leur position. Une manivelle portée par une pièce
+  encastrée au bâti reste pilotable. Accroche sur le bord d'un maneton dans son flasque (`Rim`,
+  numéros existants inchangés). Pièces à plat du 3MF contrôlées sur trois mécanismes. Cotes
+  inventées ; bâti, semelle et coussinets fendus ajoutés pour l'impression.
 - Chapitre 9 (surfaces), Practical 2 (cruche) au clic humain : lissage lisse par plusieurs
   profils, coque d'un corps quelconque (faces planes ouvertes, un corps seul), plans décalés
   chaînés, balayage le long d'un arc avec aperçu, Ajuster entre deux cercles, distance tapée
@@ -276,8 +283,7 @@ du cache Playwright).
   qui choisissait tout le corps (triangle nul, distance `nan`), triangles nuls retirés du STL,
   accroches sur les sommets de découpage des surfaces courbes, distance tapée après « Couper »
   qui repartait hors de la matière. Écarts assumés : solides joints au lieu de surfaces cousues
-  (Patch, Reverse Normal et Trim n'ont pas d'objet) ; raccord tangent de la queue et de la dérive
-  (Takeoff) absent, flancs réglés ; profil de queue redessiné au lieu de prendre l'arête du
+  (Patch, Reverse Normal et Trim n'ont pas d'objet) ; profil de queue redessiné au lieu de prendre l'arête du
   fuselage. Scénario `tuto_humain_ch9_avion.spec.js`.
 - **Black Book ch. 9, Practice 1 (souris) et Practice 2 (bouteille)** au clic humain. Outils : axe X
   ou Y des cylindres, tores et ressorts ; `Face.planes` connaît les faces plates d'une révolution
@@ -285,10 +291,16 @@ du cache Playwright).
   les cotes ; Révolution, Extruder et Lissage actifs dès qu'un contour d'arcs et de lignes se
   referme ; S tapé juste après un plan décalé. Corrigés : esquisse rouverte sur Sélection, pas de
   forme de taille nulle au double-clic, cote gardée pendant la frappe, clic sur la flèche de distance
-  transmis à la région dessous. Écarts assumés : une seule couleur ; bouchon et bouteille dans un même
-  STL (deux morceaux séparés, le bouchon se retire du modèle pour l'imprimer à part). Attention :
+  transmis à la région dessous. Écarts assumés : une seule couleur. Attention :
   dans un ancien document, les numéros `Face.frame` d'un résultat qui contient une révolution changent.
   Limite : la face k d'une extrusion à arcs dépend du découpage de l'arc.
+- **Export séparé des corps** (bouteille et bouchon) : le bouton STL propose un fichier par corps ou un
+  seul pour tout, avec les dimensions et le volume de chacun ; en 3MF, un seul objet
+  qui garde les corps à leur place (un trancheur repose chaque objet sur le plateau), ou un objet par corps, côte à côte.
+  `Mesh.split` garde une cavité fermée avec le corps qui l'entoure. Scénario `export.spec.js`.
+- **Raccord tangent d'un lissage** (Takeoff, ch. 9) : `Shape.loft ~start:(Shape.takeoff ())`, réglé au
+  dialogue Lissage (Départ, Arrivée : Libre ou Tangent, étendue, angle). La queue et la dérive de l'avion
+  l'utilisent. Scénario `lissage_raccord.spec.js`.
 
 ## En cours
 - Fin du sprint (27/11, 6 h) : les lots 44 à 65 partent en PR groupées de 2 à 6 lots (la CI

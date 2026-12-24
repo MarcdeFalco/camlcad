@@ -13,12 +13,13 @@ type slot = { start : int; stop : int; int : bool }
 (** Littéral du code, en octets, signe non compris ; [int] : entier, sinon flottant. *)
 
 val instrument :
-  offset:int -> text:string -> getter:(int:bool -> string) -> Ppxlib.structure -> Ppxlib.structure * slot array
+  offset:int -> len:int -> first:int -> text:string -> getter:(int:bool -> string) -> Ppxlib.structure -> Ppxlib.structure * slot array
 (** Remplace chaque constante [n] flottante ou entière (sans suffixe) d'une expression par
-    [getter ~int i], [i] étant son rang dans le tableau rendu (ordre du texte) ; [getter] donne le chemin de la
+    [getter ~int (first + i)], [i] étant son rang dans le tableau rendu (ordre du texte) ; [getter] donne le chemin de la
     fonction de lecture (["Cad_web_hook.float"]). Les motifs et les chaînes ne changent pas.
-    Les emplacements de l'arbre sont conservés. [text] : le texte analysé, où le code commence en
-    [offset]. Un nombre qu'on ne retrouve pas dans [text] à la fin de son expression reste tel quel. *)
+    Un entier remplacé porte l'attribut [\@cad.int], pour que [let%param] en fasse un paramètre entier.
+    Les emplacements de l'arbre sont conservés. [text] : le texte analysé, où le code occupe [len] octets
+    depuis [offset] ; rien ne change en dehors. Un nombre qu'on ne retrouve pas dans [text] à la fin de son expression reste tel quel. *)
 
 type t
 (** Code compilé et ses littéraux. *)
@@ -37,5 +38,5 @@ val relocate : t -> Cad.Loc.t -> Cad.Loc.t
 (** Position dans le code compilé → position dans le texte courant (un nombre plus long décale la
     fin de sa ligne). *)
 
-val journal : t -> Cad.Doc.journal -> Cad.Doc.journal
-(** {!relocate} sur les positions d'un journal. *)
+val journal : (Cad.Loc.t -> Cad.Loc.t) -> Cad.Doc.journal -> Cad.Doc.journal
+(** Applique une fonction, par exemple {!relocate}, aux positions d'un journal. *)

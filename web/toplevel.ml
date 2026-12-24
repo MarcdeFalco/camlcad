@@ -8,7 +8,8 @@
            {kind:"rims", id}                  (cercles de chaque pièce où accrocher une liaison)
            {kind:"gaps", id, search}          (jeux sous search mm entre pièces, à la pose courante)
            {kind:"pick", id, point:[x,y,z], only} (feature sous un point de la surface ; only : ids admis, ou null)
-           {kind:"export3mf", id, flat}       (dernier résultat ; mécanisme : pièces à la pose courante, ou couchées si flat = true)
+           {kind:"export3mf", id, flat}       (dernier résultat : corps ou pièces à leur place, ou posés côte à côte si flat = true)
+           {kind:"bodies", id}                (corps séparés du dernier solide)
            {kind:"edit", id, code, op, fid, index?, value?, name?, on?}
              (réécrit [code] pour la feature [fid] du dernier journal, voir Cad.Source_edit ;
               op : "literals" | "set_literal" | "promote" | "use_param" | "suppress" | "rename" | "delete")
@@ -24,6 +25,7 @@
            {kind:"gaps", id, gaps:[[pièce, pièce, mm]]}
            {kind:"pick", id, fid}             (fid = -1 si aucune)
            {kind:"export3mf", id, data}       (Uint8Array, paquet 3MF)
+           {kind:"bodies", id, bodies:[{vertices, triangles, volume}]}
            {kind:"sketch", id, ok, points:[[x,y]], radii, dof, redundant, code, error}
            {kind:"edit", id, op, ok, code, error, literals:[{value, int, label, before, text, after}]}
    [journal] : JSON de [Cad.Journal_json] ; [error] : null ou {message, line, col, end_line, end_col}. *)
@@ -69,7 +71,7 @@ let reply id ?(timings = []) ~ok ~journal ~error mesh =
   let kvs =
     [ ("kind", str "result"); ("id", id); ("ok", Js.Unsafe.inject (Js.bool ok)); ("journal", str journal);
       ("error", error);
-      ("timings", Js.Unsafe.inject (obj (List.map (fun (k, v) -> (k, num v)) (Live_compile.timing () :: timings)))) ]
+      ("timings", Js.Unsafe.inject (obj (List.map (fun (k, v) -> (k, num v)) (Live_compile.timing () :: Step_compile.timing () :: timings)))) ]
   in
   let o, transfer = mesh_msg mesh kvs in
   post o transfer
@@ -93,7 +95,7 @@ let run_model id overrides t_compile =
           last_shape := None;
           let fail e = reply id ~ok:false ~journal:json ~error:(Js.Unsafe.inject (error_obj e no_loc)) Cad.Mesh.empty in
           try
-            (Mech_worker.reply cache ~fail id json [ ("compile", t_compile); ("run", now () -. t1); ("mesh", 0.); Live_compile.timing () ] a : unit);
+            (Mech_worker.reply cache ~fail id json [ ("compile", t_compile); ("run", now () -. t1); ("mesh", 0.); Live_compile.timing (); Step_compile.timing () ] a : unit);
             sweep_kernel j (List.map (fun (p : Cad_mech.Part.t) -> p.shape) (Cad_mech.Assembly.parts a))
           with Invalid_argument e | Failure e -> fail e | exn -> fail ("mécanisme : " ^ Printexc.to_string exn)))
   | Some (Solid model) -> (
@@ -145,7 +147,8 @@ let eval id code overrides =
     Top.Direct.reset_toplevel_env ();
     Cad_web_hook.clear ()
   in
-  if Live_compile.patched code || (reset (); Live_compile.compile code) then run id overrides (now () -. t1)
+  let steps = if Live_compile.patched code then Step_compile.Ready else (Live_compile.reset (); Step_compile.compile code) in
+  if steps = Ready || (steps = Unfit && (reset (); Live_compile.compile code)) then run id overrides (now () -. t1)
   else begin
     reset ();
     let buf = Buffer.create 256 in
@@ -153,7 +156,9 @@ let eval id code overrides =
     let fail msg loc = reply id ~ok:false ~journal:"null" ~error:(Js.Unsafe.inject (error_obj msg loc)) Cad.Mesh.empty in
     let use ~filename code k =
       match Top.Wrapped.use () ~filename ~ppf_answer:ppf code with
-      | Top.Wrapped.Success (true, _) -> k ()
+      | Top.Wrapped.Success (true, _) ->
+          if steps = Failed then Step_compile.refuse ();
+          k ()
       | Top.Wrapped.Success (false, _) ->
           Format.pp_print_flush ppf ();
           fail (Buffer.contents buf) no_loc
@@ -185,27 +190,33 @@ let feature id fid =
           in
           post o transfer)
 
-(* Export 3MF : le solide courant, ou les pièces du mécanisme : à la pose courante dans un seul
-   objet (impression en place), ou couchées côte à côte ([flat], impression séparée). *)
+(* Export 3MF : les corps séparés du solide courant, ou les pièces du mécanisme : à leur place dans
+   un seul objet (impression en place), ou posés côte à côte ([flat], un objet chacun). *)
 let export3mf id ~flat =
   let objs =
     match (!last_shape, !Mech_worker.last_asm) with
-    | Some s, _ -> [ Cad_export.Threemf.obj ~color:(79, 134, 198) "piece" (E.mesh cache s) ]
+    | Some s, _ -> Cad_export.Threemf.bodies ~color:(79, 134, 198) "piece" (E.mesh cache s)
     | None, Some a ->
-        List.map
-          (fun ((p : Cad_mech.Part.t), f) -> Cad_export.Threemf.obj ?color:p.color ~transform:f p.name (E.mesh cache p.shape))
-          (Cad_mech.Assembly.placements a !Mech_worker.last_pose)
+        let obj ((p : Cad_mech.Part.t), f) = Cad_export.Threemf.obj ?color:p.color ~transform:f p.name (E.mesh cache p.shape) in
+        List.map obj (Cad_mech.Assembly.placements a !Mech_worker.last_pose)
     | None, None -> []
   in
   let bytes =
     if flat then Cad_export.Threemf.(to_string (flat objs))
-    else if !last_shape = None then Cad_export.Threemf.to_string ~assembly:"mecanisme" objs
-    else Cad_export.Threemf.to_string objs
+    else
+      let assembly = if !last_shape = None then Some "mecanisme" else if List.compare_length_with objs 1 > 0 then Some "piece" else None in
+      Cad_export.Threemf.to_string ?assembly objs
   in
-  let n = String.length bytes in
-  let u = Js.Unsafe.new_obj (Js.Unsafe.get Js.Unsafe.global "Uint8Array") [| num (float n) |] in
+  let u = Js.Unsafe.new_obj (Js.Unsafe.get Js.Unsafe.global "Uint8Array") [| num (float (String.length bytes)) |] in
   String.iteri (fun i c -> Js.Unsafe.set u i (Char.code c)) bytes;
   post (obj [ ("kind", str "export3mf"); ("id", id); ("data", Js.Unsafe.inject u) ]) (jsarr [ Js.Unsafe.get u "buffer" ])
+
+let bodies id =
+  let ms = match !last_shape with Some s -> Cad.Mesh.split (E.mesh cache s) | None -> [] in
+  let parts = List.map (fun m -> mesh_msg m [ ("volume", num (Cad.Mesh.volume m)) ]) ms in
+  let buffers = List.concat_map (fun (_, tr) -> Array.to_list (Js.to_array (Js.Unsafe.coerce tr))) parts in
+  let l = jsarr (List.map (fun (o, _) -> Js.Unsafe.inject o) parts) in
+  post (obj [ ("kind", str "bodies"); ("id", id); ("bodies", l) ]) (jsarr buffers)
 
 (* ---------- Réécritures depuis la frise et le panneau « Modifier » ---------- *)
 let edit id (d : Js.Unsafe.any) =
@@ -339,6 +350,7 @@ let () =
          | "rims" -> Mech_worker.rims id !last_journal
          | "gaps" -> Mech_worker.gaps cache id (Js.float_of_number (Js.Unsafe.get d "search"))
          | "export3mf" -> export3mf id ~flat:(Js.Optdef.case (Js.Unsafe.get d "flat") (fun () -> false) Js.to_bool)
+         | "bodies" -> bodies id
          | "sketch" -> sketch id (Js.Unsafe.get d "sketch")
          | "edit" -> edit id d
          | "pick" ->

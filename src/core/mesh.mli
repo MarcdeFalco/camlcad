@@ -30,3 +30,10 @@ val euler_characteristic : t -> int
 val distance : t -> Geom.V3.t -> float
 (** Distance d'un point à la surface (au triangle le plus proche) ;
     [infinity] pour un maillage vide. Sert à la sélection dans la vue 3D. *)
+
+val split : t -> t list
+(** Corps séparés d'un maillage fermé : un maillage par solide d'un seul tenant, du plus
+    volumineux au moins volumineux (à volume égal, dans l'ordre des sommets). Une cavité
+    fermée (surface orientée vers l'intérieur) reste avec le corps qui l'entoure. Deux corps
+    qui ne partagent qu'un point ou une arête sont séparés si le noyau y a dédoublé les
+    sommets. [split empty = []] ; les triangles sont tous rendus, une fois chacun. *)

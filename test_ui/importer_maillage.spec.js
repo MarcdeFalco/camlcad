@@ -91,3 +91,17 @@ test('STL abîmé réparé, maillage ouvert refusé puis bouché', async ({ page
   await insert(page, info, 'coupe.stl', stl(v, FACES).subarray(0, 400));
   await expect(page.locator('#notice')).toContainText('STL tronqué : 12 triangles annoncés, 6 présents.');
 });
+
+test('document venu d’ailleurs : le fichier absent est redemandé', async ({ page }, info) => {
+  await open(page, 'nouveau');
+  await page.locator('.cm-content').click(); await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.insertText('open Cad\nlet model : Shape.t Doc.t =\n  let%feat import1 = Shape.of_mesh (Cad_export.Stl.of_file "poignee.stl") in\n  Doc.return import1\n');
+  await expect(page.locator('#import-manquant')).toContainText('« poignee.stl », absent de ce navigateur');
+  await expect(page.locator('#notice')).toContainText('Fichier « poignee.stl » absent');
+  const file = info.outputPath('renomme.stl'); await writeFile(file, stl(corners(10, 20, 30), FACES)); // autre nom : c'est ce fichier qui est choisi
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Choisir le fichier…' }).click()]);
+  await chooser.setFiles(file);
+  await volume(page, '6 cm³');
+  await page.reload(); // gardé : plus rien à redemander
+  await volume(page, '6 cm³');
+});

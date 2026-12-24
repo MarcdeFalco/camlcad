@@ -4,7 +4,7 @@ import { el } from './timeline.js';
 import { num, choice, row, OPS } from './dialogs.js';
 import { sketchPlane, prepareEdit } from './sketch_parse.js';
 import { readSketch } from './sketch_read.js';
-import { loftPreview, sweepSections } from './loft_preview.js';
+import { loftPreview, sweepSections, sweptPreview } from './loft_preview.js';
 import { section, sweptRegion, ribSide } from './rib_plane.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
@@ -236,23 +236,31 @@ export function sweep(d, sk, back) {
   const pts = path.map((k) => at.get(k));
   const others = sketchTargets(d).filter((o) => o.name !== sk.editing?.name); // pas le chemin lui-même (commande Balayage hors esquisse)
   if (!others.length) { d.ctx.notify('Balayage : gardez d’abord une esquisse de profil (bouton Garder).', true); back(); return; }
-  const P = { prof: others[others.length - 1].name, op: 'join' };
+  const P = { prof: others[others.length - 1].name, op: 'join', twist: 0, scale: 1, length: null };
+  const special = () => P.twist !== 0 || P.scale !== 1 || P.length != null;
+  const total = pts.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - pts[i].x, p.y - pts[i].y), 0);
   const f = sk.frame, pts3 = pts.map((p) => f.origin.clone().addScaledVector(f.x, p.x).addScaledVector(f.y, p.y));
   const preview = () => {
     const o = readSketch(d.ctx, P.prof)?.outlines;
-    d.setPreview(o?.length === 1 ? loftPreview(sweepSections(o[0], pts3), false) : null, { join: 0x2ecc71, cut: 0xe74c3c, intersect: 0x3d8bff }[P.op]);
+    d.setPreview(o?.length !== 1 ? null : special() ? sweptPreview(o[0], pts3, P) : loftPreview(sweepSections(o[0], pts3), false), { join: 0x2ecc71, cut: 0xe74c3c, intersect: 0x3d8bff }[P.op]);
   };
   d.open('BALAYAGE', [
     row('Chemin', el('span', { className: 'hint', textContent: `${pts.length - 1} segment(s)` })),
     row('Profil', choice(Object.fromEntries(others.map((o) => [o.name, o.name])), P.prof, (v) => { P.prof = v; preview(); })),
     el('div', { className: 'hint', textContent: 'Le profil est posé perpendiculairement au départ du chemin.' }),
+    el('details', { id: 'sweep-more' }, el('summary', { textContent: 'Plus d’options' }),
+      row('Vrillage', num(P.twist, (v) => { P.twist = v; preview(); }), el('span', { className: 'unit', textContent: '°' })),
+      row('Échelle à l’arrivée', num(P.scale, (v) => { P.scale = v; preview(); }, { min: 0 })),
+      row('Longueur', num(Math.round(total * 100) / 100, (v) => { P.length = v < total - 0.006 ? v : null; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' }))),
     row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; preview(); })),
   ], {
     key: 'sweep', cancel: back,
     ok: () => {
+      if (!(P.scale > 0) || (P.length != null && !(P.length > 0))) { d.ctx.notify('Balayage : l’échelle et la longueur doivent être positives.', true); return false; }
       const n = d.ctx.nextIndex(), name = `balayage${n}`;
+      const by = special() ? `Cad_parts.Swept.sweep ${P.twist ? `~twist:${litp(P.twist)} ` : ''}${P.scale !== 1 ? `~scale_end:${lit(P.scale)} ` : ''}${P.length != null ? `~length:${lit(P.length)} ` : ''}` : 'Shape.sweep ';
       const list = pts.map((p) => `(${litp(Math.round(p.x * 1000) / 1000 + 0)}, ${litp(Math.round(p.y * 1000) / 1000 + 0)})`).join('; ');
-      d.ctx.insert(`  let plan${n} = ${sk.planeCode} in\n  let%feat ${name} =\n    Shape.sweep ${P.prof} (List.map (fun (x, y) -> Geom.Frame.apply plan${n} (Geom.V3.v x y 0.)) [ ${list} ])\n  in\n`, name, P.op, n);
+      d.ctx.insert(`  let plan${n} = ${sk.planeCode} in\n  let%feat ${name} =\n    ${by}${P.prof} (List.map (fun (x, y) -> Geom.Frame.apply plan${n} (Geom.V3.v x y 0.)) [ ${list} ])\n  in\n`, name, P.op, n);
     },
   });
   preview();

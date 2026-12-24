@@ -84,7 +84,7 @@ test('Practical 4 à la lettre du livre', async ({ page }) => {
   await expect(page.locator('#sketch-status')).toContainText('Entièrement contrainte');
   await page.getByRole('button', { name: "Terminer l'esquisse" }).click();
   await page.keyboard.press('e');
-  await page.waitForTimeout(500);
+  await expect(page.locator('#dialog')).toBeVisible(); await page.waitForTimeout(1200); // vue de trois quarts arrivée
   await humanClick(page, await worldPoint(page, [-45, -25, 0]));
   await page.waitForTimeout(500); await shot(page, 'cmp4-43');
   await page.keyboard.type('12'); await page.keyboard.press('Enter');

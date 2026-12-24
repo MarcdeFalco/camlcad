@@ -22,6 +22,38 @@ let%expect_test "Loft_smooth : prisme, deux sections, cylindre par trois, sens i
     fermé true, volume 0.00
     |}]
 
+(* Pente dr/dz des flancs mesurée sur les anneaux : [r z] = rayon moyen du maillage à la hauteur z. *)
+let%expect_test "Loft_smooth : raccords tangents" =
+  let secs = [ (at 0., disc 10.); (at 20., disc 4.) ] in
+  let slopes name m =
+    show m;
+    let ring = Hashtbl.create 32 in
+    for i = 0 to Mesh.n_vertices m - 1 do
+      let v = Mesh.vertex m i in
+      Hashtbl.replace ring (Float.round (v.z *. 1e6) /. 1e6) (Float.hypot v.x v.y)
+    done;
+    let l = List.sort compare (List.of_seq (Hashtbl.to_seq ring)) in
+    let slope ((z, r), (z', r')) = (r' -. r) /. (z' -. z) in
+    let first = function a :: b :: _ -> (a, b) | _ -> assert false in
+    let b, a = first (List.rev l) in
+    Printf.printf " ; %s : %d anneaux, pente %.2f puis %.2f\n" name (List.length l) (slope (first l)) (slope (a, b))
+  in
+  let t = Shape.takeoff in
+  slopes "réglé" (Loft_smooth.mesh secs);
+  slopes "départ tangent" (Loft_smooth.mesh ~start:(t ()) secs);
+  slopes "deux bouts" (Loft_smooth.mesh ~start:(t ()) ~finish:(t ()) secs);
+  slopes "évasé de 45° au départ" (Loft_smooth.mesh ~tol:0.001 ~start:(t ~angle:45. ()) secs);
+  slopes "évasé de 45° à l'arrivée" (Loft_smooth.mesh ~tol:0.001 ~finish:(t ~angle:45. ()) secs);
+  slopes "à l'envers" (Loft_smooth.mesh ~start:(t ()) (List.rev secs));
+  [%expect {|
+    fermé true, volume 3264.60 ; réglé : 2 anneaux, pente -0.30 puis -0.30
+    fermé true, volume 4010.29 ; départ tangent : 12 anneaux, pente -0.04 puis -0.46
+    fermé true, volume 3352.66 ; deux bouts : 17 anneaux, pente -0.05 puis -0.05
+    fermé true, volume 5908.87 ; évasé de 45° au départ : 49 anneaux, pente 0.95 puis -0.72
+    fermé true, volume 4475.49 ; évasé de 45° à l'arrivée : 49 anneaux, pente -0.07 puis -0.97
+    fermé true, volume 2645.22 ; à l'envers : 12 anneaux, pente -0.46 puis -0.04
+    |}]
+
 (* Cruche du ch. 9 : le ventre dépasse les profils, aucun pli, et le bas ne passe pas sous z = 0. *)
 let%expect_test "Loft_smooth et Hollow : la cruche" =
   let secs = List.map (fun (z, r) -> (at z, disc r)) [ (0., 10.); (2., 15.); (24., 13.5); (31., 11.5); (39., 15.); (45., 15.5) ] in

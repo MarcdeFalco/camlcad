@@ -10,5 +10,5 @@ coffret hauteur=80 rayon=6 paroi=4 : 2 pièces, défauts aucun ; 37 poses, conta
 coffret longueur=150 largeur=20 noeuds=3 : 2 pièces, défauts aucun ; 37 poses, contacts aucun ; jeu 0.29 (boite/couvercle)
 boite_vissee : 2 pièces, défauts aucun ; 25 poses, contacts aucun ; jeu 0.10 (boite/couvercle)
 boite_vissee diametre=100 pas=5 : 2 pièces, défauts aucun ; 25 poses, contacts aucun ; jeu 0.10 (boite/couvercle)
-boite_vissee diametre=20 pas=2 jeu=0.15 : 2 pièces, défauts aucun ; 25 poses, contacts aucun ; jeu 0.08 (boite/couvercle)
+boite_vissee diametre=20 pas=2 jeu=0.25 : 2 pièces, défauts aucun ; 25 poses, contacts aucun ; jeu 0.10 (boite/couvercle)
 boite_vissee tours=1 paroi=4 jeu=0.6 : 2 pièces, défauts aucun ; 25 poses, contacts aucun ; jeu 0.10 (boite/couvercle)

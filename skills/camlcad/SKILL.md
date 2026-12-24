@@ -44,8 +44,8 @@ let model : Shape.t Doc.t =    (* mécanisme : Cad_mech.Assembly.t Doc.t *)
 
 - `open Cad` en tête ; une valeur **`model`** au niveau supérieur, annotée de son type
   (`Shape.t Doc.t` ou `Cad_mech.Assembly.t Doc.t`) ; c'est elle que l'éditeur cherche.
-- `let%param` : toutes les cotes qu'on voudrait régler, valeur **littérale flottante**
-  (`5.`), `[@range lo, hi]` (le défaut dedans) et `[@unit "mm"]` / `[@unit "°"]`.
+- `let%param` : toutes les cotes qu'on voudrait régler, valeur **littérale**,
+  flottante pour une cote (`5.`), entière pour un compte (`let%param dents = 24 [@range 8, 120]` rend un `int`), `[@range lo, hi]` (le défaut dedans) et `[@unit "mm"]` / `[@unit "°"]`.
 - `let%feat` : chaque étape de construction nommée (elle apparaît dans la frise, se
   sélectionne, se supprime temporairement) ; le résultat final aussi, puis `Doc.return`.
 - Les calculs intermédiaires (`let r = d /. 2. in`, fonctions locales) sont du simple
@@ -119,7 +119,7 @@ let model : Shape.t Doc.t =    (* mécanisme : Cad_mech.Assembly.t Doc.t *)
       `open Cad_mech` pour un mécanisme.
 - [ ] `let model : Shape.t Doc.t =` (ou `Cad_mech.Assembly.t Doc.t`) au niveau supérieur ;
       la dernière expression est `Doc.return …`.
-- [ ] Chaque `let%param` : flottant littéral, `[@range]` qui contient le défaut, unité ;
+- [ ] Chaque `let%param` : littéral (flottant, ou entier pour un compte), `[@range]` qui contient le défaut, unité ;
       noms uniques. Chaque `let%feat` : nom unique ; le motif est une variable.
 - [ ] Toutes les fonctions et arguments existent dans `references/api.md` (labels exacts :
       `~r ~h ()`, `~w ~h ()`, `~axis ~deg`, `~normal`, `~module_ ~teeth ()`).

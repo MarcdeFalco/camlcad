@@ -5,11 +5,12 @@ type t = { center : V3.t; normal : V3.t; r : float }
 (* Paroi cylindrique de [a] à [b] : ce qu'il faut pour trouver l'embouchure d'un trou. *)
 type barrel = { a : V3.t; b : V3.t; br : float }
 
-(* Ce qu'un nœud transmet : ses cercles et ses parois rondes. *)
-type parts = { rims : t list; barrels : barrel list }
+(* Ce qu'un nœud transmet : ses cercles, ses parois rondes, et les bords nés d'une réunion. Ceux-ci
+   sont numérotés après tous les autres : les [Rim.frame solide k] déjà écrits gardent leur cercle. *)
+type parts = { rims : t list; barrels : barrel list; joins : t list }
 
-let none = { rims = []; barrels = [] }
-let cat p q = { rims = p.rims @ q.rims; barrels = p.barrels @ q.barrels }
+let none = { rims = []; barrels = []; joins = [] }
+let cat p q = { rims = p.rims @ q.rims; barrels = p.barrels @ q.barrels; joins = p.joins @ q.joins }
 
 (* Disques d'un profil : centre et rayon. *)
 let rec discs (p : Profile.t) =
@@ -64,7 +65,7 @@ let lathe ps =
                [ { center = V3.v 0. 0. p.y; normal; r = p.x } ]))
     in
     let sides = List.init n (fun i -> (at i, at (i + 1))) in
-    { rims;
+    { rims; joins = [];
       barrels =
         List.filter_map
           (fun ((u : V2.t), (w : V2.t)) ->
@@ -82,8 +83,17 @@ let mouths planes t =
       else Some { center = V3.add t.a (V3.scale (V3.dot d (V3.sub p.point t.a)) d); normal = p.normal; r = t.br })
     planes
 
+(* Les mêmes, seulement là où la face coupe la paroi entre ses deux bouts. *)
+let crossings planes barrels =
+  List.concat_map
+    (fun t ->
+      let h = V3.norm (V3.sub t.b t.a) and d = V3.normalize (V3.sub t.b t.a) in
+      List.filter (fun c -> let z = V3.dot (V3.sub c.center t.a) d in z > 1e-6 && z < h -. 1e-6) (mouths planes t))
+    barrels
+
 let map ~point ~dir ~k p =
-  { rims = List.map (fun c -> { center = point c.center; normal = V3.normalize (dir c.normal); r = k *. c.r }) p.rims;
+  let rim c = { center = point c.center; normal = V3.normalize (dir c.normal); r = k *. c.r } in
+  { rims = List.map rim p.rims; joins = List.map rim p.joins;
     barrels = List.map (fun t -> { a = point t.a; b = point t.b; br = k *. t.br }) p.barrels }
 
 let rec parts (s : Shape.t) =
@@ -91,7 +101,7 @@ let rec parts (s : Shape.t) =
   | Cylinder { r; h; center } ->
       let z0 = if center then -.h /. 2. else 0. in
       let a = V3.v 0. 0. z0 and b = V3.v 0. 0. (z0 +. h) in
-      { rims = [ { center = a; normal = V3.neg V3.ez; r }; { center = b; normal = V3.ez; r } ]; barrels = [ { a; b; br = r } ] }
+      { rims = [ { center = a; normal = V3.neg V3.ez; r }; { center = b; normal = V3.ez; r } ]; barrels = [ { a; b; br = r } ]; joins = [] }
   | Extrude { profile; h; twist = 0.; scale_top; taper } ->
       let dr = h *. Float.tan (taper *. Float.pi /. 180.) in
       List.fold_left
@@ -100,16 +110,21 @@ let rec parts (s : Shape.t) =
           let top = if rt > 1e-6 then [ { center = b; normal = V3.ez; r = rt } ] else [] in
           cat acc
             {
-              rims = { center = a; normal = V3.neg V3.ez; r } :: top;
+              joins = []; rims = { center = a; normal = V3.neg V3.ez; r } :: top;
               barrels = (if scale_top = 1. && taper = 0. && h > 0. then [ { a; b; br = r } ] else []) })
         none (discs profile)
   | Revolve { profile; _ } -> List.fold_left (fun acc ps -> cat acc (lathe ps)) none (polygons profile)
-  | Union (a, b) | Intersection (a, b) -> cat (parts a) (parts b)
+  | Union (a, b) ->
+      (* Un cylindre enfoncé dans une face plane de l'autre solide y a un bord (maneton et flasque). *)
+      let pa = parts a and pb = parts b in
+      let c = cat pa pb in
+      { c with joins = c.joins @ crossings (Face.planes b) pa.barrels @ crossings (Face.planes a) pb.barrels }
+  | Intersection (a, b) -> cat (parts a) (parts b)
   | Difference (a, b) ->
       let pa = parts a and pb = parts b in
       let planes = Face.planes a in
       { rims = pa.rims @ List.concat_map (mouths planes) pb.barrels @ List.map flip pb.rims;
-        barrels = pa.barrels @ pb.barrels }
+        barrels = pa.barrels @ pb.barrels; joins = pa.joins @ List.map flip pb.joins }
   | Place (f, c) -> map ~point:(Frame.apply f) ~dir:(Frame.apply_dir f) ~k:1. (parts c)
   | Mirror (m, c) ->
       let m = V3.normalize m in
@@ -119,7 +134,7 @@ let rec parts (s : Shape.t) =
       map ~point:(V3.scale k.x) ~dir:(V3.scale (Float.copy_sign 1. k.x)) ~k:(Float.abs k.x) (parts c)
   | Empty | Cube _ | Sphere _ | Extrude _ | Scale _ | Loft _ | Cavity _ | Sweep _ | Mesh _ -> none
 
-let all s = (parts s).rims
+let all s = let p = parts s in p.rims @ p.joins
 let frame_of c =
   let f = Face.frame_of_plane { normal = c.normal; point = c.center } in
   Frame.translate (V3.sub c.center (Frame.origin f)) f

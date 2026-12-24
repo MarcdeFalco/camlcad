@@ -1,7 +1,7 @@
-// Dialogues des features du chapitre 4 du Black Book (Advanced 3D Modeling) : réseaux
-// rectangulaire et circulaire, symétrie (perçage : dialogs_hole.js, filetage :
-// dialogs_thread.js). Chacun écrit une feature dans le code (insert du contexte des dialogues)
-// et la combine au résultat (Joindre, Couper…).
+// Dialogues des features du chapitre 4 du Black Book (Advanced 3D Modeling) : combiner,
+// déplacer… (réseaux : dialogs_pattern.js, symétrie : dialogs_mirror.js, perçage : dialogs_hole.js, filetage : dialogs_thread.js).
+// Chacun écrit une feature dans le code (insert du contexte des dialogues) et la combine au
+// résultat (Joindre, Couper…).
 import * as THREE from 'three';
 import { el, fmt } from './timeline.js';
 import { num, choice, row, OPS } from './dialogs.js';
@@ -13,94 +13,6 @@ export const v3 = (v) => `(Geom.V3.v ${litp(Math.round(v.x * 100) / 100 + 0)} ${
 export const v3n = (v) => `(Geom.V3.v ${litp(Math.round(v.x * 1e6) / 1e6 + 0)} ${litp(Math.round(v.y * 1e6) / 1e6 + 0)} ${litp(Math.round(v.z * 1e6) / 1e6 + 0)})`;
 const AXES = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] };
 const AXIS_CODE = { X: 'Geom.V3.ex', Y: 'Geom.V3.ey', Z: 'Geom.V3.ez' };
-
-// Réseau (rectangulaire ou circulaire) de la feature `f` ; `geo` : son maillage (aperçu).
-export function pattern(d, f, geo, cut = false) {
-  const P = { type: 'rect', dir1: 'X', n1: 3, s1: 10, dir2: 'Y', n2: 1, s2: 10, axis: 'Z', n: 6, angle: 360, sym: false, op: cut || /^(poche|percage)/.test(f.name) ? 'cut' : 'join' };
-  const copies = () => {
-    const out = [];
-    if (P.type === 'rect') {
-      for (let i = 0; i < P.n1; i++) for (let j = 0; j < P.n2; j++) {
-        const c1 = P.sym ? (P.n1 - 1) / 2 : 0, c2 = P.sym ? (P.n2 - 1) / 2 : 0;
-        const t = new THREE.Vector3(...AXES[P.dir1]).multiplyScalar((i - c1) * P.s1).addScaledVector(new THREE.Vector3(...AXES[P.dir2]), (j - c2) * P.s2);
-        out.push(new THREE.Matrix4().makeTranslation(t.x, t.y, t.z));
-      }
-    } else for (let i = 0; i < P.n; i++) out.push(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...AXES[P.axis]), (((i - c0()) * stepDeg()) * Math.PI) / 180));
-    return out;
-  };
-  // Symétrique (angle < 360°) : copies réparties de part et d'autre de l'original.
-  const c0 = () => (P.sym && P.angle < 360 ? (P.n - 1) / 2 : 0);
-  const stepDeg = () => (P.angle >= 360 ? 360 / P.n : P.angle / Math.max(1, P.n - 1));
-  const preview = () => {
-    const g = new THREE.Group();
-    if (geo) for (const m of copies()) { const o = new THREE.Mesh(geo.clone()); o.applyMatrix4(m); g.add(o); }
-    d.setPreview(g, P.op === 'cut' ? 0xe74c3c : 0x2ecc71);
-  };
-  const body = el('div');
-  const rows = () => body.replaceChildren(...(P.type === 'rect' ? [
-    row('Direction 1', choice({ X: 'X', Y: 'Y', Z: 'Z' }, P.dir1, (v) => { P.dir1 = v; preview(); })),
-    row('Nombre 1', num(P.n1, (v) => { P.n1 = Math.max(1, Math.round(v)); preview(); }, { step: 1, min: 1 })),
-    row('Pas 1', num(P.s1, (v) => { P.s1 = v; preview(); }), el('span', { className: 'unit', textContent: 'mm' })),
-    row('Direction 2', choice({ X: 'X', Y: 'Y', Z: 'Z' }, P.dir2, (v) => { P.dir2 = v; preview(); })),
-    row('Nombre 2', num(P.n2, (v) => { P.n2 = Math.max(1, Math.round(v)); preview(); }, { step: 1, min: 1 })),
-    row('Pas 2', num(P.s2, (v) => { P.s2 = v; preview(); }), el('span', { className: 'unit', textContent: 'mm' })),
-    // Symétrique (ch. 4, Pattern : Direction Type « Symmetric ») : copies centrées sur l'original.
-    row('Symétrique', Object.assign(el('input', { type: 'checkbox', id: 'pattern-sym', checked: P.sym }), { onchange: (e) => { P.sym = e.target.checked; preview(); } })),
-  ] : [
-    row('Axe (origine)', choice({ X: 'X', Y: 'Y', Z: 'Z' }, P.axis, (v) => { P.axis = v; preview(); })),
-    row('Nombre', num(P.n, (v) => { P.n = Math.max(1, Math.round(v)); preview(); }, { step: 1, min: 1 })),
-    row('Angle total', num(P.angle, (v) => { P.angle = v; preview(); }), el('span', { className: 'unit', textContent: '°' })),
-    row('Symétrique', Object.assign(el('input', { type: 'checkbox', id: 'pattern-csym', checked: P.sym }), { onchange: (e) => { P.sym = e.target.checked; preview(); } })),
-  ]));
-  d.open(`RÉSEAU · ${f.name}`, [
-    row('Type', choice({ rect: 'Rectangulaire', circ: 'Circulaire' }, P.type, (v) => { P.type = v; rows(); preview(); })),
-    body,
-    row('Opération', choice(OPS, P.op, (v) => { P.op = v; preview(); })),
-  ], {
-    key: 'pattern',
-    ok: () => {
-      const n = d.ctx.nextIndex(), name = `reseau${n}`, V = (k) => AXES[k];
-      let expr;
-      if (P.type === 'rect') {
-        const [a, b] = [V(P.dir1).map((c) => c * P.s1), V(P.dir2).map((c) => c * P.s2)];
-        const ix = (v, n) => (P.sym && n > 1 ? `(float ${v} -. ${lit((n - 1) / 2)})` : `float ${v}`);
-        const comp = (k) => [a[k] ? `${ix('i', P.n1)} *. ${litp(a[k])}` : '', b[k] ? `${ix('j', P.n2)} *. ${litp(b[k])}` : ''].filter(Boolean).join(' +. ') || '0.';
-        expr = `union (List.concat (List.init ${P.n1} (fun i -> List.init ${P.n2} (fun j ->\n      ${f.name} |> translate (Geom.V3.v (${comp(0)}) (${comp(1)}) (${comp(2)}))))))`;
-      } else expr = `union (List.init ${P.n} (fun i -> ${f.name} |> rotate ~axis:${AXIS_CODE[P.axis]} ~deg:(${c0() ? `(float i -. ${lit(c0())})` : 'float i'} *. ${lit(stepDeg())})))`;
-      d.ctx.insert(`  let%feat ${name} =\n    Shape.(${expr})\n  in\n`, name, P.op, n);
-    },
-  });
-  rows(); preview();
-}
-
-// Symétrie par rapport à un plan d'origine : de la feature `f` choisie, ou de toute la pièce
-// (sans sélection, ou choisie dans le dialogue : une demi-pièce dessinée une fois et complétée).
-export function mirror(d, f, geo, cut = false) {
-  const part = d.ctx.part();
-  if (!f && !part) { d.ctx.notify('Pas de pièce à compléter par symétrie.', true); return; }
-  const P = { what: f ? 'feat' : 'part', plane: 'YZ', op: cut ? 'cut' : 'join' };
-  const N = { XY: 'Z', XZ: 'Y', YZ: 'X' };
-  const preview = () => {
-    const g = new THREE.Group(), src = P.what === 'part' ? part?.geometry : geo;
-    if (src) { const s = new THREE.Vector3(1, 1, 1).setComponent('XYZ'.indexOf(N[P.plane]), -1); const o = new THREE.Mesh(src.clone()); o.scale.copy(s); g.add(o); }
-    opRow.hidden = P.what === 'part';
-    d.setPreview(g, P.what === 'feat' && P.op === 'cut' ? 0xe74c3c : 0x2ecc71);
-  };
-  const opRow = row('Opération', choice(OPS, P.op, (v) => { P.op = v; preview(); }));
-  d.open(f ? `SYMÉTRIE · ${f.name}` : 'SYMÉTRIE DE LA PIÈCE', [
-    row('Plan', choice({ XY: 'Plan XY', XZ: 'Plan XZ', YZ: 'Plan YZ' }, P.plane, (v) => { P.plane = v; preview(); })),
-    ...(f && part ? [row('Objet', choice({ feat: f.name, part: 'Toute la pièce' }, P.what, (v) => { P.what = v; preview(); }))] : []),
-    opRow,
-  ], {
-    key: 'mirror',
-    ok: () => {
-      const n = d.ctx.nextIndex(), name = `symetrie${n}`, normal = AXIS_CODE[N[P.plane]];
-      if (P.what === 'part') d.ctx.insertResult(name, (x) => `Shape.(${x} + mirror ~normal:${normal} ${x})`);
-      else d.ctx.insert(`  let%feat ${name} = Shape.(mirror ~normal:${normal} ${f.name}) in\n`, name, P.op, n);
-    },
-  });
-  preview();
-}
 
 // Échelle (ch. 6, Scale) : homothétie ou affinité par axe de la pièce courante, autour de
 // l'origine ou du centre de sa boîte englobante (Shape.scale ~about).

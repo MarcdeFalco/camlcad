@@ -29,6 +29,12 @@ val param :
     Un override hors de [range] est une erreur. Déclarer deux fois le même nom
     est une erreur. *)
 
+val param_int :
+  ?loc:Loc.t -> ?range:int * int -> ?unit_:string -> string -> int -> int t
+(** Paramètre entier (nombre de dents, de trous…) : comme [param], mais rend un [int] ;
+    [p_integer] est vrai et l'éditeur règle la valeur par pas de 1. Un override non entier
+    est arrondi au plus proche. Le ppx l'écrit pour [let%param dents = 24]. *)
+
 val feature : ?loc:Loc.t -> ?suppressed:bool -> name:string -> Shape.t -> Shape.t t
 (** Enregistre une feature nommée et rend la forme inchangée. Ses dépendances
     sont les features antérieures dont la forme est un sous-terme de celle-ci.
@@ -49,6 +55,7 @@ type param_info = {
   p_value : float;
   p_range : (float * float) option;
   p_unit : string option;
+  p_integer : bool;  (** déclaré par [param_int] *)
   p_loc : Loc.t;
 }
 

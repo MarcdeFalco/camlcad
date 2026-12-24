@@ -38,7 +38,7 @@ module Make (K : Cad.Kernel.S) (M : Mode) = struct
       case "cliquet" "roue" ~range:(0., 60.) ~steps:60
         ~variants:[ [ ("dents", 8.); ("hauteur_dent", 6.) ]; [ ("dents", 30.); ("hauteur_dent", 2.) ]; [ ("rayon", 60.); ("dents", 20.); ("hauteur_dent", 6.); ("axe", 5.) ]; [ ("rayon", 18.); ("jeu", 0.15); ("axe", 2.) ] ];
       case "boite_vissee" "vissage" ~steps:24
-        ~variants:[ [ ("diametre", 100.); ("pas", 5.) ]; [ ("diametre", 20.); ("pas", 2.); ("jeu", 0.15) ]; [ ("tours", 1.); ("paroi", 4.); ("jeu", 0.6) ] ];
+        ~variants:[ [ ("diametre", 100.); ("pas", 5.) ]; [ ("diametre", 20.); ("pas", 2.); ("jeu", 0.25) ]; [ ("tours", 1.); ("paroi", 4.); ("jeu", 0.6) ] ];
       (* le passage des crochets touche exprès : seule la position fermée doit être libre *)
       case "clip" "enfoncement" ~range:(0., 0.) ~steps:1
         ~variants:[ [ ("longueur", 50.); ("lame", 4.); ("crochet", 3.) ]; [ ("largeur", 60.); ("epaisseur", 12.) ]; [ ("jeu", 0.15); ("lame", 1.2); ("crochet", 0.8); ("longueur", 12.); ("largeur", 14.) ] ] ]
