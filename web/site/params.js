@@ -24,15 +24,16 @@ export const uses = (name, code) => (code.match(new RegExp(`(?<![\\w'%.])${name}
 //       locRange(loc), addParam(nom, valeur, unité), afterEval(f) (une fois le code réévalué)
 export function openParams(ctx) {
   const d = ctx.dialogs, j = ctx.journal() ?? { params: [] }, overrides = ctx.overrides(), saved = new Map(overrides), code = ctx.code();
-  const preview = (name, v) => { overrides.set(name, v); ctx.evalParams(); };
+  // Hors plage (« 4 » en tapant 42) : retenu pour la validation, mais pas évalué, le modèle échouerait.
+  const preview = (p, v) => { overrides.set(p.name, v); if (!p.range || (v >= p.range[0] && v <= p.range[1])) ctx.evalParams(); };
   const head = el('div', { className: 'prow phead' }, ...['Nom', 'Valeur', '', 'Plage'].map((t) => el('span', { textContent: t })));
   const rows = j.params.map((p) => {
     const [lo, hi] = p.range ?? [p.default / 4, p.default * 4 || 10];
     const v = overrides.get(p.name) ?? p.value, n = uses(p.name, code);
     const slider = el('input', { type: 'range', min: lo, max: hi, step: p.integer ? 1 : 10 ** Math.floor(Math.log10((hi - lo) / 100)), value: v });
-    const box = num(v, (x) => { const y = p.integer ? Math.round(x) : x; slider.value = y; preview(p.name, y); });
-    if (p.integer) box.addEventListener('change', () => { box.value = slider.value; });
-    slider.oninput = () => { box.value = fmt(Number(slider.value)); preview(p.name, Number(slider.value)); };
+    const box = num(v, (x) => { const y = p.integer ? Math.round(x) : x; slider.value = y; preview(p, y); });
+    if (p.integer) box.addEventListener('change', () => { if (box.value !== '') box.value = Math.round(Number(box.value)); });
+    slider.oninput = () => { box.value = fmt(Number(slider.value)); preview(p, Number(slider.value)); };
     return el('div', { className: 'prow' + (n ? '' : ' unused') },
       el('span', { className: 'pname', textContent: p.name, title: n ? `utilisé ${n} fois dans le code` : 'pas encore utilisé' }), box,
       el('span', { className: 'unit', textContent: p.unit ?? '' }), el('span', { className: 'range' }, slider));
