@@ -50,7 +50,7 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Outil | Option | État | Scénario ou raison |
 |---|---|---|---|
 | Lissage | deux ou plusieurs profils, flancs lisses | testé | `lissage`, `tuto_humain_ch9_cruche` |
-| Lissage | flancs réglés à plusieurs profils | non testé | |
+| Lissage | flancs réglés à plusieurs profils | testé | `ch3_lissage_regle` |
 | Lissage | jusqu'à une pointe | testé | `ch3_ressort_balayage`, `parts_geom.ml` |
 | Lissage | rails, ligne centrale, conditions de tangence | sans intérêt | des profils intermédiaires suffisent |
 | Nervure | mur sur le plan ; dans le plan jusqu'à la pièce | testé | `nervure`, `tuto_humain_practical2` |

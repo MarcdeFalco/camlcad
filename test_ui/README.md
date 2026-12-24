@@ -168,3 +168,4 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `ch3_ressort_balayage.spec.js` | Black Book ch. 3 (Coil, Sweep, Loft) au clic humain : ressort conique à gauche de section carrée, balayage vrillé, réduit et partiel, lissage d’un profil jusqu’à une pointe (volumes du STL) |
 | `ch3_texte_arbre.spec.js` | Black Book ch. 3 (Emboss) au clic humain : texte gravé autour d’un arbre, puis en relief le long de son axe (profondeur et longueur relues dans le STL) |
 | `ch3_intersection.spec.js` | Black Book ch. 3 (Intersect, extrusion en intersection) au clic humain : la coupe d’un arbre par le plan d’esquisse devient un profil, prolongé puis intersecté |
+| `ch3_lissage_regle.spec.js` | Black Book ch. 3 (Loft) au clic humain : trois carrés empilés, flancs réglés, volume des deux troncs de pyramide |
