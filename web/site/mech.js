@@ -5,46 +5,67 @@ import { Viewport } from './viewport.js';
 import { el, fmt } from './timeline.js';
 
 export class Mech {
-  // ctx : viewport, pose(drivers Map) (envoie au worker), dialogs
+  // ctx : viewport, pose(drivers Map, check) et pull(message) (envoient au worker), dialogs
   constructor(ctx) {
     this.ctx = ctx; this.state = null; this.drivers = new Map(); this.anim = null;
-    this.inflight = false; this.next = null;
+    this.inflight = false; this.next = null; this.selected = new Set(); this.only = null;
+    this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; ctx.viewport.scene.add(this.group);
   }
-  get active() { return this.state != null; }
+  // Assemblage affiché et piloté (faux quand un composant est ouvert : la vue est à lui).
+  get active() { return this.state != null && this.only == null; }
 
   clear() {
     if (!this.state) return;
-    for (const o of this.state.meshes) { this.ctx.viewport.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
-    this.state = null; this.stop();
+    for (const o of this.state.meshes) { this.group.remove(o); o.traverse((x) => { x.geometry?.dispose(); x.material?.dispose(); }); }
+    this.state = null; this.only = null; this.stop();
   }
 
-  show(m) {
+  // m : résultat du worker ; only : nom du composant ouvert (les autres en transparence), ou null.
+  show(m, only = null) {
     this.clear();
     const vp = this.ctx.viewport;
     vp.clearPart();
-    const meshes = m.parts.map((p) => {
+    const meshes = m.parts.map((p, i) => {
       const c = p.color ? new THREE.Color(p.color[0] / 255, p.color[1] / 255, p.color[2] / 255) : new THREE.Color(0x8c9aa8);
-      const o = new THREE.Mesh(Viewport.geometry(p), new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, flatShading: true }));
-      o.matrixAutoUpdate = false; vp.scene.add(o); return o;
+      const g = Viewport.geometry(p);
+      const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, flatShading: true, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+      o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), new THREE.LineBasicMaterial({ color: 0x1c2733, transparent: true, opacity: 0.8 })));
+      o.matrixAutoUpdate = false; o.userData.part = i; this.group.add(o); return o;
     });
-    this.state = { meshes, coords: m.coords, parts: m.parts.map((p) => ({ name: p.name })), pose: new Map(), inter: [] };
-    const known = new Set(m.coords.map((c) => c.name));
+    this.state = { meshes, coords: m.coords, links: m.links ?? [], parts: m.parts, pose: new Map(), inter: [] };
+    const known = new Set(m.coords.map((c) => c.name)), names = new Set(m.parts.map((p) => p.name));
     for (const k of [...this.drivers.keys()]) if (!known.has(k)) this.drivers.delete(k);
+    for (const n of [...this.selected]) if (!names.has(n)) this.selected.delete(n);
+    this.only = names.has(only) ? only : null;
+    this.inflight = false; this.next = null;
     this.onPose(m);
-    if (!vp.fitted) { meshes.forEach((o) => o.updateMatrixWorld(true)); vp.fit(meshes); vp.fitted = true; }
+    if (!vp.fitted && !this.only) { this.fit(); vp.fitted = true; }
+  }
+  fit() { this.group.updateMatrixWorld(true); this.ctx.viewport.fit(this.state.meshes); }
+  // Composant ouvert : la vue est dans son repère ; les autres pièces, à leur place autour de lui,
+  // transparentes. Sinon le repère du monde.
+  frameGroup() {
+    const s = this.state, k = this.only == null ? -1 : s.parts.findIndex((p) => p.name === this.only);
+    this.group.matrix.copy(k < 0 ? new THREE.Matrix4() : s.base[k].clone().invert()); this.group.matrixWorldNeedsUpdate = true;
+    s.meshes.forEach((o, i) => {
+      o.visible = i !== k; o.material.opacity = k < 0 ? 1 : 0.18; o.material.depthWrite = k < 0;
+      o.children[0].material.opacity = k < 0 ? 0.8 : 0.15;
+    });
   }
 
   onPose(m) {
     this.inflight = false;
-    if (this.next) { const d = this.next; this.next = null; this.send(d); }
+    if (this.next) { const f = this.next; this.next = null; this.post(f); }
     const s = this.state;
     if (!s) return;
     if (!m.ok) { s.inter = [m.error]; this.refresh(); return; }
     s.base = s.meshes.map((_, i) => new THREE.Matrix4().fromArray(m.matrices.slice(16 * i, 16 * i + 16)));
-    this.place();
+    this.place(); this.frameGroup();
     s.pose = new Map(m.pose);
-    s.inter = m.interferences;
-    this.refresh(); this.paintInter();
+    // Contrôle trop long pour suivre le geste : redemandé quand le mouvement s'arrête.
+    clearTimeout(this.idle);
+    if (m.interferences) s.inter = m.interferences; else this.idle = setTimeout(() => this.send(new Map(), true), 200);
+    this.refresh(); this.paint(); this.onMove?.();
   }
 
   // Vue éclatée (Black Book ch. 10, Auto Explode) : chaque pièce s'écarte du centre de
@@ -83,14 +104,14 @@ export class Mech {
     this.showInter = true;
     this.ctx.dialogs.open('INTERFÉRENCES', [el('ul', { id: 'inter-list', className: 'inter-list' }),
       el('div', { className: 'hint', textContent: 'À la pose courante (Mouvement pour en changer).' })], { key: 'inter', okLabel: 'Fermer', cancel: false });
-    this.ctx.dialogs.ctx.onCloseExtra = () => { this.showInter = false; this.paintInter(); };
-    this.paintInter();
+    this.ctx.dialogs.ctx.onCloseExtra = () => { this.showInter = false; this.paint(); };
+    this.paint();
   }
-  paintInter() {
+  paint() {
     const s = this.state; if (!s) return;
     const pairs = (s.inter ?? []).map((t) => /^(.+) \/ (.+) : ([\d.]+) mm³$/.exec(t)).filter(Boolean);
     const bad = new Set(this.showInter ? pairs.flatMap((m) => [m[1], m[2]]) : []);
-    s.meshes.forEach((o, i) => o.material.emissive?.setHex(bad.has(s.parts[i].name) ? 0x990000 : 0x000000));
+    s.meshes.forEach((o, i) => { const n = s.parts[i].name; o.material.emissive?.setHex(bad.has(n) ? 0x990000 : this.selected.has(n) && !this.only ? 0x1f4fa0 : 0x000000); });
     const ul = document.getElementById('inter-list');
     if (ul) ul.replaceChildren(...(pairs.length ? pairs.map((m) => el('li', { textContent: `${m[1]} et ${m[2]} : ${m[3]} mm³` })) : [el('li', { textContent: 'Aucune interférence.' })]));
   }
@@ -104,11 +125,9 @@ export class Mech {
     this.ctx.dialogs.ctx.onCloseExtra = () => this.setExplode(0);
   }
 
-  send(d) {
-    if (this.inflight) { this.next = d; return; }
-    this.inflight = true;
-    this.ctx.pose(d);
-  }
+  // Un seul message en route : le dernier demandé remplace celui qui attend.
+  post(f) { if (this.inflight) { this.next = f; return; } this.inflight = true; f(); }
+  send(d, check = false) { this.post(() => this.ctx.pose(d, check)); }
 
   // Panneau « Mouvement » (dialogue de droite).
   panel() {

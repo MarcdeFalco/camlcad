@@ -7,42 +7,38 @@ import { isolateHistory } from '@codemirror/commands';
 const step = isolateHistory.of('full');
 
 // ctx : view (CodeMirror), notify(texte, erreur?), changed() (réévaluer tout de suite),
-// beforeInsert() (fin de commande : sélection effacée).
-export function codeEdits({ view, notify, changed, beforeInsert, journal = () => null }) {
+// beforeInsert() (fin de commande : sélection effacée), component() (définition du composant actif d'un
+// assemblage, voir assembly_code.js ; { error } si aucun n'est actif ; null hors d'un assemblage).
+export function codeEdits({ view, notify, changed, beforeInsert, journal = () => null, component = () => null }) {
+  // Où insérer : avant « Doc.return X » (X est le résultat), ou, dans un assemblage, avant
+  // « let pièce = Part.make … X in » du composant actif. { index, prev : X, from, to : place de X }
   const lastReturn = () => {
-    const re = /^([ \t]*)Doc\.return\s+(.+?)\s*$/gm, doc = view.state.doc.toString();
+    const doc = view.state.doc.toString(), part = component();
+    if (part) return part.error ? null : { index: part.start, prev: part.valueText, from: part.value.from, to: part.value.to, indent: part.indent };
+    const re = /^([ \t]*)Doc\.return\s+(.+?)\s*$/gm;
     let m, last = null; while ((m = re.exec(doc))) last = m;
-    return last;
+    return last && { index: last.index, prev: last[2].trim(), from: last.index + last[1].length, to: last.index + last[0].length, indent: last[1], ret: true };
   };
-  // Insère une feature avant le dernier « Doc.return X » et la combine : X + f, X - f ou X * f.
+  const noTarget = (what) => notify(component()?.error ?? `Pas de « Doc.return … » ${what}.`, true);
+  // Écrit [ins] devant et remplace le résultat par [res], en une étape d'annulation.
+  const write = (t, ins, res) => { beforeInsert(); view.dispatch({ changes: [{ from: t.index, to: t.index, insert: ins }, ...(res ? [{ from: t.from, to: t.to, insert: (t.ret ? 'Doc.return ' : '') + res }] : [])], annotations: step }); changed(); };
+  // Insère une feature avant le résultat X et la combine : X + f, X - f ou X * f.
   function insertFeature(code, feat, op, n) {
-    const last = lastReturn();
-    if (!last) { notify('Pas de « Doc.return … » où insérer la feature.', true); return; }
-    const prev = last[2].trim();
+    const t = lastReturn();
+    if (!t) { noTarget('où insérer la feature'); return; }
     let ins = code, res = feat;
-    if (!/^(Shape\.)?empty$/.test(prev)) {
+    if (!/^(Shape\.)?empty$/.test(t.prev)) {
       res = `resultat${n}`;
-      ins += `  let%feat ${res} = Shape.(${prev} ${{ join: '+', cut: '-', intersect: '*' }[op]} ${feat}) in\n`;
+      ins += `  let%feat ${res} = Shape.(${t.prev} ${{ join: '+', cut: '-', intersect: '*' }[op]} ${feat}) in\n`;
     }
-    beforeInsert();
-    view.dispatch({ changes: { from: last.index, to: last.index + last[0].length, insert: ins + `${last[1]}Doc.return ${res}` } , annotations: step });
-    changed();
+    write(t, ins, res);
   }
-  // Liaisons insérées telles quelles avant le dernier Doc.return (esquisse gardée seule).
-  function insertLets(code) {
-    const last = lastReturn();
-    if (!last) { notify('Pas de « Doc.return … » où insérer.', true); return; }
-    beforeInsert();
-    view.dispatch({ changes: { from: last.index, to: last.index, insert: code }, annotations: step });
-    changed();
-  }
-  // Remplace le résultat X du dernier Doc.return par une feature « name = expr(X) » (déplacer…).
+  // Liaisons insérées telles quelles avant le résultat (esquisse gardée seule).
+  function insertLets(code) { const t = lastReturn(); if (t) write(t, code, null); else noTarget('où insérer'); }
+  // Remplace le résultat X par une feature « name = expr(X) » (déplacer…).
   function insertResult(name, expr) {
-    const last = lastReturn();
-    if (!last) { notify('Pas de « Doc.return … » à transformer.', true); return; }
-    beforeInsert();
-    view.dispatch({ changes: { from: last.index, to: last.index + last[0].length, insert: `  let%feat ${name} = ${expr(last[2].trim())} in\n${last[1]}Doc.return ${name}` } , annotations: step });
-    changed();
+    const t = lastReturn();
+    if (t) write(t, `  let%feat ${name} = ${expr(t.prev)} in\n`, name); else noTarget('à transformer');
   }
   // Paramètre utilisateur : « let%param nom = v [@unit …] in » au début du corps de model.
   function insertParam(name, v, unit) {
@@ -71,10 +67,10 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
   }
   // Insère « let planN = … in » avant le dernier Doc.return (plan de construction, pas de matière).
   function insertPlane(code) {
-    const last = lastReturn();
-    if (!last) { notify('Pas de « Doc.return … » où insérer le plan.', true); return; }
+    const t = lastReturn();
+    if (!t) { noTarget('où insérer le plan'); return; }
     const name = `plan${nextIndex()}`;
-    view.dispatch({ changes: { from: last.index, to: last.index, insert: `${last[1]}let ${name} = ${code} in\n` } , annotations: step });
+    view.dispatch({ changes: { from: t.index, to: t.index, insert: `${t.indent}let ${name} = ${code} in\n` } , annotations: step });
     changed();
     notify(`Plan de construction « ${name} » : cliquez-le dans le navigateur pour y esquisser.`);
   }
