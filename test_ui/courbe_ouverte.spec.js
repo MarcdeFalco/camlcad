@@ -9,11 +9,11 @@ const sketchOnXY = async (page) => {
   await clickAt(page, await worldPoint(page, [30, 30, 0]));
 };
 const curve = async (page, pts) => { await page.locator('[data-tool=spline]').click(); for (const [x, y] of pts) await clickSketch(page, x, y); };
-const extrude = async (page, d) => {
+const extrude = async (page, d, min = 20) => {
   await page.locator('#sketch-extrude').click();
   await page.locator('#dialog .drow', { hasText: 'Distance' }).locator('input').fill(String(d));
   await page.getByRole('button', { name: 'OK' }).click();
-  await expect.poll(() => triangles(page)).toBeGreaterThan(20);
+  await expect.poll(() => triangles(page)).toBeGreaterThan(min);
 };
 const status = (page) => page.locator('#status').innerText();
 
@@ -39,6 +39,26 @@ test('courbe ouverte refermée par des lignes', async ({ page }) => {
   await page.keyboard.press('Control+z');
   await expect(page.locator('#sketch-extrude')).toBeEnabled();
   await page.getByRole('button', { name: 'Abandonner' }).click();
+});
+
+test('courbe qui ne ferme aucun contour : gardée avec l’esquisse', async ({ page }) => {
+  await sketchOnXY(page);
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -15); await clickSketch(page, 20, -5);
+  await curve(page, [[-15, 5], [0, 14], [15, 5]]);
+  await page.keyboard.press('Enter');
+  await extrude(page, 5, 11); // le rectangle seul
+  expect(await status(page)).toMatch(/^40 × 10 × 5 mm/);
+  // Rouverte : la courbe est là ; des lignes la referment, et le contour s'extrude.
+  await page.locator('#tree .row', { hasText: 'esquisse1' }).dblclick();
+  await expect(page.locator('#sketch-extrude')).toBeEnabled();
+  await page.locator('[data-tool=poly]').click();
+  for (const [x, y] of [[15, 5], [-15, 5]]) await clickSketch(page, x, y);
+  await page.keyboard.press('Escape');
+  await shot(page, 'courbe-gardee');
+  await page.locator('#sketch-finish').click();
+  await expect.poll(() => code(page)).toMatch(/spline \[/);
+  expect(await code(page)).not.toContain('courbes ouvertes');
 });
 
 test('demi-contour à courbe, puis symétrie', async ({ page }) => {
