@@ -21,14 +21,14 @@ module Make (K : Cad.Kernel.S) = struct
     | l -> Ok (List.sort compare l)
     | exception Failure e -> Error e
 
-  let order ~solid ?(steps = 18) ~grip a goals =
+  let order ~solid ?(steps = 18) ?(search = 0.2) ~grip a goals =
     let hinged = List.map (fun (j : Joint.t) -> ((fst j.parent).name, (fst j.child).name)) (Assembly.joints a) in
     let skip x y = Assembly.welded a x y || List.mem (x, y) hinged || List.mem (y, x) hinged in
     let bad = List.exists (fun (p : Clash.pass) -> p.thickness > grip) in
     let clear ~done_ moving =
       let stages = if done_ = [] then [ moving ] else [ done_; moving ] in
       let u1 = float (List.length stages) in
-      match between ~solid ~skip ~stop:bad ~steps ~search:0. (Assembly.with_stages a stages) (u1 -. 1.) u1 with
+      match between ~solid ~skip ~stop:bad ~steps ~search (Assembly.with_stages a stages) (u1 -. 1.) u1 with
       | l -> not (bad l)
       | exception Failure _ -> false
     in

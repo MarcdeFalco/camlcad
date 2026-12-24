@@ -142,7 +142,7 @@ let fold_order cache id d =
   | None -> ()
   | Some a ->
       let goals = Js.to_array (Js.Unsafe.get d "goals") |> Array.to_list |> List.map (fun p -> (Js.to_string (Js.Unsafe.get p 0), Js.float_of_number (Js.Unsafe.get p 1))) in
-      let r = try F.order ~solid:(E.solid cache) ~grip:(Js.float_of_number (Js.Unsafe.get d "grip")) a goals with Invalid_argument _ -> None in
+      let r = try F.order ~solid:(E.solid cache) ~search:(Js.float_of_number (Js.Unsafe.get d "search")) ~grip:(Js.float_of_number (Js.Unsafe.get d "grip")) a goals with Invalid_argument _ -> None in
       let stages = match r with None -> null | Some s -> jsarr (List.map (fun l -> jsarr (List.map (fun (n, q) -> jsarr [ str n; num q ]) l)) s) in
       post (obj [ ("kind", str "order"); ("id", id); ("stages", stages) ]) (jsarr [])
 

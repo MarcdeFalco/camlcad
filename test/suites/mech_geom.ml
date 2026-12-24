@@ -105,20 +105,22 @@ module Make (K : Cad.Kernel.S) = struct
     let s = [ [ ("pli_est", 90.); ("pli_ouest", 90.); ("pli_nord", 90.) ]; [ ("pli_couvercle", 90.) ]; [ ("pli_sud", 90.) ] ] in
     show "couvercle fermé trop tôt" (Assembly.with_stages (make ()) s)
 
-  (* Ordre trouvé pour la boîte, libre au serrage du taquet près ; sans aucun serrage admis, le
-     taquet interdit tout ordre. *)
+  (* Ordre trouvé, puis contrôlé sur tout le trajet : la boîte, libre au serrage du taquet près ;
+     sans aucun serrage admis, le taquet interdit tout ordre ; le cube à chiffres incrustés, dont
+     le couvercle ne touche un mur qu'entre 88 et 89° s'ils plient ensemble. *)
   let () =
     let solid s = E.solid cache s in
-    let a = Cad_examples.Boite_a_plat.make () in
-    let goals = List.map (fun n -> (n, 90.)) [ "pli_couvercle"; "pli_sud"; "pli_est"; "pli_ouest"; "pli_nord" ] in
+    let cube = match Cad.Doc.run Cad_examples.Cube_pliant.model with Ok (a, _) -> a | Error _ -> failwith "cube_pliant" in
+    let goals a = List.map (fun (c : Joint.coord) -> (c.coord, match c.limits with Some (_, h) -> h | None -> 90.)) (Assembly.coords a) in
     List.iter
-      (fun grip ->
-        match F.order ~solid ~grip a goals with
-        | None -> Printf.printf "ordre de pliage, serrage %g : aucun\n" grip
+      (fun (n, a, grip) ->
+        match F.order ~solid ~grip a (List.rev (goals a)) with
+        | None -> Printf.printf "ordre de pliage, %s, serrage %g : aucun\n" n grip
         | Some s ->
             let l = match F.along ~solid ~search:0.2 (Assembly.with_stages a s) with Ok l -> l | Error e -> failwith e in
-            Printf.printf "ordre de pliage, serrage %g : %s ; %d collision\n" grip
+            Printf.printf "ordre de pliage, %s, serrage %g : %s ; %d collision\n" n grip
               (String.concat " puis " (List.map (fun l -> String.concat "+" (List.map fst l)) s))
               (List.length (List.filter (fun (p : Clash.pass) -> p.thickness > grip) l)))
-      [ 0.2; 0.05 ]
+      (let boite = Cad_examples.Boite_a_plat.make () in
+       [ ("boîte", boite, 0.2); ("boîte", boite, 0.05); ("cube", cube, 0.2) ])
 end

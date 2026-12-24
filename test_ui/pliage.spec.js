@@ -113,3 +113,13 @@ test('groupe articulé en place : renommé, déplacé et copié d’un bloc', as
     await expect.poll(() => code(page)).not.toContain('~stages');
   });
 });
+
+test('cube à chiffres incrustés : tout ensemble se bloque, l’ordre trouvé est libre sur tout le trajet', async ({ page }) => {
+  await open(page, 'cube_pliant'); await expect(page.locator('#status')).toContainText('12 pièces', { timeout: 60000 });
+  await mechTab(page); await cmd(page, 'Replier'); await expect(page.locator('#fold-table .fold')).toHaveCount(5);
+  const steps = page.locator('#fold-table .fold select'); for (let i = 0; i < 5; i++) await steps.nth(i).selectOption({ label: 'étape 1' });
+  await page.locator('#fold-check').click(); await expect(page.locator('#fold-verdict')).toHaveText('5 collisions en route.', { timeout: 60000 });
+  await page.locator('#fold-order').click(); await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.', { timeout: 90000 });
+  for (const [n, k] of [['gauche', 1], ['arriere', 2], ['avant', 2], ['droite', 3], ['couvercle', 4]]) await expect(line(page, n).locator('select')).toHaveValue(String(k));
+  await page.locator('#fold-close').click(); await expect(page.locator('#fold-at')).toHaveText('replié', { timeout: 30000 }); await page.keyboard.press('f'); await settle(page); await shot(page, 'pliage-chiffres');
+});

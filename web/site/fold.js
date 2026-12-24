@@ -86,7 +86,7 @@ export function foldDialog(a, post) {
       const rest = lines.filter((x) => !x.k && !goals.has(x.name)); lines.splice(0, lines.length, ...m.stages.flatMap((l, k) => l.map(([name, to]) => ({ name, k: k + 1, to }))), ...rest);
       draw(); u = 0; go(0); check();
     };
-    post({ kind: 'order', goals: [...goals], grip: tolerance.grip + 0.005 });
+    post({ kind: 'order', goals: [...goals], grip: tolerance.grip + 0.005, search: Math.max(tolerance.gap, 0.05) });
   };
   // Articulations qui font bouger une pièce par rapport à l'autre : celles du chemin qui les relie.
   const between = (a, b) => {
