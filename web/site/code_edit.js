@@ -1,5 +1,6 @@
 // Insertions dans le code (le code reste la seule source de vérité) : feature combinée au
 // résultat, plan de construction, noms libres, esquisses et plans présents dans le code.
+import { evalExpr } from './expr.js';
 import { basePlanes, frameFromNumbers, facePlanes } from './planes.js';
 import { isolateHistory } from '@codemirror/commands';
 import { findSketch } from './sketch_parse.js';
@@ -59,10 +60,10 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     const out = {};
     const doc = view.state.doc.toString(), faces = facePlanes(doc, journal());
     // Référence : plan d'origine, plan déjà nommé (décalé, de face), ou « (Face.frame feature k) ».
-    for (const m of doc.matchAll(/let\s+([a-z_][\w']*)\s*=\s*Geom\.Plane\.offset\s+\(?\s*(-?[\d.]+)\s*\)?\s+(?:Geom\.Plane\.(xy|xz|yz)\b|([a-z_][\w']*) in\b|\((Face\.frame [a-z_][\w']* \d+)\))/g)) {
+    for (const m of doc.matchAll(/let\s+([a-z_][\w']*)\s*=\s*Geom\.Plane\.offset\s+([^\n]+?)\s+(?:Geom\.Plane\.(xy|xz|yz)\b|([a-z_][\w']*) in\b|\((Face\.frame [a-z_][\w']* \d+)\))/g)) {
       if (!inside(m)) continue;
-      const base = m[3] ? basePlanes[m[3].toUpperCase()].frame : m[4] ? (out[m[4]] ?? faces[m[4]] ?? alias(doc, m[4], out))?.frame : facePlanes(`let f = ${m[5]} in`, journal()).f?.frame, d = Number(m[2]);
-      if (!base) continue;
+      const base = m[3] ? basePlanes[m[3].toUpperCase()].frame : m[4] ? (out[m[4]] ?? faces[m[4]] ?? alias(doc, m[4], out))?.frame : facePlanes(`let f = ${m[5]} in`, journal()).f?.frame, d = evalExpr(m[2], journal()?.params ?? []); // distance : nombre ou expression de paramètres
+      if (!base || !Number.isFinite(d)) continue;
       out[m[1]] = { frame: { ...base, origin: base.origin.clone().addScaledVector(base.z, d) }, code: m[1], label: m[1], line: view.state.doc.lineAt(m.index).number };
     }
     // Plan milieu, plan à un angle : repère littéral marqué « (* construction *) ».

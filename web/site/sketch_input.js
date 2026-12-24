@@ -88,6 +88,7 @@ function typedLine(ed, s, L, ang, [eL, eA]) {
   const i = ed.pts.push({ x: A.x + L * Math.cos((th * Math.PI) / 180), y: A.y + L * Math.sin((th * Math.PI) / 180) }) - 1, l = ed.lines.length;
   polyClick(ed, null, i);
   if (ed.lines.length === l) { ed.redraw(); return; }
+  if (ang != null && Math.abs(norm(4 * th)) > 0.04) ed.cons = ed.cons.filter((c) => !(['horizontal', 'vertical'].includes(c.kind) && c.refs[0] === l)); // 1,5° tapé n'est pas « horizontale »
   ed.cons.push({ kind: 'length', refs: [l], value: L, ...(eL ? { expr: eL } : {}) });
   if (ref && ang > 0.5 && ang < 179.5) {
     // Sketch.angle : de la direction de la première ligne à celle de la seconde, telles que stockées.

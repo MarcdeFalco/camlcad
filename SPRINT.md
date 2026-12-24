@@ -237,6 +237,19 @@ du cache Playwright).
   (angle réparti de part et d'autre de l'original). Scénario `reseau_circ_sym.spec.js`.
 - Correctif (vu en CI, PR 46) : une esquisse terminée avant sa première résolution reprenait le
   code de l'esquisse précédente ; Lissage et Garder attendent la résolution comme Terminer.
+- Practice 6 à 10 du chapitre 5 et Practice 2 du chapitre 6 (24/12), chacun au clic humain depuis
+  un document vide (`tuto_humain_practice*.spec.js`, `tuto_humain_ch6_practice2.spec.js`). Outils
+  corrigés ou ajoutés en route : perçage à distance de deux bords, ou au centre d'un bord rond même
+  entamé ; symétrie de toute la pièce ; filetage d'une face cylindrique, filet hélicoïdal au profil
+  ISO ; plan d'origine caché par la pièce qui ne prend plus la place de la face visée ; région
+  cliquée d'une esquisse reprise (numérotée comme dans le code) ; nervure menée jusqu'aux parois ;
+  accroche aux coins de la coupe ; calculs et expressions de paramètres dans les champs de cote
+  (extrusion, plan décalé, primitives, perçage).
+- Practice 1 du chapitre 6, la bielle (24/12), au clic humain (`tuto_humain_ch6_practice1.spec.js`),
+  volume conforme à un calcul indépendant à chaque étape. Outil ajouté : congé d'esquisse entre
+  deux courbes sans sommet commun (cercles, lignes), la solution étant celle des points cliqués.
+  Corrigés : un angle tapé proche de 0 ou 90° n'est plus redressé ; une partie de contour copiée ou
+  symétrisée reste du profil.
 
 - Chapitre 7, lot 1 (24/12) : vrai éditeur d'assemblage. Commande Composant (SOLIDE et MÉCANISME) :
   les commandes de modelage écrivent dans le composant ouvert, les autres pièces restent en

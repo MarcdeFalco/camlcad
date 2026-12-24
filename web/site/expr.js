@@ -1,6 +1,6 @@
 // Cotes en expression (Black Book ch. 6, Parameters) : « largeur/2 + 1 » saisi dans une cote
 // devient le code OCaml « largeur /. 2. +. 1. », évalué ici avec les valeurs des paramètres.
-const TOKEN = /\s*(\d+(?:\.\d*)?(?:e[-+]?\d+)?|[a-z_][\w']*|[-+*/()])/gy;
+const TOKEN = /\s*(\d+(?:\.\d*)?(?:e[-+]?\d+)?|[A-Za-z_][\w']*|[-+*/()])/gy;
 
 function tokens(text) {
   const out = []; TOKEN.lastIndex = 0; let m;
@@ -11,11 +11,12 @@ function tokens(text) {
 // Saisie → { value, expr } (expr : code OCaml, absent pour un simple nombre) ou null.
 // params : [{ name, value, integer }] (journal) ; un paramètre entier devient « float dents ».
 export function parseDim(text, params) {
-  const t = String(text).trim();
+  const t = String(text).trim().replace(/(\d),(\d)/g, '$1.$2'); // virgule décimale
   if (t === '') return null;
   if (/^-?\d+(\.\d*)?(e[-+]?\d+)?$/i.test(t)) return { value: Number(t) };
   const toks = tokens(t), vals = new Map(params.map((p) => [p.name, p.value])), ints = new Set(params.filter((p) => p.integer).map((p) => p.name));
-  if (!toks || !toks.some((k) => vals.has(k))) return null;
+  if (!toks) return null;
+  toks.forEach((k, i) => { const l = k[0].toLowerCase() + k.slice(1); if (!vals.has(k) && vals.has(l)) toks[i] = l; }); // « D » : le paramètre d
   let js = '', ml = [], prev = null;
   for (const k of toks) {
     if (/^\d/.test(k)) { js += k; ml.push(/[.e]/.test(k) ? k : k + '.'); }
@@ -28,6 +29,7 @@ export function parseDim(text, params) {
   let value;
   try { value = Function(`"use strict"; return (${js});`)(); } catch { return null; }
   if (!Number.isFinite(value)) return null;
+  if (!toks.some((k) => vals.has(k))) return { value }; // calcul de nombres : « 127/2 »
   return { value, expr: ml.join(' ').replace(/\( /g, '(').replace(/ \)/g, ')') };
 }
 
