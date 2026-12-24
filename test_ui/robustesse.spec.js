@@ -279,3 +279,14 @@ test('touche effacer d’un Mac (Backspace) : supprime l’étape sélectionnée
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => code(page)).toContain('let%feat trou_aile');
 });
+
+test('commande de pièce dans un mécanisme : refusée, le code reste juste', async ({ page }) => {
+  await open(page, 'bielle');
+  const before = await code(page);
+  await page.getByRole('button', { name: 'SOLIDE' }).click();
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('Document de mécanisme');
+  expect(await code(page)).toBe(before);
+  await expect(page.locator('#status')).toContainText('pièces');
+});
