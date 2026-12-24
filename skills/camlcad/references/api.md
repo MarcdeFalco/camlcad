@@ -16,7 +16,7 @@ n'existe pas : ne pas inventer de fonction (pas de `fillet`, `chamfer`, `hull`, 
 | `Cad.Loc` | `Loc` | | positions (`Loc.of_pos __POS__`) |
 | `Geom.V2`, `Geom.V3` | | `V2`, `V3` | vecteurs |
 | `Geom.Frame`, `Geom.Plane` | | `Frame`, `Plane` | repères, plans d'esquisse |
-| `Cad_parts.Gear`, `.Thread`, `.Text`, `.Boss`, `.Snap` | | | engrenages, filetages, texte, bossages de vissage, clips |
+| `Cad_parts.Gear`, `.Thread`, `.Text`, `.Boss`, `.Snap`, `.Grid` | | | engrenages, filetages, texte, bossages de vissage, clips, motifs de trous |
 | `Cad_mech.Part`, `.Joint`, `.Assembly` | | | mécanismes (`open Cad_mech`) |
 
 ## Geom
@@ -248,6 +248,12 @@ val Snap.hook : ?catch:float -> w:float -> l:float -> t:float -> d:float -> unit
 val Snap.socket : ?catch:float -> ?clearance:float -> w:float -> l:float -> t:float -> d:float -> unit -> Cad.Shape.t
   (* outil à SOUSTRAIRE de l'autre pièce, vers z < 0, mêmes cotes ; clearance 0.2 par défaut *)
 val Snap.strain : ?catch:float -> l:float -> t:float -> d:float -> unit -> float   (* 0.02 = 2 % *)
+
+(* Grid : grille d'aération, allègement ; ouvertures entières dans la région, margin = wall par défaut *)
+type Grid.shape = Hex | Round | Square      (* size : plat à plat, diamètre ou côté *)
+val Grid.holes : ?shape:Grid.shape -> ?margin:float -> size:float -> wall:float -> Cad.Profile.t -> Cad.Profile.t
+  (* à retirer du profil (Profile.difference) ou à extruder pour couper *)
+val Grid.centres : ?shape:Grid.shape -> ?margin:float -> size:float -> wall:float -> Cad.Profile.t -> Geom.V2.t list
 ```
 
 ## Cad_mech

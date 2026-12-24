@@ -75,7 +75,7 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Réseau | circulaire autour d'un axe de la pièce | à faire | trous autour d'un moyeu qui n'est pas à l'origine |
 | Réseau | étendue totale au lieu du pas ; copies supprimées | à faire | |
 | Réseau | le long d'un chemin | à faire | |
-| Réseau | géométrique : trous répartis sur une face | à faire | grilles d'aération, allègement |
+| Réseau | géométrique : trous répartis sur une face ou dans une esquisse | testé | `ch4_motif`, `parts_geom.ml` |
 | Symétrie | plan d'origine | testé | `features` |
 | Symétrie | plan de construction ou face de la pièce | à faire | |
 | Épaissir, remplissage de frontière | | sans intérêt | supposent des surfaces ; paroi mince et coque les remplacent |

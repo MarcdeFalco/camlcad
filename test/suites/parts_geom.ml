@@ -48,4 +48,18 @@ module Make (K : Cad.Kernel.S) = struct
         check (name "passe quand la lame s'efface de 1")
           (List.for_all (fun k -> near 1e-6 (choc (-1.) (-.float_of_int k)) 0.) [ 1; 2; 4; 8; 12 ]))
       [ 45.; 90. ]
+
+  (* Motif : la plaque allégée a autant de trous que de centres. *)
+  let () =
+    let open Cad_parts in
+    let open Cad in
+    let region = Profile.(difference (rect ~w:60. ~h:40. ()) (translate (Geom.V2.v 30. 20.) (circle ~r:6.))) in
+    List.iter
+      (fun (nom, shape, aire) ->
+        let n = List.length (Grid.centres ~shape ~size:5. ~wall:1.5 region) in
+        let s = Shape.extrude ~h:2. (Profile.difference region (Grid.holes ~shape ~size:5. ~wall:1.5 region)) in
+        check (Printf.sprintf "motif %s : %d ouvertures, genre et volume" nom n)
+          (n > 20 && K.genus (solid s) = n + 1
+          && near (0.01 *. aire *. 2. *. float_of_int n) (vol (Shape.extrude ~h:2. region) -. vol s) (aire *. 2. *. float_of_int n)))
+      [ ("hexagones", Grid.Hex, 25. *. sqrt 3. /. 2.); ("ronds", Round, Float.pi *. 6.25); ("carrés", Square, 25.) ]
 end
