@@ -37,8 +37,9 @@ export class Mech {
     for (const k of [...this.drivers.keys()]) if (!known.has(k)) this.drivers.delete(k);
     for (const n of [...this.selected]) if (!names.has(n)) this.selected.delete(n);
     this.only = names.has(only) ? only : null;
-    this.inflight = false; this.next = null;
+    const late = this.inflight && this.drivers.size > 0; this.inflight = false; this.next = null;
     this.onPose(m);
+    if (late) this.send(this.drivers); // geste fait pendant l'évaluation : il compte
     if (!vp.fitted && !this.only) { this.fit(); vp.fitted = true; }
   }
   // Ouvre un composant (ou revient à l'assemblage : null) sans réévaluer.

@@ -28,7 +28,7 @@ export class Components {
   defs() { return partDefs(this.ctx.code()); }
   def() { return this.active == null ? null : this.defs().find((d) => d.id === this.active) ?? null; }
   // Où les commandes de modelage écrivent (voir code_edit.js).
-  target() { return assemblyCall(this.ctx.code()) ? this.def() ?? { error: 'Ouvrez d’abord un composant (double-clic dans le navigateur), ou créez-en un.' } : null; }
+  target() { return assemblyCall(this.ctx.code()) ? this.def() ?? { error: 'Document de mécanisme : ouvrez d’abord un composant (double-clic dans le navigateur), ou créez-en un.' } : null; }
   // Code du composant ouvert (étapes et définition), ou tout le document.
   text() { const d = this.def(), c = this.ctx.code(); return d ? c.slice(regionOf(c, d).from, d.end) : c; }
   region() { const d = this.def(); return d ? regionOf(this.ctx.code(), d) : null; }
