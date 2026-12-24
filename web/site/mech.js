@@ -11,6 +11,8 @@ export class Mech {
     this.inflight = false; this.next = null;
   }
   get active() { return this.state != null; }
+  // Pièces affichées, avec leur nom et leur maillage (mesurer).
+  targets() { return this.state.meshes.map((o) => ({ object: o, ...o.userData.source })); }
 
   clear() {
     if (!this.state) return;
@@ -25,7 +27,7 @@ export class Mech {
     const meshes = m.parts.map((p) => {
       const c = p.color ? new THREE.Color(p.color[0] / 255, p.color[1] / 255, p.color[2] / 255) : new THREE.Color(0x8c9aa8);
       const o = new THREE.Mesh(Viewport.geometry(p), new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, flatShading: true }));
-      o.matrixAutoUpdate = false; vp.scene.add(o); return o;
+      o.matrixAutoUpdate = false; o.userData.source = { name: p.name, mesh: { vertices: p.vertices, triangles: p.triangles } }; vp.scene.add(o); return o;
     });
     this.state = { meshes, coords: m.coords, parts: m.parts.map((p) => ({ name: p.name, vertices: p.vertices, triangles: p.triangles })), pose: new Map(), inter: [] };
     const known = new Set(m.coords.map((c) => c.name));

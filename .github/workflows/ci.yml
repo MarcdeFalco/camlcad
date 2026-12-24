@@ -163,10 +163,14 @@ jobs:
             ~/.local/share/fonts/playwright
           key: chromium-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('test_ui/package-lock.json') }}
       - if: steps.chromium.outputs.cache-hit != 'true'
-        timeout-minutes: 5
+        timeout-minutes: 10
         working-directory: test_ui
         run: |
-          for essai in 1 2 3; do timeout -k 5 90 npx playwright install --with-deps chromium && break; [ $essai -lt 3 ]; done
+          # Miroir lent : c'est apt qui abandonne et réessaie. Le tuer de l'extérieur laisserait
+          # tourner un apt-get root qui garde le verrou.
+          printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "15";' 'Acquire::https::Timeout "15";' 'DPkg::Lock::Timeout "120";' \
+            | sudo tee /etc/apt/apt.conf.d/99camlcad > /dev/null
+          npx playwright install --with-deps chromium
           mkdir -p ~/.local/share/fonts/playwright
           dpkg -L fonts-ipafont-gothic fonts-freefont-ttf fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei \
             | grep -E '\.(ttf|otf|ttc)$' | xargs -I{} cp -L {} ~/.local/share/fonts/playwright/

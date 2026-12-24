@@ -2,6 +2,7 @@ cube 10 : volume 1000                            ok
 cube centré : bbox symétrique                  ok
 cylindre : volume à 1 % de pi r^2 h             ok
 union : inclusion-exclusion                      ok
+Profile.path : trou, îlot, tracé horaire       ok
 a - a : vide                                     ok
 a - b + a * b = a                                ok
 tore : genre 1                                   ok
