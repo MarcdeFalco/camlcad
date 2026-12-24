@@ -33,13 +33,13 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Balayage | rail ou surface guide | sans intérêt | le lissage à plusieurs profils donne ces formes |
 | Plan | décalé (plan ou face, chaîné) | testé | `construction`, `tuto_humain_ch9_cruche` |
 | Plan | à un angle, autour d'un axe d'origine | testé | `construction2` |
-| Plan | à un angle, autour d'une arête de la pièce | à faire | |
-| Plan | tangent à un cylindre, en un point | à faire | percer ou écrire sur un arbre |
+| Plan | à un angle, autour d'une arête de la pièce | testé | `ch3_plans` |
+| Plan | tangent à un cylindre, en un point | testé | `ch3_plans` |
 | Plan | milieu | testé | `construction2`, `tuto_nervure_milieu` |
 | Plan | par trois points | testé | `plan3` |
 | Plan | par deux arêtes | sans intérêt | trois points donnent le même plan |
-| Plan | le long d'un chemin | à faire | profil perpendiculaire à un chemin |
-| Axe | cylindre, arête, deux points, deux plans, normale à une face | à faire | pas comme objets : choisis d'un clic là où un axe sert (réseau circulaire) |
+| Plan | le long d'un chemin | testé | `ch3_plans` |
+| Axe | cylindre, arête, deux points, deux plans, normale à une face | sans intérêt | pas comme objets : cylindre et arête se cliquent là où un axe sert (réseau, plan à un angle) |
 | Point | sommet, centre, intersections | testé | accroches de l'esquisse et clics sur la pièce : `tuto_accroches`, `plan3` |
 | Projeter | contour d'une face sur l'esquisse | testé | `esquisse_supprimer` |
 | Intersection | coupe de la pièce par le plan d'esquisse | à faire | dessiner au ras d'une paroi |

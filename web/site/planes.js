@@ -1,10 +1,9 @@
 // Faces planes de la pièce et plans d'origine : repères d'esquisse et leur code.
 import * as THREE from 'three';
 
-const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
-const lit = (x) => { const s = fmt(x === 0 ? 0 : x); return (s.includes('.') ? s : s + '.') ; };
-const litp = (x) => (x < 0 ? `(${lit(x)})` : lit(x));
-const v3 = (v) => `(Geom.V3.v ${litp(v.x)} ${litp(v.y)} ${litp(v.z)})`;
+// Points au micromètre, directions à 1e-5 (au centième, un plan incliné dévierait d'un demi-degré).
+const lit = (x, k) => { const s = String(Math.round(x * k) / k + 0), t = s.includes('.') ? s : s + '.'; return x < 0 && t !== '0.' ? `(${t})` : t; };
+const v3 = (v, k) => `(Geom.V3.v ${lit(v.x, k)} ${lit(v.y, k)} ${lit(v.z, k)})`;
 
 // ---------- Faces planes ----------
 // Triangles coplanaires connexes au triangle touché (arêtes partagées).
@@ -104,7 +103,7 @@ export const basePlanes = {
   // Vu de face comme dans un modeleur : x = X, y = Z (Geom.Plane.xz).
   XZ: { frame: frameOf(new THREE.Vector3(), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0)), code: 'Geom.Plane.xz' },
 };
-export const frameCode = (f) => `Geom.Frame.make ~origin:${v3(f.origin)} ~x:${v3(f.x)} ~z:${v3(f.z)}`;
+export const frameCode = (f) => `Geom.Frame.make ~origin:${v3(f.origin, 1e3)} ~x:${v3(f.x, 1e5)} ~z:${v3(f.z, 1e5)}`;
 
 // Repère à partir de neuf nombres (origine, x, z), comme « Geom.Frame.make » littéral.
 export const frameFromNumbers = (n) => frameOf(new THREE.Vector3(n[0], n[1], n[2]), new THREE.Vector3(n[3], n[4], n[5]), new THREE.Vector3(n[6], n[7], n[8]));
