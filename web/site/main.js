@@ -46,10 +46,11 @@ function send(msg) {
 }
 // Réécriture du code par le worker : seulement sur le code dont le journal est affiché.
 const edits = new Map();
-function edit(msg) {
-  const code = view.state.doc.toString();
-  if (inflight || pending || code !== evaluatedCode) return Promise.reject(new Error('Code en cours d\'évaluation : réessayez dans un instant.'));
-  const id = nextId++;
+async function edit(msg) { // pendant une évaluation : on l'attend (geste enchaîné), si la feature visée n'a pas changé
+  const was = journal?.features[msg.fid]?.name;
+  for (let t = 0; inflight || pending || view.state.doc.toString() !== evaluatedCode; t += 50) { if (t > 20000) throw new Error('Code en cours d\'évaluation : réessayez dans un instant.'); await new Promise((r) => setTimeout(r, 50)); }
+  if (msg.fid != null && journal?.features[msg.fid]?.name !== was) throw new Error('La pièce a changé entre-temps : refaites l\'action.');
+  const code = view.state.doc.toString(), id = nextId++;
   return new Promise((resolve) => { edits.set(id, resolve); worker.postMessage({ ...msg, kind: 'edit', id, code, overrides: [] }); });
 }
 function evalCode() { send({ kind: 'eval', code: view.state.doc.toString() }); }

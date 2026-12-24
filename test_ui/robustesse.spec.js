@@ -214,3 +214,14 @@ test('une exception dans le code du modèle s’affiche, et l’éditeur continu
   await expect(page.locator('#status')).toContainText('12 triangles');
   await expect(page.locator('#status')).not.toHaveClass(/err/);
 });
+
+test('deux modifications enchaînées vite : la seconde attend la réévaluation au lieu d’échouer', async ({ page }) => {
+  await open(page, 'support');
+  await page.locator('#timeline .feat').filter({ hasText: /^\W*trous_semelle$/ }).dblclick();
+  const cote = page.locator('#dialog .lit input[type=number]').first();
+  await cote.fill('18'); await cote.press('Tab'); // réécriture du code, puis réévaluation
+  await page.locator('#dialog .drow', { hasText: 'Supprimée temp.' }).locator('input[type=checkbox]').check(); // tout de suite
+  await expect.poll(() => code(page)).toContain('trou_vertical 18.');
+  await expect.poll(() => code(page)).toContain('[@@suppress]');
+  await expect(page.locator('#notice')).not.toContainText('réessayez');
+});
