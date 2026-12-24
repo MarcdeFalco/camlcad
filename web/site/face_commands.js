@@ -109,7 +109,7 @@ export class FaceCommands {
   }
   // Bord rond entier, ou tour de face, sous la souris (gardé tant qu'on reste sur la même facette).
   contourOf(u) {
-    const k = this.cache, mid = u.a.clone().add(u.b).multiplyScalar(0.5);
+    const k = this.cache, { mid } = u;
     if (k.at?.f1 !== u.f1 || k.at.mid.distanceTo(mid) > 1e-6) {
       const round = u.curved ? roundEdge(this.ctx.mesh(), u.f1, u.f2, mid) : null;
       k.at = { f1: u.f1, mid, round, loop: round ? null : loopEdge(this.ctx.mesh(), u.f1, u.f2, mid) };

@@ -142,7 +142,7 @@ function curved(sides, s) {
   });
 }
 
-// Arête sous la souris : { f1, f2, a, b, curved } ou null. Le clic peut tomber juste à côté de la
+// Arête sous la souris : { f1, f2, a, b, mid, curved } ou null ; mid : milieu du côté de facette visé. Le clic peut tomber juste à côté de la
 // pièce (arête de silhouette) : on cherche aussi autour.
 export function edgeUnder(vp, mesh, ev, cache = {}) {
   if (!vp.part || !mesh?.triangles.length) return null;
@@ -164,7 +164,7 @@ export function edgeUnder(vp, mesh, ev, cache = {}) {
   if (!best) return null;
   const f2 = planarFace(mesh, best.u), shared = sharedEdge(cache.f, faceLoops(mesh, cache.f), f2);
   const other = border(mesh, f2), b = shared && shared.p0.clone().addScaledVector(shared.e, shared.len);
-  return { f1: cache.f, f2, a: shared?.p0 ?? best.a, b: b ?? best.b, curved: !shared || curved(cache.sides, best) || other.some((s) => s.i === best.j && s.j === best.i && curved(other, s)) };
+  return { f1: cache.f, f2, mid: best.a.clone().lerp(best.b, 0.5), a: shared?.p0 ?? best.a, b: b ?? best.b, curved: !shared || curved(cache.sides, best) || other.some((s) => s.i === best.j && s.j === best.i && curved(other, s)) };
 }
 
 // Trait épais (quelques pixels à l'écran), visible à travers la pièce.

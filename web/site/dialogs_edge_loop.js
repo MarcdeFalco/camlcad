@@ -43,7 +43,8 @@ export function loopEdge(mesh, f1, f2, mid) {
     const depth = wallDepth(mesh, face);
     found.push({ face, loop, hole: k > 0, smooth, near, depth: depth(loop) });
   }
-  const best = found.filter((e) => e.depth > 0).sort((a, b) => b.smooth - a.smooth || b.near - a.near)[0];
+  const up = (e) => Math.round(1e3 * e.face.frame.z.z); // entre deux faces à coins vifs, celle du dessus
+  const best = found.filter((e) => e.depth > 0).sort((a, b) => b.smooth - a.smooth || b.near - a.near || up(b) - up(a))[0];
   if (!best) return null;
   const s = best.hole ? 1 : -1, clean = offsetOutline(best.loop, 0);
   let lo = 0, hi = Math.min(best.depth, 1e3);

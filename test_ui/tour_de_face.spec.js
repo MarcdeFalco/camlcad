@@ -40,7 +40,7 @@ test('dessus à coins arrondis : congé du tour en un clic, qui suit la hauteur'
   const plein = await volume(page);
   await edge(page, 'Congé', [20, 0, 12]);
   await expect(page.locator('#edge-extent')).toHaveValue('loop');
-  await expect(page.locator('#dialog')).toContainText('tour de la face, 131.');
+  await expect(page.locator('#dialog')).toContainText('tour de la face, 131 mm');
   await page.keyboard.type('6'); await page.locator('#dialog .primary').click();
   await expect(page.locator('#notice')).toContainText('trop grand : moins de'); // plus que l'arrondi des coins
   await page.locator('#dialog .drow', { hasText: 'Rayon' }).locator('input').fill('3');
@@ -48,7 +48,7 @@ test('dessus à coins arrondis : congé du tour en un clic, qui suit la hauteur'
   await page.locator('#dialog .primary').click();
   const attendu = removed(100 + 10 * Math.PI, Math.PI, 3, round(3));
   await expect.poll(async () => Math.abs(plein - (await volume(page)) - attendu)).toBeLessThan(3);
-  await expect.poll(() => code(page)).toMatch(/Cad_parts\.Edges\.fillet ~r:rayon \(Face\.on plaque "haut"\) \(Face\.outline plaque "haut" "p\d+"\)/);
+  await expect.poll(() => code(page)).toMatch(/Cad_parts\.Edges\.fillet ~r:rayon \(Face\.on plaque "haut"\) \(Face\.outline plaque "haut" "0"\)/); // entre deux arcs, un sommet n’a qu’un numéro
   await shot(page, 'tour-conge');
   // Hauteur changée : le congé reste sur le dessus.
   await cmd(page, 'Paramètres');
