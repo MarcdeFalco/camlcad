@@ -22,7 +22,7 @@ import { Bodies } from './bodies.js';
 import { Inspect } from './inspect.js'; import { Measure } from './measure.js'; import { Section } from './section.js';
 import { Print3D, drawingDialog } from './print.js';
 import { prepareEdit, sameCode, sketchOf, findSketch, descOf } from './sketch_parse.js';
-import * as feats from './dialogs_features.js'; import { pattern } from './dialogs_pattern.js';
+import * as feats from './dialogs_features.js'; import { pattern } from './dialogs_pattern.js'; import { mirror } from './dialogs_mirror.js';
 
 const $ = (id) => document.getElementById(id);
 // ---------- Worker ----------
@@ -257,7 +257,7 @@ const COMMANDS = {
   ...faces.commands,
   torus: () => dialogs.primitive('torus'), coil: () => springDialog(dialogs), gear: () => gear(dialogs),
   pattern: () => needSel('pattern') && withGeo(() => pattern(dialogs, journal.features[selected], selGeo(), usedAsCut(selected))),
-  mirror: () => (waitPick ? needSel('mirror') : true) && feats.mirror(dialogs, selected == null ? null : journal.features[selected], selGeo(), selected != null && usedAsCut(selected)), // sans sélection : toute la pièce
+  mirror: () => (waitPick ? needSel('mirror') : true) && (selected == null ? mirror(dialogs, null) : withGeo(() => mirror(dialogs, journal.features[selected], selGeo(), usedAsCut(selected)))), // sans sélection : toute la pièce
   measure: () => measure.start(), zebra: () => notify(vp.toggleZebra() ? 'Analyse zébrée : bandes réfléchies.' : 'Analyse zébrée retirée.'), draft: () => notify(vp.toggleDraft() ? 'Dépouille (démoulage selon +z) : vert en dépouille, jaune vertical, rouge en contre-dépouille.' : 'Analyse de dépouille retirée.'), section: () => section.open(), props: () => inspect.properties(),
   help: () => shortcutsHelp(dialogs), shell: () => { const f = face; showFace(null); shellDialog(dialogs, { face: f, feat: f || selected == null ? null : journal.features[selected] }); }, loft: () => (sketch.active ? sketch.finish('loft') : loftProfiles(dialogs)), split: () => feats.split(dialogs, allPlanes()), combine: () => feats.combine(dialogs, here()), move: () => feats.move(dialogs), scale: () => feats.scale(dialogs),
   offsetplane: () => { const f = face; showFace(null); offsetPlane(dialogs, newPlane, f); }, angleplane: () => anglePlane(dialogs, newFrame), tangentplane: () => tangentPlane(dialogs, newFrame), pathplane: () => pathPlane(dialogs, newFrame),

@@ -77,7 +77,7 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Réseau | le long du contour d'une face ou d'une esquisse, d'un chemin ouvert | testé | `ch4_reseaux`, `parts_geom.ml` |
 | Réseau | géométrique : trous répartis sur une face ou dans une esquisse | testé | `ch4_motif`, `parts_geom.ml` |
 | Symétrie | plan d'origine | testé | `features` |
-| Symétrie | plan de construction ou face de la pièce | à faire | |
+| Symétrie | plan de construction ou face de la pièce | testé | `ch4_symetrie` |
 | Épaissir, remplissage de frontière | | sans intérêt | supposent des surfaces ; paroi mince et coque les remplacent |
 | Forme libre, feature de base, circuit imprimé | | sans intérêt | hors du modèle paramétrique en code |
 | Règles plastiques | | sans intérêt | propres au moulage par injection |

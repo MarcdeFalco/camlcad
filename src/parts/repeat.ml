@@ -14,6 +14,10 @@ let around ?(deg = 360.) ?(center = false) ?skip ~at ~axis ~n s =
   let local = Shape.translate (V3.neg at) s in
   copies ?skip n (fun i -> Some Shape.(local |> rotate ~axis ~deg:((float i -. i0) *. step) |> translate at))
 
+let mirror plane s =
+  let n = Plane.normal plane in
+  Shape.(mirror ~normal:n s |> translate (V3.scale (2. *. V3.dot n (Frame.origin plane)) n))
+
 let outline p =
   match Loft.outline ~segments:360 p with
   | Some ps -> ps

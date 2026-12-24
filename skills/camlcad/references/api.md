@@ -270,6 +270,7 @@ val Repeat.around : ?deg:float -> ?center:bool -> ?skip:int list -> at:Geom.V3.t
 val Repeat.along : ?align:bool -> ?closed:bool -> ?step:float -> ?skip:int list -> from:Geom.V2.t -> n:int
   -> Geom.Frame.t -> Geom.V2.t list -> Cad.Shape.t -> Cad.Shape.t
   (* le long d'un chemin du plan xy du repère ; from : centre de la forme dans ce plan ; align : tourne avec le chemin *)
+val Repeat.mirror : Geom.Plane.t -> Cad.Shape.t -> Cad.Shape.t   (* image par un plan quelconque, original non compris *)
 val Repeat.outline : Cad.Profile.t -> Geom.V2.t list   (* contour d'un profil simple, chemin fermé *)
 
 (* Swept : profils simples seulement (polygone, cercle) *)

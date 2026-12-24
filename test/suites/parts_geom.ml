@@ -95,6 +95,12 @@ module Make (K : Cad.Kernel.S) = struct
     check "chemin ouvert : jusqu'au bout" (at (along ~n:3 (p 0. 0.) ell (bille 0. 0.)) [ (0., 0.); (20., 5.); (20., 30.) ]);
     check "chemin ouvert : parcouru depuis l'autre bout" (at (along ~n:3 (p 20. 30.) ell (bille 20. 30.)) [ (0., 0.); (20., 5.); (20., 30.) ]);
     check "chemin ouvert : pas de 20, rien au-delà du bout" (at (along ~n:9 ~step:20. (p 0. 0.) ell (bille 0. 0.)) [ (0., 0.); (20., 0.); (20., 20.) ]);
+    let penche = Geom.Frame.make ~origin:(v 10. 0. 5.) ~x:Geom.V3.ey ~z:(v 1. 0. 1.) in
+    let bb = bbox (Repeat.mirror penche (Shape.cube (v 1. 2. 3.))) in
+    check "symétrie par un plan penché : x et z échangés" (near 1e-5 bb.min.x 12. && near 1e-5 bb.max.x 15. && near 1e-5 bb.max.y 2. && near 1e-5 bb.min.z 14. && near 1e-5 bb.max.z 15.);
+    let s = Shape.cube (v 10. 4. 4.) in
+    let double = Shape.(s + Repeat.mirror (Geom.Plane.offset 10. Geom.Plane.yz) s) in
+    check "symétrie par sa propre face : un seul corps, volume doublé" (K.genus (solid double) = 0 && near 1e-3 (vol double) 320.);
     let cercle = Repeat.outline (Profile.translate (p 5. 0.) (Profile.circle ~r:20.)) in
     let k = Float.sqrt 0.5 *. 17. in
     check "cercle : 8 copies orientées, à 0,01 près"

@@ -1,5 +1,5 @@
-// Dialogues des features du chapitre 4 du Black Book (Advanced 3D Modeling) : symétrie, combiner,
-// déplacer (réseaux : dialogs_pattern.js, perçage : dialogs_hole.js, filetage : dialogs_thread.js).
+// Dialogues des features du chapitre 4 du Black Book (Advanced 3D Modeling) : combiner,
+// déplacer… (réseaux : dialogs_pattern.js, symétrie : dialogs_mirror.js, perçage : dialogs_hole.js, filetage : dialogs_thread.js).
 // Chacun écrit une feature dans le code (insert du contexte des dialogues) et la combine au
 // résultat (Joindre, Couper…).
 import * as THREE from 'three';
@@ -13,35 +13,6 @@ export const v3 = (v) => `(Geom.V3.v ${litp(Math.round(v.x * 100) / 100 + 0)} ${
 export const v3n = (v) => `(Geom.V3.v ${litp(Math.round(v.x * 1e6) / 1e6 + 0)} ${litp(Math.round(v.y * 1e6) / 1e6 + 0)} ${litp(Math.round(v.z * 1e6) / 1e6 + 0)})`;
 const AXES = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] };
 const AXIS_CODE = { X: 'Geom.V3.ex', Y: 'Geom.V3.ey', Z: 'Geom.V3.ez' };
-
-// Symétrie par rapport à un plan d'origine : de la feature `f` choisie, ou de toute la pièce
-// (sans sélection, ou choisie dans le dialogue : une demi-pièce dessinée une fois et complétée).
-export function mirror(d, f, geo, cut = false) {
-  const part = d.ctx.part();
-  if (!f && !part) { d.ctx.notify('Pas de pièce à compléter par symétrie.', true); return; }
-  const P = { what: f ? 'feat' : 'part', plane: 'YZ', op: cut ? 'cut' : 'join' };
-  const N = { XY: 'Z', XZ: 'Y', YZ: 'X' };
-  const preview = () => {
-    const g = new THREE.Group(), src = P.what === 'part' ? part?.geometry : geo;
-    if (src) { const s = new THREE.Vector3(1, 1, 1).setComponent('XYZ'.indexOf(N[P.plane]), -1); const o = new THREE.Mesh(src.clone()); o.scale.copy(s); g.add(o); }
-    opRow.hidden = P.what === 'part';
-    d.setPreview(g, P.what === 'feat' && P.op === 'cut' ? 0xe74c3c : 0x2ecc71);
-  };
-  const opRow = row('Opération', choice(OPS, P.op, (v) => { P.op = v; preview(); }));
-  d.open(f ? `SYMÉTRIE · ${f.name}` : 'SYMÉTRIE DE LA PIÈCE', [
-    row('Plan', choice({ XY: 'Plan XY', XZ: 'Plan XZ', YZ: 'Plan YZ' }, P.plane, (v) => { P.plane = v; preview(); })),
-    ...(f && part ? [row('Objet', choice({ feat: f.name, part: 'Toute la pièce' }, P.what, (v) => { P.what = v; preview(); }))] : []),
-    opRow,
-  ], {
-    key: 'mirror',
-    ok: () => {
-      const n = d.ctx.nextIndex(), name = `symetrie${n}`, normal = AXIS_CODE[N[P.plane]];
-      if (P.what === 'part') d.ctx.insertResult(name, (x) => `Shape.(${x} + mirror ~normal:${normal} ${x})`);
-      else d.ctx.insert(`  let%feat ${name} = Shape.(mirror ~normal:${normal} ${f.name}) in\n`, name, P.op, n);
-    },
-  });
-  preview();
-}
 
 // Échelle (ch. 6, Scale) : homothétie ou affinité par axe de la pièce courante, autour de
 // l'origine ou du centre de sa boîte englobante (Shape.scale ~about).

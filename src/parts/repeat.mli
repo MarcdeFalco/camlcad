@@ -1,5 +1,5 @@
-(** Répétitions d'une forme (Black Book ch. 4, Circular Pattern et Pattern on Path) : autour d'un
-    axe quelconque, le long d'une ligne. Géométrie pure, mm et degrés. Les copies sont numérotées
+(** Répétitions d'une forme (Black Book ch. 4, Circular Pattern, Pattern on Path et Mirror) : autour
+    d'un axe quelconque, le long d'une ligne, en miroir. Géométrie pure, mm et degrés. Les copies sont numérotées
     à partir de 0, qui est l'original ; [skip] : numéros des copies à omettre. *)
 
 val around : ?deg:float -> ?center:bool -> ?skip:int list -> at:Geom.V3.t -> axis:Geom.V3.t -> n:int -> Cad.Shape.t -> Cad.Shape.t
@@ -7,6 +7,10 @@ val around : ?deg:float -> ?center:bool -> ?skip:int list -> at:Geom.V3.t -> axi
     ([deg] >= 360, défaut), pas de [deg / n] ; sur un secteur, de la première à la dernière copie
     ([deg / (n - 1)]). [center] (défaut [false], sans effet sur un tour) : copies réparties de part
     et d'autre de l'original. Lève [Invalid_argument] si [n < 1] ou si [axis] est nul. *)
+
+val mirror : Geom.Plane.t -> Cad.Shape.t -> Cad.Shape.t
+(** Image de la forme par la symétrie par rapport à un plan quelconque, original non compris
+    ([Shape.mirror] : plans passant par l'origine). Le sens de la normale est indifférent. *)
 
 val outline : Cad.Profile.t -> Geom.V2.t list
 (** Contour d'un profil simple (polygone, cercle à 360 côtés, déplacé ou tourné), chemin fermé de
