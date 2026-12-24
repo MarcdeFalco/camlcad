@@ -59,9 +59,9 @@ const featureMesh = (fid, id) => worker.postMessage({ kind: 'feature', id, fid, 
 
 const t0 = performance.now();
 const docName = () => docs.name();
-worker.onmessage = ({ data: m }) => {
+worker.onmessage = async ({ data: m }) => {
   if (m.kind === 'ready') {
-    ready = true; sendImports(worker); const ss = savedSketch(view.state.doc.toString()); // esquisse en cours avant un rechargement
+    await sendImports(worker); ready = true; const ss = savedSketch(view.state.doc.toString()); // esquisse en cours avant un rechargement
     if (ss) { const v = (a) => new THREE.Vector3(...a); startSketch({ origin: v(ss.plane.origin), x: v(ss.plane.x), y: v(ss.plane.y), z: v(ss.plane.z) }, ss.planeCode, ss.data, ss.editing); notify('Esquisse en cours reprise après le rechargement.'); }
     $('status').textContent = `prêt en ${((performance.now() - t0) / 1000).toFixed(1)} s`;
     evalCode();
