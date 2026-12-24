@@ -60,13 +60,17 @@ export function slicerVerdict(t) {
   return '';
 }
 
-// Déroule le générateur par tranches d'une trentaine de millisecondes : la page répond pendant le calcul.
+// Déroule le générateur par tranches : la page répond pendant le calcul. Entre deux tranches elle
+// redessine ; si ce dessin est lent (gros maillage, pas de carte graphique), les tranches s'allongent
+// au triple, jusqu'à une seconde, pour que l'essentiel du temps reste au calcul.
 async function inSlices(steps, progress, alive) {
-  for (let t0 = performance.now(); ;) {
+  for (let t0 = performance.now(), slice = 30; ;) {
     const { done, value } = steps.next();
     if (done) return value;
-    if (performance.now() - t0 < 30) continue;
+    const t1 = performance.now();
+    if (t1 - t0 < slice) continue;
     progress(value); await new Promise((ok) => setTimeout(ok)); t0 = performance.now();
+    slice = Math.min(1000, Math.max(30, slice / 2, 3 * (t0 - t1)));
     if (!alive()) return null;
   }
 }
