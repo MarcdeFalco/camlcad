@@ -2,7 +2,7 @@
 // Disposition d'un modeleur paramétrique : barre d'outils à onglets, navigateur
 // à gauche, vue au centre (cube de vue, barre de navigation), dialogues à
 // droite, frise en bas, code repliable. Le code reste la seule source de vérité.
-import { EditorView, basicSetup } from 'codemirror';
+import { EditorView, basicSetup } from 'codemirror'; import * as THREE from 'three';
 import { undo, redo } from '@codemirror/commands';
 import { StreamLanguage } from '@codemirror/language';
 import { oCaml } from '@codemirror/legacy-modes/mode/mllike';
@@ -14,7 +14,7 @@ import { faceLoops, modelPoints, faceSketch } from './planes.js';
 import { FaceCommands } from './face_commands.js';
 import { groupMenus, shortcutsHelp, foldablePalette } from './toolbar.js';
 import { markingMenu } from './marking.js';
-import { initFiles, saveBlob } from './files.js'; import { initDocuments } from './documents.js'; import { openParams as paramsDialog } from './params.js'; import { showSketch, hideSketch, refreshSketches } from './sketch_overlay.js'; import { importStl, sendImports } from './imports.js'; import { sketchUndo, sketchRedo } from './sketch_history.js'; import { appearanceDialog, applyLook } from './appearance.js'; import { thicknessDialog } from './thickness.js';
+import { initFiles, saveBlob } from './files.js'; import { initDocuments } from './documents.js'; import { openParams as paramsDialog } from './params.js'; import { showSketch, hideSketch, refreshSketches } from './sketch_overlay.js'; import { importStl, sendImports } from './imports.js'; import { sketchUndo, sketchRedo, savedSketch } from './sketch_history.js'; import { appearanceDialog, applyLook } from './appearance.js'; import { thicknessDialog } from './thickness.js';
 import { jointDialog, linkDialog } from './mech_joint.js'; import { motionStudy } from './mech_study.js';
 import { Timeline, replaceCode, notify, stlBlob, fmt } from './timeline.js';
 import { Viewport } from './viewport.js';
@@ -60,7 +60,8 @@ const t0 = performance.now();
 const docName = () => docs.name();
 worker.onmessage = ({ data: m }) => {
   if (m.kind === 'ready') {
-    ready = true; sendImports(worker);
+    ready = true; sendImports(worker); const ss = savedSketch(view.state.doc.toString()); // esquisse en cours avant un rechargement
+    if (ss) { const v = (a) => new THREE.Vector3(...a); startSketch({ origin: v(ss.plane.origin), x: v(ss.plane.x), y: v(ss.plane.y), z: v(ss.plane.z) }, ss.planeCode, ss.data, ss.editing); notify('Esquisse en cours reprise après le rechargement.'); }
     $('status').textContent = `prêt en ${((performance.now() - t0) / 1000).toFixed(1)} s`;
     evalCode();
     return;
@@ -184,7 +185,7 @@ function showFace(f) {
 // ---------- Esquisse ----------
 const sketch = new SketchEditor({
   scene: vp.scene, camera: vp.camera, controls: vp.controls, renderer: vp.renderer,
-  params: () => journal?.params ?? [], solve: (desc) => worker.postMessage({ kind: 'sketch', id: 0, sketch: desc, overrides: [] }),
+  params: () => journal?.params ?? [], code: () => view.state.doc.toString(), solve: (desc) => worker.postMessage({ kind: 'sketch', id: 0, sketch: desc, overrides: [] }),
   mode: (on) => showTab(on ? 'sketch' : null),
   finish: (data) => {
     vp.threeQuarter(data.frame);
