@@ -241,6 +241,11 @@ export class Viewport {
   capture() { this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL('image/png'); }
 
   // ---------- Pièce affichée ----------
+  // Arêtes vives ; très nombreuses (filet), elles noirciraient la pièce : presque effacées.
+  static edges(g) {
+    const e = new THREE.EdgesGeometry(g, 25), dense = e.attributes.position.count > 16000, l = new THREE.LineSegments(e, new THREE.LineBasicMaterial({ color: 0x1c2733, transparent: dense, opacity: dense ? 0.12 : 1 }));
+    l.userData.opacity = dense ? 0.12 : 0.8; return l;
+  }
   static geometry(m) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(m.vertices, 3));
@@ -264,7 +269,7 @@ export class Viewport {
     if (!m) return;
     const g = Viewport.geometry(m);
     this.part = new THREE.Mesh(g, this.material);
-    this.edges = new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), new THREE.LineBasicMaterial({ color: 0x1c2733 }));
+    this.edges = Viewport.edges(g);
     this.scene.add(this.part, this.edges);
     this.part.visible = !this.partHidden;
     this.applyStyle();

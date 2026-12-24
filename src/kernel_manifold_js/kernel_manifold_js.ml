@@ -122,3 +122,6 @@ let to_mesh = function
       let vertices = Array.init (3 * nv) (fun i -> to_float (Js.Unsafe.get vp ((i / 3 * np) + (i mod 3)))) in
       let triangles = Array.init (len tv) (fun i -> int_of_float (to_float (Js.Unsafe.get tv i))) in
       { Cad.Mesh.vertices; triangles }
+
+let free = function Empty -> () | M x -> ignore (call x "delete" [])
+let free_section s = ignore (call s "delete" [])

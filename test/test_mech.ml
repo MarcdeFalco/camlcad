@@ -171,3 +171,20 @@ let%expect_test "tirer une pièce à la souris" =
     coulisseau tiré : manivelle 75.00
     j=30
     |}]
+
+let%expect_test "liaisons couplées, butée atteinte en même temps" =
+  let port = [ ("p", Geom.Frame.world) ] in
+  let b = Part.make "bati" cube1 ~ports:port and v = Part.make "v" cube1 ~ports:port and w = Part.make "w" cube1 ~ports:port in
+  let limits = (-540., 540.) in
+  let a =
+    Assembly.assemble [ b; v; w ]
+      [ Joint.screw ~name:"vis" ~pitch:2. ~limits Part.(b @: "p") Part.(v @: "p"); Joint.revolute ~name:"libre" ~limits Part.(v @: "p") Part.(w @: "p") ]
+      ~couplings:[ { driver = "vis"; driven = "libre"; ratio = -1. } ]
+  in
+  let refus = ref 0 and pose = ref [] in
+  for k = 0 to 72 do
+    let q = -540. +. (float k *. 15.) in
+    List.iter (fun q -> match Assembly.solve ~from:!pose a [ ("vis", q) ] with Ok p -> pose := p | Error e -> incr refus; print_endline e) [ q; -540.; q; 540. ]
+  done;
+  Printf.printf "%d refus\n" !refus;
+  [%expect {| 0 refus |}]

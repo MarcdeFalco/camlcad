@@ -10,7 +10,7 @@ export const METRIC_LABELS = Object.fromEntries(Object.keys(METRIC).map((k) => [
 
 // Tige filetée (vis) ISO : taille, longueur, position, opération (Black Book ch. 4, Thread).
 export function threadRod(d) {
-  const P = { size: 'M6', h: 20, axis: 'Z', pos: { x: 0, y: 0, z: 0 }, op: 'join' };
+  const P = { size: 'M6', h: 20, axis: 'Z', pos: { x: 0, y: 0, z: 0 }, op: 'join', gap: 0.15 };
   const empty = d.ctx.isEmpty();
   const preview = () => {
     const [dm] = METRIC[P.size], c = new THREE.Mesh(new THREE.CylinderGeometry(dm / 2, dm / 2, P.h, 24));
@@ -19,19 +19,20 @@ export function threadRod(d) {
     d.setPreview(c, P.op === 'cut' ? 0xe74c3c : 0x2ecc71);
   };
   const xyz = el('span', { className: 'xyz' }, ...['x', 'y', 'z'].map((k) => num(P.pos[k], (v) => { P.pos[k] = v; preview(); })));
+  const gap = row('Jeu', num(P.gap, (v) => { P.gap = v; }, { min: 0, step: 0.05 }), el('span', { className: 'unit', textContent: 'mm' })); gap.hidden = true;
   d.open('TIGE FILETÉE', [
     row('Taille', choice(METRIC_LABELS, P.size, (v) => { P.size = v; preview(); })),
     row('Longueur', num(P.h, (v) => { P.h = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
     row('Axe', choice({ X: 'X', Y: 'Y', Z: 'Z' }, P.axis, (v) => { P.axis = v; preview(); })), row('Position', xyz),
-    row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; preview(); })),
-    el('div', { className: 'hint', textContent: 'Couper : trou taraudé, avec 0,15 mm de jeu pour l’impression.' }),
+    row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; gap.hidden = v !== 'cut'; preview(); })),
+    gap, el('div', { className: 'hint', textContent: 'Couper : trou taraudé. Jeu au rayon : 0,15 mm pour visser serré, 0,4 mm pour tourner librement une fois imprimé.' }),
   ], {
     key: 'thread',
     ok: () => {
-      if (!(P.h > 0)) return false;
+      if (!(P.h > 0) || !(P.gap >= 0)) return false;
       const [dm, pas] = METRIC[P.size], n = d.ctx.nextIndex(), name = `filetage${n}`;
       const rot = P.axis === 'X' ? ' |> rotate ~axis:Geom.V3.ey ~deg:90.' : P.axis === 'Y' ? ' |> rotate ~axis:Geom.V3.ex ~deg:(-90.)' : '', at = P.pos.x || P.pos.y || P.pos.z ? ` |> translate ${v3(P.pos)}` : '';
-      d.ctx.insert(`  let%feat ${name} = Shape.(Cad_parts.Thread.${P.op === 'cut' ? 'tap' : 'rod'} ~d:${lit(dm)} ~pitch:${lit(pas)} ~h:${lit(P.h)} ()${rot}${at}) in\n`, name, P.op, n);
+      d.ctx.insert(`  let%feat ${name} = Shape.(Cad_parts.Thread.${P.op === 'cut' ? 'tap' : 'rod'} ~d:${lit(dm)} ~pitch:${lit(pas)} ~h:${lit(P.h)}${P.op === 'cut' && P.gap !== 0.15 ? ` ~clearance:${lit(P.gap)}` : ''} ()${rot}${at}) in\n`, name, P.op, n);
     },
   });
   preview();

@@ -120,7 +120,7 @@ export async function joint(page, type, a, b, { flip, offset, angle, limits, ini
     if (e.between) await page.locator('#joint-between').check();
     for (const p of e.between ? [e.at, e.between] : [e.at]) {
       const v = p.view ?? e.view; if (v) await turn(page, v);
-      await approach(page, () => partPoint(page, e.part, p), e.zoom); if (process.env.CH7_SHOTS) await shot(page, `zoom-${e.part}-${p.join('_')}`); await humanClick(page, await partPoint(page, e.part, p));
+      await approach(page, () => partPoint(page, e.part, p), e.zoom); await humanClick(page, await partPoint(page, e.part, p));
     }
   }
   if (flip) await page.locator('#joint-flip').click();

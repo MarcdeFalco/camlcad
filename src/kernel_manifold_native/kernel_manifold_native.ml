@@ -91,3 +91,7 @@ let to_mesh = function
   | M x ->
       let vertices, triangles = mesh_ x in
       { Cad.Mesh.vertices; triangles }
+
+(* Blocs « custom » : le ramasse-miettes d'OCaml les libère. *)
+let free (_ : solid) = ()
+let free_section (_ : section) = ()

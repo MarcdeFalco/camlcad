@@ -70,4 +70,13 @@ module type S = sig
 
   val genus : solid -> int
   val to_mesh : solid -> Mesh.t
+
+  (** {2 Mémoire} *)
+
+  val free : solid -> unit
+  (** Rend tout de suite la mémoire du solide, qui ne doit plus servir (ceux qu'on en a tirés
+      restent valables). Indispensable au noyau WASM, dont le ramasse-miettes de JavaScript
+      ne voit pas les solides ; sans effet pour un noyau qui les libère seul. *)
+
+  val free_section : section -> unit
 end

@@ -32,3 +32,6 @@ let bbox _ = Geom.Bbox.empty
 let min_gap ~search _ _ = search
 let genus _ = 0
 let to_mesh _ = Cad.Mesh.empty
+let freed = ref []
+let free s = freed := s :: !freed
+let free_section s = freed := ("section " ^ s) :: !freed

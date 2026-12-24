@@ -39,7 +39,7 @@ export function gapsPanel(mech, d, request) {
   const rigid = (a, b) => { // reliées par des encastrements seulement
     const g = new Set([mech.index(a)]), l = s.links.filter((x) => x.kind === 'fixed'); for (let n = -1; n !== g.size;) { n = g.size; for (const x of l) if (g.has(x.a) || g.has(x.b)) { g.add(x.a); g.add(x.b); } } return g.has(mech.index(b));
   };
-  const show = () => { if (last) list.replaceChildren(...(last.length ? last.map(([a, b, g]) => { const r = rigid(a, b), bad = !r && g < P.min; return el('li', { className: bad ? 'bad' : r ? '' : 'good', textContent: `${a} et ${b} : ${g < 0.005 ? 'contact' : `${fmt(Math.round(g * 100) / 100)} mm`}${r ? ' (encastrés)' : bad ? ' — trop serré pour bouger une fois imprimé' : ''}` }); }) : [el('li', { textContent: 'Aucune paire à moins de 1 mm.' })])); };
+  const show = () => { if (last) list.replaceChildren(...(last.length ? last.map(([a, b, g]) => { const r = rigid(a, b), bad = !r && g < P.min - 0.005; return el('li', { className: bad ? 'bad' : r ? '' : 'good', textContent: `${a} et ${b} : ${g < 0.005 ? 'contact' : `${fmt(Math.round(g * 100) / 100)} mm`}${r ? ' (encastrés)' : bad ? ' — trop serré pour bouger une fois imprimé' : ''}` }); }) : [el('li', { textContent: 'Aucune paire à moins de 1 mm.' })])); };
   mech.onGaps = (m) => { last = m.gaps.sort((x, y) => x[2] - y[2]); show(); };
   mech.onMove = () => { clearTimeout(mech.gapTimer); mech.gapTimer = setTimeout(() => request(1), 250); };
   d.open('JEUX ENTRE PIÈCES', [row('Jeu minimal', num(P.min, (v) => { P.min = v; show(); }, { min: 0, step: 0.05 }), el('span', { className: 'unit', textContent: 'mm' })), list,

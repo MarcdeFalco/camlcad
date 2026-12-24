@@ -197,7 +197,7 @@ let solve ?(from = []) a drivers =
       List.find_opt
         (fun (j : Joint.t) ->
           match (j.limits, List.assoc_opt j.name pose) with
-          | Some (lo, hi), Some q -> q < lo -. 1e-9 || q > hi +. 1e-9
+          | Some (lo, hi), Some q -> q < lo -. 1e-5 || q > hi +. 1e-5 (* une coordonnée couplée est résolue à 1e-7 près *)
           | _ -> false)
         (joints a)
     in
@@ -259,14 +259,17 @@ let interferences ~volume ?(tol = 1e-3) a pose =
   |> pairs (fun s t -> let v = volume Cad.Shape.(s * t) in if v > tol then Some v else None)
 
 module Check (K : Cad.Kernel.S) = struct
+  (* Les solides placés ne servent qu'à un contrôle : rendus au noyau aussitôt. *)
   (* Solides placés, avec leur boîte ; les pièces vides n'entrent dans aucune paire. *)
   let placed ~solid a pose =
     List.filter_map
       (fun ((p : Part.t), f) ->
         let s = K.transform f (solid p.shape) in
         let b = K.bbox s in
-        if Bbox.is_empty b then None else Some (p.name, (s, b)))
+        if Bbox.is_empty b then (K.free s; None) else Some (p.name, (s, b)))
       (placements a pose)
+
+  let release l x = List.iter (fun (_, (s, _)) -> K.free s) l; x
 
   (* Distance entre deux boîtes selon l'axe où elles sont le plus séparées. *)
   let apart (a : Bbox.t) (b : Bbox.t) =
@@ -274,18 +277,26 @@ module Check (K : Cad.Kernel.S) = struct
     Float.max (sep a.min.x a.max.x b.min.x b.max.x) (Float.max (sep a.min.y a.max.y b.min.y b.max.y) (sep a.min.z a.max.z b.min.z b.max.z))
 
   let interferences ~solid ?(tol = 1e-3) a pose =
-    placed ~solid a pose
-    |> pairs (fun (s, b) (t, c) ->
-           if apart b c >= 0. then None
-           else
-             let v = K.volume (K.intersection s t) in
-             if v > tol then Some v else None)
+    let l = placed ~solid a pose in
+    pairs
+      (fun (s, b) (t, c) ->
+        if apart b c >= 0. then None
+        else
+          let i = K.intersection s t in
+          let v = K.volume i in
+          K.free i;
+          if v > tol then Some v else None)
+      l
+    |> release l
 
   let gaps ~solid ~search a pose =
-    placed ~solid a pose
-    |> pairs (fun (s, b) (t, c) ->
-           if apart b c >= search then None
-           else
-             let g = K.min_gap ~search s t in
-             if g < search then Some g else None)
+    let l = placed ~solid a pose in
+    pairs
+      (fun (s, b) (t, c) ->
+        if apart b c >= search then None
+        else
+          let g = K.min_gap ~search s t in
+          if g < search then Some g else None)
+      l
+    |> release l
 end

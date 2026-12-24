@@ -125,6 +125,39 @@ module Make (K : Kernel.S) = struct
   let mesh c s = K.to_mesh (solid c s)
   let stats c = (c.calls, c.hits)
 
+  let sweep c ~keep =
+    let shapes = Hashtbl.create 64 and profiles = Hashtbl.create 64 in
+    let once seen id f = if not (Hashtbl.mem seen id) then (Hashtbl.replace seen id (); f ()) in
+    let rec profile p =
+      once profiles (Profile.id p) (fun () ->
+          match Profile.view p with
+          | Polygon _ | Circle _ -> ()
+          | Union (a, b) | Difference (a, b) | Intersection (a, b) -> profile a; profile b
+          | Offset (_, a) | Translate (_, a) | Rotate (_, a) -> profile a)
+    in
+    let rec shape s =
+      once shapes (Shape.id s) (fun () ->
+          match Shape.view s with
+          | Empty | Cube _ | Cylinder _ | Sphere _ | Mesh _ -> ()
+          | Extrude { profile = p; _ } | Revolve { profile = p; _ } | Sweep (p, _) -> profile p
+          | Loft l -> List.iter (fun (_, p) -> profile p) l
+          | Union (a, b) | Difference (a, b) | Intersection (a, b) -> shape a; shape b
+          | Place (_, a) | Mirror (_, a) | Scale (_, a) -> shape a)
+    in
+    List.iter shape keep;
+    (* Un même solide peut être rangé sous deux termes (a + vide = a) : on ne le rend que si
+       aucun terme gardé ne l'a, et une seule fois. *)
+    let purge table live free =
+      let old = Hashtbl.fold (fun id k l -> if Hashtbl.mem live id then l else (id, k) :: l) table [] in
+      List.iter (fun (id, _) -> Hashtbl.remove table id) old;
+      let kept = Hashtbl.fold (fun _ k l -> k :: l) table [] in
+      let gone = List.fold_left (fun l (_, k) -> if List.memq k kept || List.memq k l then l else k :: l) [] old in
+      List.iter free gone;
+      List.length old
+    in
+    ignore (purge c.sections profiles K.free_section);
+    purge c.solids shapes K.free
+
   let clear c =
     Hashtbl.reset c.solids;
     Hashtbl.reset c.sections;

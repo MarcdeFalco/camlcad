@@ -47,6 +47,15 @@ let cache = E.create ()
 let last_shape : Cad.Shape.t option ref = ref None
 let last_journal : Cad.Doc.journal option ref = ref None
 
+(* Après une évaluation réussie, seuls restent dans le noyau les solides du modèle courant et du
+   précédent (paramètre qu'on fait glisser, annuler) : la mémoire WASM est comptée. *)
+let kept : Cad.Shape.t list ref = ref []
+
+let sweep_kernel (j : Cad.Doc.journal) results =
+  let now = results @ List.map (fun (f : Cad.Doc.feature_info) -> f.f_shape) j.features in
+  ignore (E.sweep cache ~keep:(now @ !kept));
+  kept := now
+
 let error_obj message (loc : (int * int) * (int * int)) =
   let (l0, c0), (l1, c1) = loc in
   obj [ ("message", str message); ("line", num (float l0)); ("col", num (float c0));
@@ -81,7 +90,9 @@ let run_model id overrides t_compile =
           last_journal := Some j;
           last_shape := None;
           let fail e = reply id ~ok:false ~journal:json ~error:(Js.Unsafe.inject (error_obj e no_loc)) Cad.Mesh.empty in
-          try Mech_worker.reply cache ~fail id json [ ("compile", t_compile); ("run", now () -. t1); ("mesh", 0.) ] a
+          try
+            (Mech_worker.reply cache ~fail id json [ ("compile", t_compile); ("run", now () -. t1); ("mesh", 0.) ] a : unit);
+            sweep_kernel j (List.map (fun (p : Cad_mech.Part.t) -> p.shape) (Cad_mech.Assembly.parts a))
           with Invalid_argument e | Failure e -> fail e | exn -> fail ("mécanisme : " ^ Printexc.to_string exn)))
   | Some (Solid model) -> (
       let t1 = now () in
@@ -101,8 +112,9 @@ let run_model id overrides t_compile =
           match E.mesh cache shape with
           | mesh ->
               let t3 = now () in
-              reply id ~ok:true ~journal:json ~error:(Js.Unsafe.inject Js.null)
-                ~timings:[ ("compile", t_compile); ("run", t2 -. t1); ("mesh", t3 -. t2) ] mesh
+              (reply id ~ok:true ~journal:json ~error:(Js.Unsafe.inject Js.null)
+                 ~timings:[ ("compile", t_compile); ("run", t2 -. t1); ("mesh", t3 -. t2) ] mesh : unit);
+              sweep_kernel j [ shape ]
           | exception exn ->
               reply id ~ok:false ~journal:json
                 ~error:(Js.Unsafe.inject (error_obj ("noyau : " ^ Printexc.to_string exn) no_loc))

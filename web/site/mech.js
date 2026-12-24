@@ -29,7 +29,7 @@ export class Mech {
       const c = p.color ? new THREE.Color(p.color[0] / 255, p.color[1] / 255, p.color[2] / 255) : new THREE.Color(0x8c9aa8);
       const g = Viewport.geometry(p);
       const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, flatShading: true, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
-      o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), new THREE.LineBasicMaterial({ color: 0x1c2733, transparent: true, opacity: 0.8 })));
+      o.add(Viewport.edges(g)); o.children[0].material.transparent = true;
       o.matrixAutoUpdate = false; o.userData.part = i; this.group.add(o); return o;
     });
     this.state = { meshes, coords: m.coords, links: m.links ?? [], parts: m.parts, pose: new Map(), inter: [] };
@@ -63,7 +63,7 @@ export class Mech {
     this.group.matrix.copy(k < 0 ? new THREE.Matrix4() : s.base[k].clone().invert()); this.group.matrixWorldNeedsUpdate = true;
     s.meshes.forEach((o, i) => {
       o.visible = i !== k; o.material.opacity = k < 0 ? 1 : 0.18; o.material.depthWrite = k < 0;
-      o.children[0].material.opacity = k < 0 ? 0.8 : 0.15;
+      const e = o.children[0]; e.material.opacity = k < 0 ? e.userData.opacity : Math.min(0.15, e.userData.opacity);
     });
   }
 
