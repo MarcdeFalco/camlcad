@@ -27,6 +27,20 @@ a échoué. **`bilan` vert = tout est vert.** Un nouveau fichier `*.spec.js` est
 sans rien déclarer. Les scénarios ne sont pas lancés quand une PR ne modifie que des `.md`.
 Un échec se relance seul (« Re-run failed jobs »), sans refaire le reste.
 
+## Sans compiler l'OCaml (conteneurs cloud)
+
+La CI publie le site construit de `main` et de chaque PR, quelques minutes après la poussée ;
+`scripts/ui-cloud.sh` prend son worker, les fichiers `web/site` de la copie de travail et les
+bibliothèques des CDN sur npm, puis lance les scénarios, sans opam ni js_of_ocaml :
+
+```
+scripts/ui-cloud.sh --test vue.spec.js                      # web/site local, worker de main
+scripts/ui-cloud.sh --pr 72 --attendre --test vue.spec.js   # worker du dernier commit de la PR 72
+scripts/ui-cloud.sh --pr 72 --tel-quel --test               # tout le site de la PR 72, tous les scénarios
+```
+
+Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construit.
+
 | Scénario | Parcours |
 |---|---|
 | `esquisse.spec.js` | Esquisse sur le plan XY, rectangle et cercle (élastique), longueur et rayon, cote modifiée par double-clic sur le dessin, extrusion Joindre ; esquisse sur la face du dessus, cercle, extrusion Couper |
