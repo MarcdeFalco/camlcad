@@ -107,8 +107,10 @@ val translate : Geom.V3.t -> t -> t
 val rotate : axis:Geom.V3.t -> deg:float -> t -> t  (* autour d'un axe passant par l'ORIGINE *)
 val mirror : normal:Geom.V3.t -> t -> t             (* plan par l'origine, de normale donnée *)
 val scale : ?about:Geom.V3.t -> Geom.V3.t -> t -> t
-val loft : (Geom.Plane.t * Profile.t) list -> t     (* profils simples (polygone, cercle) *)
+val loft : ?smooth:bool -> (Geom.Plane.t * Profile.t) list -> t  (* profils simples ; ~smooth:true : flancs lisses par tous les profils *)
 val sweep : Profile.t -> Geom.V3.t list -> t        (* profil simple le long d'une ligne brisée *)
+val shell : t:float -> openings:Geom.Frame.t list -> t -> t   (* coque : paroi t, faces planes ouvertes (Face.frame feature k) *)
+val cavity : t:float -> openings:Geom.Frame.t list -> t -> t  (* le vide seul, à retrancher : Shape.(corps + anse - cavity ~t:1. ~openings corps) *)
 val of_mesh : Mesh.t -> t                            (* ex. Shape.of_mesh (Cad_export.Stl.of_file "x.stl") *)
 ```
 
@@ -163,7 +165,8 @@ val point : ?fixed:bool -> float -> float -> point t     (* valeurs INITIALES *)
 val line : point -> point -> line t
 val circle : ?fixed_radius:bool -> point -> float -> circle t
 val arc : point -> point -> point -> arc t   (* arc c a b : centre c, de a vers b, sens trigo *)
-val ellipse : point -> point -> float -> ellipse t
+val ellipse : point -> point -> float -> ellipse t   (* centre, bout du grand axe, demi-petit axe *)
+val oval_arc : ellipse -> point -> point -> arc t    (* arc de l'ellipse, sens trigo ; s'emploie avec along / back *)
 val start_ / end_ : line -> point     val center : circle -> point
 val arc_center / arc_start / arc_end : arc -> point
 
@@ -173,6 +176,7 @@ fix p x y  coincident p q  horizontal l  vertical l  distance p q d  length l d
 equal_length l1 l2  parallel l1 l2  perpendicular l1 l2  angle l1 l2 deg
 on_line p l  point_line_distance p l d  midpoint p l  radius c r  equal_radius c1 c2
 on_circle p c  tangent l c  concentric c1 c2  arc_radius a r  tangent_arc l a
+on_ellipse p e  tangent_ellipse l e p (* p : point de contact *)
 symmetric p q l  hdistance p q dx (* x q - x p, signé *)  vdistance p q dy
 
 (* régions (résultat de l'esquisse) *)

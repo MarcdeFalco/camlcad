@@ -39,7 +39,7 @@ export function savedSketch(code) {
 
 function restore(ed, s) {
   Object.assign(ed, structuredClone(s));
-  ed.sel = []; ed.chain = null; ed.pending = null; ed.pending2 = null; ed.asking = null; ed.split = false;
+  ed.sel = []; ed.chain = null; ed.pending = null; ed.pending2 = null; ed.asking = null; ed.split = false; ed.solving = (ed.solving ?? 0) + 1;
   ed.ctx.solve(ed.desc()); ed.redraw();
 }
 export function sketchUndo(ed) {

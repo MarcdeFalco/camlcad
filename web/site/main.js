@@ -8,7 +8,7 @@ import { oCaml } from '@codemirror/legacy-modes/mode/mllike';
 import { setDiagnostics } from '@codemirror/lint';
 import { StateEffect, StateField, Compartment } from '@codemirror/state';
 import { Decoration } from '@codemirror/view';
-import { SketchEditor, toggleConstruction, planarFace, basePlanes, frameCode, descOf } from './sketch.js';
+import { SketchEditor, toggleConstruction, planarFace, basePlanes, frameCode } from './sketch.js';
 import { faceLoops, modelPoints, faceSketch } from './planes.js'; import { section, sectionCorners } from './rib_plane.js'; import { useParams } from './dim_input.js';
 import { FaceCommands } from './face_commands.js';
 import { groupMenus, shortcutsHelp, foldablePalette } from './toolbar.js';
@@ -19,16 +19,16 @@ import { Timeline, replaceCode, notify, stlBlob, fmt } from './timeline.js';
 import { Viewport } from './viewport.js';
 import { Dialogs } from './dialogs.js';
 import { Mech } from './mech.js';
+import { loftProfiles } from './dialogs_loft.js'; import { shellDialog } from './dialogs_shell.js'; import { offsetPlane, anglePlane } from './dialogs_planes.js';
 import { codeEdits, locRangeIn } from './code_edit.js';
 import { Bodies } from './bodies.js';
 import { Inspect } from './inspect.js';
 import { Print3D, drawingDialog } from './print.js';
-import { prepareEdit, sameCode, sketchOf, findSketch } from './sketch_parse.js';
+import { prepareEdit, sameCode, sketchOf, findSketch, descOf } from './sketch_parse.js';
 import * as feats from './dialogs_features.js';
 import * as paths from './dialogs_paths.js';
 
 const $ = (id) => document.getElementById(id);
-
 // ---------- Worker ----------
 const worker = new Worker('worker.js', { type: 'module' });
 let ready = false, nextId = 1, pending = null, inflight = false;
@@ -74,7 +74,7 @@ worker.onmessage = ({ data: m }) => {
   if (m.kind === 'sketch') { if (waiter) { const w = waiter; waiter = null; w(m); } else if (verify) { const v = verify; verify = null; openVerified(v, m); } else sketch.onSolved(m); return; }
   if (m.kind === 'edit') { edits.get(m.id)?.(m); edits.delete(m.id); return; }
   if (m.kind === 'export3mf') { download(new Blob([m.data], { type: 'model/3mf' }), '3mf'); return; }
-  if (m.kind === 'pick') { if (m.fid >= 0) selectFeature(m.fid, true); return; }
+  if (m.kind === 'pick') { const k = waitPick; waitPick = null; if (sketch.active) return; if (m.fid >= 0) selectFeature(m.fid, true); if (typeof k === 'string') COMMANDS[k](); return; }
   if (m.kind === 'pose') { mech.onPose(m); return; }
   inflight = false;
   const fromEval = sentCode != null;
@@ -114,7 +114,6 @@ const view = new EditorView({
     }),
   ],
 });
-
 const locRange = (loc) => locRangeIn(view, loc);
 function featureAtLine(line) {
   let best = null;
@@ -132,8 +131,7 @@ function toggleCode() {
   $('toggle-code').classList.toggle('on', codeShown());
 }
 $('toggle-code').onclick = toggleCode;
-
-const { deleteSketch, insertFeature, insertLets, insertResult, insertParam, insertPlane, constructionPlanes, allPlanes, nextIndex, sketchesInCode } = codeEdits({
+const { resultExpr, deleteSketch, insertFeature, insertLets, insertResult, insertParam, insertPlane, constructionPlanes, allPlanes, nextIndex, sketchesInCode } = codeEdits({
   view, notify, changed: () => { clearTimeout(debounce); evalCode(); }, journal: () => journal, isMech: () => mech.active,
   beforeInsert: () => { if (selected != null) selectFeature(null, false); showFace(null); if (rollbackAt != null) { timeline.setMarker(null); notify('Retour arrière quitté : la nouvelle étape s’ajoute à la fin de l’historique.'); } }, // sinon elle partait, invisible, après le marqueur
 });
@@ -142,21 +140,20 @@ const vp = new Viewport($('view'));
 window.camlcadView = vp; // inspection (tests)
 const bodies = new Bodies({ viewport: vp, featureMesh: (fid, id) => featureMesh(fid, id) });
 const dialogs = new Dialogs({
-  scene: vp.scene, viewport: vp, resolveSketch: (desc) => new Promise((ok) => { waiter = ok; worker.postMessage({ kind: 'sketch', id: 0, sketch: desc, overrides: [] }); }), insert: insertFeature, insertLets, showSketch: (n, sk) => showSketch(vp.scene, n, sk), hideSketch: (n) => hideSketch(vp.scene, n), pickFace: (t, cb) => faces.start(t, cb), codeText: () => view.state.doc.toString(), allPlanes, insertResult, addParam: insertParam, nextIndex, part: () => vp.part, edit, notify, journal: () => journal,
+  scene: vp.scene, viewport: vp, resolveSketch: (desc) => new Promise((ok) => { waiter = ok; worker.postMessage({ kind: 'sketch', id: 0, sketch: desc, overrides: [] }); }), insert: insertFeature, insertLets, showSketch: (n, sk, on) => showSketch(vp.scene, n, sk, on), mesh: () => lastMesh, resultExpr, faceAt: (e) => { const h = vp.part && lastMesh ? vp.ray(e).intersectObject(vp.part)[0] : null; return h ? planarFace(lastMesh, h.faceIndex) : null; }, hideSketch: (n) => hideSketch(vp.scene, n), pickFace: (t, cb) => faces.start(t, cb), codeText: () => view.state.doc.toString(), allPlanes, insertResult, addParam: insertParam, nextIndex, part: () => vp.part, edit, notify, journal: () => journal,
   run: (msg, done) => timeline.run(msg, done), isEmpty: () => !journal || journal.features.length === 0,
   onClose: () => { if (picking) stopPicking(); },
 });
 const inspect = new Inspect({ viewport: vp, dialogs, notify, mesh: () => (rollbackAt == null ? lastMesh : null) });
 const print = new Print3D({ viewport: vp, dialogs, notify, mesh: () => lastMesh, name: () => docName(), download: (b, ext, name) => download(b, ext, name) });
 const mech = new Mech({ viewport: vp, dialogs, pose: (d) => worker.postMessage({ kind: 'pose', id: 0, overrides: [...d] }) });
-
 // Clic (sans glisser) : plan d'esquisse, face plane, ou feature sous la souris.
 let down = null, face = null, faceMesh = null, picking = false, extrudePick = false;
 const canvas = vp.renderer.domElement;
 canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; }); canvas.addEventListener('mousedown', (e) => { if (e.shiftKey) e.preventDefault(); }); // Maj-clic : sélection d'esquisse, pas du texte de la page
 canvas.addEventListener('pointermove', (e) => { if (picking) vp.hoverPlane(vp.pickPlane(e)); if (sketch.active) sketch.move(e); });
 canvas.addEventListener('pointerup', (e) => {
-  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || e.button !== 0) return;
+  const d = down; down = null; if (!d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 4 || e.button !== 0) return;
   if (dialogs.canvasClick?.(e)) return; // région cliquée pendant l'extrusion
   if (sketch.active) { sketch.click(e); return; }
   if (print.active) { const h = vp.ray(e).intersectObject(print.preview)[0]; if (h) print.pickFace(planarFace(lastMesh, h.faceIndex)); return; }
@@ -169,11 +166,10 @@ canvas.addEventListener('pointerup', (e) => {
     const f = planarFace(lastMesh, hit.faceIndex);
     if (faces.active) { if (f) faces.onFace(hit, f); return; }
     if (picking) { if (f) { const ex = extrudePick; stopPicking(); if (ex) faces.extrude(f); else onFace(f); } return; }
-    worker.postMessage({ kind: 'pick', id: 0, point: hit.point.toArray(), overrides: [] });
+    waitPick = true; worker.postMessage({ kind: 'pick', id: 0, point: hit.point.toArray(), overrides: [] });
     showFace(f);
   } else if (!picking) { selectFeature(null, false); showFace(null); }
 });
-
 function showFace(f) {
   face = f;
   if (faceMesh) { vp.scene.remove(faceMesh); faceMesh.geometry.dispose(); faceMesh = null; }
@@ -186,7 +182,7 @@ function showFace(f) {
 const sketch = new SketchEditor({
   scene: vp.scene, camera: vp.camera, controls: vp.controls, renderer: vp.renderer,
   params: () => journal?.params ?? [], code: () => view.state.doc.toString(), solve: (desc) => worker.postMessage({ kind: 'sketch', id: 0, sketch: desc, overrides: [] }),
-  mode: (on) => { showTab(on ? 'sketch' : null); if (on) docs.showEmpty(false); else if (journal) setTimeout(renderTimeline); }, // la carte « Document vide » cachait le dessin (plan pris dans le navigateur)
+  mode: (on) => { if (on) vp.anim = null; showTab(on ? 'sketch' : null); if (on) docs.showEmpty(false); else if (journal) setTimeout(renderTimeline); }, // une animation en cours ne reprend pas la vue de face ; la carte « Document vide » cachait le dessin (plan pris dans le navigateur)
   finish: (data) => {
     vp.threeQuarter(data.frame);
     if (data.editing?.reuse) { dialogs.extrude({ ...data, existing: data.editing.name }, () => sketch.stop()); return; } // esquisse existante : extrusion seule
@@ -194,7 +190,7 @@ const sketch = new SketchEditor({
   done: () => showFace(null),
 });
 useParams(() => journal?.params ?? []); window.camlcadSketch = sketch; window.camlcadCode = () => view.state.doc.toString(); // inspection (tests)
-function startSketch(frame, code, data, editing, loops) { dialogs.close(true); showFace(null); if (selected != null) selectFeature(null, false); sketch.modelPts = [...sectionCorners(section(vp.part, frame)), ...modelPoints(lastMesh, frame)]; sketch.start(frame, code, data, editing, loops); }
+function startSketch(frame, code, data, editing, loops) { dialogs.close(true); showFace(null); if (selected != null) selectFeature(null, false); sketch.modelPts = modelPoints(lastMesh, frame); sketch.modelPts.snaps?.unshift(...sectionCorners(section(vp.part, frame))); sketch.start(frame, code, data, editing, loops); }
 // « Modifier l'esquisse » : relue du code, vérifiée (le solveur doit réécrire exactement le même texte).
 let verify = null, waiter = null; // réouverture vérifiée ; réécriture d'une esquisse (profils choisis)
 function editSketch(name, reuse = false) {
@@ -212,23 +208,27 @@ function openVerified(v, m) {
 }
 // Esquisse sur une face : plan « Face.frame feature k » qui suit les paramètres, sinon repère littéral.
 const onFace = (f) => { const s = faceSketch(journal, f); startSketch(s.frame, s.code, null, null, faceLoops(lastMesh, { ...f, frame: s.frame })); };
+// Plan de construction qui vient d'être créé : montré, et pris par la commande Esquisse.
+let fresh = null;
+const newPlane = (code) => { const k = insertPlane(code); setTimeout(() => { const p = k && allPlanes()[k]; if (p && !sketch.active) { fresh = k; if (picking) startPicking(extrudePick); else vp.showPlanes({ [k]: p }); } }); }; // après la fermeture du dialogue (S déjà tapé : l'esquisse s'ouvre)
 function startPicking(extrude = false) {
   if (sketch.active) return;
   if (face) { onFace(face); return; }
+  const fp = fresh && !extrude && allPlanes()[fresh]; fresh = null;
+  if (fp) { stopPicking(); startSketch(fp.frame, fp.code); return; } // plan qu'on vient de créer : l'esquisse s'y pose
   const empty = !lastMesh || !lastMesh.triangles.length;
   picking = true; extrudePick = extrude && !empty; vp.showPlanes(allPlanes());
   if (!lastMesh || !lastMesh.triangles.length) { vp.planes.updateMatrixWorld(true); vp.fit([vp.planes]); } // document vide : les trois plans entiers à l'écran
   hint(extrudePick ? 'Cliquez la face plane à extruder, une esquisse du navigateur, ou un plan pour y esquisser le profil (Échap pour annuler).' : `Choisissez un plan d’origine${empty ? '' : ' ou une face plane de la pièce'}${extrude ? ' pour esquisser le profil à extruder' : ''} (Échap pour annuler).`);
 }
 // Perçage : un clic sur une face plane donne la position et la direction (Black Book ch. 4).
-const faces = new FaceCommands({ mesh: () => lastMesh, hint, notify, dialogs, insertPlane, clearFace: () => showFace(null) });
-const featureDef = (n) => new RegExp(`let%feat ${n} =([\\s\\S]*?)\\n  in\\n|let%feat ${n} =([^\\n]*) in`).exec(view.state.doc.toString())?.slice(1).find(Boolean);
+const faces = new FaceCommands({ mesh: () => lastMesh, hint, notify, dialogs, insertPlane: (c) => newPlane(c), clearFace: () => showFace(null) });
 const selGeo = () => vp.highlight?.geometry;
-function stopPicking() { picking = extrudePick = false; vp.hidePlanes(); hint(null); }
+function stopPicking() { fresh = null; picking = extrudePick = false; vp.hidePlanes(); hint(null); }
 function hint(t) { $('hint').hidden = !t; $('hint').textContent = t ?? ''; }
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => sketch.setTool(b.dataset.tool);
-$('sketch-finish').onclick = () => sketch.finish('keep') || notify('Esquisse vide ou en erreur : rien à enregistrer.', true); $('sketch-extrude').onclick = () => sketch.finish();
-$('sketch-revolve').onclick = () => sketch.finish('revolve'); $('sketch-rib').onclick = () => sketch.finish('rib'); $('sketch-pipe').onclick = () => sketch.finish('pipe'); $('sketch-loft').onclick = () => sketch.finish('loft'); $('sketch-sweep').onclick = () => sketch.finish('sweep'); $('sketch-construct').onclick = () => { if (toggleConstruction(sketch)) sketch.changed(); }; $('sketch-holes').onclick = () => sketch.finish('holes'); $('sketch-delete').onclick = () => sketch.remove(); $('sketch-project').onclick = () => sketch.project(); $('sketch-scale').onclick = () => { sketch.asking = { kind: 'scale', label: 'Facteur d’échelle', refs: [], value: 2 }; sketch.redraw(); };
+$('sketch-finish').onclick = () => sketch.finish('keep') || notify('Esquisse vide ou en erreur : rien à enregistrer.', true); const finish = (k) => sketch.finish(k) || notify('Pas de contour fermé dans cette esquisse : reliez les bouts des lignes et des arcs.', true); $('sketch-extrude').onclick = () => finish();
+$('sketch-revolve').onclick = () => finish('revolve'); $('sketch-rib').onclick = () => sketch.finish('rib'); $('sketch-pipe').onclick = () => sketch.finish('pipe'); $('sketch-loft').onclick = () => finish('loft'); $('sketch-sweep').onclick = () => sketch.finish('sweep'); $('sketch-construct').onclick = () => { if (toggleConstruction(sketch)) sketch.changed(); }; $('sketch-holes').onclick = () => sketch.finish('holes'); $('sketch-delete').onclick = () => sketch.remove(); $('sketch-project').onclick = () => sketch.project(); $('sketch-scale').onclick = () => { sketch.asking = { kind: 'scale', label: 'Facteur d’échelle', refs: [], value: 2 }; sketch.redraw(); };
 $('sketch-cancel').onclick = (e) => { const b = e.currentTarget, reset = () => { delete b.dataset.armed; b.lastChild.textContent = 'Abandonner'; }; if (!sketch.hist?.past.length || b.dataset.armed) { reset(); sketch.stop(); return; } b.dataset.armed = 1; b.lastChild.textContent = 'Confirmer ?'; notify('Cliquez encore pour abandonner l’esquisse : tout ce qui est dessiné sera perdu.'); setTimeout(reset, 4000); }; // un clic de travers ne perd plus les tracés (sans changement : abandon direct)
 // ---------- Barre d'outils ----------
 function showTab(tab) {
@@ -243,7 +243,8 @@ for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { if 
 const usedAsCut = (id) => journal.features.some((r) => r.op === 'difference' && r.deps.includes(id) && r.deps[0] !== id);
 // Dernière esquisse terminée qu'aucune feature n'utilise encore : Extrusion la prend d'office.
 const freeSketch = () => { const c = view.state.doc.toString(); return [...c.matchAll(/let%sketch ([a-z_][\w']*)/g)].map((m) => m[1]).reverse().find((n) => (c.match(new RegExp(`\\b${n}\\b`, 'g')) ?? []).length === 1); };
-const needSel = () => { if (selected == null) notify('Sélectionnez d’abord une feature (frise, navigateur ou pièce).', true); return selected != null; };
+let waitPick = null; // clic envoyé au worker (true), et la commande lancée avant sa réponse (son nom)
+const needSel = (cmd) => { if (waitPick) { waitPick = cmd; return false; } if (selected == null) notify('Sélectionnez d’abord une feature (frise, navigateur ou pièce).', true); return selected != null; };
 const COMMANDS = {
   sketch: startPicking,
   // Extrusion : l'esquisse en cours, la face déjà cliquée, ou une face (ou un plan) à cliquer.
@@ -251,16 +252,16 @@ const COMMANDS = {
   revolve: () => (sketch.active ? sketch.finish('revolve') || notify('Fermez un contour ou tracez un cercle avant la révolution.', true) : (notify('Esquissez d’abord le profil, puis « Révolution ».'), startPicking())),
   ...faces.commands,
   torus: () => dialogs.primitive('torus'), coil: () => dialogs.primitive('coil'),
-  pattern: () => needSel() && feats.pattern(dialogs, journal.features[selected], selGeo(), usedAsCut(selected)),
-  mirror: () => feats.mirror(dialogs, selected == null ? null : journal.features[selected], selGeo(), selected != null && usedAsCut(selected)), // sans sélection : toute la pièce
+  pattern: () => needSel('pattern') && feats.pattern(dialogs, journal.features[selected], selGeo(), usedAsCut(selected)),
+  mirror: () => (waitPick ? needSel('mirror') : true) && feats.mirror(dialogs, selected == null ? null : journal.features[selected], selGeo(), selected != null && usedAsCut(selected)), // sans sélection : toute la pièce
   measure: () => inspect.startMeasure(), zebra: () => notify(vp.toggleZebra() ? 'Analyse zébrée : bandes réfléchies.' : 'Analyse zébrée retirée.'), draft: () => notify(vp.toggleDraft() ? 'Dépouille (démoulage selon +z) : vert en dépouille, jaune vertical, rouge en contre-dépouille.' : 'Analyse de dépouille retirée.'), section: () => inspect.section(), props: () => inspect.properties(),
-  help: () => shortcutsHelp(dialogs), shell: () => needSel() && paths.shell(dialogs, journal.features[selected], featureDef(journal.features[selected].name)), split: () => feats.split(dialogs, allPlanes()), combine: () => feats.combine(dialogs, journal), move: () => feats.move(dialogs), scale: () => feats.scale(dialogs),
-  offsetplane: () => dialogs.offsetPlane((code) => { insertPlane(code); }), angleplane: () => dialogs.anglePlane((f) => insertPlane(`(* construction *) ${frameCode(f)}`)),
+  help: () => shortcutsHelp(dialogs), shell: () => { const f = face; showFace(null); shellDialog(dialogs, { face: f, feat: f || selected == null ? null : journal.features[selected] }); }, loft: () => (sketch.active ? sketch.finish('loft') : loftProfiles(dialogs)), split: () => feats.split(dialogs, allPlanes()), combine: () => feats.combine(dialogs, journal), move: () => feats.move(dialogs), scale: () => feats.scale(dialogs),
+  offsetplane: () => { const f = face; showFace(null); offsetPlane(dialogs, newPlane, f); }, angleplane: () => anglePlane(dialogs, (f) => newPlane(`(* construction *) ${frameCode(f)}`)),
   box: () => dialogs.primitive('box'), cylinder: () => dialogs.primitive('cylinder'), sphere: () => dialogs.primitive('sphere'),
-  edit: () => needSel() && dialogs.feature(selected),
+  edit: () => needSel('edit') && dialogs.feature(selected),
   params: openParams,
-  suppress: () => needSel() && timeline.run({ op: 'suppress', fid: selected, on: !journal.features[selected].suppressed }),
-  delete: () => needSel() && timeline.remove(selected),
+  suppress: () => needSel('suppress') && timeline.run({ op: 'suppress', fid: selected, on: !journal.features[selected].suppressed }),
+  delete: () => needSel('delete') && timeline.remove(selected),
   look: () => (face ? vp.lookAt(face.frame) : notify('Cliquez d’abord une face plane de la pièce.', true)),
   fit: () => vp.fit(sketch.active ? (sketch.pts.length ? [sketch.group] : undefined) : mech.active ? mech.state.meshes : undefined), // en esquisse : le dessin
   motion: () => mech.panel(), study: () => motionStudy(mech, dialogs), importstl: () => importStl(dialogs, worker), appearance: () => appearanceDialog(dialogs, vp), thickness: () => thicknessDialog(dialogs, vp), video: () => mech.record((b) => download(b, 'webm')) && notify('Enregistrement d’un cycle (4 s)…'), explode: () => mech.explodePanel(), interference: () => mech.interPanel(),
@@ -283,8 +284,8 @@ window.addEventListener('keydown', (e) => {
   if (e.target.closest('input,select,textarea,.cm-editor')) return;
   // Annuler / rétablir : l'historique du code (toute action de l'éditeur est une réécriture).
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !sketch.active) { e.preventDefault(); (e.shiftKey ? redo : undo)(view); return; }
-  if (sketch.active) { if (document.getElementById('sketch-type')) sketch.key(e); else if (e.key === 'f') COMMANDS.fit(); else if (e.key === 'e') sketch.finish(); else if (e.key === 'Enter') $('sketch-finish').click(); else sketch.key(e); return; }
-  if (e.key === 'Escape' && picking) { stopPicking(); return; }
+  if (sketch.active) { if (document.getElementById('sketch-type')) sketch.key(e); else if (e.key === 'f') COMMANDS.fit(); else if (e.key === 'e') finish(); else if (e.key === 'Enter') $('sketch-finish').onclick(); else sketch.key(e); return; }
+  if (e.key === 'Escape' && (picking || fresh)) { stopPicking(); return; }
   if (e.key === 'Escape' && faces.active) { faces.cancel(); return; }
   const keys = { s: 'sketch', e: 'extrude', f: 'fit', q: 'presspull', h: 'hole', m: 'measure', j: 'joint', Delete: 'delete', Backspace: 'delete', '?': 'help' }; // Backspace : la touche « effacer » d'un Mac
   if (keys[e.key] && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (faces.active) faces.cancel(); COMMANDS[keys[e.key]](); }
@@ -295,7 +296,7 @@ const timeline = new Timeline({
   apply: (code) => { replaceCode(view, code); clearTimeout(debounce); evalCode(); },
   openEdit: (fid, rename) => dialogs.feature(fid, rename), openParams,
   sketchOn: (k) => { if (dialogs.planePick?.(k)) return; const P = allPlanes()[k]; stopPicking(); startSketch(P.frame, P.code); },
-  gotoLine, editSketch, deleteSketch, sketchOf: (f) => sketchOf(view.state.doc.toString(), f.name), sketchClick: (s) => (extrudePick ? (stopPicking(), editSketch(s.name, true)) : gotoLine(s.line)), toggleOrigin: () => vp.toggleGrid(), originVisible: () => vp.grid.visible, togglePart: () => vp.togglePart(), partVisible: () => !vp.partHidden,
+  gotoLine, editSketch, deleteSketch, sketchOf: (f) => sketchOf(view.state.doc.toString(), f.name), sketchClick: (s) => dialogs.sketchPick?.(s.name) || (extrudePick ? (stopPicking(), editSketch(s.name, true)) : gotoLine(s.line)), toggleOrigin: () => vp.toggleGrid(), originVisible: () => vp.grid.visible, togglePart: () => vp.togglePart(), partVisible: () => !vp.partHidden,
   rollback: (k) => {
     rollbackAt = k; bodies.cancel();
     vp.setHighlight(null);
@@ -307,8 +308,6 @@ const timeline = new Timeline({
   },
 });
 window.camlcadTimeline = timeline; // inspection (tests)
-
-
 function selectFeature(fid, moveCursor) {
   selected = fid;
   renderTimeline();

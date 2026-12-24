@@ -88,8 +88,8 @@ export function mirror(d, f, geo, cut = false) {
   };
   const opRow = row('Opération', choice(OPS, P.op, (v) => { P.op = v; preview(); }));
   d.open(f ? `SYMÉTRIE · ${f.name}` : 'SYMÉTRIE DE LA PIÈCE', [
-    ...(f && part ? [row('Objet', choice({ feat: f.name, part: 'Toute la pièce' }, P.what, (v) => { P.what = v; preview(); }))] : []),
     row('Plan', choice({ XY: 'Plan XY', XZ: 'Plan XZ', YZ: 'Plan YZ' }, P.plane, (v) => { P.plane = v; preview(); })),
+    ...(f && part ? [row('Objet', choice({ feat: f.name, part: 'Toute la pièce' }, P.what, (v) => { P.what = v; preview(); }))] : []),
     opRow,
   ], {
     key: 'mirror',

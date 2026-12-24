@@ -5,7 +5,8 @@ import * as THREE from 'three';
 const shown = new Map(); // nom -> groupe three.js
 
 // sk : données de fin d'esquisse (frame, lines [{a, b}], loops (contours échantillonnés), circles).
-export function showSketch(scene, name, sk) {
+// strong : mise en avant (profil choisi d'un lissage).
+export function showSketch(scene, name, sk, strong = false) {
   hideSketch(scene, name);
   const pts = [], dash = [], seg = (p, q, out = pts) => out.push(p.x, p.y, 0, q.x, q.y, 0);
   const k = (p) => `${Math.round(p.x * 100)},${Math.round(p.y * 100)}`, inLoop = new Set();
@@ -17,7 +18,7 @@ export function showSketch(scene, name, sk) {
     seg({ x: c.x + c.r * Math.cos(t0), y: c.y + c.r * Math.sin(t0) }, { x: c.x + c.r * Math.cos(t1), y: c.y + c.r * Math.sin(t1) });
   }
   const g = new THREE.Group(), geo = (a) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
-  g.add(new THREE.LineSegments(geo(pts), new THREE.LineBasicMaterial({ color: 0x1f6feb, depthTest: false, transparent: true })));
+  g.add(new THREE.LineSegments(geo(pts), new THREE.LineBasicMaterial({ color: strong ? 0xff8a3d : 0x1f6feb, depthTest: false, transparent: true })));
   const d = new THREE.LineSegments(geo(dash), new THREE.LineDashedMaterial({ color: 0xe07b22, dashSize: 1.5, gapSize: 1, depthTest: false, transparent: true }));
   d.computeLineDistances(); g.add(d);
   const f = sk.frame; g.matrixAutoUpdate = false; g.matrix.makeBasis(f.x, f.y, f.z).setPosition(f.origin); g.renderOrder = 4; g.children.forEach((c) => { c.renderOrder = 4; });

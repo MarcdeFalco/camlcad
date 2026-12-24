@@ -251,6 +251,33 @@ du cache Playwright).
   Corrigés : un angle tapé proche de 0 ou 90° n'est plus redressé ; une partie de contour copiée ou
   symétrisée reste du profil.
 
+- Chapitre 9 (surfaces), Practical 2 (cruche) au clic humain : lissage lisse par plusieurs
+  profils, coque d'un corps quelconque (faces planes ouvertes, un corps seul), plans décalés
+  chaînés, balayage le long d'un arc avec aperçu, Ajuster entre deux cercles, distance tapée
+  sans attendre. Écart assumé : le livre assemble des surfaces d'épaisseur nulle, ici un solide
+  creusé de 1 mm, imprimable. Scénario `tuto_humain_ch9_cruche.spec.js`.
+- **Black Book ch. 9, Practical 1 (avion jouet)** au clic humain, d'un document vide au STL fermé.
+  Outils : arcs d'ellipse (`Sketch.oval_arc`, `on_ellipse`, `tangent_ellipse`), Ajuster et
+  régions avec des ellipses, ellipse aux deux axes tapés, ligne accrochée au point de tangence,
+  bouts des axes, points posés sur les axes du plan, cote depuis l'origine, molette vers le
+  curseur, commande lancée juste après un clic sur la pièce. Corrigés : clic sur une pièce fusionnée
+  qui choisissait tout le corps (triangle nul, distance `nan`), triangles nuls retirés du STL,
+  accroches sur les sommets de découpage des surfaces courbes, distance tapée après « Couper »
+  qui repartait hors de la matière. Écarts assumés : solides joints au lieu de surfaces cousues
+  (Patch, Reverse Normal et Trim n'ont pas d'objet) ; raccord tangent de la queue et de la dérive
+  (Takeoff) absent, flancs réglés ; profil de queue redessiné au lieu de prendre l'arête du
+  fuselage. Scénario `tuto_humain_ch9_avion.spec.js`.
+- **Black Book ch. 9, Practice 1 (souris) et Practice 2 (bouteille)** au clic humain. Outils : axe X
+  ou Y des cylindres, tores et ressorts ; `Face.planes` connaît les faces plates d'une révolution
+  (disques, couronnes, bouts d'un angle partiel), donc une coque ou une esquisse posée dessus suit
+  les cotes ; Révolution, Extruder et Lissage actifs dès qu'un contour d'arcs et de lignes se
+  referme ; S tapé juste après un plan décalé. Corrigés : esquisse rouverte sur Sélection, pas de
+  forme de taille nulle au double-clic, cote gardée pendant la frappe, clic sur la flèche de distance
+  transmis à la région dessous. Écarts assumés : une seule couleur ; bouchon et bouteille dans un même
+  STL (deux morceaux séparés, le bouchon se retire du modèle pour l'imprimer à part). Attention :
+  dans un ancien document, les numéros `Face.frame` d'un résultat qui contient une révolution changent.
+  Limite : la face k d'une extrusion à arcs dépend du découpage de l'arc.
+
 ## En cours
 - Fin du sprint (27/11, 6 h) : les lots 44 à 65 partent en PR groupées de 2 à 6 lots (la CI
   prend ~15 min par PR, le job `ui` grossit avec les scénarios). Une PR rouge se corrige dans
@@ -264,13 +291,12 @@ du cache Playwright).
   l'ellipse et de la courbe ; profils choisis en cliquant la région dans la vue ;
   texte dans l'esquisse elle-même (police à contours).
 - Chapitre 3 : lissage et balayage de profils à trous, chemin courbe (arcs, courbes).
-- Chapitre 6 : coque d'un corps quelconque.
 - Chapitre 7 : liaisons choisies dans la vue (ports affichés) ; étude de mouvement enregistrée dans le code.
 - Frise : réordonner les étapes par glisser (Source_edit « move »).
 
 ## Écarts connus avec Fusion (pas encore traités)
 - Supprimer l'outil d'une étape combinée laisse `resultatN` (devenu une simple copie) dans la frise.
-- Coque seulement pour une extrusion simple ; centre d'échelle écrit en littéral.
+- Coque : faces ouvertes planes seulement ; paroi trop épaisse pour la pièce non signalée ; centre d'échelle écrit en littéral.
 - Copier un arc (symétrie, réseau) ajoute une équation redondante (cohérente) : la palette l'affiche.
 - Le dialogue Paramètres lit le dernier journal : ouvert pendant une réévaluation, il montre
   l'état précédent (le rouvrir suffit).

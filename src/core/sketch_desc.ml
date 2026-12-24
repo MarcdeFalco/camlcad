@@ -5,14 +5,14 @@ type t = {
   points : (float * float * bool) array;
   lines : (int * int) array;
   circles : (int * float) array;
-  arcs : (int * int * int) array;
+  arcs : (int * int * int * int option) array;
   ellipses : (int * int * float) array;
   constraints : constr list;
   loops : item list list;
 }
 
 (* Signature d'une contrainte : sortes des références et présence d'une valeur. *)
-type sort = Sp | Sl | Sc | Sa
+type sort = Sp | Sl | Sc | Sa | Se
 
 let signature = function
   | "horizontal" | "vertical" -> Some ([ Sl ], false)
@@ -30,18 +30,21 @@ let signature = function
   | "symmetric" -> Some ([ Sp; Sp; Sl ], false)
   | "point_line_distance" -> Some ([ Sp; Sl ], true)
   | "tangent_arc" -> Some ([ Sl; Sa ], false)
+  | "on_ellipse" -> Some ([ Sp; Se ], false)
+  | "tangent_ellipse" -> Some ([ Sl; Se; Sp ], false)
   | _ -> None
 
 let check d =
   let n = function
     | Sp -> Array.length d.points | Sl -> Array.length d.lines | Sc -> Array.length d.circles | Sa -> Array.length d.arcs
+    | Se -> Array.length d.ellipses
   in
   let ok s i = i >= 0 && i < n s in
   let err = ref None in
   let fail m = if !err = None then err := Some m in
   Array.iter (fun (a, b) -> if not (ok Sp a && ok Sp b) then fail "ligne : point inconnu") d.lines;
   Array.iter (fun (c, _) -> if not (ok Sp c) then fail "cercle : centre inconnu") d.circles;
-  Array.iter (fun (c, a, b) -> if not (ok Sp c && ok Sp a && ok Sp b) then fail "arc : point inconnu") d.arcs;
+  Array.iter (fun (c, a, b, e) -> if not (ok Sp c && ok Sp a && ok Sp b && Option.fold ~none:true ~some:(ok Se) e) then fail "arc : point inconnu") d.arcs;
   Array.iter (fun (c, a, ry) -> if not (ok Sp c && ok Sp a) || ry <= 0. then fail "ellipse invalide") d.ellipses;
   let item = function P i -> ok Sp i | A k | Rev k -> ok Sa k | S l -> List.length l >= 2 && List.for_all (ok Sp) l in
   let size l = List.fold_left (fun n i -> n + match i with P _ -> 1 | S l -> List.length l | _ -> 2) 0 l in
@@ -59,16 +62,34 @@ let check d =
 
 (* Régions (boucles et cercles) ordonnées par profondeur d'imbrication, avec leur signe
    (true : ajoutée). Arcs échantillonnés pour les tests d'appartenance. *)
+let is_support d i = Array.exists (fun (_, _, _, e) -> e = Some i) d.arcs
+
 type region = Loop of item list | Disk of int
 
 let nested d =
   let pt i = let x, y, _ = d.points.(i) in (x, y) in
   let arc k rev =
-    let c, a, b = d.arcs.(k) in
+    let c, a, b, on = d.arcs.(k) in
     let (cx, cy), (ax, ay), (bx, by) = (pt c, pt a, pt b) in
-    let t0 = atan2 (ay -. cy) (ax -. cx) and r = hypot (ax -. cx) (ay -. cy) in
-    let sw = let s = atan2 (by -. cy) (bx -. cx) -. t0 in if s <= 1e-9 then s +. (2. *. Float.pi) else s in
-    let ps = List.init 17 (fun i -> let t = t0 +. (sw *. float i /. 16.) in (cx +. (r *. cos t), cy +. (r *. sin t))) in
+    (* Demi-axes et direction du premier : un cercle est l'ellipse de deux demi-axes égaux. *)
+    let (ux, uy), rx, ry =
+      match on with
+      | None -> let r = hypot (ax -. cx) (ay -. cy) in ((1., 0.), r, r)
+      | Some e ->
+          let _, m, ry = d.ellipses.(e) in
+          let mx, my = pt m in
+          let rx = Float.max 1e-12 (hypot (mx -. cx) (my -. cy)) in
+          (((mx -. cx) /. rx, (my -. cy) /. rx), rx, ry)
+    in
+    let angle x y = atan2 (((y *. ux) -. (x *. uy)) /. ry) (((x *. ux) +. (y *. uy)) /. rx) in
+    let t0 = angle (ax -. cx) (ay -. cy) in
+    let sw = let s = angle (bx -. cx) (by -. cy) -. t0 in if s <= 1e-9 then s +. (2. *. Float.pi) else s in
+    let ps =
+      List.init 17 (fun i ->
+          let t = t0 +. (sw *. float i /. 16.) in
+          let x = rx *. cos t and y = ry *. sin t in
+          (cx +. (x *. ux) -. (y *. uy), cy +. (x *. uy) +. (y *. ux)))
+    in
     if rev then List.rev ps else ps
   in
   let corners l = List.concat_map (function P i -> [ pt i ] | S l -> List.map pt l | A k -> arc k false | Rev k -> arc k true) l in
@@ -123,9 +144,14 @@ let build d =
          let ls = Array.of_list ls in
          let* cs = mapm (fun (c, r) -> Sketch.circle ps.(c) r) (Array.to_list d.circles) in
          let cs = Array.of_list cs in
-         let* arcs = mapm (fun (c, a, b) -> Sketch.arc ps.(c) ps.(a) ps.(b)) (Array.to_list d.arcs) in
-         let arcs = Array.of_list arcs in
          let* ovals = mapm (fun (c, a, ry) -> Sketch.ellipse ps.(c) ps.(a) ry) (Array.to_list d.ellipses) in
+         let ovals = Array.of_list ovals in
+         let* arcs =
+           mapm
+             (function c, a, b, None -> Sketch.arc ps.(c) ps.(a) ps.(b) | _, a, b, Some e -> Sketch.oval_arc ovals.(e) ps.(a) ps.(b))
+             (Array.to_list d.arcs)
+         in
+         let arcs = Array.of_list arcs in
          let v c = Option.get c.value in
          let one c =
            match (c.kind, c.refs) with
@@ -151,6 +177,8 @@ let build d =
            | "symmetric", [ a; b; l ] -> Sketch.symmetric ps.(a) ps.(b) ls.(l)
            | "arc_radius", [ a ] -> Sketch.arc_radius arcs.(a) (v c)
            | "tangent_arc", [ a; b ] -> Sketch.tangent_arc ls.(a) arcs.(b)
+           | "on_ellipse", [ a; e ] -> Sketch.on_ellipse ps.(a) ovals.(e)
+           | "tangent_ellipse", [ l; e; p ] -> Sketch.tangent_ellipse ls.(l) ovals.(e) ps.(p)
            | _ -> assert false (* exclu par [check] *)
          in
          let+ () = Sketch.constrain (List.map one d.constraints) in
@@ -159,7 +187,8 @@ let build d =
            | S l -> Sketch.spline (List.map (fun i -> ps.(i)) l)
          in
          let reg = function Loop l -> Sketch.path (List.map edge l) | Disk i -> Sketch.disk cs.(i) in
-         let regs = List.map (fun (plus, g) -> (plus, reg g)) (nested d) and ovals = List.map Sketch.oval ovals in
+         let regs = List.map (fun (plus, g) -> (plus, reg g)) (nested d)
+         and ovals = List.filter (fun i -> not (is_support d i)) (List.init (Array.length ovals) Fun.id) |> List.map (fun i -> Sketch.oval ovals.(i)) in
          match (regs, ovals) with
          | (_, r0) :: rest, _ ->
              let r = List.fold_left (fun r (plus, x) -> if plus then Sketch.( + ) r x else Sketch.( - ) r x) r0 rest in
@@ -213,12 +242,14 @@ let to_code ?(indent = 4) d =
           d.points));
   group (Array.to_list (Array.mapi (fun i (a, b') -> Printf.sprintf "%s = Sketch.line %s %s" (l i) (p a) (p b')) d.lines));
   group (Array.to_list (Array.mapi (fun i (k, r) -> Printf.sprintf "%s = Sketch.circle %s %s" (c i) (p k) (num r)) d.circles));
-  group (Array.to_list (Array.mapi (fun i (k, s, e) -> Printf.sprintf "%s = Sketch.arc %s %s %s" (a i) (p k) (p s) (p e)) d.arcs));
+  let arcs f = List.filter_map Fun.id (Array.to_list (Array.mapi f d.arcs)) in
+  group (arcs (fun i (k, s, e, on) -> if on = None then Some (Printf.sprintf "%s = Sketch.arc %s %s %s" (a i) (p k) (p s) (p e)) else None));
   let e i = Printf.sprintf "e%d" i in
   group (Array.to_list (Array.mapi (fun i (k, s, ry) -> Printf.sprintf "%s = Sketch.ellipse %s %s %s" (e i) (p k) (p s) (num ry)) d.ellipses));
+  group (arcs (fun i (_, s, f, on) -> Option.map (fun o -> Printf.sprintf "%s = Sketch.oval_arc %s %s %s" (a i) (e o) (p s) (p f)) on));
   let ref_name kind i r =
     match signature kind with
-    | Some (sorts, _) -> ( match List.nth sorts i with Sp -> p r | Sl -> l r | Sc -> c r | Sa -> a r)
+    | Some (sorts, _) -> ( match List.nth sorts i with Sp -> p r | Sl -> l r | Sc -> c r | Sa -> a r | Se -> e r)
     | None -> assert false
   in
   let constr k =
@@ -249,7 +280,7 @@ let to_code ?(indent = 4) d =
                 | S l -> "spline [ " ^ String.concat "; " (List.map p l) ^ " ]")
               ls))
   in
-  let ovals = Array.to_list (Array.mapi (fun i _ -> Printf.sprintf "oval %s" (e i)) d.ellipses) in
+  let ovals = List.init (Array.length d.ellipses) Fun.id |> List.filter (fun i -> not (is_support d i)) |> List.map (fun i -> "oval " ^ e i) in
   let reg = function Loop l -> loop l | Disk i -> "disk " ^ c i in
   let region =
     match (nested d, ovals) with

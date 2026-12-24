@@ -133,45 +133,41 @@ export function faceLoops(mesh, face) {
   return loops.sort((a, b) => area(b) - area(a));
 }
 
-// Sommets de la pièce projetés sur le plan d'esquisse (repère f), sans doublons : ils
-// accrochent le curseur comme les arêtes projetées d'un modeleur (esquisse sur un plan milieu).
-// Les facettes d'un bord rond n'en sont pas : seuls comptent ses deux bouts vus de profil.
-export function modelPoints(mesh, f) {
-  const V = mesh?.vertices; if (!V || V.length > 3 * 20000) return [];
-  const seen = new Set(), out = [], round = roundVertices(mesh, f);
-  for (let i = 0; i < V.length; i += 3) {
-    if (round.has(i / 3)) continue;
-    const dx = V[i] - f.origin.x, dy = V[i + 1] - f.origin.y, dz = V[i + 2] - f.origin.z;
-    const x = Math.round((dx * f.x.x + dy * f.x.y + dz * f.x.z) * 100) / 100, y = Math.round((dx * f.y.x + dy * f.y.y + dz * f.y.z) * 100) / 100, k = `${x},${y}`;
-    if (!seen.has(k)) { seen.add(k); out.push({ x, y }); }
-  }
-  return out;
-}
-
-// Sommets courants d'un bord rond : deux arêtes vives (dièdre de plus de 25°) presque dans le
-// prolongement l'une de l'autre, avec un sommet voisin qui tourne du même angle (un coin isolé de
-// 10° reste un coin), et dont les projections sur le plan ne reviennent pas en arrière.
-function roundVertices(mesh, f) {
-  const V = mesh.vertices, T = mesh.triangles, n = V.length / 3, at = (i) => [V[3 * i], V[3 * i + 1], V[3 * i + 2]];
-  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const unit = (a) => { const L = Math.hypot(...a) || 1; return [a[0] / L, a[1] / L, a[2] / L]; };
-  const edges = new Map(), sharp = new Map(), out = new Set();
+// Sommets qui accrochent, parmi ceux du maillage : coins (trois arêtes vives, ou deux qui
+// tournent), quadrants des bords ronds (là où le bord projeté rebrousse en x ou en y), et
+// points où une arête vive touche le plan d'esquisse. Les
+// sommets d'une surface courbe, dus au seul découpage en triangles, n'en sont pas.
+function snapVertices(mesh, X, Y, Z) {
+  const V = mesh.vertices, T = mesh.triangles, edge = new Map(), at = new Map(), n = V.length / 3, normal = (t) => {
+    const [a, b, c] = [T[t], T[t + 1], T[t + 2]].map((i) => 3 * i), u = [0, 1, 2].map((k) => V[b + k] - V[a + k]), v = [0, 1, 2].map((k) => V[c + k] - V[a + k]);
+    const w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...w); return l < 1e-9 ? null : w.map((x) => x / l); // triangle réduit à une arête
+  };
+  const link = (i, j) => { for (const [a, b] of [[i, j], [j, i]]) (at.get(a) ?? at.set(a, []).get(a)).push(b); };
   for (let t = 0; t < T.length; t += 3) {
-    const P = at(T[t]), u = sub(at(T[t + 1]), P), v = sub(at(T[t + 2]), P);
-    const N = unit([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]);
+    const m = normal(t); if (!m) continue;
     for (let k = 0; k < 3; k++) {
-      const a = T[t + k], b = T[t + ((k + 1) % 3)], key = Math.min(a, b) * n + Math.max(a, b), M = edges.get(key);
-      if (!M) edges.set(key, N);
-      else if (dot(M, N) < 0.906) for (const [i, j] of [[a, b], [b, a]]) (sharp.get(i) ?? sharp.set(i, []).get(i)).push({ j, d: unit(sub(at(j), at(i))) });
+      const i = T[t + k], j = T[t + ((k + 1) % 3)], id = Math.min(i, j) * n + Math.max(i, j), o = edge.get(id);
+      if (!o) edge.set(id, m); else if (o[0] * m[0] + o[1] * m[1] + o[2] * m[2] < 0.9) link(i, j); // arête vive : plus de 25°
     }
   }
-  const ex = [f.x.x, f.x.y, f.x.z], ey = [f.y.x, f.y.y, f.y.z];
-  const turn = new Map(); // sommet → cosinus entre ses deux arêtes
-  for (const [i, es] of sharp) { const c = es.length === 2 ? dot(es[0].d, es[1].d) : 0; if (c < -0.94 && c > -0.999999) turn.set(i, c); }
-  for (const [i, c] of turn) {
-    const [a, b] = sharp.get(i);
-    if (![a, b].some(({ j }) => Math.abs((turn.get(j) ?? 0) - c) < 1e-3)) continue;
-    if (dot(a.d, ex) * dot(b.d, ex) + dot(a.d, ey) * dot(b.d, ey) < -1e-6) out.add(i);
-  }
+  const back = (a, p, b) => { const d = p - a, e = b - p; return Math.abs(d) + Math.abs(e) > 1e-4 && d * e <= 1e-9; };
+  return [...at].filter(([p, nb]) => {
+    if (nb.length !== 2 || Math.abs(Z(p)) < 1e-3) return true;
+    const [a, b] = nb, d = [0, 1, 2].map((k) => V[3 * p + k] - V[3 * a + k]), e = [0, 1, 2].map((k) => V[3 * b + k] - V[3 * p + k]);
+    const l = Math.hypot(...d), m = Math.hypot(...e), turn = d[0] * e[0] + d[1] * e[1] + d[2] * e[2];
+    if (turn < (Math.min(l, m) > 5 ? 0.9925 : 0.86) * l * m) return true; // tourne de plus de 30° (7° entre deux longs côtés : un grand rond est découpé plus fin)
+    return back(X(a), X(p), X(b)) || back(Y(a), Y(p), Y(b));
+  }).map(([p]) => p);
+}
+
+// Pièce projetée sur le plan d'esquisse (repère f), sans doublons : tous ses sommets cadrent la
+// vue ; ceux de `snaps` accrochent le curseur, comme les arêtes projetées d'un modeleur.
+export function modelPoints(mesh, f) {
+  const V = mesh?.vertices; if (!V || V.length > 3 * 20000) return [];
+  const along = (a) => (i) => (V[3 * i] - f.origin.x) * a.x + (V[3 * i + 1] - f.origin.y) * a.y + (V[3 * i + 2] - f.origin.z) * a.z, X = along(f.x), Y = along(f.y), Z = along(f.z);
+  const project = (ids) => { const seen = new Map(), r = (v) => Math.round(v * 100) / 100; for (const i of ids) { const x = r(X(i)), y = r(Y(i)); seen.set(`${x},${y}`, { x, y }); } return [...seen.values()]; };
+  const all = Array.from({ length: V.length / 3 }, (_, i) => i), out = project(all);
+  out.front = all.reduce((m, i) => Math.max(m, Z(i)), 0); // ce que la pièce dépasse devant le plan (vers la caméra)
+  out.snaps = project(snapVertices(mesh, X, Y, Z));
   return out;
 }

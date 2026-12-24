@@ -26,6 +26,8 @@ export class Viewport {
     renderer.setPixelRatio(devicePixelRatio);
     el.prepend(renderer.domElement);
     this.controls = new OrbitControls(camera, renderer.domElement);
+    // La molette grossit ce qui est sous le curseur ; elle réduit autour du centre de la vue.
+    renderer.domElement.addEventListener('wheel', (e) => { this.controls.zoomToCursor = e.deltaY < 0; }, { capture: true, passive: true });
     scene.add(new THREE.HemisphereLight(0xffffff, 0x666677, 2.2));
     const sun = (this.sun = new THREE.DirectionalLight(0xffffff, 1.6)); sun.position.set(1, -2, 3); scene.add(sun);
     this.grid = new THREE.GridHelper(200, 20, 0x8a8f99, 0xc9ccd2); this.grid.rotation.x = Math.PI / 2; scene.add(this.grid);

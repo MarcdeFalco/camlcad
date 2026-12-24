@@ -12,20 +12,23 @@ function usedPoints(ed, items) {
     if (kind === 'p') s.add(i);
     if (kind === 'l') ed.lines[i].forEach((p) => s.add(p));
     if (kind === 'c') s.add(ed.circles[i].c);
-    if (kind === 'a') { const a = ed.arcs[i]; [a.c, a.a, a.b].forEach((p) => s.add(p)); }
+    if (kind === 'a') { const a = ed.arcs[i]; [a.c, a.a, a.b, ...(a.e == null ? [] : [ed.ellipses[a.e].a])].forEach((p) => s.add(p)); }
+    if (kind === 'e') { s.add(ed.ellipses[i].c); s.add(ed.ellipses[i].a); }
   }
   return [...s];
 }
 
 // Copie générique : map(p) donne le point image (créé au besoin) ; flip : orientation inversée.
 function copy(ed, items, map, flip) {
-  const L = new Map(), A = new Map(), prof = profileSets(ed), inLoop = new Set();
+  const L = new Map(), A = new Map(), O = new Map(), prof = profileSets(ed), inLoop = new Set();
+  const oval = (e) => { if (!O.has(e)) { const o = ed.ellipses[e]; O.set(e, ed.ellipses.push({ ...o, c: map(o.c), a: map(o.a) }) - 1); } return O.get(e); }; // ellipse copiée une fois, même portée par plusieurs arcs
   for (const { kind, i } of items) {
     if (kind === 'l') {
       L.set(i, ed.lines.length); ed.lines.push(ed.lines[i].map(map));
     }
     if (kind === 'c') { const c = ed.circles[i]; ed.circles.push({ c: map(c.c), r: c.r }); cons(ed, 'equal_radius', [i, ed.circles.length - 1]); }
-    if (kind === 'a') { const a = ed.arcs[i]; A.set(i, ed.arcs.length); ed.arcs.push(flip ? { c: map(a.c), a: map(a.b), b: map(a.a) } : { c: map(a.c), a: map(a.a), b: map(a.b) }); }
+    if (kind === 'a') { const a = ed.arcs[i]; A.set(i, ed.arcs.length); ed.arcs.push({ c: map(a.c), a: map(flip ? a.b : a.a), b: map(flip ? a.a : a.b), ...(a.e == null ? {} : { e: oval(a.e) }) }); if (ed.openArcs?.has(i)) ed.openArcs.add(ed.arcs.length - 1); }
+    if (kind === 'e') oval(i);
   }
   // Boucles entièrement choisies : recopiées (à l'envers si l'orientation est inversée).
   const hasLine = (p, q) => ed.lines.some(([a, b], k) => L.has(k) && ((a === p && b === q) || (a === q && b === p)));
@@ -149,6 +152,7 @@ export function projectFace(ed) {
 export function scaleSketch(ed, k) {
   for (const p of ed.pts) { p.x *= k; p.y *= k; }
   for (const c of ed.circles) c.r *= k;
+  for (const e of ed.ellipses ?? []) e.ry *= k;
   const LEN = ['length', 'distance', 'hdistance', 'vdistance', 'radius', 'arc_radius', 'point_line_distance'];
   for (const c of ed.cons) if (c.value != null && LEN.includes(c.kind)) c.value *= k;
 }

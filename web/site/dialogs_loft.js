@@ -1,0 +1,48 @@
+// Lissage par plusieurs profils (Black Book ch. 3 et 9, Loft) : la commande de l'onglet SOLIDE.
+// Les profils sont des esquisses terminées, chacune sur son plan ; on les clique dans la vue
+// ou dans le navigateur, ou on garde ceux proposés (les esquisses encore libres, empilées).
+import { el } from './timeline.js';
+import { choice, row, OPS } from './dialogs.js';
+import { readSketch, pickSketch } from './sketch_read.js';
+import { loftPreview } from './loft_preview.js';
+
+const wrap = (pl) => (/^[a-z_][\w']*$/.test(pl) ? pl : `(${pl})`);
+
+export function loftProfiles(d) {
+  const code = d.ctx.codeText(), names = [...code.matchAll(/let%sketch\s+([a-z_][\w']*)/g)].map((m) => m[1]);
+  const all = names.map((n) => readSketch(d.ctx, n)).filter((s) => s && s.outlines.length === 1); // un seul contour : lissable
+  if (all.length < 2) { d.ctx.notify('Lissage : terminez d’abord au moins deux esquisses d’un seul contour, chacune sur son plan.', true); return; }
+  // Rang d'un profil le long de l'empilement (normale du premier).
+  const z = all[0].frame.z, rank = (s) => s.frame.origin.dot(z);
+  const free = all.filter((s) => (code.match(new RegExp(`\\b${s.name}\\b`, 'g')) ?? []).length === 1);
+  const P = { sel: free.length >= 2 ? [...free].sort((a, b) => rank(a) - rank(b)) : [], smooth: true, op: 'join' };
+  const list = el('ol', { id: 'loft-profiles', className: 'picklist' });
+  const refresh = () => {
+    list.replaceChildren(...P.sel.map((s, i) => {
+      const up = el('button', { textContent: '↑', title: 'Plus tôt', disabled: i === 0 }), rm = el('button', { textContent: '✕', title: 'Retirer' });
+      up.onclick = () => { [P.sel[i - 1], P.sel[i]] = [P.sel[i], P.sel[i - 1]]; refresh(); };
+      rm.onclick = () => toggle(s);
+      return el('li', {}, el('span', { textContent: s.name }), up, rm);
+    }));
+    if (!P.sel.length) list.append(el('li', { className: 'hint', textContent: 'Cliquez les profils dans l’ordre, dans la vue ou le navigateur.' }));
+    for (const s of all) d.ctx.showSketch(s.name, s.sk, P.sel.includes(s));
+    d.setPreview(P.sel.length >= 2 ? loftPreview(P.sel.map((s) => ({ frame: s.frame, outline: s.outlines[0] })), P.smooth) : null, { join: 0x2ecc71, cut: 0xe74c3c, intersect: 0x3d8bff }[P.op]);
+  };
+  const toggle = (s) => { const i = P.sel.indexOf(s); if (i >= 0) P.sel.splice(i, 1); else P.sel.push(s); refresh(); };
+  d.open('LISSAGE', [
+    row('Profils', el('span', { className: 'hint', textContent: 'clic : ajouter ou retirer' })), list,
+    row('Flancs', choice({ smooth: 'Lisses', ruled: 'Réglés (arête à chaque profil)' }, 'smooth', (v) => { P.smooth = v === 'smooth'; refresh(); })),
+    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; refresh(); })),
+  ], {
+    key: 'loft-profiles',
+    ok: () => {
+      if (P.sel.length < 2) { d.ctx.notify('Lissage : choisissez au moins deux profils.', true); return false; }
+      const n = d.ctx.nextIndex(), name = `lissage${n}`;
+      d.ctx.insert(`  let%feat ${name} =\n    Shape.loft${P.smooth && P.sel.length > 2 ? ' ~smooth:true' : ''}\n      [ ${P.sel.map((s) => `(${wrap(s.plane)}, ${s.name})`).join(';\n        ')} ]\n  in\n`, name, P.op, n);
+    },
+  });
+  d.canvasClick = (e) => { const s = pickSketch(d.ctx.viewport, e, all); if (s) toggle(s); return true; };
+  d.sketchPick = (name) => { const s = all.find((x) => x.name === name); if (s) toggle(s); else d.ctx.notify(`« ${name} » : un seul contour fermé est nécessaire pour un lissage.`, true); return true; };
+  d.ctx.onCloseExtra = () => { for (const s of all) if (!free.includes(s)) d.ctx.hideSketch(s.name); else d.ctx.showSketch(s.name, s.sk); };
+  refresh();
+}

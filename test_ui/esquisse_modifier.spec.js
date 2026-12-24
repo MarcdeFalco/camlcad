@@ -1,7 +1,7 @@
 // Black Book, chapitre 2 : « Edit Sketch ». Une esquisse déjà extrudée se rouvre à la souris
 // (double-clic dans le navigateur, ou menu de la frise), sa cote change, l'extrusion suit.
 import { test, expect } from './fixtures.js';
-import { open, shot, clickSketch, worldPoint, clickAt, code, dblclickDim } from './lib.js';
+import { open, shot, clickSketch, worldPoint, clickAt, code, dblclickDim, sketchPoint } from './lib.js';
 
 const bbox = (page) => page.evaluate(() => {
   const g = window.camlcadView.part.geometry; g.computeBoundingBox();
@@ -46,4 +46,28 @@ test('modifier une esquisse existante', async ({ page }) => {
   await expect(page.locator('#palette')).toBeVisible();
   await page.getByRole('button', { name: 'Abandonner' }).click();
   await expect(page.locator('#palette')).toBeHidden();
+});
+
+// Un double-clic avec un outil de tracé ne laisse pas de forme de taille nulle ; une esquisse
+// rouverte s'ouvre sur Sélection, et une résolution qui arrive ne ferme pas la cote en cours de frappe.
+test('double-clic : pas de forme nulle, cote gardée pendant la frappe', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await page.mouse.dblclick(...await sketchPoint(page, -20, -10));
+  expect(await page.evaluate(() => window.camlcadSketch.lines.length)).toBe(0);
+  await clickSketch(page, 10, 10); // le second coin, posé ailleurs
+  await expect.poll(() => page.evaluate(() => window.camlcadSketch.loops.length)).toBe(1);
+  await page.locator('[data-tool=dim]').click(); await clickSketch(page, -5, -10);
+  await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type('30'); await page.keyboard.press('Enter');
+  await page.locator('#sketch-finish').click();
+  await page.locator('#tree .row', { hasText: 'esquisse1' }).dblclick();
+  await expect(page.locator('#palette')).toBeVisible();
+  expect(await page.evaluate(() => window.camlcadSketch.tool)).toBe('select');
+  await dblclickDim(page.locator('#sketch-dims .dim', { hasText: /^30$/ }));
+  await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type('4');
+  await page.evaluate(() => window.camlcadSketch.redraw());
+  await page.keyboard.type('5'); await page.keyboard.press('Enter');
+  await expect(page.locator('#sketch-dims .dim', { hasText: /^45$/ })).toBeVisible();
 });

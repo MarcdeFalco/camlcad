@@ -17,10 +17,12 @@ test('ch. 6 Practice 1 : bielle, au clic humain', async ({ page }) => {
   await line(0, 0, 20, 1, 250, 0); await fit();
   const pick = async (...pts) => { await page.keyboard.press('Escape'); await page.locator('[data-tool=select]').click(); await S(...pts[0]); await page.keyboard.down('Shift'); for (const p of pts.slice(1)) await S(...p); await page.keyboard.up('Shift'); };
   const button = async (name) => { await page.getByRole('button', { name, exact: name !== 'Construction' }).click(); await page.waitForTimeout(300); };
-  const val = async (v) => { await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type(String(v)); await page.keyboard.press('Enter'); await page.waitForTimeout(400); };
+  // Le solveur a répondu : les points lus ensuite sont à leur place définitive (CI lente).
+  const solved = () => expect.poll(() => page.evaluate(() => window.camlcadSketch.solving ?? 0)).toBe(0);
+  const val = async (v) => { await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type(String(v)); await page.keyboard.press('Enter'); await page.waitForTimeout(400); await solved(); };
   const gap = async (axis, a, b, v) => { await pick(a, b); await button(`Écart ${axis}`); await val(v); };
   const fillet = async (a, b, r) => { await page.locator('[data-tool=fillet]').click(); await S(...a); await S(...b); await val(r); };
-  const st = async (t) => expect(page.locator('#sketch-status')).toContainText(t);
+  const st = async (t) => { await solved(); await expect(page.locator('#sketch-status')).toContainText(t); };
   await pick([120, 0]); await button('Construction');
   // Deux oreilles, d'un côté de l'axe : cercles R13, placés par leurs écarts à l'origine.
   for (const [x, y, u, v] of [[18, 46, 15, 43], [-37, 29, -40, 26]]) {
@@ -68,7 +70,8 @@ test('ch. 6 Practice 1 : bielle, au clic humain', async ({ page }) => {
   await shot(page, 'p61-14-cote');
   const P3 = await at(() => { const k = window.camlcadSketch; return k.lines[1].map((i) => [k.pts[i].x, k.pts[i].y]); });
   await gap('y', [0, 0], P3[0], 12); P3[0] = await at(() => { const k = window.camlcadSketch, p = k.pts[k.lines[1][0]]; return [p.x, p.y]; });
-  await page.keyboard.press('l'); await S(88, 60); await S(88, 21); await page.keyboard.press('Escape'); await gap('x', [0, 0], [88, 21], 88);
+  // Posé à 30 puis coté à 21 : à 21, un coin de la pièce l'accrocherait et le fixerait.
+  await page.keyboard.press('l'); await S(88, 60); await S(88, 30); await page.keyboard.press('Escape'); await gap('x', [0, 0], [88, 30], 88);
   await gap('y', [0, 0], await at(() => { const k = window.camlcadSketch, p = k.pts[k.lines[2][1]]; return [p.x, p.y]; }), 21);
   await cmd(page, 'Arc 3 points'); await S(88, 21); await S(...P3[0]); await S(104.5, 15); await page.waitForTimeout(300);
   const mid = () => at(() => { const k = window.camlcadSketch, a = k.arcs[0], C = k.pts[a.c], P = k.pts[a.a], Q = k.pts[a.b], r = Math.hypot(P.x - C.x, P.y - C.y), m = [P.x + Q.x - 2 * C.x, P.y + Q.y - 2 * C.y], n = Math.hypot(...m); return [C.x + r * m[0] / n, C.y + r * m[1] / n]; });

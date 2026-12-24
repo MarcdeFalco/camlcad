@@ -1,20 +1,28 @@
 let add_f32 b x = Buffer.add_int32_le b (Int32.bits_of_float x)
 
 let to_string (m : Cad.Mesh.t) =
-  let n = Cad.Mesh.n_triangles m in
+  (* Sommets confondus une fois arrondis en float32 : le triangle n'est plus qu'une arête, ses
+     deux voisins se touchent sans lui. *)
+  let kept =
+    List.init (Cad.Mesh.n_triangles m) (Cad.Mesh.triangle m)
+    |> List.filter (fun (i, j, k) ->
+           let r q = let p : Geom.V3.t = Cad.Mesh.vertex m q in Int32.(bits_of_float (p.x +. 0.), bits_of_float (p.y +. 0.), bits_of_float (p.z +. 0.)) in
+           let a = r i and b = r j and c = r k in
+           a <> b && b <> c && c <> a)
+  in
+  let n = List.length kept in
   let b = Buffer.create (84 + (50 * n)) in
   let header = "camlcad STL binaire" in
   Buffer.add_string b header;
   Buffer.add_string b (String.make (80 - String.length header) ' ');
   Buffer.add_int32_le b (Int32.of_int n);
-  for t = 0 to n - 1 do
-    let i, j, k = Cad.Mesh.triangle m t in
+  List.iter (fun (i, j, k) ->
     let a = Cad.Mesh.vertex m i and bb = Cad.Mesh.vertex m j and c = Cad.Mesh.vertex m k in
     let nrm = Geom.V3.(cross (sub bb a) (sub c a)) in
     let nrm = if Geom.V3.norm nrm = 0. then nrm else Geom.V3.normalize nrm in
     List.iter (fun (p : Geom.V3.t) -> add_f32 b p.x; add_f32 b p.y; add_f32 b p.z) [ nrm; a; bb; c ];
-    Buffer.add_uint16_le b 0
-  done;
+    Buffer.add_uint16_le b 0)
+    kept;
   Buffer.contents b
 
 let to_file path m =
