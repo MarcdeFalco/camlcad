@@ -57,15 +57,26 @@ let rec op s =
   | Mesh _ -> "mesh"
   | Place (_, s) -> op s
 
+(* Une face : normale, point, puis ses sommets. Les sommets se calculent une fois pour toutes les
+   faces : un contour d'arcs en a des centaines. *)
+let faces shape =
+  let rec go ps cs =
+    match (ps, cs) with
+    | [], _ -> []
+    | (p : Face.plane) :: ps, cs ->
+        let c, cs = match cs with c :: r -> (c, r) | [] -> ([], []) in
+        arr (List.map num (Geom.V3.[ p.normal.x; p.normal.y; p.normal.z; p.point.x; p.point.y; p.point.z ]
+                           @ List.concat_map (fun (v : Geom.V3.t) -> [ v.x; v.y; v.z ]) c))
+        :: go ps cs
+  in
+  go (Face.planes shape) (Face.all_corners shape)
+
 let feature (f : Doc.feature_info) =
   obj
     [ ("id", string_of_int f.f_id); ("name", escape f.f_name); ("loc", loc f.f_loc);
       ("deps", arr (List.map string_of_int f.f_deps)); ("shape", string_of_int (Shape.id f.f_shape));
       ("op", escape (op f.f_shape)); ("suppressed", string_of_bool f.f_suppressed);
-      ("faces", arr (List.mapi (fun k (p : Face.plane) ->
-           let cs = try Face.corners f.f_shape k with Invalid_argument _ -> [] in
-           arr (List.map num (Geom.V3.[ p.normal.x; p.normal.y; p.normal.z; p.point.x; p.point.y; p.point.z ]
-                              @ List.concat_map (fun (v : Geom.V3.t) -> [ v.x; v.y; v.z ]) cs))) (Face.planes f.f_shape))) ]
+      ("faces", arr (faces f.f_shape)) ]
 
 let body (j : Doc.journal) =
   [ ("params", arr (List.map param j.params)); ("features", arr (List.map feature j.features)) ]
