@@ -78,27 +78,48 @@ let tap ?(clearance = 0.15) ?(segments = 36) ~d ~pitch ~h () =
 
 let large = [ (30., 3.5); (36., 4.); (42., 4.5); (48., 5.); (56., 5.5); (64., 6.) ]
 
-(* Pas de la taille dont [size d p] (diamètre nominal, ou avant-trou) est le plus proche de [x]. *)
+(* Taille dont [size d p] (diamètre nominal, ou avant-trou) est la plus proche de [x], et son pas. *)
 let nearest size x =
   let far (d, p) = Float.abs (size d p -. x) in
-  snd (List.fold_left (fun b c -> if far c < far b then c else b) (List.hd table) (table @ large))
+  List.fold_left (fun b c -> if far c < far b then c else b) (List.hd table) (table @ large)
 
-let coarse = nearest (fun d _ -> d)
+let nominal d _ = d
+let coarse d = snd (nearest nominal d)
 let bore = 1.0825 (* diamètre nominal - avant-trou, en pas : 2 × 0,54127 *)
 
-let cut ?span ?clearance ?pitch ?h ?(far = false) s name =
+(* Outil construit sur la face ronde nommée : [tool face ~d ~h], posé au début ou à la fin de la face. *)
+let on_face fn ?span ?pitch ?h ~far s name tool =
   let c = Round.on ?span s name in
-  let positive = function Some x when not (x > 0.) -> invalid_arg "Thread.cut : pas ou longueur négatif ou nul" | _ -> () in
+  let positive = function
+    | Some x when not (x > 0.) -> invalid_arg (Printf.sprintf "Thread.%s : pas ou longueur négatif ou nul" fn)
+    | _ -> ()
+  in
   positive pitch; positive h;
   if c.r <= 0. || c.h <= 1e-6 then Shape.empty
   else
-    let d = 2. *. c.r in
-    let pitch = match pitch with Some p -> p | None -> if c.outer then coarse d else nearest (fun d p -> d -. (bore *. p)) d in
     let h = match h with Some h -> Float.min h c.h | None -> c.h in
-    let tool =
+    Shape.(translate (Geom.V3.v 0. 0. (if far then c.h -. h else 0.)) (tool c ~d:(2. *. c.r) ~h) |> place c.frame)
+
+let cut ?span ?clearance ?pitch ?h ?(far = false) s name =
+  on_face "cut" ?span ?pitch ?h ~far s name (fun c ~d ~h ->
+      let pitch =
+        match pitch with Some p -> p | None -> if c.outer then coarse d else snd (nearest (fun d p -> d -. (bore *. p)) d)
+      in
       if c.outer then
         (* À peine plus large que la face : ce qui l'entoure (une paroi voisine) n'est pas entamé. *)
         Shape.(cylinder ~r:(c.r +. 0.05) ~h () - (rod ~d ~pitch ~h:(h +. 0.02) () |> translate (Geom.V3.v 0. 0. (-0.01))))
-      else tap ?clearance ~d:(d +. (bore *. pitch)) ~pitch ~h ()
-    in
-    Shape.(translate (Geom.V3.v 0. 0. (if far then c.h -. h else 0.)) tool |> place c.frame)
+      else tap ?clearance ~d:(d +. (bore *. pitch)) ~pitch ~h ())
+
+let sleeve ?span ?clearance ?pitch ?h ?(far = false) s name =
+  on_face "sleeve" ?span ?pitch ?h ~far s name (fun c ~d ~h ->
+      if c.outer then invalid_arg (Printf.sprintf "Thread.sleeve : la face « %s » est celle d'un arbre, pas d'un trou" name);
+      let pitch =
+        match pitch, nearest nominal d with
+        | Some p, _ -> p
+        | None, (m, p) when Float.abs (m -. d) <= 0.25 -> p
+        | None, (m, _) ->
+            invalid_arg
+              (Printf.sprintf "Thread.sleeve : aucun filetage normalisé pour un trou Ø%g (le plus proche : M%g) ; changer le diamètre ou donner le pas (~pitch)" d m)
+      in
+      (* À peine plus large que le trou : soudé à sa paroi. *)
+      Shape.(cylinder ~r:(c.r +. 0.01) ~h () - tap ?clearance ~d ~pitch ~h ()))

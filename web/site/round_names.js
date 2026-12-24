@@ -1,4 +1,4 @@
-// Faces rondes et coins de coupe écrits par leur nom : « Thread.cut corps "d/flanc" » (Cad.Round),
+// Faces rondes et coins de coupe écrits par leur nom : « Thread.cut corps "d/flanc" », Thread.sleeve (Cad.Round),
 // « Face.meet plan corps "g/haut" "d/droite" ». Ce qui s'appuie dessus suit les paramètres.
 import * as THREE from 'three';
 import { designation } from './face_names.js';

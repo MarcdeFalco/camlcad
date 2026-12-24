@@ -57,7 +57,7 @@ test('pot fileté M55 × 4 et son couvercle', async ({ page }) => {
   const b = await page.evaluate((x0) => { const c = window.camlcadView.camera.position; return Math.atan2(c.y, c.x - x0) + Math.PI; }, lidX);
   await thread([lidX + 27.5 * Math.cos(b), 27.5 * Math.sin(b), 8], 'trou Ø55, long de 15 mm', 4, 3);
   await expect(page.locator('#dialog')).toBeHidden();
-  expect(await code(page)).toMatch(/cylinder ~r:27\.51 ~h:15\. \(\) - Cad_parts\.Thread\.tap ~d:55\. ~pitch:4\./);
+  expect(await code(page)).toMatch(/Thread\.sleeve ~pitch:4\. \S+ "[\w/-]+" in/);
   await page.getByRole('button', { name: 'Terminer le composant' }).click();
   await home(); await shot(page, 'web-pot-3-pot-couvercle');
   // Le couvercle se visse : filet extérieur du col et filet intérieur du couvercle de même

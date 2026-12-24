@@ -66,6 +66,12 @@ goujon M12 long de 35 sur 11 mm : un corps, plaque intacte   ok
 trou de 4.918, plaque de 8 : la vis M6 entre, pas avant      ok
 trou de 6.647, plaque de 8 : la vis M8 entre, pas avant      ok
 trou de 6.647, plaque de 14 : la vis M8 entre, pas avant     ok
+trou Ø6 au nominal, plaque de 8 : un corps, la vis M6 entre et mord dans les filets ok
+trou Ø8 au nominal, plaque de 14 : un corps, la vis M8 entre et mord dans les filets ok
+trou Ø10 au nominal, plaque de 8 : un corps, la vis M10 entre et mord dans les filets ok
+Thread.sleeve : aucun filetage normalisé pour un trou Ø11 (le plus proche : M10) ; changer le diamètre ou donner le pas (~pitch)
+Thread.sleeve : la face « flanc » est celle d'un arbre, pas d'un trou
+Ø11 avec un pas donné                                      ok
 filet sur 5 mm, depuis le bas ou depuis le haut              ok
 nervure d'une équerre 40 x 30, épaisse de 4 : le triangle, un corps ok
 nervure d'une équerre 60 x 30, épaisse de 4 : le triangle, un corps ok

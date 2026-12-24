@@ -300,7 +300,8 @@
     { "n": "rod", "t": "?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t", "d": "Tige filetée (vis) de hauteur h." },
     { "n": "tap", "t": "?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t", "d": "Outil de taraudage à retirer d'une pièce (filetage intérieur) : la tige agrandie de clearance au rayon (défaut 0.15, jeu d'impression), un peu plus haute (h + 0.02, décalée de 0.01 vers le bas) pour ne pas laisser de peau aux faces d'entrée et de sortie." },
     { "n": "coarse", "t": "float -> float", "d": "Pas gros ISO du diamètre normalisé le plus proche (M2 à M64), sans erreur en dehors." },
-    { "n": "cut", "t": "?span:int -> ?clearance:float -> ?pitch:float -> ?h:float -> ?far:bool -> Cad.Shape.t -> string -> Cad.Shape.t", "d": "cut corps \"d/flanc\" : outil à retirer de corps pour fileter sa face cylindrique nommée (Cad.Round.on, dont span) : corps - cut corps \"d/flanc\"." }
+    { "n": "cut", "t": "?span:int -> ?clearance:float -> ?pitch:float -> ?h:float -> ?far:bool -> Cad.Shape.t -> string -> Cad.Shape.t", "d": "cut corps \"d/flanc\" : outil à retirer de corps pour fileter sa face cylindrique nommée (Cad.Round.on, dont span) : corps - cut corps \"d/flanc\"." },
+    { "n": "sleeve", "t": "?span:int -> ?clearance:float -> ?pitch:float -> ?h:float -> ?far:bool -> Cad.Shape.t -> string -> Cad.Shape.t", "d": "sleeve corps \"d/flanc\" : matière à ajouter à corps pour fileter un trou percé au diamètre nominal (Ø10 pour M10) : corps + sleeve corps \"d/flanc\"." }
   ],
   "Cad_parts.Worm": [
     { "n": "lead", "t": "module_:float -> starts:int -> float", "d": "Avance par tour : pi × module × filets." },

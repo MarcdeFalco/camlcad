@@ -344,7 +344,11 @@ module Thread : sig
   val cut : ?span:int -> ?clearance:float -> ?pitch:float -> ?h:float -> ?far:bool -> Shape.t -> string -> Shape.t
     (* outil à SOUSTRAIRE pour fileter une face ronde de la pièce, arbre ou trou : Shape.(corps - Cad_parts.Thread.cut corps "d/flanc").
        Diamètre, longueur visible et place lus sur la pièce, donc suivis ; h : filet partiel, far:true : depuis l'autre bout.
+       Trou : la face est l'avant-trou (Ø5 : M6).
        Noms : cylinder "flanc" ; extrude d'un cercle "cercle0", "cercle1"… ; revolve le côté du profil, "c1" ; g/ et d/ comme pour Face *)
+  val sleeve : ?span:int -> ?clearance:float -> ?pitch:float -> ?h:float -> ?far:bool -> Shape.t -> string -> Shape.t
+    (* matière à AJOUTER dans un trou percé au nominal (Ø10 pour M10) : Shape.(corps + Cad_parts.Thread.sleeve corps "d/flanc").
+       Pas déduit du diamètre ; erreur si aucune taille normalisée à 0,25 mm près : donner alors ~pitch *)
 end
 (* Texte dans une vraie police (fichier .ttf). L'éditeur connaît "FiraCode-Regular.ttf" et "FiraCode-Bold.ttf" ; une autre police
    doit y être ouverte par l'utilisateur : ne citer qu'un fichier qu'il a donné. "\n" : à la ligne. *)
