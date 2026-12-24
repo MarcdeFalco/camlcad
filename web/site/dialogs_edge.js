@@ -2,7 +2,8 @@
 // aperçu et code.
 import * as THREE from 'three';
 import { el, fmt } from './timeline.js';
-import { num, row } from './dialogs.js';
+import { row } from './dialogs.js';
+import { dims } from './dim_input.js';
 import { lit, litp, v3, v3n } from './dialogs_features.js';
 import { planarFace, faceLoops } from './planes.js';
 
@@ -36,7 +37,7 @@ export function edgeFinish(d, kind, fa, la, fb, lb, mesh) {
   let e = edge.e.clone(), p0 = edge.p0.clone();
   const y = e.clone().cross(d1);
   if (y.dot(d2) < 0) { e.negate(); p0 = p0.addScaledVector(edge.e, edge.len); } // d2 du côté y > 0
-  const theta = Math.acos(Math.max(-1, Math.min(1, d1.dot(d2)))), convex = d2.dot(fa.frame.z) < 0, fillet = kind === 'fillet', P = { r: 2 };
+  const theta = Math.acos(Math.max(-1, Math.min(1, d1.dot(d2)))), convex = d2.dot(fa.frame.z) < 0, fillet = kind === 'fillet', P = { r: 2 }, C = dims(P, () => preview());
   // Largeur de chaque face depuis l'arête : un congé plus grand mangerait toute la face (pièce vide, sans message).
   const width = (f, l, dir) => Math.max(...l.flat().map((q) => f.frame.origin.clone().addScaledVector(f.frame.x, q.x).addScaledVector(f.frame.y, q.y).sub(p0).dot(dir))), wmax = Math.min(width(fa, la, d1), width(fb, lb, d2));
   const cutOf = () => (fillet ? P.r / Math.tan(theta / 2) : P.r), rmax = fillet ? wmax * Math.tan(theta / 2) : wmax; // cutOf : matière prise sur chaque face
@@ -55,7 +56,7 @@ export function edgeFinish(d, kind, fa, la, fb, lb, mesh) {
   };
   d.open(fillet ? 'CONGÉ D’ARÊTE' : 'CHANFREIN', [
     row('Arête', el('span', { className: 'hint', textContent: `${fmt(Math.round(edge.len * 100) / 100)} mm, ${fmt(Math.round((theta * 180) / Math.PI))}°, ${convex ? 'vive' : 'rentrante'}` })),
-    row(fillet ? 'Rayon' : 'Distance', num(P.r, (v) => { P.r = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
+    row(fillet ? 'Rayon' : 'Distance', C.input('r', { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
   ], {
     key: kind,
     ok: () => {
@@ -69,7 +70,7 @@ export function edgeFinish(d, kind, fa, la, fb, lb, mesh) {
       const num4 = (x) => litp(Math.round(x * 1e4) / 1e4 + 0), v2 = (x, y) => `Geom.V2.v ${num4(x)} ${num4(y)}`;
       const dim = fillet ? 'rayon' : 'distance', k = fillet ? 1 / Math.tan(theta / 2) : 1, c = Math.cos(theta), sn = Math.sin(theta);
       const right = Math.abs(theta - Math.PI / 2) < 1e-6, k6 = (x) => litp(Math.round(x * 1e7) / 1e7 + 0);
-      const lets = `    let ${dim} = ${lit(P.r)} in\n    let t = ${Math.abs(k - 1) < 1e-6 ? dim : `${dim} *. ${k6(k)}`} in\n`;
+      const lets = `    let ${dim} = ${C.code('r')} in\n    let t = ${Math.abs(k - 1) < 1e-6 ? dim : `${dim} *. ${k6(k)}`} in\n`;
       const B = right ? `Geom.V2.v ${num4(-eps)} t` : `Geom.V2.v (t *. ${k6(c)} +. ${num4(-eps * sn)}) (t *. ${k6(sn)} +. ${num4(eps * c)})`;
       const O = v2(-2 * eps * Math.cos(theta / 2), -2 * eps * Math.sin(theta / 2)), A = `Geom.V2.v t ${num4(-eps)}`;
       const prof = fillet

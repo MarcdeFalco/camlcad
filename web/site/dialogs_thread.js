@@ -1,5 +1,6 @@
 // Filetages (Black Book ch. 4, Thread) : tailles métriques, tige filetée et trou taraudé, filet
 // taillé sur une face cylindrique de la pièce (arbre ou trou).
+import { dims } from './dim_input.js';
 import * as THREE from 'three';
 import { el } from './timeline.js';
 import { num, choice, row, BODY_OPS } from './dialogs.js';
@@ -15,7 +16,7 @@ export const placed = (P, mesh) => { const g = new THREE.Group(); g.add(mesh); i
 
 // Tige filetée (vis) ISO : taille, longueur, position, opération (Black Book ch. 4, Thread).
 export function threadRod(d) {
-  const P = { size: 'M6', h: 20, axis: 'Z', pos: { x: 0, y: 0, z: 0 }, op: 'join', gap: 0.15 };
+  const P = { size: 'M6', h: 20, axis: 'Z', pos: { x: 0, y: 0, z: 0 }, op: 'join', gap: 0.15 }, C = dims(P, () => preview());
   const empty = d.ctx.isEmpty();
   const preview = () => {
     const [dm] = METRIC[P.size], c = new THREE.Mesh(new THREE.CylinderGeometry(dm / 2, dm / 2, P.h, 24));
@@ -24,10 +25,10 @@ export function threadRod(d) {
     d.setPreview(c, P.op === 'cut' ? 0xe74c3c : 0x2ecc71);
   };
   const xyz = el('span', { className: 'xyz' }, ...['x', 'y', 'z'].map((k) => num(P.pos[k], (v) => { P.pos[k] = v; preview(); })));
-  const gap = row('Jeu', num(P.gap, (v) => { P.gap = v; }, { min: 0, step: 0.05 }), el('span', { className: 'unit', textContent: 'mm' })); gap.hidden = true;
+  const gap = row('Jeu', C.input('gap', { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })); gap.hidden = true;
   d.open('TIGE FILETÉE', [
     row('Taille', choice(METRIC_LABELS, P.size, (v) => { P.size = v; preview(); })),
-    row('Longueur', num(P.h, (v) => { P.h = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
+    row('Longueur', C.input('h', { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
     row('Axe', choice({ X: 'X', Y: 'Y', Z: 'Z' }, P.axis, (v) => { P.axis = v; preview(); })), row('Position', xyz),
     row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; gap.hidden = v !== 'cut'; preview(); })),
     gap, el('div', { className: 'hint', textContent: 'Couper : trou taraudé. Jeu au rayon : 0,15 mm pour visser serré, 0,4 mm pour tourner librement une fois imprimé.' }),
@@ -36,7 +37,7 @@ export function threadRod(d) {
     ok: () => {
       if (!(P.h > 0) || !(P.gap >= 0)) return false;
       const [dm, pas] = METRIC[P.size], n = d.ctx.nextIndex(), name = `filetage${n}`;
-      d.ctx.insert(`  let%feat ${name} = Shape.(Cad_parts.Thread.${P.op === 'cut' ? 'tap' : 'rod'} ~d:${lit(dm)} ~pitch:${lit(pas)} ~h:${lit(P.h)}${P.op === 'cut' && P.gap !== 0.15 ? ` ~clearance:${lit(P.gap)}` : ''} ()${placing(P)}) in\n`, name, P.op, n);
+      d.ctx.insert(`  let%feat ${name} = Shape.(Cad_parts.Thread.${P.op === 'cut' ? 'tap' : 'rod'} ~d:${lit(dm)} ~pitch:${lit(pas)} ~h:${C.code('h')}${P.op === 'cut' && (P.gap !== 0.15 || C.any('gap')) ? ` ~clearance:${C.code('gap')}` : ''} ()${placing(P)}) in\n`, name, P.op, n);
     },
   });
   preview();

@@ -197,6 +197,13 @@ export function faceCorners(journal, planeCode, planes, f) {
   return { ref, pts };
 }
 
+// Coordonnée d'un bord de face écrite par un de ses sommets : code(k, v) = « Face.corner_x feature
+// f i » pour un sommet dont la coordonnée k ('x' ou 'y') vaut v, ou null. C = faceCorners(…).
+export function cornerCode(C, k, v) {
+  const i = C ? C.pts.findIndex((p) => Math.abs(p[k] - v) < 2e-3) : -1;
+  return i < 0 ? null : `Face.corner_${k} ${C.ref[0]} ${C.ref[1]} ${i}`;
+}
+
 // Le plan d'une esquisse est-il une face de la pièce, tournée vers side·z ? (une poche qui en part
 // doit alors dépasser un peu ; partie d'un plan intérieur, elle commence exactement au plan)
 export function openAt(mesh, f, side) {

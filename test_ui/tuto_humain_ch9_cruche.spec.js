@@ -60,7 +60,7 @@ test('Chapitre 9, Practical 2 (cruche) au clic humain', async ({ page }) => {
 
   // Coque : le dessus cliqué, 1 mm, le lissage seul.
   await cmd(page, 'Coque');
-  await page.locator('#dialog input[type=number]').fill('1');
+  await page.locator('#dialog .drow', { hasText: 'Épaisseur' }).locator('input').fill('1');
   await humanClick(page, await worldPoint(page, [0, 0, 45]));
   await expect(page.locator('#shell-faces li button')).toHaveCount(1);
   await page.locator('#dialog select').selectOption({ label: 'lissage12 seul' });
