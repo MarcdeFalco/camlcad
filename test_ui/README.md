@@ -14,7 +14,7 @@ npx playwright test                                     # captures dans test_ui/
 
 Le site est servi depuis `_build/default/web/site` par interception des requêtes
 (`fixtures.js`, hôte `http://camlcad.test`), sans serveur ; three, CodeMirror et
-manifold-3d viennent des CDN. `CAMLCAD_CHROMIUM` choisit un autre exécutable Chromium
+manifold-3d viennent des CDN, ou de npm (`scripts/cdn-local.sh`, CAMLCAD_CDN) comme en CI. `CAMLCAD_CHROMIUM` choisit un autre exécutable Chromium
 (sur le Mac : celui du cache Playwright déjà présent). Sous le bac à sable de Claude Code
 sur macOS, Chromium ne démarre pas : lancer hors bac à sable.
 
