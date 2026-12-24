@@ -3,11 +3,15 @@
 
 module Top = Js_of_ocaml_toplevel
 
-(* Appelée par le code compilé d'un gros modèle ; sans référence ici, la compilation séparée de
-   js_of_ocaml sous OCaml 5 ne la met pas dans le worker, et ce modèle ne se charge pas. *)
-external ensure_stack : int -> unit = "caml_ensure_stack_capacity"
-
-let () = ensure_stack 0
+(* Demandée par le code compilé d'un gros modèle. js_of_ocaml ignore cet appel, mais le toplevel
+   cherche la primitive au chargement ; en compilation séparée sous OCaml 5 (profil dev), elle
+   n'est pas dans la table et le modèle est refusé. On la déclare, vide. *)
+let () =
+  let open Js_of_ocaml.Js in
+  let name = "caml_ensure_stack_capacity" in
+  let runtime = Unsafe.get Unsafe.global "jsoo_runtime" in
+  Optdef.iter runtime (fun r ->
+      if not (Optdef.test (Unsafe.get r name)) then Unsafe.set r name (wrap_callback (fun (_ : int) -> 0)))
 
 (* Modèle compilé avec ses nombres dans une table (Cad_live), sinon [None]. *)
 let live : Cad_live.t option ref = ref None

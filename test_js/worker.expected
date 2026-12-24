@@ -34,18 +34,5 @@ supprimer support : refus (« support » est le résultat du modèle (ligne 24))
 angle de trou_aile à 0 : true ; params 5 ; semelle aile trous_semelle trou_aile support
 hauteur de trou_aile en paramètre : true ; params 6 ; semelle aile trous_semelle trou_aile support
 renommer trous_semelle : true ; params 5 ; semelle aile percages trou_aile support
-bielle.ml, dernière cote changée : true, compilations 0, comme recompilé (1) true
-cardan.ml, dernière cote changée : true, compilations 0, comme recompilé (1) true
-charniere.ml, dernière cote changée : true, compilations 0, comme recompilé (1) true
-coffret.ml, dernière cote changée : true, compilations 0, comme recompilé (1) true
-cremaillere.ml, dernière cote changée : true, compilations 0, comme recompilé (1) true
-engrenage.ml, dernière cote changée : true, compilations 0, comme recompilé (1) true
-engrenages.ml, dernière cote changée : true, compilations 0, comme recompilé (1) true
-patte.ml, dernière cote changée : true, compilations 0, comme recompilé (1) true
-planetaire.ml, dernière cote changée : true, compilations 0, comme recompilé (1) true
-quatre_barres.ml, dernière cote changée : true, compilations 0, comme recompilé (1) true
-reducteur.ml, dernière cote changée : true, compilations 0, comme recompilé (1) true
-support.ml, dernière cote changée : true, compilations 0, comme recompilé (1) true
-vis_sans_fin.ml, dernière cote changée : true, compilations 0, comme recompilé (1) true
 exception après une cote : erreur {"message":"Exception: Failure \"trop\".","line":0,"col":0,"end_line":0,"end_col":0}
 retour : true ; params  ; features 

@@ -43,6 +43,10 @@ val distance : Geom.Frame.t -> Shape.t -> int -> float
     Extent « To ») : la hauteur suit la face quand un paramètre la déplace. Lève
     [Invalid_argument] comme {!frame}. *)
 
+val all_corners : Shape.t -> Geom.V3.t list list
+(** Sommets de toutes les faces, dans l'ordre de {!planes} : [corners s k] en est l'élément [k].
+    À prendre pour parcourir toutes les faces : le calcul est fait une seule fois. *)
+
 val corners : Shape.t -> int -> Geom.V3.t list
 (** Sommets de la face [k] (dans le monde), dans l'ordre de leur contour : les quatre coins
     d'une face de cube ou d'un flanc d'extrusion, les sommets des polygones du profil pour le
@@ -50,9 +54,6 @@ val corners : Shape.t -> int -> Geom.V3.t list
     lissage ; liste vide pour un cylindre ou une face sans sommet connu. Comme pour
     {!planes}, rien n'est découpé : un coin recouvert par une union reste. Lève
     [Invalid_argument] comme {!frame}. *)
-
-val all_corners : Shape.t -> Geom.V3.t list list
-(** [corners s k] de toutes les faces, dans l'ordre de {!planes}, en un seul parcours. *)
 
 val corner_x : Shape.t -> int -> int -> float
 val corner_y : Shape.t -> int -> int -> float

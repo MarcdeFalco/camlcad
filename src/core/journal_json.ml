@@ -57,19 +57,19 @@ let rec op s =
   | Mesh _ -> "mesh"
   | Place (_, s) -> op s
 
-(* Un seul parcours des sommets : [Face.corners] face par face serait quadratique (400 trous : 8 s). *)
-let faces s =
-  let face (p : Face.plane) cs =
-    arr (List.map num (Geom.V3.[ p.normal.x; p.normal.y; p.normal.z; p.point.x; p.point.y; p.point.z ]
-                       @ List.concat_map (fun (v : Geom.V3.t) -> [ v.x; v.y; v.z ]) cs))
-  in
-  let rec go acc ps cs =
+(* Une face : normale, point, puis ses sommets. Les sommets se calculent une fois pour toutes les
+   faces : un contour d'arcs en a des centaines. *)
+let faces shape =
+  let rec go ps cs =
     match (ps, cs) with
-    | [], _ -> List.rev acc
-    | p :: ps, [] -> go (face p [] :: acc) ps []
-    | p :: ps, c :: cs -> go (face p c :: acc) ps cs
+    | [], _ -> []
+    | (p : Face.plane) :: ps, cs ->
+        let c, cs = match cs with c :: r -> (c, r) | [] -> ([], []) in
+        arr (List.map num (Geom.V3.[ p.normal.x; p.normal.y; p.normal.z; p.point.x; p.point.y; p.point.z ]
+                           @ List.concat_map (fun (v : Geom.V3.t) -> [ v.x; v.y; v.z ]) c))
+        :: go ps cs
   in
-  go [] (Face.planes s) (Face.all_corners s)
+  go (Face.planes shape) (Face.all_corners shape)
 
 let feature (f : Doc.feature_info) =
   obj

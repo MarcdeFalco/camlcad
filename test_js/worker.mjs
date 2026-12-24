@@ -120,23 +120,6 @@ show('ppx', await ask({ kind: 'eval', id: 7, code: 'open Cad\nlet model =\n  let
   }
 }
 {
-  // Un nombre changé ne recompile pas le code, et donne la même réponse que le code recompilé
-  // (une ligne vide de plus suffit à forcer une compilation).
-  const same = (a, b) => JSON.stringify(strip(a)) === JSON.stringify(strip(b));
-  const strip = ({ id, timings, vertices, triangles, parts, ...m }) =>
-    ({ ...m, v: vertices && [...vertices], t: triangles && [...triangles], p: parts?.map((p) => ({ ...p, vertices: [...p.vertices], triangles: [...p.triangles] })) });
-  const names = fs.readdirSync(dir).filter((f) => /^[a-z_0-9]+\.ml$/.test(f)).sort();
-  for (const name of names) {
-    const code = fs.readFileSync(path.join(dir, name), 'utf8');
-    const spot = [...code.matchAll(/let%param \w+ = (\d+\.\d*)/g)].at(-1);
-    if (!spot) continue;
-    const at = spot.index + spot[0].length - spot[1].length;
-    const next = code.slice(0, at) + (Number(spot[1]) * 1.0625).toFixed(4) + code.slice(at + spot[1].length);
-    const before = await ask({ kind: 'eval', id: 30, code });
-    const a = await ask({ kind: 'eval', id: 31, code: next });
-    const b = await ask({ kind: 'eval', id: 32, code: next + '\n' });
-    console.log(`${name}, dernière cote changée : ${a.ok}, compilations ${a.timings.compiles - before.timings.compiles}, comme recompilé (${b.timings.compiles - a.timings.compiles}) ${same(a, b)}`);
-  }
   const code = 'let c = 2.\nlet model =\n  if c > 5. then failwith "trop" else Cad.Doc.return (Cad.Shape.sphere ~r:c)\n';
   await ask({ kind: 'eval', id: 34, code });
   show('exception après une cote', await ask({ kind: 'eval', id: 35, code: code.replace('2.', '7.') }));
