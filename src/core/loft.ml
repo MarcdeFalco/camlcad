@@ -149,18 +149,25 @@ let offset_outline d c =
            let k = 1. +. V2.dot n1 n2 in
            if k < 1e-9 then p else V2.add p (V2.scale (d /. k) (V2.add n1 n2))))
 
+(* Deux côtés d'un contour fermé se coupent-ils en leur intérieur ? *)
+let crosses c =
+  let b = Array.of_list c in
+  let n = Array.length b in
+  let left p q r = V2.cross (V2.sub q p) (V2.sub r p) in
+  let cut i j =
+    let p = b.(i) and q = b.((i + 1) mod n) and r = b.(j) and s = b.((j + 1) mod n) in
+    left p q r *. left p q s < 0. && left r s p *. left r s q < 0.
+  in
+  let rec go i j = i < n && if j >= n then go (i + 1) (i + 3) else cut i j || go i (j + 1) in
+  go 0 2
+
 let offset_valid c c' =
   let a = ccw (Array.of_list c) and b = Array.of_list c' in
   let n = Array.length a in
   let side t i = V2.sub t.((i + 1) mod n) t.(i) in
-  let left p q r = V2.cross (V2.sub q p) (V2.sub r p) in
-  let crossing i j =
-    let p = b.(i) and q = b.((i + 1) mod n) and r = b.(j) and s = b.((j + 1) mod n) in
-    left p q r *. left p q s < 0. && left r s p *. left r s q < 0.
-  in
   n >= 3 && Array.length b = n
   && List.for_all (fun i -> V2.dot (side a i) (side b i) > 0.) (List.init n Fun.id)
-  && not (List.exists (fun i -> List.exists (fun j -> crossing i j) (List.init (n - i - 1) (fun k -> i + 1 + k))) (List.init n Fun.id))
+  && not (crosses c')
 
 let mesh ?(matched = false) sections =
   let secs = List.map (fun (f, ps) -> (f, ccw (Array.of_list ps))) sections in

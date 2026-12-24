@@ -332,6 +332,7 @@ du cache Playwright).
 - Le contrôle regarde dix-huit positions par étape (5° pour un pli de 90°), puis tous les 1° autour des
   contacts trouvés : un contact qui tient entre deux positions passerait. « Trouver un ordre sans collision »
   essaie les charnières l'une après l'autre et réunit celles qui le peuvent.
+- « Replier » en un clic : sans étapes choisies, il cherche l'ordre, joue le pliage et conclut en une phrase.
 
 ## Suivant (ordre proposé)
 - Chapitre 2 : ajuster un arc, prolonger et couper contre cercles et arcs d'esquisse, cote de

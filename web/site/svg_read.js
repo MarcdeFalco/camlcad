@@ -70,7 +70,9 @@ export function readSvg(source) {
   if (doc.getElementsByTagName('parsererror').length || root.localName !== 'svg') throw new Error('SVG illisible.');
   const g = new Drawing(), vb = nums(root.getAttribute('viewBox')), w = length(root.getAttribute('width')), h = length(root.getAttribute('height'));
   const k = vb.length === 4 && vb[2] > 0 && vb[3] > 0 && (w || h) ? Math.min(w ? w / vb[2] : Infinity, h ? h / vb[3] : Infinity) : MM.px;
+  const ids = new Map([...doc.querySelectorAll('[id]')].reverse().map((x) => [x.id, x])); // le premier, si deux ont le même
   const walk = (e, m, depth) => {
+    g.step();
     const tag = e.localName.toLowerCase(), a = (n) => { const x = e.getAttribute(n); return x == null ? 0 : (/%/.test(x) ? NaN : nums(x)[0] ?? 0) * (/[a-z]/i.test(x.replace(/e[+-]?\d/i, '')) ? (length(x) ?? NaN) / (nums(x)[0] || 1) / MM.px : 1); };
     if (HIDDEN.has(tag) || /display\s*:\s*none/.test(e.getAttribute('style') ?? '') || e.getAttribute('display') === 'none' || depth > 30) return;
     m = mul(m, transform(e.getAttribute('transform')));
@@ -85,7 +87,7 @@ export function readSvg(source) {
       if (!(rx > 0 && ry > 0)) poly([P(x, y), P(x + W, y), P(x + W, y + H), P(x, y + H), P(x, y)]);
       else path(g, m, `M${x + rx} ${y}H${x + W - rx}A${rx} ${ry} 0 0 1 ${x + W} ${y + ry}V${y + H - ry}A${rx} ${ry} 0 0 1 ${x + W - rx} ${y + H}H${x + rx}A${rx} ${ry} 0 0 1 ${x} ${y + H - ry}V${y + ry}A${rx} ${ry} 0 0 1 ${x + rx} ${y}Z`);
     } else if (tag === 'use') {
-      const id = (e.getAttribute('href') ?? e.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ?? '').replace(/^#/, ''), r = [...doc.getElementsByTagName('*')].find((x) => x.id === id);
+      const id = (e.getAttribute('href') ?? e.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ?? '').replace(/^#/, ''), r = ids.get(id);
       if (r) { const t = mul(m, [1, 0, 0, 1, a('x'), a('y')]); if (r.localName === 'symbol') for (const c of r.children) walk(c, t, depth + 1); else walk(r, t, depth + 1); }
     } else if (tag === 'text') g.skipped.add('texte (à convertir en chemins)');
     else if (tag === 'image') g.skipped.add('image');

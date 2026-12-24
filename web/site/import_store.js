@@ -14,10 +14,10 @@ export async function kept() {
   return out;
 }
 // Nom sous lequel garder `data` : celui demandé, ou « nom_2.stl »… (l'extension reste) si un autre fichier le porte déjà.
-// Les documents citent leurs maillages par ce nom : l'écraser changerait leurs pièces.
-export async function freeName(name, data) {
+// Les documents citent leurs maillages par ce nom : l'écraser changerait leurs pièces. taken : noms jamais donnés.
+export async function freeName(name, data, taken = {}) {
   const all = await kept(), same = (d) => d.length === data.length && d.every((x, i) => x === data[i]), ext = /\.[a-z0-9]+$/i.exec(name)?.[0] ?? '', stem = name.slice(0, name.length - ext.length);
   let out = name;
-  for (let k = 2; all.has(out) && !same(all.get(out)); k++) out = `${stem}_${k}${ext}`;
+  for (let k = 2; out in taken || (all.has(out) && !same(all.get(out))); k++) out = `${stem}_${k}${ext}`;
   return out;
 }

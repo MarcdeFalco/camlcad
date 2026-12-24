@@ -65,6 +65,7 @@ let same a b =
   && V3.norm (V3.sub w (V3.scale (V3.dot w d) d)) < 1e-6
 
 let on ?span s name =
+  let s = Option.value ~default:s (Shape.original s) in (* étape désactivée *)
   if Shape.equal s Shape.empty then { frame = Frame.world; r = 0.; h = 0.; outer = true }
   else
     let l = all s in

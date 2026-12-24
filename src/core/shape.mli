@@ -95,6 +95,14 @@ val of_mesh : Mesh.t -> t
 (** Solide d'un maillage fermé et orienté, par exemple un STL importé
     ([Cad_export.Stl.of_file]) ; solide vide si ce n'est pas une variété close. *)
 
+val suppressed : t -> t
+(** Ce que rend une étape désactivée ([[@@suppress]]) : le solide vide, qui garde la trace de
+    [s] pour que ce qui était posé sur ses faces reste en place ({!Face.on}). [view] rend
+    [Empty] ; [equal (suppressed s) empty] est faux. *)
+
+val original : t -> t option
+(** [original (suppressed s) = Some s] ; [None] pour tout autre solide. *)
+
 val id : t -> int
 val equal : t -> t -> bool
 

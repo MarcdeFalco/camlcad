@@ -31,7 +31,7 @@ val on : ?span:int -> Shape.t -> string -> t
     l'axe, la matière de [s] s'arrête sur elle. Un trou qui traverse deux parois a deux parties :
     la plus longue est rendue (la première, à longueur égale), ou celle que [~span] désigne (à
     partir de 0, dans le sens de l'axe). Rayon et longueur nuls pour
-    le solide vide (étape supprimée). Lève [Invalid_argument] si aucun cylindre ne porte ce nom,
+    [Shape.empty] ; une étape supprimée temporairement garde ses faces. Lève [Invalid_argument] si aucun cylindre ne porte ce nom,
     si plusieurs cylindres différents le portent, ou si la partie demandée n'existe pas. *)
 
 val spans : Shape.t -> t -> t list

@@ -39,8 +39,8 @@ val frame_of_plane : plane -> Geom.Frame.t
 val frame : Shape.t -> int -> Geom.Frame.t
 (** [frame s k] : repère d'esquisse de la face [k] (à partir de 0) de [planes s].
     Lève [Invalid_argument] si [s] a moins de [k + 1] faces, sauf pour le solide vide
-    ([Shape.empty], ce que rend une étape supprimée temporairement) : repère du monde, pour
-    que ce qui était posé dessus s'évalue (à vide) au lieu de faire échouer le modèle. *)
+    [Shape.empty] : repère du monde. Étape supprimée temporairement ({!Shape.suppressed}) : la
+    face qu'elle avait, pour que ce qui est posé dessus reste en place. *)
 
 val distance : Geom.Frame.t -> Shape.t -> int -> float
 (** [distance f s k] : distance signée, le long de l'axe z de [f], de l'origine de [f] au
@@ -85,12 +85,19 @@ val find : ?eps:float -> Shape.t -> plane -> int option
     - [Place], [Mirror], [Scale], [Cavity] : les noms de l'enfant.
 
     Un côté coupé en deux par une encoche (["p3-p7"] devenu ["p3-p9"] … ["p7-p10"]) est
-    retrouvé : les deux morceaux portent le même plan. *)
+    retrouvé : les deux morceaux portent le même plan.
+
+    Une étape supprimée temporairement garde ses noms, seule ou dans une combinaison : ce qui est
+    posé sur ses faces ne bouge pas. {!planes} et {!names} ne listent pas ses faces.
+
+    Limite : le repère d'une face que l'on incline par un paramètre tourne de 90° sur lui-même
+    quand elle passe de debout à couchée (voir {!frame_of_plane}). *)
 
 val on : Shape.t -> string -> Geom.Frame.t
-(** [on s nom] : repère d'esquisse ({!frame_of_plane}) de la face nommée. [Frame.world] pour le
-    solide vide (étape supprimée). Lève [Invalid_argument] si aucune face ne porte ce nom, ou si
-    plusieurs plans différents le portent. *)
+(** [on s nom] : repère d'esquisse ({!frame_of_plane}) de la face nommée. [Frame.world] pour
+    [Shape.empty]. Lève [Invalid_argument] si aucune face ne porte ce nom, si
+    plusieurs plans différents le portent, ou, pour un flanc d'extrusion, si le contour du profil
+    se croise (cotes incompatibles avec le dessin : ses côtés n'ont plus de dehors). *)
 
 val at : Shape.t -> string -> Geom.V3.t -> Geom.Frame.t
 (** [at s nom p] : le repère {!on}[ s nom], mêmes axes, dont l'origine est le point [p] du monde

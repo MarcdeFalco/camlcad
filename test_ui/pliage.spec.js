@@ -52,10 +52,10 @@ test('cinq charnières en place au clic, boîte repliée et contrôlée', async 
   });
   await step('contrôle du trajet : taquet serré, pas de collision ; tolérance réglable', async () => {
     await page.locator('#fold-check').click(); const list = page.locator('#fold-list');
-    await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.', { timeout: 60000 });
+    await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision ni frottement. À la fermeture, ajustement serré entre sud et couvercle (0.19 mm de serrage).', { timeout: 60000 });
     await expect(list.locator('li')).toHaveCount(3); await expect(list).toContainText(/Serré : sud et couvercle, 0\.(1\d|2) mm d’épaisseur \([\d.]+ mm³\), étape 3, pli_couvercle de 8[678]\S* à 90 °/); await expect(list).toContainText('Ailleurs, au moins 0.2 mm de jeu.');
-    await expect(page.locator('#fold-grip')).toHaveValue('0.2'); await page.locator('#fold-grip').fill('0.05'); await expect(page.locator('#fold-verdict')).toHaveText('1 collision en route.'); await expect(list).toContainText('Collision : sud et couvercle'); await shot(page, 'pliage-controle');
-    await page.locator('#fold-grip').fill('0.2'); await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.');
+    await expect(page.locator('#fold-grip')).toHaveValue('0.2'); await page.locator('#fold-grip').fill('0.05'); await expect(page.locator('#fold-verdict')).toHaveText('Ne se replie pas librement : 1 collision en route, la pire entre sud et couvercle (0.19 mm).'); await expect(list).toContainText('Collision : sud et couvercle'); await shot(page, 'pliage-controle');
+    await page.locator('#fold-grip').fill('0.2'); await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision ni frottement. À la fermeture, ajustement serré entre sud et couvercle (0.19 mm de serrage).');
   });
   await step('OK garde les étapes dans le code ; elles reviennent', async () => {
     await ok(page); await expect(page.locator('#dialog')).toBeHidden();
@@ -77,16 +77,16 @@ test('cinq charnières en place au clic, boîte repliée et contrôlée', async 
 test('exemple contrôlé, vraie collision nommée par sa charnière, ordre sans collision trouvé', async ({ page }) => {
   await open(page, 'boite_a_plat'); await expect(page.locator('#status')).toContainText('pièces');
   await mechTab(page); await cmd(page, 'Replier'); await page.locator('#fold-check').click();
-  await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.', { timeout: 60000 }); await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision ni frottement. À la fermeture, ajustement serré entre sud et couvercle (0.19 mm de serrage).', { timeout: 60000 }); await page.getByRole('button', { name: 'Annuler', exact: true }).click();
   // Couvercle fermé avant le mur à taquet : vraie collision, dite avec son étape et son angle.
   await cmd(page, 'Replier'); await line(page, 'pli_sud').locator('select').selectOption({ label: 'étape 3' }); await line(page, 'pli_couvercle').locator('select').selectOption({ label: 'étape 2' });
   await line(page, 'pli_est').locator('select').selectOption({ label: 'étape 3' }); // plie en même temps, sans rapport avec la collision
-  await page.locator('#fold-check').click(); await expect(page.locator('#fold-verdict')).toHaveText('1 collision en route.', { timeout: 60000 });
+  await page.locator('#fold-check').click(); await expect(page.locator('#fold-verdict')).toHaveText(/^Ne se replie pas librement : 1 collision en route, la pire entre sud et couvercle \(1\.\d+ mm\)\.$/, { timeout: 60000 });
   await expect(page.locator('#fold-list')).toContainText(/Collision : sud et couvercle, [\d.]+ mm d’épaisseur \([\d.]+ mm³\), étape 3, pli_sud de \d+ à \d+ °/); await page.locator('#fold-list button').first().click(); await settle(page); await shot(page, 'pliage-collision');
   // Réglages visibles sans faire défiler, liste de résultats comprise.
   const box = await page.locator('#dialog').boundingBox(); for (const id of ['#fold-check', '#fold-grip', '#fold-gap', '#fold-order']) { const b = await page.locator(id).boundingBox(); expect(b.y).toBeGreaterThan(box.y); expect(b.y + b.height).toBeLessThan(box.y + box.height); }
   expect(await page.locator('#fold-grip').evaluate((i) => i.clientWidth)).toBeGreaterThan(45); // « 0.2 » se lit en entier
-  await page.locator('#fold-order').click(); await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.', { timeout: 90000 });
+  await page.locator('#fold-order').click(); await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision ni frottement. À la fermeture, ajustement serré entre sud et couvercle (0.19 mm de serrage).', { timeout: 90000 });
   await expect(line(page, 'pli_sud').locator('select')).toHaveValue('1'); await expect(line(page, 'pli_couvercle').locator('select')).toHaveValue('2'); await shot(page, 'pliage-ordre');
   await ok(page); await expect.poll(() => code(page)).toMatch(/~stages:\[ \[[^\]]*pli_sud[^\]]*\]; \[ \("pli_couvercle", 90\.\) \] \]/);
 });
@@ -114,12 +114,35 @@ test('groupe articulé en place : renommé, déplacé et copié d’un bloc', as
   });
 });
 
-test('cube à chiffres incrustés : tout ensemble se bloque, l’ordre trouvé est libre sur tout le trajet', async ({ page }) => {
+test('cube à chiffres incrustés : « Replier » en un clic trouve l’ordre, plie, conclut ; OK le garde dans le code', async ({ page }) => {
   await open(page, 'cube_pliant'); await expect(page.locator('#status')).toContainText('12 pièces', { timeout: 60000 });
-  await mechTab(page); await cmd(page, 'Replier'); await expect(page.locator('#fold-table .fold')).toHaveCount(5);
-  const steps = page.locator('#fold-table .fold select'); for (let i = 0; i < 5; i++) await steps.nth(i).selectOption({ label: 'étape 1' });
-  await page.locator('#fold-check').click(); await expect(page.locator('#fold-verdict')).toHaveText('5 collisions en route.', { timeout: 60000 });
-  await page.locator('#fold-order').click(); await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.', { timeout: 90000 });
-  for (const [n, k] of [['gauche', 1], ['arriere', 2], ['avant', 2], ['droite', 3], ['couvercle', 4]]) await expect(line(page, n).locator('select')).toHaveValue(String(k));
-  await page.locator('#fold-close').click(); await expect(page.locator('#fold-at')).toHaveText('replié', { timeout: 30000 }); await page.keyboard.press('f'); await settle(page); await shot(page, 'pliage-chiffres');
+  const ordre = async () => { for (const [n, k] of [['gauche', 1], ['arriere', 2], ['avant', 2], ['droite', 3], ['couvercle', 4]]) await expect(line(page, n).locator('select')).toHaveValue(String(k)); };
+  const free = /^Se replie sans collision ni frottement\. À la fermeture, ajustement serré à 5 endroits, surtout entre \S+ et \S+ \(0\.02 mm de jeu\)\.$/, verdict = page.locator('#fold-verdict');
+  const steps = page.locator('#fold-table .fold select');
+  await step('étapes enregistrées dans l’exemple, retirées à la main', async () => {
+    await mechTab(page); await cmd(page, 'Replier'); await ordre(); for (let i = 0; i < 5; i++) await steps.nth(i).selectOption({ label: 'ne bouge pas' });
+    await ok(page); await expect.poll(() => code(page)).not.toContain('~stages'); await page.waitForTimeout(800);
+  });
+  await step('un clic', async () => {
+    await cmd(page, 'Replier'); await expect(steps).toHaveCount(5);
+    await page.locator('#fold-close').click(); await expect(verdict).toHaveText(free, { timeout: 90000 }); await expect(page.locator('#fold-at')).toHaveText('replié'); await ordre();
+    await page.keyboard.press('f'); await settle(page); await shot(page, 'pliage-chiffres');
+  });
+  await step('tout ensemble, à la main : bloqué ; l’ordre retrouvé au bouton', async () => {
+    for (let i = 0; i < 5; i++) await steps.nth(i).selectOption({ label: 'étape 1' });
+    await page.locator('#fold-check').click(); await expect(verdict).toHaveText(/^Ne se replie pas librement : 5 collisions en route, la pire entre \S+ et \S+ \(0\.\d+ mm\)\.$/, { timeout: 60000 });
+    await page.locator('#fold-order').click(); await expect(verdict).toHaveText(free, { timeout: 90000 }); await ordre();
+  });
+  await step('OK : l’ordre est dans le code et revient', async () => {
+    await ok(page); await expect(page.locator('#dialog')).toBeHidden(); await expect.poll(() => code(page)).toMatch(/~stages:\[ \[ \("gauche", 90\.\) \]; \[ \("a\w+", 90\.\); \("a\w+", 90\.\) \]; \[ \("droite", 90\.\) \]; \[ \("couvercle", 90\.\) \] \]/);
+    await page.waitForTimeout(800); await cmd(page, 'Replier'); await ordre(); await page.locator('#fold-close').click(); await expect(verdict).toHaveText(free, { timeout: 60000 }); await expect(page.locator('#fold-at')).toHaveText('replié');
+  });
+});
+
+test('« Replier » en un clic ailleurs : coffret aux angles négatifs, bielle où une seule articulation est libre', async ({ page }) => {
+  for (const [ex, moves, says] of [['coffret', { ouverture: [1, -90] }, /^Se replie sans collision ni frottement\.$/], ['bielle', { manivelle: [1, 90], bielle: [0], coulisseau: [0] }, /^Se replie sans collision\. En route, ça risque de frotter entre bati et manivelle/]]) {
+    await open(page, ex); await expect(page.locator('#status')).toContainText('triangles', { timeout: 60000 }); await mechTab(page); await cmd(page, 'Replier');
+    await page.locator('#fold-close').click(); await expect(page.locator('#fold-verdict')).toHaveText(says, { timeout: 60000 }); await expect(page.locator('#fold-at')).toHaveText('replié');
+    for (const [n, [k, to]] of Object.entries(moves)) { await expect(line(page, n).locator('select')).toHaveValue(String(k)); if (k) await expect(line(page, n).locator('input[type=number]')).toHaveValue(String(to)); }
+  }
 });

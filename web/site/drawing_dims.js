@@ -2,7 +2,7 @@
 // modèle par des points 3D (sommet, arête, centre et rayon d'un cercle) ; à chaque rendu elle
 // se raccroche à l'élément le plus proche de la vue recalculée, si bien qu'elle suit les
 // paramètres. Valeurs en mm réels, tracé en mm de feuille.
-import { sub, len, project } from './drawing_geom.js';
+import { sub, len, dot, project } from './drawing_geom.js';
 
 const fmt = (x) => String(Math.round(x * 100) / 100);
 const d3 = (a, b) => len(sub(a, b));
@@ -18,13 +18,25 @@ export function snaps(g) {
     seen.add(k); all.push(P); if (!onCircle.has(k)) pts.push(P); // à la souris : pas les facettes
   }
   for (const c of g.circles) { pts.push(c.c3); all.push(c.c3); }
-  return { pts, all, edges: [...g.vis, ...g.hid], circles: [...g.circles, ...(g.pattern ?? [])] };
+  return { pts, all, edges: [...g.vis, ...g.hid], circles: [...g.circles, ...(g.pattern ?? [])], rims: g.rims ?? [] };
+}
+// Point du vrai cercle C le plus loin dans la direction d (3D) : un bord rond à facettes n'y a pas
+// forcément de sommet (Ø8 mesuré 7,99 entre sommets) ; une référence { t: 'x', c3, r, d } le vise.
+// null si C est un arc qui ne passe pas par ce point (sommet le plus proche à un bout de l'arc).
+export function rimPoint(C, d) {
+  const k = dot(d, C.n3), v = d.map((x, i) => x - k * C.n3[i]), l = len(v);
+  if (l < 1e-9) return null;
+  const p = C.c3.map((x, i) => x + (C.r * v[i]) / l);
+  if (C.closed) return p;
+  const n = best(C.pts.map((q, i) => i), (i) => d3(C.pts[i], p));
+  return n > 0 && n < C.pts.length - 1 ? p : null;
 }
 
 // Référence → élément de la vue courante (le plus proche).
 export function resolve(ref, S) {
   if (ref.t === 'c') return best(S.circles, (c) => d3(c.c3, ref.c3) + 0.5 * Math.abs(c.r - ref.r));
   if (ref.t === 'p') return best(S.all, (p) => d3(p, ref.p3));
+  if (ref.t === 'x') return best(S.rims.filter((c) => rimPoint(c, ref.d)), (c) => d3(c.c3, ref.c3) + Math.abs(c.r - ref.r));
   const dir = unit3(sub(ref.q3, ref.p3));
   return best(S.edges.filter((e) => Math.abs(dotU(unit3(sub(e[5], e[4])), dir)) > 0.99), (e) => d3(mid3(e[4], e[5]), mid3(ref.p3, ref.q3)));
 }
@@ -46,8 +58,9 @@ export function measure(dim, S, g) {
     const same = new Set(cs.map((o) => o.c.map((x) => Math.round(x * 100)).join())).size; // centres distincts dans la vue
     return { circle: c, value: diam ? 2 * c.r : c.r, text: `${same > 1 ? same + '× ' : ''}${diam ? 'Ø' : 'R'}${fmt(diam ? 2 * c.r : c.r)}` };
   }
-  const end = (r, e) => (r.t === 'p' ? [P(e)] : [P(e[4]), P(e[5])]);
+  const end = (r, e) => (r.t === 'p' ? [P(e)] : r.t === 'x' ? (rimPoint(e, r.d) ? [P(rimPoint(e, r.d))] : null) : [P(e[4]), P(e[5])]);
   const [a, b] = [0, 1].map((i) => (els[i] ? end(dim.refs[i], els[i]) : null));
+  if (!a || (dim.refs.length > 1 && !b)) return null;
   let A, B, m;
   if (!b) { if (a.length < 2) return null; [A, B] = a; m = norm2(sub2(B, A)); } // longueur d'une arête
   else if (a.length === 2 && b.length === 2) { // deux arêtes : écart (parallèles) ou distance des milieux

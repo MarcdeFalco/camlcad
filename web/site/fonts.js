@@ -41,7 +41,7 @@ export function openFont(notify, then, as = null) {
   input.onchange = async () => {
     const f = input.files[0]; input.remove(); if (!f) return;
     try {
-      const data = new Uint8Array(await f.arrayBuffer()), name = as ?? await freeName(f.name.normalize('NFC').replace(/[^\p{L}\p{N}_.-]+/gu, '_').replace(/(\.ttf)?$/i, '.ttf'), data);
+      const data = new Uint8Array(await f.arrayBuffer()), name = as ?? await freeName(f.name.normalize('NFC').replace(/[^\p{L}\p{N}_.-]+/gu, '_').replace(/(\.ttf)?$/i, '.ttf'), data, SITE_FONTS);
       worker.postMessage({ kind: 'file', name, data });
       await fontText({ font: name, text: 'A', size: 10, align: 'left', line: 1 }); // refusée si elle est illisible
       try { await keep(name, data); } catch { notify('Police non gardée par le navigateur : elle sera perdue au rechargement.', true); }

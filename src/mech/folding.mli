@@ -1,6 +1,11 @@
 (** Pliage d'un assemblage par étapes ({!Assembly.stages}) : contrôle de tout le trajet, et
     recherche d'un ordre sans collision. *)
 
+val independent : Assembly.t -> (string * float) list -> (string * float) list
+(** Parmi des buts, ceux qu'on peut imposer ensemble : une coordonnée qu'une boucle ou un
+    couplage détermine déjà d'après les précédentes suit le mouvement, elle est retirée (dans un
+    quatre-barres, une seule reste). Une coordonnée déjà à son but est retirée aussi. *)
+
 module Make (K : Cad.Kernel.S) : sig
   val along : solid:(Cad.Shape.t -> K.solid) -> ?tol:float -> ?steps:int -> search:float -> Assembly.t -> (Clash.pass list, string) result
   (** Paires de pièces à moins de [search] mm en route : [steps] points par étape (18 par défaut,

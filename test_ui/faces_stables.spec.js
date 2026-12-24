@@ -101,3 +101,20 @@ test('E en esquisse ouvre l’extrusion sans s’écrire dans le champ de distan
   expect(await page.evaluate(() => { const e = new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented; })).toBe(true);
   await expect(page.locator('#dialog')).toContainText('EXTRUSION');
 });
+
+// Désactiver la boîte du dessous renvoyait le bossage au plan z = 0 : il reste à sa place.
+test('un bossage reste en place quand l’étape qui le porte est désactivée', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click(); await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  const [, [, , top]] = await bbox(page);
+  await clickAt(page, await worldPoint(page, [10, 10, top])); await page.keyboard.press('s'); await expect(page.locator('#palette')).toBeVisible();
+  await circle(page, 10, 10, 6); await extrude(page, 5);
+  await expect.poll(async () => (await bbox(page))[1][2]).toBe(top + 5);
+  expect(await code(page)).toContain('Face.on boite1 "haut"');
+  await page.locator('#timeline .feat', { hasText: 'boite1' }).click({ button: 'right' });
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Désactiver' }).click();
+  await expect.poll(() => bbox(page)).toEqual([[7, 7, top], [13, 13, top + 5]]);
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+  await shot(page, '423-bossage-etape-desactivee');
+});

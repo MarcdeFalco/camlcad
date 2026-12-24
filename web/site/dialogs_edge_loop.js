@@ -131,7 +131,7 @@ export function loopFinish(d, kind, e, single) {
     key: kind,
     ok: () => {
       if (!(P.r > 0)) return false;
-      if (P.r > e.max - 1e-6) { d.ctx.notify(`${fillet ? 'Rayon' : 'Distance'} trop grand : moins de ${fmt(Math.floor(e.max * 100) / 100)} mm sur ce contour.`, true); return false; }
+      if (P.r > e.max - 1e-6) { d.ctx.notify(`${fillet ? 'Rayon trop grand' : 'Distance trop grande'} : moins de ${fmt(Math.floor(e.max * 100) / 100)} mm sur ce contour.`, true); return false; }
       const n = d.ctx.nextIndex(), name = `${fillet ? 'conge' : 'chanfrein'}${n}`, dim = fillet ? 'rayon' : 'distance';
       d.ctx.insert(`  let%feat ${name} =\n    let ${dim} = ${C.code('r')} in\n    Cad_parts.Edges.${fillet ? 'fillet' : 'chamfer'} ${e.hole ? '~hole:true ' : ''}~${fillet ? 'r' : 'd'}:${dim} ${named(d.ctx.journal(), e) ?? literal(e)}\n  in\n`, name, 'cut', n);
     },

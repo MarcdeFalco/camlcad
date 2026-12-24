@@ -6,6 +6,7 @@ import { el } from './timeline.js';
 import { choice, row, OPS, mm } from './dialogs.js';
 import { dims } from './dim_input.js';
 import { inside } from './polygon.js';
+import { lit } from './code_text.js';
 
 const c2 = (x) => String(Math.round(x * 100) / 100 + 0);
 
@@ -40,9 +41,12 @@ export function drawingSolid(d, polys, frame, planeCode) {
   ], { key: 'drawing-solid', ok: () => {
     if (!(P.w > 0 && P.h > 0)) return false;
     const n = d.ctx.nextIndex(), name = `dessin${n}`, cut = P.op === 'cut', moved = P.x !== 0 || P.y !== 0 || C.any('x', 'y');
-    // Creusé depuis une face : un centième de plus pour déboucher franchement.
-    const place = `${P.a !== 0 || C.any('a') ? ` |> rotate ~axis:Geom.V3.ez ~deg:${C.code('a')}` : ''}${cut || moved ? ` |> translate (Geom.V3.v ${C.code('x')} ${C.code('y')} ${cut ? '(-. h)' : '0.'})` : ''}`;
-    d.ctx.insert(`  let plan${n} = ${planeCode} in\n  let%feat ${name} =\n    let h = ${C.code('h')} in\n    Shape.(extrude ~h:${cut ? '(h +. 0.01)' : 'h'} (Profile.path\n      ${pathCode(polys, P.w / w)})${place} |> place plan${n})\n  in\n`, name, P.op, n);
+    // Creusé depuis une face : un centième de plus pour déboucher franchement. Les cotes sont nommées
+    // ensemble (« let … and … ») : un paramètre appelé h y garde sa valeur.
+    const lets = [`h = ${C.code('h')}`], use = (k, name) => { if (!C.any(k)) return C.code(k); lets.push(`${name} = ${C.code(k)}`); return name; };
+    const size = C.any('w') ? ` |> scale (let k = ${use('w', 'largeur_dessin')} /. ${lit(P.w)} in Geom.V3.v k k 1.)` : ''; // contour écrit à la largeur du moment
+    const place = `${size}${P.a !== 0 || C.any('a') ? ` |> rotate ~axis:Geom.V3.ez ~deg:${use('a', 'angle_dessin')}` : ''}${cut || moved ? ` |> translate (Geom.V3.v ${use('x', 'centre_x')} ${use('y', 'centre_y')} ${cut ? '(-. h)' : '0.'})` : ''}`;
+    d.ctx.insert(`  let plan${n} = ${planeCode} in\n  let%feat ${name} =\n    let ${lets.join(' and ')} in\n    Shape.(extrude ~h:${cut ? '(h +. 0.01)' : 'h'} (Profile.path\n      ${pathCode(polys, P.w / w)})${place} |> place plan${n})\n  in\n`, name, P.op, n);
   } });
   preview();
 }

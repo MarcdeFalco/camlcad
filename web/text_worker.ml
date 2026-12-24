@@ -16,4 +16,6 @@ let send ~mesh id (d : Js.Unsafe.any) =
   | m, w, h ->
       let o, transfer = mesh_msg m [ ("kind", str "text"); ("id", id); ("width", num w); ("height", num h) ] in
       post o transfer
-  | exception (Invalid_argument e | Sys_error e) -> post (obj [ ("kind", str "text"); ("id", id); ("error", str e) ]) (jsarr [])
+  | exception ((Invalid_argument _ | Sys_error _ | Stack_overflow) as x) ->
+      let e = match x with Invalid_argument e | Sys_error e -> e | _ -> "contours démesurés" in
+      post (obj [ ("kind", str "text"); ("id", id); ("error", str e) ]) (jsarr [])

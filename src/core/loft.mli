@@ -20,6 +20,9 @@ val offset_valid : Geom.V2.t list -> Geom.V2.t list -> bool
 val area : Geom.V2.t array -> float
 (** Aire signée d'un contour, positive dans le sens direct. *)
 
+val crosses : Geom.V2.t list -> bool
+(** Deux côtés du contour fermé se coupent ailleurs qu'à un sommet. *)
+
 val triangulate : Geom.V2.t array -> (int * int * int) list
 (** Triangulation par oreilles d'un contour simple donné dans le sens direct : triangles
     directs, indices dans le tableau. *)
