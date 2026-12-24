@@ -113,7 +113,9 @@
   "Rim": [
     { "n": "all", "t": "Shape.t -> t list", "d": "" },
     { "n": "frame_of", "t": "t -> Geom.Frame.t", "d": "Origine au centre, z = normal, x choisi comme Face.frame_of_plane." },
-    { "n": "frame", "t": "Shape.t -> int -> Geom.Frame.t", "d": "frame s k : repère du cercle k (à partir de 0) de all s." }
+    { "n": "frame", "t": "Shape.t -> int -> Geom.Frame.t", "d": "frame s k : repère du cercle k (à partir de 0) de all s." },
+    { "n": "balls", "t": "Shape.t -> t list", "d": "Chaque Sphere de l'arbre, dans l'ordre (gauche puis droite, outils retranchés compris) : son centre, son rayon, et pour normal l'axe z du repère où elle est dessinée." },
+    { "n": "ball", "t": "Shape.t -> int -> Geom.Frame.t", "d": "ball s k : repère au centre de la sphère k de balls s." }
   ],
   "Geom.V2": [
     { "n": "v", "t": "float -> float -> t", "d": "" },
@@ -284,7 +286,11 @@
     { "n": "revolute", "t": "?name:string -> ?limits:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "" },
     { "n": "prismatic", "t": "?name:string -> ?limits:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "" },
     { "n": "screw", "t": "?name:string -> ?limits:float * float -> ?init:float -> pitch:float -> Part.t * string -> Part.t * string -> t", "d": "Liaison hélicoïdale : une seule coordonnée, l'angle en degrés." },
-    { "n": "motion", "t": "kind -> float -> Geom.Frame.t", "d": "" }
+    { "n": "cylindrical", "t": "?name:string -> ?limits:float * float -> ?travel:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "" },
+    { "n": "pin_slot", "t": "?name:string -> ?limits:float * float -> ?travel:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "Un axe dans une rainure dirigée selon l'axe x du port parent." },
+    { "n": "planar", "t": "?name:string -> ?limits:float * float -> ?travel:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "travel borne chacune des deux translations." },
+    { "n": "ball", "t": "?name:string -> ?limits:float * float -> ?tilt:float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "tilt borne l'angle entre les axes z des deux ports, donc un cône de demi-angle tilt degrés." },
+    { "n": "motion", "t": "kind -> float list -> Geom.Frame.t", "d": "Position relative pour les valeurs des coordonnées, dans l'ordre de coords." }
   ],
   "Cad_mech.Assembly": [
     { "n": "make", "t": "?loops:Joint.t list -> ?couplings:coupling list -> ?laws:law list -> ground:Part.t -> Joint.t list -> t", "d": "joints doit former un arbre couvrant enraciné en ground (chaque autre pièce est l'enfant d'exactement une liaison, sans cycle)." },
@@ -292,11 +298,12 @@
     { "n": "parts", "t": "t -> Part.t list", "d": "make : ground d'abord, puis dans l'ordre de l'arbre ; assemble : l'ordre donné." },
     { "n": "loops", "t": "t -> Joint.t list", "d": "Liaisons qui ferment une boucle." },
     { "n": "roots", "t": "t -> string list", "d": "La pièce fixe, puis la pièce menante de chaque groupe que rien ne relie à elle." },
-    { "n": "driver_of", "t": "t -> string -> string option", "d": "driver_of a pièce : la coordonnée la plus proche en remontant l'arbre depuis la pièce ; None si elle ne bouge pas." },
+    { "n": "driver_of", "t": "t -> string -> string option", "d": "driver_of a pièce : la coordonnée la plus proche en remontant l'arbre depuis la pièce ; la première de sa liaison ; None si elle ne bouge pas." },
     { "n": "joints", "t": "t -> Joint.t list", "d": "Liaisons de l'arbre, dans l'ordre de parcours depuis la pièce fixe." },
-    { "n": "coordinates", "t": "t -> string list", "d": "Noms des liaisons non encastrées de l'arbre." },
+    { "n": "coordinates", "t": "t -> string list", "d": "Noms des coordonnées de l'arbre : celui de la liaison, plus \".x\", \".y\", \".z\" pour les suivantes." },
+    { "n": "coords", "t": "t -> Joint.coord list", "d": "Les mêmes, avec unité, butées et valeur initiale." },
     { "n": "solve", "t": "?from:pose -> t -> (string * float) list -> (pose, string) result", "d": "solve asm pilotes : complète les pilotes en une pose qui ferme les boucles et respecte les couplages." },
-    { "n": "clamp", "t": "t -> pose -> pose", "d": "Chaque coordonnée ramenée dans ses butées." },
+    { "n": "clamp", "t": "t -> pose -> pose", "d": "Chaque coordonnée ramenée dans ses butées, chaque bras de rotule dans son cône." },
     { "n": "pull", "t": "?from:pose -> t -> part:string -> point:Geom.V3.t -> ray:Geom.V3.t * Geom.V3.t -> pose", "d": "Tirer une pièce à la souris : la pose la plus proche de from qui amène le point point (repère de la pièce) au plus près de la droite ray (origine, direction, repère du monde), boucles et couplages fermés, butées respectées." },
     { "n": "placements", "t": "t -> pose -> (Part.t * Geom.Frame.t) list", "d": "Repère monde de chaque pièce pour une pose (coordonnées absentes : init)." },
     { "n": "shapes", "t": "t -> pose -> (Part.t * Cad.Shape.t) list", "d": "Solides placés." },
