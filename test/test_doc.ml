@@ -60,3 +60,21 @@ let%expect_test "exception du code du modèle : rendue comme une erreur, journal
     erreur : Face.frame : pas de face 42 (après 1 features)
     erreur : exception : Division_by_zero (après 0 features)
     |}]
+
+let%expect_test "paramètre entier" =
+  let m =
+    let%param n = 5 [@range 3, 9] in
+    let%param decalage = -2 in
+    Doc.return (n + decalage)
+  in
+  let show ov =
+    match Doc.run ~overrides:ov m with
+    | Ok (x, j) -> Printf.printf "%d %s\n" x (String.concat " " (List.map (fun (p : Doc.param_info) -> Printf.sprintf "%s=%g entier:%b" p.p_name p.p_value p.p_integer) j.params))
+    | Error e -> print_endline e.message
+  in
+  show []; show [ ("n", 7.) ]; show [ ("n", 6.6) ]; show [ ("n", 12.) ];
+  [%expect {|
+    3 n=5 entier:true decalage=-2 entier:true
+    5 n=7 entier:true decalage=-2 entier:true
+    5 n=7 entier:true decalage=-2 entier:true
+    n : 12 hors de [3, 9] |}]

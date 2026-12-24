@@ -11,13 +11,17 @@ export function saveBlob(blob, filename) {
   a.href = URL.createObjectURL(blob); a.download = filename; a.click();
 }
 
-// ctx : view, load(nom, code), name(), download(blob, ext, nom), notify(texte)
+// ctx : view, load(nom, code, retrouvable), name(), download(blob, ext, nom), notify(texte)
 export function initFiles(ctx) {
   const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.ml,text/plain', hidden: true, id: 'open-file' });
   document.body.append(input);
   input.onchange = async () => {
-    const f = input.files[0]; if (!f) return;
-    ctx.load(f.name.replace(/\.ml$/, ''), await f.text()); input.value = '';
+    const f = input.files[0]; input.value = ''; if (!f) return;
+    // Maillage ou fichier binaire : pas un document ; le document ouvert reste.
+    const text = await f.text();
+    if (/\.(stl|3mf|obj|step|stp)$/i.test(f.name)) { ctx.notify(`« ${f.name} » est un maillage, pas un document camlcad : Insérer (STL, 3MF) l'ajoute à la pièce.`, true); return; }
+    if (/[\0\uFFFD]/.test(text)) { ctx.notify(`« ${f.name} » n'est pas un fichier texte : un document camlcad est un fichier .ml.`, true); return; }
+    ctx.load(f.name.replace(/\.ml$/, ''), text, true);
   };
   document.getElementById('file-open').onclick = () => input.click();
   document.getElementById('file-save').onclick = () =>

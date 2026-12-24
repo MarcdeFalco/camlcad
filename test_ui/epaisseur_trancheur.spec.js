@@ -18,6 +18,7 @@ test('paroi en biseau : l’épaisseur minimale est celle du bord fin', async ({
   await expect.poll(() => triangles(page)).toBe(12);
   await cmd(page, 'Épaisseur');
   const info = page.locator('#thickness-info');
+  await expect(info).toContainText('minimale :', { timeout: 30000 }); // « Analyse en cours… » d’abord
   const min = async () => Number((await info.textContent()).match(/minimale : ([\d.,]+) mm/)[1].replace(',', '.'));
   expect(await min()).toBeGreaterThan(0.25); expect(await min()).toBeLessThan(0.4);
   await expect(info).toContainText('un trait de 0,38 mm');
@@ -33,6 +34,7 @@ test('filetage de 60 mm : analysé en quelques secondes, sans fausse paroi fine'
   await expect.poll(() => triangles(page), { timeout: 60000 }).toBeGreaterThan(20000);
   const t0 = Date.now();
   await cmd(page, 'Épaisseur');
+  await expect(page.locator('#thickness-info')).toContainText('Analyse…'); // le dialogue s'ouvre et avance pendant le calcul
   await expect(page.locator('#thickness-info')).toContainText('sous 1.2 mm : 0 %', { timeout: 60000 });
   expect(Date.now() - t0).toBeLessThan(60000);
 });

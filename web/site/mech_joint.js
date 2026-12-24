@@ -34,10 +34,12 @@ export function jointDialog(a, k = null) {
         Object.assign(el('button', { className: 'pickside' + (side === q ? ' on' : ''), textContent: '◎', title: 'Cliquer l’accroche dans la vue' }), { onclick: () => aim(q) }));
       c.port.replaceChildren(choice({ ...(e.pick ? { [PICK]: e.pick.label } : e.port ? {} : { '': 'cliquez dans la vue' }), ...Object.fromEntries(ports.map((x) => [x, x])) }, e.pick ? PICK : e.port ?? '', (v) => { if (v !== PICK) Object.assign(e, { port: v || null, pick: null }); fill(); }));
     }
-    hint.textContent = between ? 'Entre deux faces : cliquez la seconde face de la même pièce.' : side ? `Cliquez dans la vue l’accroche de la pièce ${side === 'a' ? 1 : 2} : bord rond, face, sommet ou milieu d’arête.` : S.a.id && S.b.id && linked() && !old ? 'Ces pièces sont déjà reliées : la liaison fermera une boucle, résolue à l’OK.' : 'Vérifiez l’aperçu : « Retourner » si la pièce est à l’envers.';
+    hint.textContent = between ? 'Entre deux faces : cliquez la seconde face de la même pièce.' : side ? `Cliquez dans la vue l’accroche de la pièce ${side === 'a' ? 1 : 2} : bord rond, face, sommet ou milieu d’arête.` : S.a.id && S.b.id && linked() && !old ? 'Ces pièces sont déjà reliées : leur position actuelle est reprise (sens, décalage, angle), la liaison ferme une boucle.' : 'Vérifiez l’aperçu : « Retourner » si la pièce est à l’envers.';
     preview();
   };
-  const aim = (q) => { side = q; between = null; snap.start(onPick); fill(); };
+  // Pièce déjà choisie de l'autre côté : elle ne s'accroche plus.
+  const taken = () => { const o = S[side === 'a' ? 'b' : 'a']; return o.pick || o.port ? index(o.id) : null; };
+  const aim = (q) => { side = q; between = null; snap.start(onPick, taken()); fill(); };
   const onPick = (p) => {
     const nm = mech.state.parts[p.part].name, own = parts.find((x) => x.name === nm), other = S[side === 'a' ? 'b' : 'a'];
     if (!own) { a.notify('Pièce écrite à la main : nommez un port dans le code.', true); return; }
@@ -51,21 +53,30 @@ export function jointDialog(a, k = null) {
     }
     Object.assign(S[side], { id: own.id, pick: p });
     if (side === 'b' && !old) { P.flip = true; flip.checked = true; } // face contre face
-    side = side === 'a' && !(S.b.pick || S.b.port) ? 'b' : null; if (!side) snap.pause();
-    fill();
+    side = side === 'a' && !(S.b.pick || S.b.port) ? 'b' : null; if (!side) { snap.pause(); asBuilt(); }
+    if (side) snap.start(onPick, taken()); fill();
   };
   const field = (id, v = '', ph = '—') => el('input', { type: 'number', step: 'any', placeholder: ph, id, className: 'noenter', value: v ?? '' });
   const name = el('input', { value: old?.name ?? '', placeholder: 'automatique', className: 'noenter' });
   const lo = field('joint-lo', old?.limits?.[0]), hi = field('joint-hi', old?.limits?.[1]), init = field('joint-init', old?.init), pitch = field('joint-pitch', old?.pitch ?? 1);
   const off = field('joint-offset', '', '0'), ang = field('joint-angle', '', '0'), flip = el('input', { type: 'checkbox', id: 'joint-flip' }), two = el('input', { type: 'checkbox', id: 'joint-between' });
   off.oninput = () => { P.z = Number(off.value) || 0; preview(); }; ang.oninput = () => { P.deg = Number(ang.value) || 0; preview(); };
-  flip.onchange = () => { P.flip = flip.checked; preview(); }; two.onchange = () => { between = null; if (!side) side = S.a.pick ? 'b' : 'a'; if (two.checked) snap.start(onPick); fill(); };
+  flip.onchange = () => { P.flip = flip.checked; preview(); }; two.onchange = () => { between = null; if (!side) side = S.a.pick ? 'b' : 'a'; if (two.checked) snap.start(onPick, taken()); fill(); };
   init.oninput = () => preview();
   const unit = () => (P.kind === 'prismatic' ? 'mm' : '°'), moving = [row('Limites', lo, el('span', { className: 'unit', textContent: 'à' }), hi), row('Position initiale', init)], pas = row('Pas', pitch, el('span', { className: 'unit', textContent: 'mm/tour' }));
   const shape = () => { for (const r of moving) r.hidden = P.kind === 'fixed'; pas.hidden = P.kind !== 'screw'; };
 
   // ---------- Aperçu : le groupe qui n'est pas tenu par la pièce fixe vient en place ----------
   const linked = () => { const i = index(S.a.id), j = index(S.b.id); return i >= 0 && j >= 0 && mech.cluster(i).has(j); };
+  // Pièces déjà reliées, donc en place (piston dans son alésage) : sens, décalage et angle repris de
+  // leur position actuelle (Black Book ch. 7, As-Built Joint), pour que la boucle se ferme.
+  function asBuilt() {
+    const i = index(S.a.id), j = index(S.b.id), A = matrix('a'), B = matrix('b'); if (old || !A || !B || !linked()) return;
+    const z = (M) => new THREE.Vector3().setFromMatrixColumn(M, 2), wa = mech.state.base[i].clone().multiply(A), wb = mech.state.base[j].clone().multiply(B), c = z(wa).dot(z(wb)); if (Math.abs(c) < 0.9999) return;
+    P.flip = flip.checked = c < 0; const r = wa.invert().multiply(P.flip ? flipMatrix(wb) : wb).elements, round = (v, k) => Math.round(v * k) / k + 0;
+    P.z = round(r[14], 1e4); P.deg = round((Math.atan2(r[1], r[0]) * 180) / Math.PI, 1e3); if (P.deg === -180) P.deg = 180;
+    off.value = P.z || ''; ang.value = P.deg || '';
+  }
   const has = (i) => i.value.trim() !== '' && Number.isFinite(Number(i.value));
   function preview() {
     if (!mech.state) return;

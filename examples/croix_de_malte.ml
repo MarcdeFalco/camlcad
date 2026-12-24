@@ -16,13 +16,13 @@ let loi ~a ~r ~n t =
   -.(pas *. tours) -. d
 
 let model : Assembly.t Doc.t =
-  let%param rainures = 4. [@range 4., 8.] in
+  let%param rainures = 4 [@range 4, 8] in
   let%param entraxe = 45. [@range 35., 90.] [@unit "mm"] in
   let%param doigt = 3. [@range 2., 5.] [@unit "mm"] in
   let%param epaisseur = 5. [@range 3., 10.] [@unit "mm"] in
   let%param axe = 3. [@range 2., 5.] [@unit "mm"] in
   let%param jeu = 0.25 [@range 0.15, 0.4] [@unit "mm"] in
-  let n = Float.to_int (Float.round rainures) and a = entraxe and e = epaisseur in
+  let n = rainures and a = entraxe and e = epaisseur in
   let pas = 360. /. float n in
   let r = a *. sin (Float.pi /. float n) and r_croix = a *. cos (Float.pi /. float n) in
   let verrou = r -. doigt -. 2.5 in

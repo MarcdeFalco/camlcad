@@ -195,3 +195,21 @@ let%expect_test "cas lexicaux" =
     +   let%feat b = Shape.(sphere ~r:(-5.)) in
     12. 0.1 1e-07 -3.
     position invalide : aucun |}]
+
+let%expect_test "paramètres entiers : créer, lier" =
+  let src = "let m =\n  let%param dents = 12 in\n  let%param d = 3. in\n  let%feat a = f ~n:8 ~r:2. () in\n  a\n" in
+  let loc = Loc.of_pos ("m.ml", 4, 2, 31) in
+  show src (Source_edit.promote src loc 0 ~name:"trous");
+  show src (Source_edit.use_param src loc 0 ~name:"dents");
+  show src (Source_edit.use_param src loc 1 ~name:"dents");
+  show src (Source_edit.use_param src loc 0 ~name:"d");
+  [%expect {|
+    -   let%feat a = f ~n:8 ~r:2. () in
+    +   let%param trous = 8 [@range 0, 16] in
+    +   let%feat a = f ~n:trous ~r:2. () in
+    -   let%feat a = f ~n:8 ~r:2. () in
+    +   let%feat a = f ~n:dents ~r:2. () in
+    -   let%feat a = f ~n:8 ~r:2. () in
+    +   let%feat a = f ~n:8 ~r:(float dents) () in
+    -   let%feat a = f ~n:8 ~r:2. () in
+    +   let%feat a = f ~n:(Float.to_int d) ~r:2. () in |}]

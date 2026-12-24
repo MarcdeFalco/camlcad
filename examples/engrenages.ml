@@ -26,8 +26,7 @@ let make ?(module_ = 2.) ?(z1 = 12) ?(z2 = 20) ?(jeu = 0.15) ?(epaisseur = 5.) (
 
 let model : Assembly.t Doc.t =
   let%param module_ = 2. [@range 1., 4.] [@unit "mm"] in
-  let%param z1 = 12. [@range 8., 40.] in
-  let%param z2 = 20. [@range 8., 60.] in
+  let%param z1 = 12 [@range 8, 40] in
+  let%param z2 = 20 [@range 8, 60] in
   let%param jeu = 0.15 [@range -0.3, 0.5] [@unit "mm"] in
-  let z x = int_of_float (Float.round x) in
-  Doc.return (make ~module_ ~z1:(z z1) ~z2:(z z2) ~jeu ())
+  Doc.return (make ~module_ ~z1 ~z2 ~jeu ())

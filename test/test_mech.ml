@@ -95,6 +95,23 @@ let%expect_test "assemble : même bielle-manivelle, liaisons mélangées et reto
     écart à la formule < 1e-6 : true
     |}]
 
+let%expect_test "assemble : manivelle dans un palier encastré au bâti, toujours pilotable" =
+  let ref_ = Cad_examples.Bielle.make () in
+  let get n = List.find (fun (p : Part.t) -> p.name = n) (Assembly.parts ref_) in
+  let b = get "bati" and m = get "manivelle" and l = get "bielle" and c = get "coulisseau" in
+  let palier = Part.make "palier" cube1 ~ports:[ ("p", Geom.Frame.world) ] in
+  let a =
+    Assembly.assemble [ b; palier; m; l; c ]
+      [ Joint.revolute ~name:"bouton" Part.(l @: "tete") Part.(c @: "axe");
+        Joint.revolute ~name:"tete" Part.(l @: "pied") Part.(m @: "maneton");
+        Joint.prismatic ~name:"coulisseau" ~init:65. Part.(b @: "glissiere") Part.(c @: "rail");
+        Joint.revolute ~name:"manivelle" Part.(palier @: "p") Part.(m @: "axe");
+        Joint.fixed ~name:"palier" Part.(b @: "pivot") Part.(palier @: "p") ]
+  in
+  Printf.printf "coordonnées %s ; boucles %s\n" (String.concat " " (Assembly.coordinates a))
+    (String.concat " " (List.map (fun (j : Joint.t) -> j.name) (Assembly.loops a)));
+  [%expect {| coordonnées coulisseau bouton manivelle ; boucles tete |}]
+
 let%expect_test "assemble : pièces libres posées à leur place, groupes, copie" =
   let port = [ ("p", Geom.Frame.world) ] in
   let b = Part.make "bati" cube1 ~ports:port in

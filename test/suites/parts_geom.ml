@@ -1,0 +1,174 @@
+(* Géométrie des pièces de Cad_parts, exécutée contre un noyau. *)
+module Make (K : Cad.Kernel.S) = struct
+  module E = Cad.Eval.Make (K)
+
+  let c = E.create ()
+  let solid s = E.solid c s
+  let vol s = K.volume (solid s)
+  let near eps a b = Float.abs (a -. b) <= eps
+  let check name ok = Printf.printf "%-60s %s\n" name (if ok then "ok" else "ÉCHEC")
+  let bbox s = K.bbox (solid s)
+  let disc d h = Float.pi *. d *. d /. 4. *. h
+
+  (* Bossage de vissage. *)
+  let () =
+    let open Cad_parts in
+    let simple = Boss.post ~d:3. ~h:10. () in
+    check "bossage M3 : percé de part en part (genre 1)" (K.genus (solid simple) = 1);
+    check "bossage M3 : volume (8,5² − 2,5²) à 1 %" (near 5. (vol simple) (disc 8.5 10. -. disc 2.5 10.));
+    let borgne = Boss.post ~fit:Insert ~depth:6. ~d:3. ~h:10. () in
+    check "bossage à insert : borgne (genre 0)" (K.genus (solid borgne) = 0);
+    check "bossage à insert : volume" (near 8. (vol borgne) (disc 10. 10. -. disc 4. 6.));
+    let nerv = Boss.post ~ribs:4 ~d:3. ~h:10. () in
+    let bb = bbox nerv in
+    check "bossage nervuré : une seule pièce, posée sur z = 0"
+      (K.genus (solid nerv) = 1 && near 1e-6 bb.min.z 0. && near 1e-6 bb.max.z 10.);
+    check "bossage nervuré : nervures de 4,25 de débord"
+      (near 0.01 bb.max.x 8.5 && near 0.01 bb.min.y (-8.5) && vol nerv > vol simple +. 50.)
+
+  (* Clip : crochet et logement dans leur position d'assemblage (faces en contact en z = 0). *)
+  let () =
+    let open Cad_parts in
+    let open Cad in
+    let v = Geom.V3.v in
+    List.iter
+      (fun catch ->
+        let name s = Printf.sprintf "clip à %g° : %s" catch s in
+        let w = 6. and l = 15. and t = 1.5 and d = 1. in
+        let crochet = Snap.hook ~catch ~w ~l ~t ~d () in
+        let bloc = Shape.translate (v (-10.) (-10.) (-20.)) (Shape.cube (v 20. 20. 20.)) in
+        let femelle = Shape.(rotate ~axis:Geom.V3.ey ~deg:180. (bloc - Snap.socket ~catch ~w ~l ~t ~d ())) in
+        let choc dy dz = vol Shape.(translate (v 0. dy dz) crochet * femelle) in
+        let bb = bbox crochet in
+        check (name "crochet d'un seul tenant, haut de 15, dent de 1")
+          (K.genus (solid crochet) = 0 && near 1e-6 bb.max.z 15. && near 1e-6 bb.min.z 0. && near 1e-6 bb.max.y 1.75);
+        check (name "logement borgne") (K.genus (solid femelle) = 0);
+        check (name "en place, sans toucher") (near 1e-6 (choc 0. 0.) 0.);
+        check (name "retenu si on tire de 0,5") (choc 0. (-0.5) > 0.1);
+        check (name "passe quand la lame s'efface de 1")
+          (List.for_all (fun k -> near 1e-6 (choc (-1.) (-.float_of_int k)) 0.) [ 1; 2; 4; 8; 12 ]))
+      [ 45.; 90. ]
+
+  (* Motif : la plaque allégée a autant de trous que de centres. *)
+  let () =
+    let open Cad_parts in
+    let open Cad in
+    let region = Profile.(difference (rect ~w:60. ~h:40. ()) (translate (Geom.V2.v 30. 20.) (circle ~r:6.))) in
+    List.iter
+      (fun (nom, shape, aire) ->
+        let n = List.length (Grid.centres ~shape ~size:5. ~wall:1.5 region) in
+        let s = Shape.extrude ~h:2. (Profile.difference region (Grid.holes ~shape ~size:5. ~wall:1.5 region)) in
+        check (Printf.sprintf "motif %s : %d ouvertures, genre et volume" nom n)
+          (n > 20 && K.genus (solid s) = n + 1
+          && near (0.01 *. aire *. 2. *. float_of_int n) (vol (Shape.extrude ~h:2. region) -. vol s) (aire *. 2. *. float_of_int n)))
+      [ ("hexagones", Grid.Hex, 25. *. sqrt 3. /. 2.); ("ronds", Round, Float.pi *. 6.25); ("carrés", Square, 25.) ]
+
+  (* Répétitions : billes de rayon 1 disjointes, dont on relit le nombre et la place. *)
+  let () =
+    let open Cad_parts in
+    let open Cad in
+    let v = Geom.V3.v and p = Geom.V2.v in
+    let bille x y = Shape.(translate (v x y 0.) (cube ~center:true (v 2. 1. 1.))) in
+    let count s = Float.round (vol s /. 2.) |> int_of_float in
+    let full s = near 1e-6 (vol s) (2. *. float (count s)) in
+    (* [l] : une copie centrée en chacun de ces points (aucune ailleurs). *)
+    let at s l =
+      count s = List.length l && full s
+      && List.for_all (fun (x, y) -> near 1e-4 (vol Shape.(s * translate (v x y 0.) (cube ~center:true (v 0.2 0.2 0.2)))) 0.008) l
+    in
+    let c = v 10. 20. 0. in
+    check "autour d'un axe décentré : 4 copies" (at (Repeat.around ~at:c ~axis:Geom.V3.ez ~n:4 (bille 15. 20.)) [ (15., 20.); (10., 25.); (5., 20.); (10., 15.) ]);
+    check "autour : copie 1 omise" (at (Repeat.around ~skip:[ 1 ] ~at:c ~axis:Geom.V3.ez ~n:4 (bille 15. 20.)) [ (15., 20.); (5., 20.); (10., 15.) ]);
+    check "autour : secteur de 90° centré, 2 copies"
+      (let r = 5. *. Float.sqrt 0.5 in
+       at (Repeat.around ~deg:90. ~center:true ~at:c ~axis:Geom.V3.ez ~n:2 (bille 15. 20.)) [ (10. +. r, 20. -. r); (10. +. r, 20. +. r) ]);
+    let carre = [ p 0. 0.; p 20. 0.; p 20. 20.; p 0. 20. ] in
+    let along ?align ?closed ?step ?skip ?(n = 4) from path s = Repeat.along ?align ?closed ?step ?skip ~from ~n Geom.Frame.world path s in
+    check "contour fermé : 4 copies aux milieux des côtés" (at (along ~closed:true (p 10. 0.) carre (bille 10. 0.)) [ (10., 0.); (20., 10.); (10., 20.); (0., 10.) ]);
+    check "contour fermé : l'écart au chemin est gardé sans rotation" (at (along ~closed:true (p 10. 3.) carre (bille 10. 3.)) [ (10., 3.); (20., 13.); (10., 23.); (0., 13.) ]);
+    let tourne = along ~align:true ~closed:true (p 10. 3.) carre (bille 10. 3.) in
+    check "contour fermé : avec rotation, l'écart tourne aussi" (at tourne [ (10., 3.); (17., 10.); (10., 17.); (3., 10.) ]);
+    let bb = bbox tourne in
+    check "contour fermé : copies tournées de 90°" (near 1e-6 bb.max.x 17.5 && near 1e-6 bb.max.y 17.5);
+    check "contour fermé : pas plus d'un tour" (count (along ~closed:true ~step:30. ~n:9 (p 10. 0.) carre (bille 10. 0.)) = 3);
+    let ell = [ p 0. 0.; p 20. 0.; p 20. 30. ] in
+    check "chemin ouvert : jusqu'au bout" (at (along ~n:3 (p 0. 0.) ell (bille 0. 0.)) [ (0., 0.); (20., 5.); (20., 30.) ]);
+    check "chemin ouvert : parcouru depuis l'autre bout" (at (along ~n:3 (p 20. 30.) ell (bille 20. 30.)) [ (0., 0.); (20., 5.); (20., 30.) ]);
+    check "chemin ouvert : pas de 20, rien au-delà du bout" (at (along ~n:9 ~step:20. (p 0. 0.) ell (bille 0. 0.)) [ (0., 0.); (20., 0.); (20., 20.) ]);
+    let penche = Geom.Frame.make ~origin:(v 10. 0. 5.) ~x:Geom.V3.ey ~z:(v 1. 0. 1.) in
+    let bb = bbox (Repeat.mirror penche (Shape.cube (v 1. 2. 3.))) in
+    check "symétrie par un plan penché : x et z échangés" (near 1e-5 bb.min.x 12. && near 1e-5 bb.max.x 15. && near 1e-5 bb.max.y 2. && near 1e-5 bb.min.z 14. && near 1e-5 bb.max.z 15.);
+    let s = Shape.cube (v 10. 4. 4.) in
+    let double = Shape.(s + Repeat.mirror (Geom.Plane.offset 10. Geom.Plane.yz) s) in
+    check "symétrie par sa propre face : un seul corps, volume doublé" (K.genus (solid double) = 0 && near 1e-3 (vol double) 320.);
+    let cercle = Repeat.outline (Profile.translate (p 5. 0.) (Profile.circle ~r:20.)) in
+    let k = Float.sqrt 0.5 *. 17. in
+    check "cercle : 8 copies orientées, à 0,01 près"
+      (at (along ~align:true ~closed:true ~n:8 (p 22. 0.) cercle (bille 22. 0.))
+         [ (22., 0.); (5. +. k, k); (5., 17.); (5. -. k, k); (-12., 0.); (5. -. k, -.k); (5., -17.); (5. +. k, -.k) ]);
+    let bas = Geom.Frame.make ~origin:(v 0. 0. 7.) ~x:Geom.V3.ey ~z:Geom.V3.ex in
+    let bb = bbox (Repeat.along ~from:(p 0. 0.) ~n:3 bas [ p 0. 0.; p 10. 0. ] (Shape.cube ~center:true (v 1. 1. 1.))) in
+    check "chemin dans un autre plan" (near 1e-6 bb.max.y 10.5 && near 1e-6 bb.max.x 0.5 && near 1e-6 bb.max.z 0.5)
+
+  (* Balayages, ressorts, pointes. *)
+  let () =
+    let open Cad_parts in
+    let open Cad in
+    let v = Geom.V3.v in
+    let rect = Profile.rect ~w:10. ~h:4. () and droit = [ v 0. 0. 0.; v 0. 0. 30. ] in
+    let el = [ v 0. 0. 0.; v 0. 0. 30.; v 40. 0. 30. ] in
+    let same eps a b = near eps (vol a) (vol b) && near eps (vol Shape.(a * b)) (vol a) in
+    let one s = K.genus (solid s) = 0 && vol s > 0. in
+    check "balayage sans option : celui du noyau" (same 1e-3 (Swept.sweep rect el) (Shape.sweep rect el));
+    let vrille = Swept.sweep ~twist:90. rect droit in
+    check "balayage vrillé : volume gardé à 0,5 %" (one vrille && near 6. (vol vrille) 1200.);
+    (* Tranche mince en haut : le grand côté a tourné de 90° par rapport au départ. *)
+    let tranche z = bbox Shape.(vrille * translate (v 0. 0. z) (cube ~center:true (v 50. 50. 0.02))) in
+    let b0 = tranche 0. and b1 = tranche 30. and size (b : Geom.Bbox.t) = (b.max.x -. b.min.x, b.max.y -. b.min.y) in
+    let (x0, y0), (x1, y1) = (size b0, size b1) in
+    check "balayage vrillé : profil tourné de 90° à l'arrivée" (near 0.05 x0 y1 && near 0.05 y0 x1 && Float.abs (x0 -. y0) > 5.);
+    (* Sens direct : à 45°, le profil penche comme une rotation de +45° du départ. *)
+    let demi = Shape.(rotate ~axis:Geom.V3.ez ~deg:45. (translate (v 0. 0. 15.) (cube ~center:true (if x0 > y0 then v 10. 4. 0.02 else v 4. 10. 0.02)))) in
+    check "balayage vrillé : sens direct" (near 0.02 (vol Shape.(vrille * demi)) (vol demi));
+    let cone = Swept.sweep ~scale_end:0.5 (Profile.circle ~r:5.) droit in
+    check "balayage réduit de moitié : tronc de cône" (one cone && near 10. (vol cone) (Float.pi *. 30. /. 3. *. (25. +. 12.5 +. 6.25)));
+    let part = Swept.sweep ~length:50. rect el in
+    check "balayage partiel : 30 puis 20 après le coude" (one part && near 0.5 (vol part) 2000. && near 1e-3 (bbox part).max.x 20.);
+    let helice r p tours = tours *. Float.hypot (2. *. Float.pi *. r) p in
+    let ressort = Swept.spring ~r:10. ~d:2. ~pitch:5. ~h:20. () in
+    check "ressort : longueur de l'hélice × section, à 1 %" (one ressort && near 8. (vol ressort) (Float.pi *. helice 10. 5. 4.));
+    let autour s y = vol Shape.(s * translate (v 0. y 1.25) (cube ~center:true (v 1. 1. 1.))) in
+    let gauche = Swept.spring ~left:true ~r:10. ~d:2. ~pitch:5. ~h:20. () in
+    check "ressort à droite : au quart de tour, côté y > 0" (near 0.01 (autour ressort 10.) 1. && near 1e-6 (autour ressort (-10.)) 0.);
+    check "ressort à gauche : côté y < 0" (near 0.01 (autour gauche (-10.)) 1. && near 1e-6 (autour gauche 10.) 0. && near 1. (vol gauche) (vol ressort));
+    let carre = Swept.spring ~wire:Square ~r:10. ~d:2. ~pitch:5. ~h:20. () in
+    check "ressort carré : volume" (one carre && near 10. (vol carre) (4. *. helice 10. 5. 4.));
+    let conique = Swept.spring ~r_end:5. ~r:10. ~d:2. ~pitch:5. ~h:20. () in
+    let bb = bbox Shape.(conique * translate (v (-50.) (-50.) 18.) (cube (v 100. 100. 9.))) in
+    check "ressort conique : 5 de rayon en haut" (one conique && bb.max.x < 6.7 && bb.max.x > 5.9 && near 0.1 (bbox conique).max.x 11.);
+    let plan = Geom.Frame.make ~origin:(v 0. 0. 20.) ~x:Geom.V3.ex ~z:Geom.V3.ez in
+    let pointe = Swept.point ~h:9. plan rect in
+    check "pointe : pyramide" (one pointe && near 1e-3 (vol pointe) (40. *. 9. /. 3.) && near 1e-6 (bbox pointe).max.z 29.);
+    check "pointe vers le bas" (let p = Swept.point ~h:(-9.) plan rect in one p && near 1e-6 (bbox p).min.z 11.);
+    let base = Shape.loft [ (Geom.Plane.xy, Profile.circle ~r:12.); (plan, rect) ] in
+    check "lissage terminé en pointe : un seul corps" (let s = Shape.(base + pointe) in one s && near 0.01 (vol s) (vol base +. vol pointe))
+
+  (* Texte sur un arbre : même volume qu'à plat au rayon moyen, place et sens. *)
+  let () =
+    let open Cad_parts in
+    let open Cad in
+    let v = Geom.V3.v in
+    let arbre = Shape.(translate (v 0. 0. (-15.)) (cylinder ~r:10. ~h:30. ())) in
+    let plat s = vol (Shape.extrude ~h:1. (Text.profile ~size:6. s)) in
+    let relief = Shape.(arbre + Text.on_cylinder ~r:10. ~depth:1. ~size:6. "CAM") in
+    let grave = Shape.(arbre - Text.on_cylinder ~cut:true ~r:10. ~depth:1. ~size:6. "CAM") in
+    check "texte en relief sur un arbre : volume au rayon moyen 10,5" (near 1.5 (vol relief -. vol arbre) (plat "CAM" *. 1.05));
+    check "texte gravé sur un arbre : volume au rayon moyen 9,5" (near 1.5 (vol arbre -. vol grave) (plat "CAM" *. 0.95));
+    check "texte sur un arbre : un seul corps, haut de 1" (K.genus (solid relief) >= 0 && near 0.02 (bbox relief).max.x 11.);
+    (* Un « L » : fût à gauche du lecteur (y < 0), pied en bas (z < 0). *)
+    let l = Text.on_cylinder ~r:10. ~depth:1. ~size:6. "L" in
+    let dans s y z = vol Shape.(s * translate (v (Float.sqrt (110.25 -. (y *. y))) y z) (cube ~center:true (v 0.2 0.2 0.2))) > 0.007 in
+    check "texte sur un arbre : se lit de l'extérieur" (dans l (-2.1) 2. && dans l 1.8 (-3.) && not (dans l 2.1 2.));
+    let couche = Text.on_cylinder ~turn:90. ~r:10. ~depth:1. ~size:6. "L" in
+    check "texte couché le long de l'axe" (dans couche (-2.) (-2.) && dans couche 3. 1.8 && not (dans couche (-2.) 2.1))
+end

@@ -4,7 +4,7 @@
     Format (clés dans cet ordre, sortie déterministe) :
     {v
     { "ok": true,
-      "params":   [ {"name","default","value","range":[lo,hi]|null,"unit":s|null,"loc"} ],
+      "params":   [ {"name","default","value","range":[lo,hi]|null,"unit":s|null,"loc"(,"integer":true)} ],
       "features": [ {"id","name","loc","deps":[ids],"shape":id,"op","suppressed":bool,
                      "faces":[[nx,ny,nz,px,py,pz,x1,y1,z1,…]],
                      "face_names":["haut", "p3-p7", "" (facette), null (nom ambigu)],

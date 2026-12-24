@@ -28,8 +28,8 @@ val assemble : ?couplings:coupling list -> ?laws:law list -> ?ground:Part.t -> P
     d'une coordonnée garde le sens parent → enfant de la liaison) ; [assemble] en tire
     un arbre depuis la pièce fixe [ground] (la première par défaut) et fait des autres des
     fermetures de boucle. Entrent d'abord dans l'arbre les encastrements, les vis, les liaisons
-    d'un couplage ou d'une loi, puis les glissières, les pivots sur la pièce fixe (la manivelle qu'on veut
-    piloter), ceux qui ont des butées, et enfin les autres.
+    d'un couplage ou d'une loi, puis les glissières, les pivots sur la pièce fixe ou sur une pièce qui y est
+    encastrée (la manivelle qu'on veut piloter, dans son palier), ceux qui ont des butées, et enfin les autres.
 
     Les pièces que rien ne relie à [ground] restent où elles sont : la première de chaque
     groupe relié (dans l'ordre des pièces) est posée à son [Part.at] et mène les autres, sans

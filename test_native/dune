@@ -3,7 +3,7 @@
 ; Lancement : dune build @test_native/runtest-native (Manifold requis).
 
 (executables
- (names laws examples mech skill library regressions)
+ (names laws examples mech skill library parts regressions)
  (libraries kernel_suites kernel_manifold_native))
 
 (rule
@@ -66,3 +66,10 @@
   (progn
    (with-stdout-to library3.output (run ./library.exe 3 4))
    (diff library3.expected library3.output))))
+
+(rule
+ (alias runtest-native)
+ (action
+  (progn
+   (with-stdout-to parts.output (run ./parts.exe))
+   (diff %{dep:../test_js/parts.expected} parts.output))))

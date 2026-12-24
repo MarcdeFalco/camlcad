@@ -79,13 +79,19 @@ let assemble ?(couplings = []) ?(laws = []) ?ground (parts : Part.t list) (joint
     | None, [] -> None
   in
   let coupled n = List.exists (fun c -> c.input = n || c.output = n) laws in
+  (* Pièces encastrées à la pièce fixe, de proche en proche : un coussinet dans son palier est le bâti. *)
+  let rec weld held =
+    let more = List.concat_map (fun (j : Joint.t) -> match (j.kind, List.mem (pname j.parent) held, List.mem (pname j.child) held) with Fixed, true, false -> [ pname j.child ] | Fixed, false, true -> [ pname j.parent ] | _ -> []) joints in
+    if more = [] then held else weld (more @ held)
+  in
+  let held = weld (Option.to_list ground) in
   let rank (j : Joint.t) =
     match j.kind with
     | Fixed -> 0
     | Screw _ -> 1
     | _ when coupled j.name -> 2
     | Prismatic -> 3
-    | Revolute -> if ground = Some (pname j.parent) || ground = Some (pname j.child) then 4 else if j.limits <> None then 5 else 6
+    | Revolute -> if List.mem (pname j.parent) held || List.mem (pname j.child) held then 4 else if j.limits <> None then 5 else 6
   in
   (* Forêt couvrante : groupes de pièces déjà reliées, fusionnés liaison après liaison. *)
   let group = Hashtbl.create 16 in

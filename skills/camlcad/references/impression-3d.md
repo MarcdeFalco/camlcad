@@ -24,6 +24,7 @@ l'utilisateur les ajuste à son imprimante sans toucher au code.
 | Engrenages | 0,1 à 0,2 mm | `Gear.spur ~backlash:0.15` |
 | Trou de vis traversant | + 0,2 mm au rayon | vis M4 : r = 2,2 |
 | Taraudage imprimé | `Thread.tap ~clearance:0.15` | fiable à partir de M5 ; dessous, prévoir un trou à fileter ou un écrou |
+| Filet imprimé dans filet imprimé | `Thread.tap ~clearance:0.3` | 0,25 au moins : à 0,2 il ne reste que quelques degrés de liberté, à 0,15 ça coince (tranché, d = 40, pas 3) |
 | Écrou prisonnier | + 0,2 mm sur plat | hexagone : `Profile.polygon` à 6 sommets |
 
 Les trous horizontaux sortent légèrement ovales (le haut s'affaisse) : donner 0,1 à

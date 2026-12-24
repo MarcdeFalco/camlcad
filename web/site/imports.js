@@ -13,16 +13,24 @@ export async function sendImports(worker) { for (const [name, data] of await kep
 
 const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9_.-]+/g, '_') || 'objet';
 
+// Noms des fichiers gardés : celui du fichier choisi, suivi de celui de la pièce s'il y en a plusieurs.
+function fileNames(base, meshes) {
+  const used = new Set();
+  return meshes.map((m) => { let name = meshes.length > 1 ? `${base}-${slug(m.name)}` : base; while (used.has(name)) name += '_'; used.add(name); return `${name}.stl`; });
+}
+// Garde un maillage et le donne au worker ; faux si le navigateur n'a pas pu le garder.
+async function store(worker, name, m) {
+  const data = toStl(m); let ok = true;
+  try { await keep(name, data); } catch { ok = false; }
+  worker.postMessage({ kind: 'file', name, data });
+  return ok;
+}
+
 async function insert(d, worker, base, meshes) {
-  const n = d.ctx.nextIndex(), used = new Set(); let code = '', lost = false;
+  const n = d.ctx.nextIndex(), files = fileNames(base, meshes); let code = '', lost = false;
   for (const [i, m] of meshes.entries()) {
-    let name = meshes.length > 1 ? `${base}-${slug(m.name)}` : base;
-    while (used.has(name)) name += '_';
-    used.add(name);
-    const data = toStl(m);
-    try { await keep(`${name}.stl`, data); } catch { lost = true; }
-    worker.postMessage({ kind: 'file', name: `${name}.stl`, data });
-    code += `  let%feat import${n + i} = Shape.of_mesh (Cad_export.Stl.of_file "${name}.stl") in\n`;
+    if (!await store(worker, files[i], m)) lost = true;
+    code += `  let%feat import${n + i} = Shape.of_mesh (Cad_export.Stl.of_file "${files[i]}") in\n`;
   }
   const last = n + meshes.length, names = meshes.map((_, i) => `import${n + i}`);
   if (meshes.length > 1) code += `  let%feat import${last} = Shape.(${names.join(' + ')}) in\n`;
@@ -50,19 +58,44 @@ function refuse(d, worker, base, raw, meshes) {
   d.setPreview(g, 0x8c9aa8); d.ctx.viewport.fit([g]);
 }
 
-export function importStl(d, worker) {
+// Choix d'un fichier STL ou 3MF, lu : then(nom sans extension, maillages bruts) ; les erreurs sont dites.
+function choose(d, then) {
   const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.stl,.3mf', hidden: true, id: 'import-stl' });
   document.body.append(input);
   input.onchange = async () => {
     const f = input.files[0]; input.remove();
     if (!f) return;
-    try {
-      const raw = await readMesh(f.name, new Uint8Array(await f.arrayBuffer())), meshes = raw.map((m) => ({ name: m.name, ...repairMesh(m) }));
-      const base = slug(f.name.replace(/\.[^.]*$/, ''));
-      if (meshes.some((m) => m.T.length < 12)) d.ctx.notify('Insérer : ce maillage n’a pas de volume.', true);
-      else if (meshes.some((m) => m.edges.length)) refuse(d, worker, base, raw, meshes);
-      else await insert(d, worker, base, meshes);
-    } catch (e) { d.ctx.notify(`Insérer « ${f.name} » : ${e.message}`, true); }
+    try { await then(slug(f.name.replace(/\.[^.]*$/, '')), await readMesh(f.name, new Uint8Array(await f.arrayBuffer()))); } catch (e) { d.ctx.notify(`Insérer « ${f.name} » : ${e.message}`, true); }
   };
   input.click();
+}
+export function importStl(d, worker) {
+  choose(d, async (base, raw) => {
+    const meshes = raw.map((m) => ({ name: m.name, ...repairMesh(m) }));
+    if (meshes.some((m) => m.T.length < 12)) throw new Error('ce maillage n’a pas de volume.');
+    if (meshes.some((m) => m.edges.length)) refuse(d, worker, base, raw, meshes);
+    else await insert(d, worker, base, meshes);
+  });
+}
+
+// Le code cite un fichier que ce navigateur n'a pas (document venu d'un autre ordinateur) : le
+// redemander, une fois par nom. Rend un message clair, ou null si l'erreur est autre.
+const asked = new Set();
+export function missingFile(d, worker, error, reeval) {
+  const name = /Sys_error "(?:[^"]*\/)?([^"/]+): No such file/.exec(error)?.[1]; if (!name) return null;
+  if (!asked.has(name) && !d.key) {
+    asked.add(name);
+    d.open('FICHIER MANQUANT', [
+      el('div', { id: 'import-manquant', textContent: `Le document utilise « ${name} », absent de ce navigateur.` }),
+      el('div', { className: 'hint', textContent: 'Les fichiers insérés restent dans le navigateur où ils l’ont été : choisissez à nouveau le STL ou le 3MF d’origine.' }),
+    ], { key: 'missing', okLabel: 'Choisir le fichier…', cancelLabel: 'Plus tard', ok: () => choose(d, async (base, raw) => {
+      const meshes = raw.map((m) => ({ name: m.name, ...repairMesh(m, true) })), files = fileNames(base, meshes);
+      if (meshes.some((m) => m.T.length < 12 || m.edges.length)) throw new Error('ce maillage n’est pas un volume fermé.');
+      if (files.includes(name)) for (const [i, m] of meshes.entries()) await store(worker, files[i], m); // les autres pièces du même 3MF servent sans doute aussi
+      else if (meshes.length === 1) await store(worker, name, meshes[0]);
+      else throw new Error(`aucune de ses pièces ne s’appelle « ${name} ».`);
+      reeval();
+    }) });
+  }
+  return `Fichier « ${name} » absent de ce navigateur : réinsérez-le (Insérer STL / 3MF).`;
 }
