@@ -139,3 +139,38 @@ test('pousser / tirer une face : le bossage suit la face quand la pièce change'
   await h.fill('25'); await h.press('Tab');
   await expect.poll(top).toBe(30); // collé sur le dessus, pas resté à 10–15 mm
 });
+
+test('menu d’une esquisse du navigateur : supprimer, refusé tant qu’elle sert', async ({ page }) => {
+  await open(page, 'nouveau');
+  const draw = async (x0) => {
+    await page.getByRole('button', { name: 'Esquisse' }).click();
+    await clickAt(page, await worldPoint(page, [30, 30, 0]));
+    await page.locator('[data-tool=rect]').click();
+    await clickSketch(page, x0, -10); await clickSketch(page, x0 + 10, 0);
+  };
+  await draw(-30);
+  await page.getByRole('button', { name: 'Extruder' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  await draw(0);
+  await page.getByRole('button', { name: 'Terminer l\'esquisse' }).click(); // gardée seule
+  const row = (n) => page.locator('#tree .row', { hasText: n });
+  await expect(row('esquisse2')).toBeVisible();
+  // Utilisée par l'extrusion : refusée.
+  await row('esquisse1').click({ button: 'right' });
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(page.locator('#notice')).toContainText('sert encore');
+  // Gardée seule : supprimée, avec son plan.
+  await row('esquisse2').click({ button: 'right' });
+  await expect(page.locator('#ctxmenu')).toContainText('Modifier l’esquisse');
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(row('esquisse2')).toHaveCount(0);
+  const c = await code(page);
+  expect(c).not.toContain('esquisse2');
+  expect(c).not.toMatch(/let plan2 =/);
+  await expect(page.locator('#status')).toContainText('12 triangles');
+  // Menu → Extruder : l'esquisse 1 est reprise pour une nouvelle extrusion.
+  await row('esquisse1').click({ button: 'right' });
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Extruder' }).click();
+  await expect(page.locator('#dialog')).toContainText('EXTRUSION');
+});
