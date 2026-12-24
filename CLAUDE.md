@@ -125,6 +125,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `mesh_repair.js` : soudure, orientation, trous.
   - `import_store.js` : fichiers gardés, IndexedDB.
   - `sketch_import.js` : SVG, DXF dans l'esquisse.
+  - `sketch_place.js` : largeur, centre et rotation du dessin inséré.
   - `svg_read.js`, `dxf_read.js`, `drawing_curves.js` : lecture des dessins.
   - `dialogs_drawing.js` : gros dessin extrudé d'un bloc, `Profile.path`.
   - `extrude_more.js` : étendue de l'extrusion (départ, second côté, traversant, décalage du contour, paroi mince).
