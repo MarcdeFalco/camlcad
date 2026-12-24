@@ -6,9 +6,10 @@
 // angle, mesuré depuis la ligne qui part du point de départ (la plus proche du curseur), sinon
 // depuis l'horizontale.
 import { TWO_CLICK, polyClick } from './sketch_tools.js';
+import { tangentArc } from './sketch_tangent.js';
 import { parseDim } from './expr.js';
 
-export const TYPED = { rect: ['Largeur', 'Hauteur'], crect: ['Largeur', 'Hauteur'], circle: ['Ø'], slot: ['Entraxe', 'Largeur'], cslot: ['Entraxe', 'Largeur'], polygon: ['Ø'], cpolygon: ['Sur plats'], poly: ['Longueur', 'Angle'] };
+export const TYPED = { rect: ['Largeur', 'Hauteur'], crect: ['Largeur', 'Hauteur'], circle: ['Ø'], slot: ['Entraxe', 'Largeur'], cslot: ['Entraxe', 'Largeur'], polygon: ['Ø'], cpolygon: ['Sur plats'], poly: ['Longueur', 'Angle'], tarc: ['Rayon'] };
 
 const deg = (r) => (r * 180) / Math.PI, norm = (a) => ((a % 360) + 540) % 360 - 180; // ]-180, 180]
 // Ligne de référence de l'angle au départ s : celle des lignes qui en partent dont la demi-droite
@@ -56,6 +57,7 @@ export function typedDims(ed, e) {
           : (() => { const L = Math.hypot(q.x - A.x, q.y - A.y) || 1, f = ed.tool === 'cslot' ? val[0] / 2 : val[0]; return { x: A.x + ((q.x - A.x) / L) * f, y: A.y + ((q.y - A.y) / L) * f }; })();
     const k = ed.arcs.length;
     ed.pending = null; box.remove();
+    if (ed.tool === 'tarc') { if (tangentArc(ed, a, q, val[0]) >= 0) { if (exprs[0]) ed.cons[ed.cons.length - 1].expr = exprs[0]; ed.changed(); } else ed.redraw(); return; } // rayon tapé, fin du côté du curseur
     if (!TWO_CLICK[ed.tool][0](ed, a, at, ed.sides())) { ed.redraw(); return; }
     const dim = (kind, refs, v, ex) => ed.cons.push({ kind, refs, value: v, ...(ex ? { expr: kind === 'radius' ? `(${ex}) /. 2.` : ex } : {}) });
     if (ed.tool === 'polygon' || ed.tool === 'cpolygon') { const last = ed.cons[ed.cons.length - 1]; if (exprs[0]) last.expr = `(${exprs[0]}) /. 2.`; } // la cote du polygone est déjà posée

@@ -3,13 +3,12 @@
 // "sketch") ; « Terminer l'esquisse » passe la main à la boîte d'extrusion, qui écrit le code.
 import * as THREE from 'three';
 import { SketchMarks } from './sketch_marks.js';
-import { snapPoint } from './sketch_snap.js';
+import { snapPoint, axisSnap } from './sketch_snap.js';
 import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick, ellipseClick, ellipseOutline } from './sketch_tools.js';
 import { parseDim } from './expr.js'; import { splitIntoFaces } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo } from './sketch_history.js';
 import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js';
-import { deleteSelection } from './sketch_delete.js';
-import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js';
-export { toggleConstruction };
+import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js';
+import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
 import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc, fillet } from './sketch_arcs.js';
 
@@ -23,7 +22,7 @@ export class SketchEditor extends SketchMarks {
   constructor(ctx) {
     super();
     this.ctx = ctx; // { scene, camera, controls, renderer, solve(desc), mode(on), finish(data), done() }
-    this.group = null;
+    this.group = null; boxSelect(this); // sélection par fenêtre
   }
 
   // data : esquisse relue du code (sketch_parse.js) ; editing : { name } pour la réécrire.
@@ -124,6 +123,8 @@ export class SketchEditor extends SketchMarks {
     if (n && n.kind === 'p') return n.i;
     const v = snapPoint(this, q); // origine, intersection de courbes, sommet de la face ou de la pièce
     if (v) { const i = this.pts.push({ x: v.x, y: v.y, fixed: v.kind === 'origin' || v.kind === 'face' }) - 1; for (const [k, r, val] of v.cons) this.cons.push({ kind: k, refs: [i, r], ...(val === undefined ? {} : { value: val }) }); return i; }
+    const ax = !n && axisSnap(this, q); // sur un axe du repère, faute de mieux
+    if (ax) { const i = this.pts.push({ x: ax.x, y: ax.y, fixed: false }) - 1; for (const [k, o, val] of ax.cons) this.cons.push({ kind: k, refs: [o, i], value: val }); return i; }
     return inferPoint(this, q, n); // accroche sur une ligne (milieu) ou un cercle : contrainte implicite
   }
 
@@ -203,6 +204,8 @@ export class SketchEditor extends SketchMarks {
 
   onSolved(m) {
     if (!this.active) return;
+    const auto = this.autoCons; this.autoCons = null; // H/V déduite au tracé qui rend l'esquisse redondante ou incompatible : retirée
+    if (auto && (!m.ok || m.redundant > (this.redundant ?? 0)) && this.cons.includes(auto)) { this.cons.splice(this.cons.indexOf(auto), 1); this.changed(); return; }
     if (m.ok) {
       m.points.forEach(([x, y], i) => { if (this.pts[i]) { this.pts[i].x = x; this.pts[i].y = y; } });
       m.radii.forEach((r, i) => { if (this.circles[i]) this.circles[i].r = r; });

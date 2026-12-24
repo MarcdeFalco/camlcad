@@ -224,3 +224,7 @@ button { font:inherit; color:inherit; }
 /* Palette d'esquisse sous le navigateur : elle ne couvre plus la zone de dessin. */
 #browser #palette { position:static; width:auto; max-height:none; margin:10px 8px; box-shadow:none; }
 #gizmo-field { position:absolute; z-index:6; width:72px; padding:2px 6px; border:1px solid #1f6feb; border-radius:4px; background:#fff; color:#1f6feb; font:12px system-ui, sans-serif; }
+
+/* Sélection par fenêtre en esquisse : trait plein (entièrement dedans), pointillé (touché). */
+#sketch-box { position:absolute; z-index:3; pointer-events:none; border:1px solid #1f6feb; background:rgba(31,111,235,.08); }
+#sketch-box.cross { border-style:dashed; background:rgba(46,204,113,.08); }
