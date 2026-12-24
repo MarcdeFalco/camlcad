@@ -8,7 +8,7 @@ import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } f
 import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { solverCons, rayFlip, drawnAngle } from './sketch_angle.js';
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
-import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc, fillet } from './sketch_arcs.js';
+import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc } from './sketch_arcs.js'; import { filletClick, filletApply } from './sketch_fillet.js';
 
 const $ = (id) => document.getElementById(id); const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
 
@@ -149,9 +149,7 @@ export class SketchEditor extends SketchMarks {
       if (n && n.kind === 'l') { this.asking = { kind: 'offset', label: 'Décalage (> 0 : intérieur)', refs: [n.i], value: 2 }; this.sel = [{ kind: 'l', i: n.i }]; }
       this.redraw();
     } else if (this.tool === 'fillet' || this.tool === 'chamfer') {
-      const n = this.nearest(q), ch = this.tool === 'chamfer';
-      if (n && n.kind === 'p') { this.asking = { kind: this.tool, label: ch ? 'Longueur du chanfrein' : 'Rayon du congé', refs: [n.i], value: ch ? 2 : 3 }; this.sel = [{ kind: 'p', i: n.i }]; }
-      this.redraw();
+      filletClick(this, q); this.redraw();
     } else if (CLICK1[this.tool]) {
       if (CLICK1[this.tool](this, q)) this.changed(); else this.redraw();
     } else if (this.tool === 'point') {
@@ -186,7 +184,7 @@ export class SketchEditor extends SketchMarks {
   }
   project() { if (projectFace(this)) this.changed(); }
   remove() { if (deleteSelection(this)) { this.asking = null; this.changed(); } }
-  setTool(t) { this.toolError = null; this.dropPending(); this.tool = t; this.chain = null; this.spl = null; this.redraw(); }
+  setTool(t) { this.toolError = this.filletFrom = null; this.dropPending(); this.tool = t; this.chain = null; this.spl = null; this.redraw(); }
   // Premier clic d'un rectangle ou d'un cercle abandonné : retire le point s'il ne sert à rien.
   dropPending() {
     const i = this.pending; this.pending = null; this.pending2 = null;
@@ -268,8 +266,7 @@ export class SketchEditor extends SketchMarks {
     }
     if (kind === 'scale' && this.asking) { const k = this.asking.value; this.asking = null; if (k > 0) { scaleSketch(this, k); this.changed(); } else this.redraw(); return; }
     if ((kind === 'fillet' || kind === 'chamfer') && this.asking) {
-      const r = this.asking.value; this.asking = null; this.sel = [];
-      const err = Number.isFinite(r) && r > 0 ? fillet(this, refs[0], r, kind === 'chamfer') : 'Congé : rayon invalide.';
+      const err = filletApply(this, this.asking, kind === 'chamfer'); this.asking = null; this.sel = [];
       if (err) { this.toolError = err; this.redraw(); } else this.changed();
       return;
     }

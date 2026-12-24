@@ -245,6 +245,11 @@ du cache Playwright).
   cliquée d'une esquisse reprise (numérotée comme dans le code) ; nervure menée jusqu'aux parois ;
   accroche aux coins de la coupe ; calculs et expressions de paramètres dans les champs de cote
   (extrusion, plan décalé, primitives, perçage).
+- Practice 1 du chapitre 6, la bielle (24/12), au clic humain (`tuto_humain_ch6_practice1.spec.js`),
+  volume conforme à un calcul indépendant à chaque étape. Outil ajouté : congé d'esquisse entre
+  deux courbes sans sommet commun (cercles, lignes), la solution étant celle des points cliqués.
+  Corrigés : un angle tapé proche de 0 ou 90° n'est plus redressé ; une partie de contour copiée ou
+  symétrisée reste du profil.
 
 ## En cours
 - Fin du sprint (27/11, 6 h) : les lots 44 à 65 partent en PR groupées de 2 à 6 lots (la CI
