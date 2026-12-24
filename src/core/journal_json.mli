@@ -7,6 +7,7 @@
       "params":   [ {"name","default","value","range":[lo,hi]|null,"unit":s|null,"loc"(,"integer":true)} ],
       "features": [ {"id","name","loc","deps":[ids],"shape":id,"op","suppressed":bool,
                      "faces":[[nx,ny,nz,px,py,pz,x1,y1,z1,…]],
+                     "rounds":[["d/flanc", ox,oy,oz, dx,dy,dz, r, h, arbre]],
                      "face_names":["haut", "p3-p7", "" (facette), null (nom ambigu)],
                      "corner_names":[["p0", "p3", …]]} ] }
     { "ok": false, "error": {"message","loc"}, "params": [...], "features": [...] }
@@ -20,7 +21,9 @@
     tire l'icône de la frise. ["faces"] : les faces planes de la forme ({!Face.planes}, dans
     leur ordre : normale sortante, un point du plan, puis ses sommets {!Face.corners}, trois
     nombres chacun) ; l'éditeur y retrouve la face
-    cliquée pour écrire [Face.on feature "nom"] au lieu d'un repère fixe. Les flottants s'écrivent avec [%.17g]
+    cliquée pour écrire [Face.on feature "nom"] au lieu d'un repère fixe. ["rounds"] : les faces
+    cylindriques ({!Round.all}, sans découpe : nom, départ de l'axe, direction, rayon, longueur,
+    [true] pour un arbre), pour fileter celle qu'on clique par son nom. Les flottants s'écrivent avec [%.17g]
     (aller-retour exact), sans [nan] ni [inf] (écrits [null]). *)
 
 val of_journal : Doc.journal -> string

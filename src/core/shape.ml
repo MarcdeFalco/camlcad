@@ -17,6 +17,7 @@ and view =
   | Scale of Geom.V3.t * t
   | Loft of { sections : (Geom.Frame.t * Profile.t) list; smooth : bool; start : takeoff option; finish : takeoff option }
   | Cavity of { t : float; openings : Geom.Frame.t list; body : t }
+  | Rib of { t : float; on : Geom.Frame.t; from : Geom.V2.t; upto : Geom.V2.t; extend : bool; body : t }
   | Sweep of Profile.t * Geom.V3.t list
   | Mesh of Mesh.t
 
@@ -35,6 +36,7 @@ type key =
   | KScale of Geom.V3.t * int
   | KLoft of (Geom.Frame.t * int) list * bool * takeoff option * takeoff option
   | KCavity of float * Geom.Frame.t list * int
+  | KRib of float * Geom.Frame.t * Geom.V2.t * Geom.V2.t * bool * int
   | KSweep of int * Geom.V3.t list
   | KMesh of string
 
@@ -53,6 +55,7 @@ let key = function
   | Scale (f, a) -> KScale (f, a.id)
   | Loft { sections; smooth; start; finish } -> KLoft (List.map (fun (f, p) -> (f, Profile.id p)) sections, smooth, start, finish)
   | Cavity { t; openings; body } -> KCavity (t, openings, body.id)
+  | Rib { t; on; from; upto; extend; body } -> KRib (t, on, from, upto, extend, body.id)
   | Sweep (p, path) -> KSweep (Profile.id p, path)
   | Mesh m -> KMesh (Digest.string (Marshal.to_string m []))
 
@@ -102,6 +105,7 @@ let loft ?(smooth = false) ?start ?finish sections =
   mk (Loft { sections; smooth = smooth || start <> None || finish <> None; start; finish })
 let cavity ~t ~openings body = mk (Cavity { t; openings; body })
 let shell ~t ~openings s = s - cavity ~t ~openings s
+let rib ?(extend = false) ~t ~on ~from ~upto body = mk (Rib { t; on; from; upto; extend; body })
 let sweep profile path = mk (Sweep (profile, path))
 let of_mesh m = mk (Mesh m)
 let id s = s.id
@@ -114,7 +118,7 @@ let subterms s =
       Hashtbl.add seen s.id ();
       match s.v with
       | Union (a, b) | Difference (a, b) | Intersection (a, b) -> go a; go b
-      | Place (_, a) | Mirror (_, a) | Scale (_, a) | Cavity { body = a; _ } -> go a
+      | Place (_, a) | Mirror (_, a) | Scale (_, a) | Cavity { body = a; _ } | Rib { body = a; _ } -> go a
       | Empty | Cube _ | Cylinder _ | Sphere _ | Extrude _ | Revolve _ | Loft _ | Sweep _ | Mesh _ -> ()
     end
   in
