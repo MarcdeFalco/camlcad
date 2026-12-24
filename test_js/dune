@@ -55,6 +55,23 @@
    (with-stdout-to skill.output (run node run.mjs skill.bc.js))
    (diff skill.expected skill.output))))
 
+; Nombres et étapes changés sans tout recompiler, comparés à des évaluations neuves (en deux moitiés).
+(rule
+ (alias runtest-js)
+ (deps live.mjs %{dep:../web/toplevel.bc.js} (glob_files ../examples/*.ml) (source_tree node_modules))
+ (action
+  (progn
+   (with-stdout-to live0.output (run node live.mjs ../web/toplevel.bc.js ../examples 0))
+   (diff live0.expected live0.output))))
+
+(rule
+ (alias runtest-js)
+ (deps live.mjs %{dep:../web/toplevel.bc.js} (glob_files ../examples/*.ml) (source_tree node_modules))
+ (action
+  (progn
+   (with-stdout-to live1.output (run node live.mjs ../web/toplevel.bc.js ../examples 1))
+   (diff live1.expected live1.output))))
+
 ; Exemples de la skill chargés comme dans l'éditeur (même toplevel que worker.mjs).
 (rule
  (alias runtest-js)

@@ -237,7 +237,32 @@ du cache Playwright).
   (angle réparti de part et d'autre de l'original). Scénario `reseau_circ_sym.spec.js`.
 - Correctif (vu en CI, PR 46) : une esquisse terminée avant sa première résolution reprenait le
   code de l'esquisse précédente ; Lissage et Garder attendent la résolution comme Terminer.
+- Practice 6 à 10 du chapitre 5 et Practice 2 du chapitre 6 (24/12), chacun au clic humain depuis
+  un document vide (`tuto_humain_practice*.spec.js`, `tuto_humain_ch6_practice2.spec.js`). Outils
+  corrigés ou ajoutés en route : perçage à distance de deux bords, ou au centre d'un bord rond même
+  entamé ; symétrie de toute la pièce ; filetage d'une face cylindrique, filet hélicoïdal au profil
+  ISO ; plan d'origine caché par la pièce qui ne prend plus la place de la face visée ; région
+  cliquée d'une esquisse reprise (numérotée comme dans le code) ; nervure menée jusqu'aux parois ;
+  accroche aux coins de la coupe ; calculs et expressions de paramètres dans les champs de cote
+  (extrusion, plan décalé, primitives, perçage).
+- Practice 1 du chapitre 6, la bielle (24/12), au clic humain (`tuto_humain_ch6_practice1.spec.js`),
+  volume conforme à un calcul indépendant à chaque étape. Outil ajouté : congé d'esquisse entre
+  deux courbes sans sommet commun (cercles, lignes), la solution étant celle des points cliqués.
+  Corrigés : un angle tapé proche de 0 ou 90° n'est plus redressé ; une partie de contour copiée ou
+  symétrisée reste du profil.
 
+- Chapitre 7, lot 1 (24/12) : vrai éditeur d'assemblage. Commande Composant (SOLIDE et MÉCANISME) :
+  les commandes de modelage écrivent dans le composant ouvert, les autres pièces restent en
+  transparence. Liaison : accroches cliquées dans la vue (bords ronds `Rim`, faces, sommets,
+  milieux), aperçu, Retourner, Entre 2 faces, décalage, angle, butées, vis. Copie avec les liaisons
+  internes, pièce tirée à la souris, interférences sur la course, jeux. `Assembly.assemble` accepte
+  les liaisons dans n'importe quel ordre. Scénario `tuto_humain_ch7_poignee.spec.js` (Practical 1).
+- Chapitre 7, lot 2 (24/12) : **Practical 2 (répartiteur de freinage)** et **Practice 1 (moteur et
+  renvoi d'angle)** au clic humain, du document vide au 3MF, collisions contrôlées sur toute la
+  course. Commande Engrenage (roues droites et coniques, `Gear.wheel`, `Gear.bevel`). Filets maillés
+  le long de l'hélice (144 triangles par tour au lieu de 5 000). Vue redessinée à la demande. Mémoire
+  du noyau rendue après chaque pose (`Eval.sweep`). Accroches : bord de devant prioritaire, éclats
+  de filet ignorés. Cotes des pièces inventées (les fichiers du livre ne sont pas fournis).
 - Chapitre 9 (surfaces), Practical 2 (cruche) au clic humain : lissage lisse par plusieurs
   profils, coque d'un corps quelconque (faces planes ouvertes, un corps seul), plans décalés
   chaînés, balayage le long d'un arc avec aperçu, Ajuster entre deux cercles, distance tapée
@@ -278,8 +303,9 @@ du cache Playwright).
   l'ellipse et de la courbe ; profils choisis en cliquant la région dans la vue ;
   texte dans l'esquisse elle-même (police à contours).
 - Chapitre 3 : lissage et balayage de profils à trous, chemin courbe (arcs, courbes).
+- Chapitre 6 : coque d'un corps quelconque.
+- Chapitre 7 : étude de mouvement enregistrée dans le code.
 - Chapitre 7 : liaisons choisies dans la vue (ports affichés) ; étude de mouvement enregistrée dans le code.
-- Frise : réordonner les étapes par glisser (Source_edit « move »).
 
 ## Écarts connus avec Fusion (pas encore traités)
 - Supprimer l'outil d'une étape combinée laisse `resultatN` (devenu une simple copie) dans la frise.

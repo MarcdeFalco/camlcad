@@ -94,6 +94,18 @@ module Make (K : Kernel.S) = struct
 
   let section c p = section_m c identity p
 
+  (* Longue union (réseau de 100 trous…) : une chaîne ((a + b) + c) + … referait n booléens sur un
+     solide qui grossit, et sa profondeur fait déborder la pile du noyau. On l'évalue en arbre
+     équilibré, dont chaque nœud est un terme rangé dans la mémoire comme les autres : changer un
+     opérande n'en refait que log n. Les unions courtes gardent leur ordre ; un sous-arbre d'un
+     arbre équilibré l'est aussi (même terme). *)
+  let balanced s =
+    let rec leaves s l = match Shape.view s with Shape.Union (a, b) -> leaves a (leaves b l) | _ -> s :: l in
+    let rec pairs = function a :: b :: r -> Shape.(a + b) :: pairs r | l -> l in
+    let rec up = function [ s ] -> s | l -> up (pairs l) in
+    let l = leaves s [] in
+    if List.compare_length_with l 8 > 0 then up l else s
+
   let rec solid c s =
     match Hashtbl.find_opt c.solids (Shape.id s) with
     | Some k -> c.hits <- c.hits + 1; k
@@ -134,7 +146,9 @@ module Make (K : Kernel.S) = struct
               let a = Float.min 360. (Float.abs deg) in
               let k = K.revolve (section c profile) ~deg:a ~segments:(segments q ~r:(radius profile) ~deg:a) in
               if deg < 0. && a < 360. then K.transform (Geom.Frame.rotate ~axis:Geom.V3.ez ~deg Geom.Frame.world) k else k
-          | Union (a, b) -> K.union (solid c a) (solid c b)
+          | Union (a, b) ->
+              let t = balanced s in
+              if t == s then K.union (solid c a) (solid c b) else solid c t
           | Difference (a, b) -> K.difference (solid c a) (solid c b)
           | Intersection (a, b) -> K.intersection (solid c a) (solid c b)
           | Place (f, a) -> K.transform f (solid c a)
@@ -161,6 +175,42 @@ module Make (K : Kernel.S) = struct
 
   let mesh c s = K.to_mesh (solid c s)
   let stats c = (c.calls, c.hits)
+
+  let sweep c ~keep =
+    let shapes = Hashtbl.create 64 and profiles = Hashtbl.create 64 in
+    let once seen id f = if not (Hashtbl.mem seen id) then (Hashtbl.replace seen id (); f ()) in
+    let rec profile p =
+      once profiles (Profile.id p) (fun () ->
+          match Profile.view p with
+          | Polygon _ | Circle _ -> ()
+          | Union (a, b) | Difference (a, b) | Intersection (a, b) -> profile a; profile b
+          | Offset (_, a) | Translate (_, a) | Rotate (_, a) -> profile a)
+    in
+    let rec shape s =
+      once shapes (Shape.id s) (fun () ->
+          match Shape.view s with
+          | Empty | Cube _ | Cylinder _ | Sphere _ | Mesh _ -> ()
+          | Extrude { profile = p; _ } | Revolve { profile = p; _ } | Sweep (p, _) -> profile p
+          | Loft { sections; _ } -> List.iter (fun (_, p) -> profile p) sections
+          | Union (a, b) ->
+              let t = balanced s in
+              if t == s then (shape a; shape b) else shape t
+          | Difference (a, b) | Intersection (a, b) -> shape a; shape b
+          | Place (_, a) | Mirror (_, a) | Scale (_, a) | Cavity { body = a; _ } -> shape a)
+    in
+    List.iter shape keep;
+    (* Un même solide peut être rangé sous deux termes (a + vide = a) : on ne le rend que si
+       aucun terme gardé ne l'a, et une seule fois. *)
+    let purge table live free =
+      let old = Hashtbl.fold (fun id k l -> if Hashtbl.mem live id then l else (id, k) :: l) table [] in
+      List.iter (fun (id, _) -> Hashtbl.remove table id) old;
+      let kept = Hashtbl.fold (fun _ k l -> k :: l) table [] in
+      let gone = List.fold_left (fun l (_, k) -> if List.memq k kept || List.memq k l then l else k :: l) [] old in
+      List.iter free gone;
+      List.length old
+    in
+    ignore (purge c.sections profiles K.free_section);
+    purge c.solids shapes K.free
 
   let clear c =
     Hashtbl.reset c.solids;

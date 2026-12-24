@@ -126,7 +126,8 @@ des parenthèses) ; l'arithmétique flottante `+.` `-.` `*.` `/.` reste disponib
 - `Face.frame s k : Geom.Frame.t` : repère d'esquisse de la face plane `k` de `s` (z = normale sortante,
   origine = projection de l'origine du monde ; face debout : y = verticale). Il suit les paramètres :
   `let plan = Face.frame plaque 1 in … |> place plan` pose une esquisse sur le dessus de `plaque`,
-  quelle que soit sa hauteur. Lève `Invalid_argument` si la face n'existe pas.
+  quelle que soit sa hauteur. Lève `Invalid_argument` si la face n'existe pas (solide vide, étape
+  supprimée temporairement : repère du monde).
 - Ordre des faces : cube −z, +z, −y, +y, −x, +x ; cylindre bas, haut ; extrusion bas, haut, puis un flanc
   par côté des polygones du profil ; union / différence : gauche puis droite (droite retournée) ;
   placements traversés. `Face.planes s` les liste, `Face.find s plan` retrouve un numéro.
@@ -225,6 +226,13 @@ val Gear.spur : ?pressure_angle:float -> ?backlash:float -> ?flank_points:int ->
                 module_:float -> teeth:int -> unit -> Cad.Profile.t   (* centré, dent sur +x *)
 val Gear.pitch_radius / tip_radius / root_radius : module_:float -> teeth:int -> float
 val Gear.center_distance : module_:float -> int -> int -> float       (* m (z1 + z2) / 2 *)
+(* Roues prêtes : droite (moyeu : diamètre, longueur) et conique à axes perpendiculaires, posée
+   sur son dessous, sommet du cône à [mount] au-dessus (au moins bevel_mount) *)
+val Gear.wheel : ?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float * float ->
+  module_:float -> teeth:int -> width:float -> unit -> Cad.Shape.t
+val Gear.bevel : ?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float -> ?mount:float ->
+  module_:float -> teeth:int -> mate:int -> width:float -> unit -> Cad.Shape.t
+val Gear.bevel_mount : module_:float -> teeth:int -> mate:int -> float
   (* Invalid_argument si teeth < 4 ou module_ <= 0 *)
 
 (* Thread : filetage ISO à 60°, axe Z de 0 à h *)

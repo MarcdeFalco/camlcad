@@ -1,6 +1,7 @@
 // Frise (bas de l'écran, avec lecteur et marqueur de retour arrière), navigateur
 // (arbre à gauche) et menu contextuel. Toute action devient une réécriture du
 // code par le worker (Cad.Source_edit) : le code reste la seule source de vérité.
+import { reorder } from './frise_order.js';
 
 export const ICONS = {
   cube: '▣', cylinder: '◎', sphere: '●', extrude: '⬆', revolve: '↻', union: '∪',
@@ -20,8 +21,8 @@ export class Timeline {
     this.ctx = ctx;
     this.bar = document.getElementById('timeline'); this.tree = document.getElementById('tree');
     this.menu = document.getElementById('ctxmenu');
-    this.journal = null; this.selected = null; this.marker = null; this.doc = ''; this.sketches = []; this.mech = null;
-    this.open = new Set(['doc', 'params', 'origin', 'planes', 'bodies', 'sketches', 'mech']);
+    this.journal = null; this.selected = null; this.marker = null; this.doc = ''; this.sketches = []; this.feats = []; this.assembly = false; this.folders = () => [];
+    this.open = new Set(['doc', 'params', 'origin', 'planes', 'bodies', 'sketches', 'mech', 'joints']);
     document.addEventListener('pointerdown', (e) => { if (!this.menu.contains(e.target)) this.hideMenu(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.hideMenu(); });
     for (const b of document.querySelectorAll('[data-tl]')) b.onclick = () => this.player(b.dataset.tl);
@@ -30,18 +31,19 @@ export class Timeline {
   // Appelé à chaque résultat : journal, sélection, nom du document, esquisses du code, mécanisme.
   update(journal, selected, info = {}) {
     this.journal = journal; this.selected = selected;
-    Object.assign(this, info);
-    const n = journal ? journal.features.length : 0;
+    Object.assign(this, info); this.feats = info.features ?? journal?.features ?? [];
+    const n = this.count;
     if (this.marker != null && this.marker >= n) this.setMarker(null);
     this.renderBar(); this.renderTree();
   }
-  get count() { return this.journal ? this.journal.features.length : 0; }
+  // Étapes montrées : tout le journal, ou celles du composant ouvert (numéros du journal, à la suite).
+  get count() { return this.feats.length ? this.feats.at(-1).id + 1 : 0; }
 
   // ---------- Frise ----------
   // Combinaisons écrites par l'éditeur (« let%feat resultatN = Shape.(X - outil) ») : comme dans
   // un modeleur, l'outil et sa combinaison ne font qu'une étape de la frise. Rend outil.id → combinaison.
   merged() {
-    const out = new Map(), fs = this.journal?.features ?? [];
+    const out = new Map(), fs = this.feats;
     for (const r of fs)
       if (/^resultat\d+$/.test(r.name) && ['union', 'difference', 'intersection'].includes(r.op) && r.id > 0 && r.deps.includes(r.id - 1)) out.set(r.id - 1, r);
     return out;
@@ -49,7 +51,7 @@ export class Timeline {
   // Positions possibles du marqueur : avant chaque étape visible, et la fin.
   boundaries() {
     const hidden = new Set([...this.merged().values()].map((r) => r.id));
-    return [...(this.journal?.features ?? []).filter((f) => !hidden.has(f.id)).map((f) => f.id), this.count];
+    return [...this.feats.filter((f) => !hidden.has(f.id)).map((f) => f.id), this.count];
   }
 
   chip(f, comb) {
@@ -65,20 +67,45 @@ export class Timeline {
       e.classList.add('comb');
     }
     e.dataset.id = f.id;
-    this.bindFeature(e, f);
+    this.bindFeature(e, f, true);
     return e;
   }
-  bindFeature(e, f) {
-    e.onclick = () => this.ctx.select(f.id === this.selected ? null : f.id, true);
+  bindFeature(e, f, drag = false) {
+    e.onclick = () => { if (e.dataset.dragged) { delete e.dataset.dragged; return; } this.ctx.select(f.id === this.selected ? null : f.id, true); };
+    if (drag) e.onpointerdown = (ev) => this.dragChip(e, f, ev);
     e.ondblclick = (ev) => { ev.preventDefault(); this.ctx.select(f.id, true); this.ctx.openEdit(f.id); };
     e.oncontextmenu = (ev) => { ev.preventDefault(); this.ctx.select(f.id, true); this.showMenu(f, ev.clientX, ev.clientY); };
+  }
+
+  // Glisser une étape dans la frise : son bloc de code est déplacé (frise_order.js).
+  dragChip(e, f, ev) {
+    if (ev.button !== 0) return;
+    let on = false, target = null;
+    const chips = () => [...this.bar.querySelectorAll('.feat')].filter((c) => c !== e);
+    const move = (m) => {
+      if (!on && Math.abs(m.clientX - ev.clientX) < 8) return;
+      on = true; e.classList.add('dragging');
+      target = chips().find((c) => { const r = c.getBoundingClientRect(); return m.clientX < r.left + r.width / 2; }) ?? null;
+      for (const c of chips()) c.classList.toggle('drop-before', c === target);
+      this.bar.classList.toggle('drop-end', !target);
+    };
+    const up = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up);
+      if (!on) return;
+      e.classList.remove('dragging'); this.bar.classList.remove('drop-end'); for (const c of chips()) c.classList.remove('drop-before');
+      e.dataset.dragged = 1; setTimeout(() => delete e.dataset.dragged, 0);
+      const code = this.ctx.code(), r = reorder(code, f.name, target ? this.journal.features[Number(target.dataset.id)].name : null);
+      if (r.error) this.ctx.notify(r.error, true);
+      else if (r.code !== code) { this.ctx.apply(r.code); this.ctx.notify(`« ${f.name} » déplacée dans l’historique (Ctrl+Z pour annuler).`); }
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
   }
 
   renderBar() {
     this.bar.replaceChildren();
     if (!this.journal) return;
     const n = this.count, m = this.marker ?? n, comb = this.merged(), hidden = new Set([...comb.values()].map((r) => r.id));
-    for (const f of this.journal.features) {
+    for (const f of this.feats) {
       if (hidden.has(f.id)) continue;
       if (f.id === m) this.bar.append(this.markerEl());
       this.bar.append(this.chip(f, comb.get(f.id)));
@@ -161,17 +188,17 @@ export class Timeline {
     kids.push(this.folder('origin', 'Origine', [['XY', 'Plan XY'], ['XZ', 'Plan XZ'], ['YZ', 'Plan YZ']].map(([k, label]) =>
       this.leaf('▱', label, { title: 'Nouvelle esquisse sur ce plan', onclick: () => this.ctx.sketchOn(k) })),
       this.eye(originOn, 'Afficher la grille et les axes', () => { this.ctx.toggleOrigin(); this.renderTree(); })));
-    if (this.planes?.length)
+    if (this.planes?.length && !this.assembly)
       kids.push(this.folder('planes', `Construction (${this.planes.length})`, this.planes.map((k) =>
-        this.leaf('▱', k, { title: 'Nouvelle esquisse sur ce plan', onclick: () => this.ctx.sketchOn(k) }))));
-    if (this.sketches.length)
+        this.leaf('▱', k, { title: 'Nouvelle esquisse sur ce plan · clic droit : supprimer', onclick: () => this.ctx.sketchOn(k), onmenu: (x, y) => this.menuAt([['Esquisse sur ce plan', () => this.ctx.sketchOn(k)], ['Supprimer', () => this.ctx.deletePlane(k)]], x, y) }))));
+    if (this.sketches.length && !this.assembly) // ouvrir un composant pour voir les siennes
       kids.push(this.folder('sketches', `Esquisses (${this.sketches.length})`, this.sketches.map((s) =>
         this.leaf('✎', s.name, { title: 'Clic : aller au code (pendant Extrusion : extruder ses régions) · double-clic : modifier l’esquisse', onclick: () => this.ctx.sketchClick(s), ondblclick: () => this.ctx.editSketch(s.name), onmenu: (x, y) => this.menuAt([
           ['Modifier l’esquisse', () => this.ctx.editSketch(s.name)], ['Extruder', () => this.ctx.editSketch(s.name, true)],
           ['Aller au code', () => this.ctx.gotoLine(s.line)], ['Supprimer', () => this.ctx.deleteSketch(s.name)]], x, y) }))));
     // Corps : les solides que rien n'utilise plus (le résultat). L'historique, lui, est la frise.
-    if (j) {
-      const used = new Set(j.features.flatMap((f) => f.deps)), bodies = j.features.filter((f) => !used.has(f.id));
+    if (j && !this.assembly) {
+      const used = new Set(this.feats.flatMap((f) => f.deps)), bodies = this.feats.filter((f) => !used.has(f.id));
       const shown = this.ctx.partVisible();
       kids.push(this.folder('bodies', `Corps (${bodies.length})`, bodies.map((f, i) => {
         const li = this.leaf('⬢', /^resultat\d+$/.test(f.name) ? `Corps ${i + 1}` : f.name, {
@@ -183,8 +210,7 @@ export class Timeline {
         return li;
       })));
     }
-    if (this.mech)
-      kids.push(this.folder('mech', `Pièces (${this.mech.length})`, this.mech.map((p) => this.leaf('⬢', p.name, {}))));
+    kids.push(...this.folders(this));
     const doc = this.folder('doc', this.doc || 'Document', kids);
     this.tree.replaceChildren(doc);
   }
@@ -202,6 +228,7 @@ export class Timeline {
     ];
     this.menuAt(items, x, y);
   }
+  // Menu à la souris : [libellé, action].
   menuAt(items, x, y) {
     this.menu.replaceChildren(...items.map(([label, act]) => {
       const b = el('button', { textContent: label, className: label === 'Supprimer' ? 'danger' : '' });

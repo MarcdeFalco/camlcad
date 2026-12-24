@@ -1,0 +1,4 @@
+(library
+ (name cad_live)
+ (wrapped false)
+ (libraries cad ppxlib))

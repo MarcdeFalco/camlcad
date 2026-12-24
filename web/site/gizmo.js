@@ -1,6 +1,7 @@
 // Poignée de distance dans la vue (le « manipulateur » flèche d'un modeleur) : une flèche
 // le long d'un axe, que l'on tire à la souris ; onChange(distance) à chaque mouvement.
 import * as THREE from 'three';
+import { dimInput } from './dim_input.js';
 
 export function distanceHandle(vp, { origin, dir, value, onChange, onType, onClick, drawing }) {
   const d = dir.clone().normalize(), group = new THREE.Group();
@@ -39,9 +40,8 @@ export function distanceHandle(vp, { origin, dir, value, onChange, onType, onCli
   // Champ flottant près de la pointe (comme dans un modeleur) : la distance s'y tape ; il suit la vue.
   let field = null, raf = 0;
   if (onType) {
-    field = Object.assign(document.createElement('input'), { id: 'gizmo-field', type: 'number', step: 'any', value: String(v), title: 'Distance (négative : de l’autre côté ; Entrée pour valider le dialogue)' });
-    field.oninput = () => { const x = Number(field.value); if (field.value !== '' && Number.isFinite(x)) onType(x); };
-    field.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') document.querySelector('#dialog button.primary')?.click(); if (e.key === 'Escape') document.querySelector('#dialog .dfoot button:not(.primary)')?.click(); };
+    field = Object.assign(dimInput(v, onType), { id: 'gizmo-field', title: 'Distance (négative : de l’autre côté ; Entrée pour valider le dialogue)' });
+    field.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter' && !field.classList.contains('bad')) document.querySelector('#dialog button.primary')?.click(); if (e.key === 'Escape') document.querySelector('#dialog .dfoot button:not(.primary)')?.click(); };
     canvas.parentElement.append(field);
     // On tape la distance tout de suite ; repris après coup si un dialogue ouvert ensuite a pris le clavier.
     const grab = () => { if (document.activeElement !== field) { field.focus(); field.select(); } };

@@ -102,10 +102,16 @@
     { "n": "frame_of_plane", "t": "plane -> Geom.Frame.t", "d": "Repère d'esquisse d'une face, comme l'éditeur le prend : z = la normale ; origine = projection de l'origine du monde sur le plan ; face couchée (|normal.z| ≥ 0,9) : x = projection de x du monde ; face debout : y = verticale du monde, x = y ∧ z." },
     { "n": "frame", "t": "Shape.t -> int -> Geom.Frame.t", "d": "frame s k : repère d'esquisse de la face k (à partir de 0) de planes s." },
     { "n": "distance", "t": "Geom.Frame.t -> Shape.t -> int -> float", "d": "distance f s k : distance signée, le long de l'axe z de f, de l'origine de f au plan de la face k de s." },
+    { "n": "all_corners", "t": "Shape.t -> Geom.V3.t list list", "d": "Sommets de toutes les faces, dans l'ordre de planes : corners s k en est l'élément k." },
     { "n": "corners", "t": "Shape.t -> int -> Geom.V3.t list", "d": "Sommets de la face k (dans le monde), dans l'ordre de leur contour : les quatre coins d'une face de cube ou d'un flanc d'extrusion, les sommets des polygones du profil pour le bas et le haut d'une extrusion (tous les polygones, trous compris) ou les bouts d'un lissage ; liste vide pour un cylindre ou une face sans sommet connu." },
     { "n": "corner_x", "t": "Shape.t -> int -> int -> float", "d": "" },
     { "n": "corner_y", "t": "Shape.t -> int -> int -> float", "d": "corner_x s k i, corner_y s k i : coordonnées du sommet i de la face k dans le repère frame s k (une esquisse posée sur la face y accroche ses points : ils suivent la face quand un paramètre l'allonge)." },
     { "n": "find", "t": "?eps:float -> Shape.t -> plane -> int option", "d": "Numéro de la première face de s qui porte ce plan (même normale, même plan, à eps près ; défaut 1e-4)." }
+  ],
+  "Rim": [
+    { "n": "all", "t": "Shape.t -> t list", "d": "" },
+    { "n": "frame_of", "t": "t -> Geom.Frame.t", "d": "Origine au centre, z = normal, x choisi comme Face.frame_of_plane." },
+    { "n": "frame", "t": "Shape.t -> int -> Geom.Frame.t", "d": "frame s k : repère du cercle k (à partir de 0) de all s." }
   ],
   "Geom.V2": [
     { "n": "v", "t": "float -> float -> t", "d": "" },
@@ -161,6 +167,9 @@
     { "n": "inverse", "t": "t -> t", "d": "" },
     { "n": "apply", "t": "t -> V3.t -> V3.t", "d": "Point local vers point monde." },
     { "n": "apply_dir", "t": "t -> V3.t -> V3.t", "d": "Direction locale vers direction monde (sans translation)." },
+    { "n": "flip", "t": "t -> t", "d": "Demi-tour autour de son propre x : même origine, z retourné." },
+    { "n": "shift", "t": "?x:float -> ?y:float -> ?z:float -> ?deg:float -> t -> t", "d": "Déplacé de x, y, z le long de ses propres axes, puis tourné de deg autour de son z : décalage et angle d'une liaison (Rim.frame axe 1 |> Frame.shift ~z:0.3)." },
+    { "n": "between", "t": "t -> t -> t", "d": "between a b : a avancé le long de son z jusqu'à mi-chemin de l'origine de b (plan milieu de deux faces parallèles)." },
     { "n": "to_matrix", "t": "t -> float array", "d": "Matrice 4x4 homogène, ordre colonne majeur (convention three.js / Manifold)." }
   ],
   "Geom.Axis": [
@@ -169,13 +178,23 @@
     { "n": "y", "t": "t", "d": "" },
     { "n": "z", "t": "t", "d": "" }
   ],
+  "Cad_parts.Cam": [
+    { "n": "rest_to_rest", "t": "lift:float -> rise:float -> high:float -> fall:float -> float -> float", "d": "rest_to_rest ~lift ~rise ~high ~fall t : levée à l'angle t (modulo 360)." },
+    { "n": "point", "t": "base:float -> (float -> float) -> float -> Geom.V2.t", "d": "point ~base law t : centre du galet, dans le repère de la came, quand celle-ci a tourné de t : le suiveur est du côté +y, à base + law t de l'axe." },
+    { "n": "profile", "t": "?steps:int -> base:float -> offset:float -> (float -> float) -> Cad.Profile.t", "d": "Courbe parallèle à la trajectoire du centre du galet, à la distance offset : négatif, la came que suit un galet de rayon -offset ; positif, le bord extérieur d'une rainure." },
+    { "n": "min_curvature", "t": "?steps:int -> base:float -> (float -> float) -> float", "d": "Plus petit rayon de courbure de la trajectoire, creux ou bosse : le galet doit être plus petit, sinon la came est rognée." },
+    { "n": "max_pressure_angle", "t": "?steps:int -> base:float -> (float -> float) -> float", "d": "Plus grand angle entre la poussée du galet et le guidage du suiveur : au-delà de 30° environ, un suiveur imprimé coince." }
+  ],
   "Cad_parts.Gear": [
     { "n": "pitch_radius", "t": "module_:float -> teeth:int -> float", "d": "" },
     { "n": "tip_radius", "t": "module_:float -> teeth:int -> float", "d": "" },
     { "n": "root_radius", "t": "module_:float -> teeth:int -> float", "d": "" },
     { "n": "center_distance", "t": "module_:float -> int -> int -> float", "d": "Entraxe de deux roues qui engrènent : m (z1 + z2) / 2." },
     { "n": "spur", "t": "?pressure_angle:float -> ?backlash:float -> ?flank_points:int -> module_:float -> teeth:int -> unit -> Cad.Profile.t", "d": "Contour direct centré à l'origine, une dent centrée sur l'axe x." },
-    { "n": "tooth_half_angle", "t": "?pressure_angle:float -> ?backlash:float -> module_:float -> teeth:int -> float -> float", "d": "Demi-épaisseur angulaire (radians) d'une dent au rayon donné, entre le rayon de base et le rayon de tête." }
+    { "n": "tooth_half_angle", "t": "?pressure_angle:float -> ?backlash:float -> module_:float -> teeth:int -> float -> float", "d": "Demi-épaisseur angulaire (radians) d'une dent au rayon donné, entre le rayon de base et le rayon de tête." },
+    { "n": "wheel", "t": "?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float * float -> module_:float -> teeth:int -> width:float -> unit -> Cad.Shape.t", "d": "Roue droite de largeur width ; hub : diamètre et longueur du moyeu, sous la denture." },
+    { "n": "bevel", "t": "?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float -> ?mount:float -> module_:float -> teeth:int -> mate:int -> width:float -> unit -> Cad.Shape.t", "d": "Roue conique à denture droite, axes perpendiculaires, qui engrène avec une roue de mate dents de même module ; module_ est pris au grand bout." },
+    { "n": "bevel_mount", "t": "module_:float -> teeth:int -> mate:int -> float", "d": "Distance du dessous de la denture au sommet du cône : mount ne peut pas être plus petit." }
   ],
   "Cad_parts.Gearing": [
     { "n": "cavity", "t": "?pressure_angle:float -> ?backlash:float -> ?flank_points:int -> module_:float -> teeth:int -> unit -> Cad.Profile.t", "d": "Vide d'une couronne à denture intérieure, à retirer d'un disque : même tracé que Gear.spur, mais creusé de 1.25 m et saillant de m vers l'axe." },
@@ -197,6 +216,16 @@
     { "n": "socket", "t": "?clearance:float -> r:float -> unit -> Cad.Shape.t", "d": "L'empreinte à retirer, dans le même repère que la cone qu'elle reçoit." },
     { "n": "link", "t": "l:float -> w:float -> h:float -> Cad.Shape.t", "d": "Barre à bouts ronds de largeur w et d'épaisseur h : axes en (0, 0) et (l, 0), base à z = 0." }
   ],
+  "Cad_parts.Slide": [
+    { "n": "rail", "t": "?w:float -> ?h:float -> float -> Cad.Shape.t", "d": "rail l : de x = 0 à l, pied de largeur w (défaut 4) à z = 0, hauteur h (défaut 3), tête plus large de 4 h / 3." },
+    { "n": "groove", "t": "?clearance:float -> ?w:float -> ?h:float -> float -> Cad.Shape.t", "d": "L'outil à retirer de la pièce mobile, dans son repère : face en regard à z = 0, posée à clearance (défaut 0.3) au-dessus du pied du rail." },
+    { "n": "width", "t": "?clearance:float -> ?w:float -> ?h:float -> unit -> float", "d": "Largeur de la rainure au plus large : la pièce doit garder de la matière autour." }
+  ],
+  "Cad_parts.Snap": [
+    { "n": "arm", "t": "?lead:float -> ?release:float -> l:float -> t:float -> w:float -> hook:float -> unit -> Cad.Shape.t", "d": "Languette le long de x, encastrée en x = 0, épaisseur t (de y = 0 vers -t), largeur w (z de 0 à w), crochet saillant de hook vers +y dont la face de retenue est à x = l." },
+    { "n": "reach", "t": "?lead:float -> ?release:float -> l:float -> hook:float -> unit -> float", "d": "Longueur totale, crochet compris." },
+    { "n": "strain", "t": "l:float -> t:float -> hook:float -> float", "d": "Allongement à l'encastrement quand le bout s'efface de hook : 1.5 t hook / l²." }
+  ],
   "Cad_parts.Text": [
     { "n": "strokes", "t": "string -> Geom.V2.t list list", "d": "Traits du texte en unités de la grille (ligne brisée ; un seul point : un point carré), lettre i décalée de 5 i en x, ligne de base en y = 0." },
     { "n": "width", "t": "size:float -> string -> float", "d": "Largeur du texte (mm), hors épaisseur de trait : (5 n - 1) × size / 6 pour n caractères (0 si vide)." },
@@ -204,7 +233,7 @@
   ],
   "Cad_parts.Thread": [
     { "n": "pitch", "t": "float -> float", "d": "Pas gros ISO pour un diamètre nominal (M2 … M24), par exemple pitch 6." },
-    { "n": "section", "t": "?segments:int -> d:float -> pitch:float -> unit -> Cad.Profile.t", "d": "Section à z = 0 : diamètre extérieur d, profondeur du filet 0.6134 pitch (filetage extérieur ISO)." },
+    { "n": "section", "t": "?segments:int -> d:float -> pitch:float -> unit -> Cad.Profile.t", "d": "Section à z = 0 : diamètre extérieur d, profondeur du filet 0.6134 pitch (filetage extérieur ISO), crête à 180°." },
     { "n": "rod", "t": "?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t", "d": "Tige filetée (vis) de hauteur h." },
     { "n": "tap", "t": "?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t", "d": "Outil de taraudage à retirer d'une pièce (filetage intérieur) : la tige agrandie de clearance au rayon (défaut 0.15, jeu d'impression), un peu plus haute (h + 0.02, décalée de 0.01 vers le bas) pour ne pas laisser de peau aux faces d'entrée et de sortie." }
   ],
@@ -218,21 +247,29 @@
     { "n": "ratio", "t": "starts:int -> teeth:int -> float", "d": "Degrés de roue par degré de vis, la vis étant sous la roue (dir = -90) avec son z vers +x : - filets / dents." }
   ],
   "Cad_mech.Part": [
-    { "n": "make", "t": "?color:int * int * int -> ?ports:(string * Geom.Frame.t) list -> string -> Cad.Shape.t -> t", "d": "Lève Invalid_argument si deux ports ont le même nom." },
+    { "n": "make", "t": "?color:int * int * int -> ?at:Geom.Frame.t -> ?ports:(string * Geom.Frame.t) list -> string -> Cad.Shape.t -> t", "d": "at : le repère du monde par défaut." },
+    { "n": "copy", "t": "?color:int * int * int -> ?at:Geom.Frame.t -> string -> t -> t", "d": "copy nom p : un autre exemplaire de p, mêmes solide et ports ; color et at : ceux de p par défaut." },
     { "n": "port", "t": "t -> string -> Geom.Frame.t", "d": "Lève Invalid_argument si le port n'existe pas." }
   ],
   "Cad_mech.Joint": [
     { "n": "fixed", "t": "?name:string -> Part.t * string -> Part.t * string -> t", "d": "" },
     { "n": "revolute", "t": "?name:string -> ?limits:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "" },
-    { "n": "prismatic", "t": "?name:string -> ?limits:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "Nom par défaut : \"parent.port-enfant.port\"." },
+    { "n": "prismatic", "t": "?name:string -> ?limits:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "" },
+    { "n": "screw", "t": "?name:string -> ?limits:float * float -> ?init:float -> pitch:float -> Part.t * string -> Part.t * string -> t", "d": "Liaison hélicoïdale : une seule coordonnée, l'angle en degrés." },
     { "n": "motion", "t": "kind -> float -> Geom.Frame.t", "d": "" }
   ],
   "Cad_mech.Assembly": [
-    { "n": "make", "t": "?loops:Joint.t list -> ?couplings:coupling list -> ground:Part.t -> Joint.t list -> t", "d": "joints doit former un arbre couvrant enraciné en ground (chaque autre pièce est l'enfant d'exactement une liaison, sans cycle)." },
-    { "n": "parts", "t": "t -> Part.t list", "d": "ground d'abord, puis dans l'ordre de l'arbre." },
+    { "n": "make", "t": "?loops:Joint.t list -> ?couplings:coupling list -> ?laws:law list -> ground:Part.t -> Joint.t list -> t", "d": "joints doit former un arbre couvrant enraciné en ground (chaque autre pièce est l'enfant d'exactement une liaison, sans cycle)." },
+    { "n": "assemble", "t": "?couplings:coupling list -> ?laws:law list -> ?ground:Part.t -> Part.t list -> Joint.t list -> t", "d": "assemble pièces liaisons : comme on assemble dans un modeleur, sans penser à l'arbre." },
+    { "n": "parts", "t": "t -> Part.t list", "d": "make : ground d'abord, puis dans l'ordre de l'arbre ; assemble : l'ordre donné." },
+    { "n": "loops", "t": "t -> Joint.t list", "d": "Liaisons qui ferment une boucle." },
+    { "n": "roots", "t": "t -> string list", "d": "La pièce fixe, puis la pièce menante de chaque groupe que rien ne relie à elle." },
+    { "n": "driver_of", "t": "t -> string -> string option", "d": "driver_of a pièce : la coordonnée la plus proche en remontant l'arbre depuis la pièce ; None si elle ne bouge pas." },
     { "n": "joints", "t": "t -> Joint.t list", "d": "Liaisons de l'arbre, dans l'ordre de parcours depuis la pièce fixe." },
     { "n": "coordinates", "t": "t -> string list", "d": "Noms des liaisons non encastrées de l'arbre." },
     { "n": "solve", "t": "?from:pose -> t -> (string * float) list -> (pose, string) result", "d": "solve asm pilotes : complète les pilotes en une pose qui ferme les boucles et respecte les couplages." },
+    { "n": "clamp", "t": "t -> pose -> pose", "d": "Chaque coordonnée ramenée dans ses butées." },
+    { "n": "pull", "t": "?from:pose -> t -> part:string -> point:Geom.V3.t -> ray:Geom.V3.t * Geom.V3.t -> pose", "d": "Tirer une pièce à la souris : la pose la plus proche de from qui amène le point point (repère de la pièce) au plus près de la droite ray (origine, direction, repère du monde), boucles et couplages fermés, butées respectées." },
     { "n": "placements", "t": "t -> pose -> (Part.t * Geom.Frame.t) list", "d": "Repère monde de chaque pièce pour une pose (coordonnées absentes : init)." },
     { "n": "shapes", "t": "t -> pose -> (Part.t * Cad.Shape.t) list", "d": "Solides placés." },
     { "n": "sweep", "t": "?steps:int -> t -> driver:string -> float * float -> ((float * pose), string) result list", "d": "Parcours de la course d'un pilote (steps intervalles, défaut 36), chaque pose partant de la précédente." },

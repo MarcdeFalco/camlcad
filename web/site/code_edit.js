@@ -1,5 +1,6 @@
 // Insertions dans le code (le code reste la seule source de vérité) : feature combinée au
 // résultat, plan de construction, noms libres, esquisses et plans présents dans le code.
+import { evalExpr } from './expr.js';
 import { basePlanes, frameFromNumbers, facePlanes } from './planes.js';
 import { isolateHistory } from '@codemirror/commands';
 import { findSketch } from './sketch_parse.js';
@@ -8,46 +9,39 @@ import { findSketch } from './sketch_parse.js';
 const step = isolateHistory.of('full');
 
 // ctx : view (CodeMirror), notify(texte, erreur?), changed() (réévaluer tout de suite),
-// beforeInsert() (fin de commande : sélection effacée).
-export function codeEdits({ view, notify, changed, beforeInsert, journal = () => null, isMech = () => false }) {
-  // Document de mécanisme (Assembly) : une feature de pièce ne se combine pas au résultat.
-  const mechRefused = () => isMech() && (notify('Document de mécanisme : les commandes de pièce s’écrivent dans une pièce (Part.make … dans le code), pas dans l’assemblage.', true), true);
+// beforeInsert() (fin de commande : sélection effacée), component() (définition du composant actif d'un
+// assemblage, voir assembly_code.js ; { error } si aucun n'est actif ; null hors d'un assemblage),
+// region() (étendue de ses étapes dans le code : les plans et esquisses des autres sont ignorés).
+export function codeEdits({ view, notify, changed, beforeInsert, journal = () => null, component = () => null, region = () => null }) {
+  // Où insérer : avant « Doc.return X » (X est le résultat), ou, dans un assemblage, avant
+  // « let pièce = Part.make … X in » du composant actif. { index, prev : X, from, to : place de X }
   const lastReturn = () => {
-    const re = /^([ \t]*)Doc\.return\s+(.+?)\s*$/gm, doc = view.state.doc.toString();
+    const doc = view.state.doc.toString(), part = component();
+    if (part) return part.error ? null : { index: part.start, prev: part.valueText, from: part.value.from, to: part.value.to, indent: part.indent };
+    const re = /^([ \t]*)Doc\.return\s+(.+?)\s*$/gm;
     let m, last = null; while ((m = re.exec(doc))) last = m;
-    return last;
+    return last && { index: last.index, prev: last[2].trim(), from: last.index + last[1].length, to: last.index + last[0].length, indent: last[1], ret: true };
   };
-  // Insère une feature avant le dernier « Doc.return X » et la combine : X + f, X - f ou X * f.
+  const noTarget = (what) => notify(component()?.error ?? `Pas de « Doc.return … » ${what}.`, true);
+  // Écrit [ins] devant et remplace le résultat par [res], en une étape d'annulation.
+  const write = (t, ins, res) => { beforeInsert(); view.dispatch({ changes: [{ from: t.index, to: t.index, insert: ins }, ...(res ? [{ from: t.from, to: t.to, insert: (t.ret ? 'Doc.return ' : '') + res }] : [])], annotations: step }); changed(); };
+  // Insère une feature avant le résultat X et la combine : X + f, X - f ou X * f.
   function insertFeature(code, feat, op, n) {
-    if (mechRefused()) return;
-    const last = lastReturn();
-    if (!last) { notify('Pas de « Doc.return … » où insérer la feature.', true); return; }
-    const prev = last[2].trim();
+    const t = lastReturn();
+    if (!t) { noTarget('où insérer la feature'); return; }
     let ins = code, res = feat;
-    if (!/^(Shape\.)?empty$/.test(prev)) {
+    if (!/^(Shape\.)?empty$/.test(t.prev)) {
       res = `resultat${n}`;
-      ins += `  let%feat ${res} = Shape.(${prev} ${{ join: '+', cut: '-', intersect: '*' }[op]} ${feat}) in\n`;
+      ins += `  let%feat ${res} = Shape.(${t.prev} ${{ join: '+', cut: '-', intersect: '*' }[op]} ${feat}) in\n`;
     }
-    beforeInsert();
-    view.dispatch({ changes: { from: last.index, to: last.index + last[0].length, insert: ins + `${last[1]}Doc.return ${res}` } , annotations: step });
-    changed();
+    write(t, ins, res);
   }
-  // Liaisons insérées telles quelles avant le dernier Doc.return (esquisse gardée seule).
-  function insertLets(code) {
-    const last = lastReturn();
-    if (!last) { notify('Pas de « Doc.return … » où insérer.', true); return; }
-    beforeInsert();
-    view.dispatch({ changes: { from: last.index, to: last.index, insert: code }, annotations: step });
-    changed();
-  }
-  // Remplace le résultat X du dernier Doc.return par une feature « name = expr(X) » (déplacer…).
+  // Liaisons insérées telles quelles avant le résultat (esquisse gardée seule).
+  function insertLets(code) { const t = lastReturn(); if (t) write(t, code, null); else noTarget('où insérer'); }
+  // Remplace le résultat X par une feature « name = expr(X) » (déplacer…).
   function insertResult(name, expr) {
-    if (mechRefused()) return;
-    const last = lastReturn();
-    if (!last) { notify('Pas de « Doc.return … » à transformer.', true); return; }
-    beforeInsert();
-    view.dispatch({ changes: { from: last.index, to: last.index + last[0].length, insert: `  let%feat ${name} = ${expr(last[2].trim())} in\n${last[1]}Doc.return ${name}` } , annotations: step });
-    changed();
+    const t = lastReturn();
+    if (t) write(t, `  let%feat ${name} = ${expr(t.prev)} in\n`, name); else noTarget('à transformer');
   }
   // Paramètre utilisateur : « let%param nom = v [@unit …] in » au début du corps de model.
   function insertParam(name, v, unit) {
@@ -60,20 +54,22 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     changed();
     notify(`Paramètre « ${name} » créé.`);
   }
+  const inside = (m) => { const r = region(); return !r || (m.index >= r.from && m.index < r.to); };
   // Plans de construction : « let planN = Geom.Plane.offset d Geom.Plane.xy » (plan décalé).
   function constructionPlanes() {
     const out = {};
     const doc = view.state.doc.toString(), faces = facePlanes(doc, journal());
     // Référence : plan d'origine, plan déjà nommé (décalé, de face), ou « (Face.frame feature k) ».
-    for (const m of doc.matchAll(/let\s+([a-z_][\w']*)\s*=\s*Geom\.Plane\.offset\s+\(?\s*(-?[\d.]+)\s*\)?\s+(?:Geom\.Plane\.(xy|xz|yz)\b|([a-z_][\w']*) in\b|\((Face\.frame [a-z_][\w']* \d+)\))/g)) {
-      const base = m[3] ? basePlanes[m[3].toUpperCase()].frame : m[4] ? (out[m[4]] ?? faces[m[4]] ?? alias(doc, m[4], out))?.frame : facePlanes(`let f = ${m[5]} in`, journal()).f?.frame, d = Number(m[2]);
-      if (!base) continue;
+    for (const m of doc.matchAll(/let\s+([a-z_][\w']*)\s*=\s*Geom\.Plane\.offset\s+([^\n]+?)\s+(?:Geom\.Plane\.(xy|xz|yz)\b|([a-z_][\w']*) in\b|\((Face\.frame [a-z_][\w']* \d+)\))/g)) {
+      if (!inside(m)) continue;
+      const base = m[3] ? basePlanes[m[3].toUpperCase()].frame : m[4] ? (out[m[4]] ?? faces[m[4]] ?? alias(doc, m[4], out))?.frame : facePlanes(`let f = ${m[5]} in`, journal()).f?.frame, d = evalExpr(m[2], journal()?.params ?? []); // distance : nombre ou expression de paramètres
+      if (!base || !Number.isFinite(d)) continue;
       out[m[1]] = { frame: { ...base, origin: base.origin.clone().addScaledVector(base.z, d) }, code: m[1], label: m[1], line: view.state.doc.lineAt(m.index).number };
     }
     // Plan milieu, plan à un angle : repère littéral marqué « (* construction *) ».
     const n = '\\(?\\s*(-?[\\d.e-]+)\\s*\\)?', v = `\\(Geom\\.V3\\.v ${n} ${n} ${n}\\)`;
     const lit = new RegExp(`let\\s+([a-z_][\\w']*)\\s*=\\s*\\(\\* construction \\*\\)\\s*Geom\\.Frame\\.make ~origin:${v} ~x:${v} ~z:${v}`, 'g');
-    for (const m of view.state.doc.toString().matchAll(lit))
+    for (const m of view.state.doc.toString().matchAll(lit)) if (inside(m))
       out[m[1]] = { frame: frameFromNumbers(m.slice(2, 11).map(Number)), code: m[1], label: m[1], line: view.state.doc.lineAt(m.index).number };
     return out;
   }
@@ -81,10 +77,10 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
   const alias = (doc, name, out) => { const e = new RegExp(`let ${name} = ([\\w.']+) in\\b`).exec(doc)?.[1], b = /^Geom\.Plane\.(xy|xz|yz)$/.exec(e ?? ''); return b ? basePlanes[b[1].toUpperCase()] : out[e]; };
   // Insère « let planN = … in » avant le dernier Doc.return (plan de construction, pas de matière).
   function insertPlane(code) {
-    const last = lastReturn();
-    if (!last) { notify('Pas de « Doc.return … » où insérer le plan.', true); return; }
+    const t = lastReturn();
+    if (!t) { noTarget('où insérer le plan'); return; }
     const name = `plan${nextIndex()}`;
-    view.dispatch({ changes: { from: last.index, to: last.index, insert: `${last[1]}let ${name} = ${code} in\n` } , annotations: step });
+    view.dispatch({ changes: { from: t.index, to: t.index, insert: `${t.indent}let ${name} = ${code} in\n` } , annotations: step });
     changed();
     notify(`Plan de construction « ${name} » : Esquisse (S) s’y pose.`);
     return name;
@@ -104,13 +100,24 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     changed();
     notify(`Esquisse « ${name} » supprimée (Ctrl+Z pour annuler).`);
   }
+  // Supprimer un plan de construction (menu du navigateur) : sa ligne « let planN = … in », si rien ne l'utilise.
+  function deletePlane(name) {
+    const doc = view.state.doc.toString(), m = new RegExp(`^[ \\t]*let ${name} = [^\\n]* in\\n`, 'm').exec(doc), word = new RegExp(`(?<![\\w'])${name}(?![\\w'])`);
+    if (!m) { notify(`« ${name} » s'écrit sur plusieurs lignes : supprimez-le dans le code.`, true); return; }
+    const rest = doc.slice(0, m.index) + doc.slice(m.index + m[0].length), use = word.exec(rest);
+    if (use) { notify(`« ${name} » sert encore (ligne ${view.state.doc.lineAt(use.index < m.index ? use.index : use.index + m[0].length).number}) : supprimez d'abord ce qui est posé dessus.`, true); return; }
+    beforeInsert();
+    view.dispatch({ changes: { from: m.index, to: m.index + m[0].length }, annotations: step });
+    changed();
+    notify(`Plan « ${name} » supprimé (Ctrl+Z pour annuler).`);
+  }
   // Numéro libre : un de plus que le plus grand suffixe des noms liés par let / let%feat / let%sketch
   // (tous les noms générés : esquisse3, echelle4…), quel que soit leur préfixe.
   const nextIndex = () => 1 + Math.max(0, ...[...view.state.doc.toString().matchAll(/\blet(?:%\w+)?\s+[a-z_]+?(\d+)\s*=/g)].map((m) => Number(m[1])));
-  const sketchesInCode = () => [...view.state.doc.toString().matchAll(/let%sketch\s+([a-z_][\w']*)/g)].map((m) => ({ name: m[1], line: view.state.doc.lineAt(m.index).number }));
+  const sketchesInCode = () => [...view.state.doc.toString().matchAll(/let%sketch\s+([a-z_][\w']*)/g)].filter(inside).map((m) => ({ name: m[1], line: view.state.doc.lineAt(m.index).number }));
   const allPlanes = () => ({ ...basePlanes, ...constructionPlanes(), ...facePlanes(view.state.doc.toString(), journal()) }); // plans de face : pas dans « Construction »
-  const resultExpr = () => lastReturn()?.[2].trim() ?? 'Shape.empty';
-  return { resultExpr, deleteSketch, insertFeature, insertLets, insertResult, insertParam, insertPlane, constructionPlanes, allPlanes, nextIndex, sketchesInCode };
+  const resultExpr = () => lastReturn()?.prev ?? 'Shape.empty';
+  return { resultExpr, deleteSketch, deletePlane, insertFeature, insertLets, insertResult, insertParam, insertPlane, constructionPlanes, allPlanes, nextIndex, sketchesInCode };
 }
 
 // Positions au format __POS__ : colonnes en octets depuis le début de la ligne.

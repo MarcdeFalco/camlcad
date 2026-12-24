@@ -10,7 +10,7 @@ const cons = (ed, kind, refs, value) => ed.cons.push(value === undefined ? { kin
 function rect2(ed, a, q) {
   const A = ed.pts[a];
   if (Math.abs(q.x - A.x) < 1e-6 || Math.abs(q.y - A.y) < 1e-6) return false;
-  const c = ed.pointAt(q), b = add(ed, q.x, A.y), d = add(ed, A.x, q.y), l = ed.lines.length;
+  const c = ed.pointAt(q), C = ed.pts[c], b = add(ed, C.x, A.y), d = add(ed, A.x, C.y), l = ed.lines.length; // C : le point accroché, pas le clic
   ed.lines.push([a, b], [b, c], [c, d], [d, a]);
   ed.loops.push([a, b, c, d]);
   ['horizontal', 'vertical', 'horizontal', 'vertical'].forEach((k, i) => cons(ed, k, [l + i]));
@@ -257,6 +257,6 @@ export function orientAngle(ed, refs, v) {
 export function faceVertex(ed, q) {
   if (!q) return null;
   let best = null, d0 = ed.tol();
-  for (const p of [...(ed.faceLoops?.flat() ?? []), ...(ed.modelPts?.snaps ?? [])]) { const d = Math.hypot(p.x - q.x, p.y - q.y); if (d < d0) { d0 = d; best = { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 }; } }
+  for (const p of [...(ed.faceLoops?.flat() ?? []), ...(ed.modelPts?.snaps ?? [])]) { const d = Math.hypot(p.x - q.x, p.y - q.y) * (p.corner ? 0.1 : 1); /* coin de la coupe : avant les facettes voisines */ if (d < d0 && (!p.corner || d < 0.1 * ed.tol())) { d0 = d; best = { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 }; } }
   return best;
 }

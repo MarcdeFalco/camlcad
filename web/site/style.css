@@ -7,6 +7,11 @@
 @media (prefers-color-scheme: dark) {
   :root { --bg:#16181c; --panel:#1f2227; --panel2:#262a30; --text:#e6e8eb; --muted:#99a1ad; --line:#353a42;
     --accent:#5b9bff; --accent-soft:#243650; --err:#ff7a6b; --ok:#5fd08e; --view:#1b1e23; --shadow:0 4px 18px #0008; }
+  /* Champs et boutons sans style propre : le navigateur les laisse clairs, le texte hérité est clair. */
+  :where(input, select, textarea, button) { background-color:var(--panel2); color:var(--text); border:1px solid var(--line); }
+  /* Éditeur de code : reste clair (couleurs de syntaxe prévues pour un fond clair), marge comprise. */
+  #code .cm-editor { background:#fff; color:#1f2329; color-scheme:light; }
+  #code .cm-gutters { background:#f3f4f6; color:#8a919c; border-color:#e2e5ea; }
 }
 * { box-sizing:border-box; }
 html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--text); font:13px/1.35 system-ui, sans-serif; }
@@ -14,7 +19,7 @@ button { font:inherit; color:inherit; }
 [hidden] { display:none !important; }
 
 /* Barre d'application */
-#appbar { display:flex; gap:10px; align-items:center; height:36px; padding:0 10px; background:var(--panel); border-bottom:1px solid var(--line); }
+#appbar { display:flex; gap:10px; align-items:center; height:36px; padding:0 10px; background:var(--panel); border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:thin; } /* fenêtre étroite : les boutons de droite restent accessibles */
 #appbar .logo { font-weight:700; letter-spacing:.02em; }
 #appbar .spacer { flex:1; }
 #appbar button { padding:3px 10px; border:1px solid var(--line); border-radius:5px; background:var(--panel2); cursor:pointer; }
@@ -103,7 +108,7 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 #hint { position:absolute; top:10px; left:12px; max-width:50%; padding:5px 10px; border-radius:6px; z-index:4; background:var(--accent); color:#fff; pointer-events:none; }
 
 /* Dialogues de commande et palette d'esquisse (à droite de la vue) */
-#dialog, #palette { position:absolute; right:14px; top:116px; width:300px; max-height:calc(100% - 170px); display:flex; flex-direction:column; z-index:4;
+#dialog, #palette { position:absolute; right:14px; top:130px; width:300px; max-height:calc(100% - 184px); display:flex; flex-direction:column; z-index:4;
   background:var(--panel2); border:1px solid var(--line); border-radius:6px; box-shadow:var(--shadow); }
 #palette { top:116px; }
 #dialog:not([hidden]) ~ #palette { top:auto; bottom:52px; max-height:35%; }
@@ -114,9 +119,10 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 .dfoot button { padding:3px 14px; border:1px solid var(--line); border-radius:4px; background:var(--panel); cursor:pointer; }
 .dfoot button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
 .drow { display:flex; align-items:center; gap:8px; padding:3px 0; }
+.drow > select { min-width:0; flex:0 1 auto; max-width:100%; }
 .drow > label { width:96px; flex:none; color:var(--muted); }
 .dctrl { display:flex; align-items:center; gap:4px; flex:1; min-width:0; }
-.dctrl input[type=number], .dctrl select, .dctrl input:not([type]) { flex:1; min-width:0; padding:2px 4px; border:1px solid var(--line); border-radius:3px; background:var(--panel2); color:var(--text); font:inherit; }
+.dctrl input[type=number], .dctrl input.dimfield, .dctrl select, .dctrl input:not([type]) { flex:1; min-width:0; padding:2px 4px; border:1px solid var(--line); border-radius:3px; background:var(--panel2); color:var(--text); font:inherit; }
 .dctrl input[type=range] { flex:1; min-width:0; }
 .dctrl button { padding:1px 6px; border:1px solid var(--line); border-radius:3px; background:var(--panel); cursor:pointer; font-size:11px; }
 .xyz { display:flex; gap:3px; flex:1; min-width:0; }
@@ -223,8 +229,8 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #d0d5db; cursor: pointer; padding: 0; }
 .swatch.on { border-color: #1f6feb; box-shadow: 0 0 0 2px #1f6feb55; }
 /* Document : nom modifiable, exemples à part, carte de départ sur une vue vide. */
-#docname { width:130px; padding:2px 6px; border:1px solid transparent; border-radius:4px; background:transparent; font:inherit; font-weight:600; }
-#docname:hover, #docname:focus { border-color:var(--line); background:#fff; }
+#docname { width:130px; padding:2px 6px; border:1px solid transparent; border-radius:4px; background:transparent; color:inherit; font:inherit; font-weight:600; }
+#docname:hover, #docname:focus { border-color:var(--line); background:var(--panel2); }
 #examples { max-width:110px; }
 #empty-hint { position:absolute; left:16px; bottom:64px; z-index:3; max-width:330px; padding:12px 14px; border:1px solid var(--line); border-radius:8px; background:var(--panel); box-shadow:0 2px 10px rgba(0,0,0,.08); }
 #empty-hint p { margin:6px 0 10px; color:var(--muted); font-size:13px; }
@@ -239,8 +245,18 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 #sketch-type input { width:64px; padding:1px 4px; border:0; border-radius:3px; font:inherit; }
 /* Palette d'esquisse sous le navigateur : elle ne couvre plus la zone de dessin. */
 #browser #palette { position:static; width:auto; max-height:none; margin:10px 8px; box-shadow:none; }
+input.bad { border-color:#c0392b !important; color:#c0392b !important; }
 #gizmo-field { position:absolute; z-index:6; width:72px; padding:2px 6px; border:1px solid #1f6feb; border-radius:4px; background:#fff; color:#1f6feb; font:12px system-ui, sans-serif; }
 
+/* Assemblages : composant ouvert, accroches d'une liaison, contrôles. */
+#compbar { position:absolute; bottom:56px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px; padding:5px 6px 5px 12px; border:1px solid var(--accent); border-radius:6px; background:var(--panel2); box-shadow:var(--shadow); z-index:3; white-space:nowrap; }
+#compbar button { padding:4px 10px; border:0; border-radius:5px; background:var(--accent); color:#fff; cursor:pointer; }
+body:has([data-tab=sketch]:not([hidden])) :is(#compbar, #empty-hint) { display:none; } /* rien par-dessus le dessin */
+.tree .row.open-comp { background:var(--accent-soft); font-weight:600; }
+.pickside { margin-left:4px; padding:1px 6px; border:1px solid var(--line); border-radius:4px; background:var(--panel2); cursor:pointer; }
+.pickside.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.inter-list li.bad { color:var(--err); } .inter-list li.good { color:var(--ok); }
+.inter-list button.link { padding:0; border:0; background:none; color:var(--accent); text-align:left; cursor:pointer; text-decoration:underline; }
 #notice:has(~ #hint:not([hidden])) { top:46px; }
 .picklist { margin:2px 0 6px; padding:0; list-style:none; max-height:190px; overflow:auto; border:1px solid var(--line); border-radius:4px; }
 ol.picklist { counter-reset:p; }
@@ -252,6 +268,35 @@ ol.picklist li:not(.hint) span::before { counter-increment:p; content:counter(p)
 /* Sélection par fenêtre en esquisse : trait plein (entièrement dedans), pointillé (touché). */
 #sketch-box { position:absolute; z-index:3; pointer-events:none; border:1px solid #1f6feb; background:rgba(31,111,235,.08); }
 #sketch-box.cross { border-style:dashed; background:rgba(46,204,113,.08); }
+
+/* Atelier de mise en plan */
+#drawing-ws { position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex; flex-direction:column; background:var(--panel, #f3f4f6); }
+#drawing-ws[hidden] { display:none; }
+.dws-bar { display:flex; gap:4px; align-items:center; padding:4px 8px; border-bottom:1px solid #d0d4da; background:#fff; }
+.dws-bar .spacer { flex:1; }
+.dws-tool { display:flex; flex-direction:column; align-items:center; font-size:11px; min-width:64px; }
+.dws-tool i { font-style:normal; font-size:16px; }
+.dws-tool.on { background:#dbe7fb; border-color:#1f6feb; }
+.dws-body { flex:1; display:flex; min-height:0; }
+.dws-panel { width:220px; padding:8px; overflow:auto; border-right:1px solid #d0d4da; background:#fafbfc; font-size:12px; }
+.dws-panel h4 { margin:12px 0 4px; font-size:11px; color:#555; }
+.dws-row { display:flex; flex-direction:column; gap:2px; margin:4px 0; }
+.dws-row span { color:#555; }
+.dws-hint { background:#eef3fb; padding:6px; border-radius:4px; line-height:1.35; }
+.dws-sheet { flex:1; position:relative; padding:12px; background:#8a929c; }
+.dws-sheet svg { position:absolute; inset:12px; width:calc(100% - 24px); height:calc(100% - 24px); }
+.dws-main { filter:drop-shadow(0 2px 6px rgba(0,0,0,.3)); }
+.dws-over { pointer-events:none; }
+.dws-main .dim.sel, .dws-main .dim.sel text { stroke:#1f6feb; fill:#1f6feb; }
+.pdrop { margin-left:4px; border:none; background:none; color:var(--muted); cursor:pointer; padding:0 4px; }
+.pdrop:hover { color:var(--err); }
+
+/* Frise : étape glissée, place de dépôt */
+#timeline .feat.dragging { opacity:.45; }
+#timeline .feat.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
+#timeline.drop-end::after { content:''; display:inline-block; width:3px; height:22px; background:var(--accent); vertical-align:middle; }
+/* On attend un clic sur une face : le dialogue s'efface, on clique à travers. */
+body.pick-face #dialog { opacity:0.35; pointer-events:none; }
 /* « Plus d'options » : dans le pied du dialogue, qui ne s'allonge pas tant qu'elles sont fermées. */
 .dbody details:not([open]) { height:0; }
 .dbody details > summary { position:absolute; left:10px; bottom:14px; cursor:pointer; color:var(--muted); font-size:12px; }

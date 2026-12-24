@@ -4,11 +4,13 @@
 (executable
  (name toplevel)
  (modes js)
- (modules toplevel)
- (libraries js_of_ocaml js_of_ocaml-toplevel ppxlib ppx_cad geom cad cad_parts
-  cad_examples cad_mech cad_export kernel_manifold_js cad_web_hook)
+ (modules toplevel js_msg live_compile step_compile mech_worker)
+ (libraries js_of_ocaml js_of_ocaml-toplevel compiler-libs.toplevel ppxlib ppx_cad geom cad cad_parts
+  cad_examples cad_mech cad_export kernel_manifold_js cad_web_hook
+  cad_live)
  (link_flags (-linkall))
  (js_of_ocaml
+  (javascript_files runtime.js)
   ; Effets en CPS : jsoo y renvoie la pile au trampoline quand elle devient profonde,
   ; ce qui évite le « Stack overflow » du typeur sur un modèle à plus d'environ 100 let%
   ; imbriqués (pile JS d'un worker ≈ 1 Mo).
