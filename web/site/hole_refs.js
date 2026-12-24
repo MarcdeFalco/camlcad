@@ -19,11 +19,30 @@ export function roundLoop(loop) {
   return r - Math.min(...R) < 0.01 * r ? { x: c.x, y: c.y, r } : null;
 }
 
+// Cercle dont un arc de plus d'un demi-tour borde le contour (disque entamé par une nervure,
+// bout arrondi d'un bras) : centre et rayon, ou null.
+export function roundArc(loop) {
+  const n = loop.length;
+  if (n < 12) return null;
+  let best = null, most = 0.5;
+  for (const k of [Math.floor(n / 8), Math.floor(n / 4)]) for (let i = 0; i < n; i++) {
+    const a = loop[i], b = loop[(i + k) % n], c = loop[(i + 2 * k) % n];
+    const D = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+    if (Math.abs(D) < 1e-9) continue;
+    const A = a.x * a.x + a.y * a.y, B = b.x * b.x + b.y * b.y, C = c.x * c.x + c.y * c.y;
+    const x = (A * (b.y - c.y) + B * (c.y - a.y) + C * (a.y - b.y)) / D, y = (A * (c.x - b.x) + B * (a.x - c.x) + C * (b.x - a.x)) / D, r = Math.hypot(a.x - x, a.y - y);
+    const on = (p) => Math.abs(Math.hypot(p.x - x, p.y - y) - r) < 2e-3 * r;
+    const turn = loop.reduce((s, p, j) => { const q = loop[(j + 1) % n], d = Math.hypot(q.x - p.x, q.y - p.y); return s + (d < 0.6 * r && on(p) && on(q) ? 2 * Math.asin(d / (2 * r)) : 0); }, 0) / (2 * Math.PI);
+    if (turn > most + 1e-3) { most = turn; best = { x, y, r }; }
+  }
+  return best;
+}
+
 // Références du point p : { center } près du centre d'un bord rond, sinon { edges: [e1, e2] },
 // les deux bords droits les plus proches et non parallèles ; {} s'il n'y en a pas.
 export function holeRefs(loops, p) {
   for (const l of loops) {
-    const c = roundLoop(l);
+    const c = roundLoop(l) ?? roundArc(l);
     if (c && Math.hypot(p.x - c.x, p.y - c.y) < 0.2 * c.r) return { center: c };
   }
   const near = loops.flatMap((l) => (roundLoop(l) ? [] : edges(l))).map(({ a, b }) => {

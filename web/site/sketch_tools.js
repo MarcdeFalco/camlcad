@@ -241,6 +241,6 @@ export function orientAngle(ed, refs, v) {
 export function faceVertex(ed, q) {
   if (!q) return null;
   let best = null, d0 = ed.tol();
-  for (const p of [...(ed.faceLoops?.flat() ?? []), ...(ed.modelPts ?? [])]) { const d = Math.hypot(p.x - q.x, p.y - q.y); if (d < d0) { d0 = d; best = { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 }; } }
+  for (const p of [...(ed.faceLoops?.flat() ?? []), ...(ed.modelPts ?? [])]) { const d = Math.hypot(p.x - q.x, p.y - q.y) * (p.corner ? 0.1 : 1); /* coin de la coupe : avant les facettes voisines */ if (d < d0 && (!p.corner || d < 0.1 * ed.tol())) { d0 = d; best = { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 }; } }
   return best;
 }

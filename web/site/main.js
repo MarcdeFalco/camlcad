@@ -10,7 +10,7 @@ import { setDiagnostics } from '@codemirror/lint';
 import { StateEffect, StateField } from '@codemirror/state';
 import { Decoration } from '@codemirror/view';
 import { SketchEditor, toggleConstruction, planarFace, basePlanes, frameCode, descOf } from './sketch.js';
-import { faceLoops, modelPoints, faceSketch } from './planes.js';
+import { faceLoops, modelPoints, faceSketch } from './planes.js'; import { section, sectionCorners } from './rib_plane.js';
 import { FaceCommands } from './face_commands.js';
 import { groupMenus, shortcutsHelp, foldablePalette } from './toolbar.js';
 import { markingMenu } from './marking.js';
@@ -193,7 +193,7 @@ const sketch = new SketchEditor({
   done: () => showFace(null),
 });
 window.camlcadSketch = sketch; window.camlcadCode = () => view.state.doc.toString(); // inspection (tests)
-function startSketch(frame, code, data, editing, loops) { dialogs.close(true); showFace(null); if (selected != null) selectFeature(null, false); sketch.modelPts = modelPoints(lastMesh, frame); sketch.start(frame, code, data, editing, loops); }
+function startSketch(frame, code, data, editing, loops) { dialogs.close(true); showFace(null); if (selected != null) selectFeature(null, false); sketch.modelPts = [...sectionCorners(section(vp.part, frame)), ...modelPoints(lastMesh, frame)]; sketch.start(frame, code, data, editing, loops); }
 // « Modifier l'esquisse » : relue du code, vérifiée (le solveur doit réécrire exactement le même texte).
 let verify = null, waiter = null; // réouverture vérifiée ; réécriture d'une esquisse (profils choisis)
 function editSketch(name, reuse = false) {
@@ -206,7 +206,8 @@ function openVerified(v, m) {
   if (!m.ok || !sameCode(m.code, v.text)) { notify(`Esquisse « ${v.name} » modifiée à la main : modifiez-la dans le code.`, true); return; }
   stopPicking(); startSketch(v.frame, v.planeCode, v.data, { name: v.name, reuse: v.reuse });
   // Extruder une esquisse existante : dès qu'elle est résolue, le dialogue d'extrusion (régions).
-  if (v.reuse) { let n = 0; const go = () => (sketch.code ? sketch.finish() : ++n < 100 && setTimeout(go, 50)); go(); }
+  // Régions comme dans le code : pas de nouvelle découpe, qui les renuméroterait.
+  if (v.reuse) { sketch.split = true; let n = 0; const go = () => (sketch.code ? sketch.finish() : ++n < 100 && setTimeout(go, 50)); go(); }
 }
 // Esquisse sur une face : plan « Face.frame feature k » qui suit les paramètres, sinon repère littéral.
 const onFace = (f) => { const s = faceSketch(journal, f); startSketch(s.frame, s.code, null, null, faceLoops(lastMesh, { ...f, frame: s.frame })); };
@@ -323,7 +324,7 @@ function selectFeature(fid, moveCursor) {
   featureMesh(fid, 0);
 }
 function renderTimeline() {
-  refreshSketches(vp.scene, view.state.doc.toString());
+  if ($('dialog').hidden) refreshSketches(vp.scene, view.state.doc.toString()); // dialogue ouvert : l'esquisse qu'il montre reste
   docs.showEmpty(!journal?.features?.length && !/let%(feat|sketch)/.test(view.state.doc.toString()) && !sketch.active && $('dialog').hidden && $('hint').hidden); // pas sur un document en erreur
   timeline.update(journal, selected, { doc: docName(), sketches: sketchesInCode(), planes: Object.keys(constructionPlanes()), mech: mech.active ? mech.state.parts : null });
 }
