@@ -105,3 +105,32 @@ test('supprimer temporairement l’étape résultat : le message le dit, sans pa
   await expect(page.locator('#notice')).toContainText('« support » est supprimée temporairement');
   await expect(page.locator('#notice')).not.toContainText('dimensions');
 });
+
+test('esquisse extrudée rouverte et ouverte : Terminer refusé, la pièce reste', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.locator('#tree .row', { hasText: 'Plan XY' }).click();
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 10, 10);
+  await page.getByRole('button', { name: 'Terminer l\'esquisse' }).click();
+  await page.keyboard.press('e');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  const before = await code(page);
+  await page.locator('#tree .row', { hasText: 'esquisse1' }).dblclick();
+  await expect.poll(() => page.evaluate(() => window.camlcadSketch.lines.length)).toBe(4);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => { await clickSketch(page, -5, -10); return page.evaluate(() => window.camlcadSketch.sel.length); }).toBe(1); // côté du bas…
+  await page.keyboard.press('Delete'); // …supprimé : contour ouvert
+  await expect.poll(() => page.evaluate(() => window.camlcadSketch.lines.length)).toBe(3);
+  await page.locator('#sketch-finish').click();
+  await expect(page.locator('#sketch-status')).toContainText('« extrusion2 » prend cette esquisse comme profil');
+  expect(await page.evaluate(() => window.camlcadSketch.active)).toBe(true); // l'esquisse reste ouverte
+  expect(await code(page)).toBe(before);
+  // Côté retracé : Terminer passe.
+  await page.locator('[data-tool=poly]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 10, -10);
+  await page.keyboard.press('Escape');
+  await page.locator('#sketch-finish').click();
+  await expect.poll(() => page.evaluate(() => window.camlcadSketch.active)).toBe(false);
+  await expect.poll(() => triangles(page)).toBe(12);
+});

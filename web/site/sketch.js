@@ -8,7 +8,7 @@ import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } f
 import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc } from './sketch_arcs.js'; import { filletClick, filletApply } from './sketch_fillet.js';
 import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { rayFlip, drawnAngle } from './sketch_angle.js'; import { dropAuto } from './sketch_auto.js';
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
-import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf } from './sketch_parse.js';
+import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf, profileUse } from './sketch_parse.js';
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
 
 const $ = (id) => document.getElementById(id); const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
@@ -304,6 +304,8 @@ export class SketchEditor extends SketchMarks {
     if (['extrude', 'revolve', 'loft', 'keep'].includes(kind) && !this.error && !this.split && splitIntoFaces(this)) { this.pendingFinish = kind; this.changed(); return true; } // régions du dessin, puis fin après résolution
     const rib = (['rib', 'pipe', 'sweep'].includes(kind) && (this.openLines().length || (kind !== 'rib' && this.pipeSegments().length)) && !this.error) || (kind === 'holes' && this.freePoints().length && !this.error);
     if (!rib && !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length || (kind === 'keep' && (this.pts.length > 1 || this.circles.length))))) return false; // Terminer : toute esquisse dessinée
+    const user = this.editing && !rib && !(this.loops.length || this.circles.length || this.ellipses.length) && profileUse(this.ctx.code?.() ?? '', this.editing.name);
+    if (user) { this.split = false; this.toolError = `Plus de contour fermé : « ${user} » prend cette esquisse comme profil et deviendrait vide. Refermez le contour, ou Abandonner.`; this.redraw(); return true; }
     const data = {
       frame: this.plane, planeCode: this.planeCode, code: this.code,
       kind, editing: this.editing, desc: descOf(this), loops: this.loops.map((l) => loopOutline(this, l)),
