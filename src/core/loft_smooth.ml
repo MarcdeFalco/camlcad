@@ -1,13 +1,17 @@
 open Geom
 
-(* Système tridiagonal de la spline naturelle (algorithme de Thomas), par coordonnée. *)
-let spline u (p : V3.t array) =
+type takeoff = { weight : float; angle : float }
+
+(* Système tridiagonal de la spline (algorithme de Thomas), par coordonnée. Bout libre :
+   dérivée seconde nulle ; bout imposé ([d0], [d1]) : dérivée première donnée. *)
+let spline ?d0 ?d1 u (p : V3.t array) =
   let n = Array.length p in
   let m = Array.make n V3.zero in
-  if n > 2 then begin
+  if n > 2 || (n = 2 && (d0 <> None || d1 <> None)) then begin
     let h i = u.(i + 1) -. u.(i) in
     let slope i = V3.scale (1. /. h i) (V3.sub p.(i + 1) p.(i)) in
     let c = Array.make n 0. and d = Array.make n V3.zero in
+    Option.iter (fun v -> c.(0) <- 0.5; d.(0) <- V3.scale (3. /. h 0) (V3.sub (slope 0) v)) d0;
     for i = 1 to n - 2 do
       let a = h (i - 1) in
       let den = (2. *. (a +. h i)) -. (a *. c.(i - 1)) in
@@ -15,7 +19,13 @@ let spline u (p : V3.t array) =
       let r = V3.scale 6. (V3.sub (slope i) (slope (i - 1))) in
       d.(i) <- V3.scale (1. /. den) (V3.sub r (V3.scale a d.(i - 1)))
     done;
-    for i = n - 2 downto 1 do m.(i) <- V3.sub d.(i) (V3.scale c.(i) m.(i + 1)) done
+    Option.iter
+      (fun v ->
+        let a = h (n - 2) in
+        let r = V3.scale 6. (V3.sub v (slope (n - 2))) in
+        m.(n - 1) <- V3.scale (1. /. (a *. (2. -. c.(n - 2)))) (V3.sub r (V3.scale a d.(n - 2))))
+      d1;
+    for i = n - 2 downto 0 do m.(i) <- V3.sub d.(i) (V3.scale c.(i) m.(i + 1)) done
   end;
   m
 
@@ -36,7 +46,20 @@ let corners (ps : V2.t array) s =
       if i > 0 && Float.abs (Float.atan2 (V2.cross a b) (V2.dot a b)) > 35. *. Float.pi /. 180. then Some s.(i) else None)
     (List.init n Fun.id)
 
-let mesh ?(tol = 0.02) sections =
+(* Dérivées des lignes au contour [i] : normale du plan, vers l'autre contour, inclinée vers
+   l'extérieur (depuis le centre du contour) de [angle] degrés. [leave] : 1 au départ, -1 à l'arrivée. *)
+let tangents { weight; angle } leave (f, (ps : V2.t array)) toward =
+  let c = Contour.centroid ps and a = angle *. Float.pi /. 180. in
+  let z = Frame.z_axis f in
+  let n = if V3.dot z (V3.sub toward (Frame.apply f (V3.v c.x c.y 0.))) >= 0. then z else V3.neg z in
+  Array.map
+    (fun (p : V2.t) ->
+      let r = V2.sub p c in
+      let r = if V2.norm r < 1e-9 then V3.zero else let r = V2.normalize r in Frame.apply_dir f (V3.v r.x r.y 0.) in
+      V3.scale (leave *. weight) (V3.add (V3.scale (Float.cos a) n) (V3.scale (Float.sin a) r)))
+    ps
+
+let mesh ?(tol = 0.02) ?start ?finish sections =
   let secs = List.map (fun (f, ps) -> (f, Array.of_list ps)) sections in
   if List.length secs < 2 || List.exists (fun (_, ps) -> Array.length ps < 3) secs then Mesh.empty
   else begin
@@ -77,7 +100,14 @@ let mesh ?(tol = 0.02) sections =
       u.(i) <- u.(i - 1) +. Float.max 1e-6 (!d /. float n)
     done;
     let cols = Array.init n (fun j -> Array.init k (fun i -> pts.(i).(j))) in
-    let ms = Array.map (spline u) cols in
+    let ends t leave i j =
+      Option.map (fun t ->
+          let c = Contour.centroid flat.(j) in
+          tangents t leave (fst secs.(i), flat.(i)) (Frame.apply (fst secs.(j)) (V3.v c.x c.y 0.))) t
+    in
+    let d0 = ends start 1. 0 1 and d1 = ends finish (-1.) (k - 1) (k - 2) in
+    let at j = Option.map (fun d -> d.(j)) in
+    let ms = Array.mapi (fun j col -> spline ?d0:(at j d0) ?d1:(at j d1) u col) cols in
     let rings = ref [ pts.(0) ] in
     for i = 0 to k - 2 do
       let h = u.(i + 1) -. u.(i) in

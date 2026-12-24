@@ -74,3 +74,73 @@ let distance m p =
     if d < !best then best := d
   done;
   !best
+
+(* Sous-maillage des triangles [ts], sommets renumérotés dans l'ordre d'origine. *)
+let sub m ts =
+  let fresh = Array.make (n_vertices m) (-1) in
+  List.iter (fun t -> for c = 0 to 2 do fresh.(m.triangles.((3 * t) + c)) <- 0 done) ts;
+  let n = ref 0 in
+  Array.iteri (fun v k -> if k = 0 then (fresh.(v) <- !n; incr n)) fresh;
+  let vertices = Array.make (3 * !n) 0. in
+  Array.iteri (fun v k -> if k >= 0 then Array.blit m.vertices (3 * v) vertices (3 * k) 3) fresh;
+  let triangles =
+    Array.concat (List.map (fun t -> Array.init 3 (fun c -> fresh.(m.triangles.((3 * t) + c)))) ts)
+  in
+  { vertices; triangles }
+
+(* Le point est-il dans le maillage fermé ? Angle solide total (Van Oosterom et Strackee). *)
+let inside m p =
+  let open Geom.V3 in
+  let w = ref 0. in
+  for t = 0 to n_triangles m - 1 do
+    let i, j, k = triangle m t in
+    let a = sub (vertex m i) p and b = sub (vertex m j) p and c = sub (vertex m k) p in
+    let la = sqrt (dot a a) and lb = sqrt (dot b b) and lc = sqrt (dot c c) in
+    w := !w +. atan2 (dot a (cross b c)) ((la *. lb *. lc) +. (dot a b *. lc) +. (dot b c *. la) +. (dot c a *. lb))
+  done;
+  !w > Float.pi (* 2π dedans, 0 dehors *)
+
+let split m =
+  (* Composantes connexes par les sommets (union-find), triangles dans l'ordre. *)
+  let parent = Array.init (n_vertices m) Fun.id in
+  let rec find i =
+    if parent.(i) = i then i
+    else begin
+      parent.(i) <- parent.(parent.(i));
+      find parent.(i)
+    end
+  in
+  let join a b =
+    let a = find a and b = find b in
+    if a <> b then parent.(max a b) <- min a b
+  in
+  for t = 0 to n_triangles m - 1 do
+    let i, j, k = triangle m t in
+    join i j; join j k
+  done;
+  let groups = Hashtbl.create 8 in
+  for t = n_triangles m - 1 downto 0 do
+    let r = find m.triangles.(3 * t) in
+    Hashtbl.replace groups r (t :: Option.value ~default:[] (Hashtbl.find_opt groups r))
+  done;
+  let parts =
+    Hashtbl.fold (fun r ts l -> (r, ts) :: l) groups []
+    |> List.sort (fun (a, _) (b, _) -> compare a b)
+    |> List.map (fun (_, ts) -> let s = sub m ts in (ts, s, volume s))
+    |> List.stable_sort (fun (_, _, a) (_, _, b) -> compare b a)
+  in
+  match List.partition (fun (_, _, v) -> v > 0.) parts with
+  | [], [] -> []
+  | [], _ -> [ m ] (* tout est retourné : rien à séparer sûrement *)
+  | solids, [] -> List.map (fun (_, s, _) -> s) solids
+  | solids, holes ->
+      (* Chaque cavité va au plus petit corps qui l'entoure. *)
+      let hosts = Array.of_list (List.map (fun (ts, s, _) -> (s, ref ts)) solids) in
+      List.iter
+        (fun (ts, s, _) ->
+          let host = ref 0 in
+          Array.iteri (fun i (h, _) -> if inside h (vertex s 0) then host := i) hosts;
+          let own = snd hosts.(!host) in
+          own := !own @ ts)
+        holes;
+      Array.to_list (Array.map (fun (_, ts) -> sub m !ts) hosts)

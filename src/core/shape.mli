@@ -39,11 +39,18 @@ val scale : ?about:Geom.V3.t -> Geom.V3.t -> t -> t
     [f.x], [f.y], [f.z] ; [V3.v k k k] est l'homothétie de rapport [k]. Un facteur
     négatif retourne aussi la pièce ; un facteur nul donne un solide vide. *)
 
-val loft : ?smooth:bool -> (Geom.Plane.t * Profile.t) list -> t
+type takeoff = Loft_smooth.takeoff = { weight : float; angle : float }
+
+val takeoff : ?weight:float -> ?angle:float -> unit -> takeoff
+(** Raccord d'un bout de lissage ([weight] 1, [angle] 0 par défaut), voir {!Loft_smooth.takeoff}. *)
+
+val loft : ?smooth:bool -> ?start:takeoff -> ?finish:takeoff -> (Geom.Plane.t * Profile.t) list -> t
 (** Lissage (Black Book ch. 3, Loft) : solide réglé passant par les profils, chacun dans
     son plan, dans l'ordre (voir {!Loft.mesh}). [~smooth:true] (Black Book ch. 9) : flancs
-    lisses d'un bout à l'autre, sans arête aux profils intermédiaires (voir {!Loft_smooth}). Profils simples seulement (polygone,
-    cercle) ; un profil booléen, ou moins de deux profils, donne un solide vide. *)
+    lisses d'un bout à l'autre, sans arête aux profils intermédiaires (voir {!Loft_smooth}).
+    [~start:(takeoff ())] : flancs perpendiculaires au premier profil, tangents à l'extrusion
+    qu'il termine ; [~finish] : de même au dernier (flancs lisses alors, même entre deux
+    profils). Profils simples seulement (polygone, cercle) ; un profil booléen, ou moins de deux profils, donne un solide vide. *)
 
 val sweep : Profile.t -> Geom.V3.t list -> t
 (** Balayage (Black Book ch. 3, Sweep) d'un profil simple le long d'une ligne brisée : le
@@ -85,7 +92,7 @@ type view =
   | Place of Geom.Frame.t * t
   | Mirror of Geom.V3.t * t
   | Scale of Geom.V3.t * t
-  | Loft of { sections : (Geom.Frame.t * Profile.t) list; smooth : bool }
+  | Loft of { sections : (Geom.Frame.t * Profile.t) list; smooth : bool; start : takeoff option; finish : takeoff option }
   | Cavity of { t : float; openings : Geom.Frame.t list; body : t }
   | Sweep of Profile.t * Geom.V3.t list
   | Mesh of Mesh.t

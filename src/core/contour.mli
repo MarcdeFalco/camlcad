@@ -2,6 +2,9 @@
     quoi mettre en correspondance deux sections d'un lissage ({!Loft}, {!Loft_smooth}) qui
     n'ont pas le même nombre de sommets. Géométrie pure. *)
 
+val centroid : Geom.V2.t array -> Geom.V2.t
+(** Centre de gravité de l'aire ; le premier point si l'aire est nulle. *)
+
 val start_at : Geom.V2.t -> Geom.V2.t array -> Geom.V2.t array
 (** [start_at dir c] : le même contour, commençant au point où la demi-droite issue de son
     centre de gravité dans la direction [dir] (unitaire) le coupe, le plus loin. Ce point est
