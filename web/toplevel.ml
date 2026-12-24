@@ -32,7 +32,7 @@
            {kind:"sketch", id, ok, points:[[x,y]], radii, dof, redundant, code, error}
            {kind:"edit", id, op, ok, code, error, literals:[{value, int, label, before, text, after}]}
    [journal] : JSON de [Cad.Journal_json] ; [error] : null ou {message, line, col, end_line, end_col} ;
-   [empty] : noms des features actives sans matière (pièce seule ; [] sinon). *)
+   [empty] : noms des features actives sans matière (pièce seule ou mécanisme). *)
 
 open Js_of_ocaml
 module Top = Js_of_ocaml_toplevel
@@ -110,7 +110,7 @@ let run_model id overrides t_compile =
           last_shape := None;
           let fail e = reply id ~ok:false ~journal:json ~error:(Js.Unsafe.inject (error_obj e no_loc)) Cad.Mesh.empty in
           try
-            (Mech_worker.reply cache ~fail id json [ ("compile", t_compile); ("run", now () -. t1); ("mesh", 0.); Live_compile.timing (); Step_compile.timing () ] a : unit);
+            (Mech_worker.reply cache ~empty:(empty_features j) ~fail id json [ ("compile", t_compile); ("run", now () -. t1); ("mesh", 0.); Live_compile.timing (); Step_compile.timing () ] a : unit);
             sweep_kernel j (List.map (fun (p : Cad_mech.Part.t) -> p.shape) (Cad_mech.Assembly.parts a))
           with Invalid_argument e | Failure e -> fail e | exn -> fail ("mécanisme : " ^ Printexc.to_string exn)))
   | Some (Solid model) -> (

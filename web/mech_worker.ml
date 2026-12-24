@@ -39,7 +39,7 @@ let kind_name : Cad_mech.Joint.kind -> string = function
   | Cylindrical -> "cylindrical" | Pin_slot -> "pin_slot" | Planar -> "planar" | Ball -> "ball"
 
 (* Résultat d'évaluation : pièces (dans leur repère), liaisons, pose de repos. *)
-let reply cache ~fail id json timings (a : A.t) =
+let reply cache ?(empty = []) ~fail id json timings (a : A.t) =
   match A.solve ~from:(A.clamp a !last_pose) a [] |> function Ok p -> Ok p | Error _ -> A.solve a [] with
   | Error e -> fail e
   | Ok pose ->
@@ -82,7 +82,7 @@ let reply cache ~fail id json timings (a : A.t) =
       let o =
         obj
           ([ ("kind", str "result"); ("mode", str "mech"); ("id", id); ("ok", bool true); ("journal", str json); ("error", null);
-             ("parts", jsarr parts); ("coords", jsarr coords);
+             ("empty", jsarr (List.map str empty)); ("parts", jsarr parts); ("coords", jsarr coords);
              ("stages", jsarr (List.map (fun l -> jsarr (List.map (fun (n, q) -> jsarr [ str n; num q ]) l)) (A.stages a)));
              ("links", jsarr (List.map (link false) (A.joints a) @ List.map (link true) (A.loops a)));
              ("timings", jsobj (List.map (fun (k, v) -> (k, num v)) timings)) ]
