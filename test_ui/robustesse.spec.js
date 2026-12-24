@@ -199,3 +199,18 @@ test('une esquisse en cours survit à un rechargement de la page', async ({ page
   await page.waitForTimeout(800);
   expect(await page.evaluate(() => window.camlcadSketch.active)).toBe(false);
 });
+
+test('une exception dans le code du modèle s’affiche, et l’éditeur continue', async ({ page }) => {
+  await open(page, 'nouveau');
+  const typeModel = async (body) => {
+    await page.locator('.cm-content').click();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.insertText(`open Cad\nlet model : Shape.t Doc.t =\n  let%feat a = Shape.(cube (Geom.V3.v 10. 10. 10.)) in\n${body}`);
+  };
+  await typeModel('  let p = Face.frame a 42 in\n  Doc.return Shape.(a |> place p)\n');
+  await expect(page.locator('#notice')).toContainText('Face.frame : pas de face 42');
+  await expect(page.locator('#status')).toHaveClass(/err/);
+  await typeModel('  Doc.return a\n'); // corrigé : la pièce revient
+  await expect(page.locator('#status')).toContainText('12 triangles');
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+});
