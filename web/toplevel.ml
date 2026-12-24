@@ -5,7 +5,7 @@
            {kind:"file", name, data}          (fichier importé, data : Uint8Array ; sans réponse)
            {kind:"pose", id, overrides}       (mécanisme : pilotes → pose résolue)
            {kind:"pick", id, point:[x,y,z]}   (feature sous un point de la surface)
-           {kind:"export3mf", id}             (dernier résultat ; mécanisme : pièces à la pose courante)
+           {kind:"export3mf", id, flat}       (dernier résultat : corps ou pièces à leur place, ou posés côte à côte si flat = true)
            {kind:"bodies", id}                (corps séparés du dernier solide)
            {kind:"edit", id, code, op, fid, index?, value?, name?, on?}
              (réécrit [code] pour la feature [fid] du dernier journal, voir Cad.Source_edit ;
@@ -227,33 +227,33 @@ let feature id fid =
           in
           post o transfer)
 
-(* Export 3MF : les corps séparés du solide courant, ou les pièces du mécanisme à la pose
-   courante (un corps ou une pièce = un objet, avec sa couleur : impression en place). *)
-let export3mf id =
+(* Export 3MF : les corps séparés du solide courant, ou les pièces du mécanisme : à leur place dans
+   un seul objet (impression en place), ou posés côte à côte ([flat], un objet chacun). *)
+let export3mf id ~flat =
   let objs =
     match (!last_shape, !last_asm) with
     | Some s, _ -> Cad_export.Threemf.bodies ~color:(79, 134, 198) "piece" (E.mesh cache s)
     | None, Some a ->
-        List.map
-          (fun ((p : Cad_mech.Part.t), f) -> Cad_export.Threemf.obj ?color:p.color ~transform:f p.name (E.mesh cache p.shape))
-          (A.placements a !last_pose)
+        let obj ((p : Cad_mech.Part.t), f) = Cad_export.Threemf.obj ?color:p.color ~transform:f p.name (E.mesh cache p.shape) in
+        List.map obj (A.placements a !last_pose)
     | None, None -> []
   in
-  let bytes = Cad_export.Threemf.to_string objs in
+  let bytes =
+    if flat then Cad_export.Threemf.(to_string (flat objs))
+    else
+      let assembly = if !last_shape = None then Some "mecanisme" else if List.compare_length_with objs 1 > 0 then Some "piece" else None in
+      Cad_export.Threemf.to_string ?assembly objs
+  in
   let u = Js.Unsafe.new_obj (Js.Unsafe.get Js.Unsafe.global "Uint8Array") [| num (float (String.length bytes)) |] in
   String.iteri (fun i c -> Js.Unsafe.set u i (Char.code c)) bytes;
-  post
-    (obj [ ("kind", str "export3mf"); ("id", id); ("data", Js.Unsafe.inject u); ("objects", num (float (List.length objs))) ])
-    (jsarr [ Js.Unsafe.get u "buffer" ])
+  post (obj [ ("kind", str "export3mf"); ("id", id); ("data", Js.Unsafe.inject u) ]) (jsarr [ Js.Unsafe.get u "buffer" ])
 
-(* Corps séparés du solide courant, pour un STL par corps. *)
 let bodies id =
   let ms = match !last_shape with Some s -> Cad.Mesh.split (E.mesh cache s) | None -> [] in
   let parts = List.map (fun m -> mesh_msg m [ ("volume", num (Cad.Mesh.volume m)) ]) ms in
   let buffers = List.concat_map (fun (_, tr) -> Array.to_list (Js.to_array (Js.Unsafe.coerce tr))) parts in
-  post
-    (obj [ ("kind", str "bodies"); ("id", id); ("bodies", jsarr (List.map (fun (o, _) -> Js.Unsafe.inject o) parts)) ])
-    (jsarr buffers)
+  let l = jsarr (List.map (fun (o, _) -> Js.Unsafe.inject o) parts) in
+  post (obj [ ("kind", str "bodies"); ("id", id); ("bodies", l) ]) (jsarr buffers)
 
 (* ---------- Réécritures depuis la frise et le panneau « Modifier » ---------- *)
 let edit id (d : Js.Unsafe.any) =
@@ -383,7 +383,7 @@ let () =
          | "eval" -> eval id (Js.to_string (Js.Unsafe.get d "code")) (overrides_of d)
          | "params" -> run id (overrides_of d) 0.
          | "pose" -> pose id (overrides_of d)
-         | "export3mf" -> export3mf id
+         | "export3mf" -> export3mf id ~flat:(Js.Optdef.case (Js.Unsafe.get d "flat") (fun () -> false) Js.to_bool)
          | "bodies" -> bodies id
          | "sketch" -> sketch id (Js.Unsafe.get d "sketch")
          | "edit" -> edit id d

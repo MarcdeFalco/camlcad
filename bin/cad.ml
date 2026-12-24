@@ -1,5 +1,6 @@
-(* cad PIÈCE [-D nom=valeur]... [--json] [--stl F] [--3mf F]
+(* cad PIÈCE [-D nom=valeur]... [--json] [--stl F] [--3mf F] [--a-plat]
    Évalue une pièce (ou un mécanisme) de Cad_examples avec le noyau natif.
+   3MF d'un mécanisme : pièces en place, ou couchées côte à côte avec --a-plat.
    Sans option : résumé (volume, boîte, genre, temps). *)
 open Cad
 module K = Kernel_manifold_native
@@ -7,12 +8,12 @@ module E = Eval.Make (K)
 
 let usage () =
   prerr_endline
-    ("usage : cad PIÈCE [-D nom=valeur]... [--json] [--stl F] [--3mf F]\npièces : "
+    ("usage : cad PIÈCE [-D nom=valeur]... [--json] [--stl F] [--3mf F] [--a-plat]\npièces : "
     ^ String.concat ", " (List.map fst Cad_examples.all @ List.map fst Cad_examples.mechanisms));
   exit 2
 
 let () =
-  let ov = ref [] and json = ref false and stl = ref None and tmf = ref None and name = ref None in
+  let ov = ref [] and json = ref false and stl = ref None and tmf = ref None and name = ref None and flat = ref false in
   let rec parse = function
     | "-D" :: kv :: r -> (
         match String.index_opt kv '=' with
@@ -23,6 +24,7 @@ let () =
     | "--json" :: r -> json := true; parse r
     | "--stl" :: f :: r -> stl := Some f; parse r
     | "--3mf" :: f :: r -> tmf := Some f; parse r
+    | "--a-plat" :: r -> flat := true; parse r
     | n :: r when !name = None && n.[0] <> '-' -> name := Some n; parse r
     | _ :: _ -> usage ()
     | [] -> ()
@@ -58,7 +60,12 @@ let () =
   in
   let dt = Unix.gettimeofday () -. t0 in
   Option.iter (fun f -> Cad_export.Stl.to_file f mesh) !stl;
-  Option.iter (fun f -> Cad_export.Threemf.to_file f objs) !tmf;
+  Option.iter
+    (fun f ->
+      if !flat then Cad_export.Threemf.(to_file f (flat objs))
+      else if List.mem_assoc n Cad_examples.mechanisms || List.length objs > 1 then Cad_export.Threemf.to_file ~assembly:n f objs
+      else Cad_export.Threemf.to_file f objs)
+    !tmf;
   if not !json then begin
     let b = Mesh.bbox mesh in
     Printf.printf "%s : %d triangles, volume %.0f mm3, fermé %b, boîte %.1f x %.1f x %.1f, %.0f ms\n" n

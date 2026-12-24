@@ -24,7 +24,7 @@ test('export STL', async ({ page }) => {
 });
 
 // Une boîte à vis creuse (vide fermé) et son bouchon posé à côté : deux corps séparés.
-test('pièce en deux corps : un STL par corps, deux objets dans le 3MF', async ({ page }) => {
+test('pièce en deux corps : un STL par corps, 3MF en place ou à plat', async ({ page }) => {
   await open(page, 'nouveau');
   await page.locator('.cm-content').click(); await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.insertText(`open Cad
@@ -53,9 +53,13 @@ let model : Shape.t Doc.t =
   await page.getByRole('button', { name: 'Exporter' }).click(); await expect.poll(() => got.length).toBe(3);
   expect(got[2].suggestedFilename()).toBe('sans titre.stl');
   expect(stlOf(await readFile(await got[2].path())).volume).toBeCloseTo(a.volume + b.volume, 1);
-  // 3MF : un objet par corps.
-  await page.locator('#export-3mf').click(); await expect.poll(() => got.length).toBe(4);
-  const xml = (await readFile(await got[3].path())).toString('latin1');
-  expect(xml.match(/<object /g)).toHaveLength(2); expect(xml.match(/<item /g)).toHaveLength(2);
-  await expect(page.locator('#notice')).toContainText('2 objets séparés');
+  // 3MF : les corps à leur place dans un seul objet (un trancheur repose chaque objet sur le plateau)…
+  const threemf = async (n) => { await page.getByRole('button', { name: 'Exporter' }).click(); await expect.poll(() => got.length).toBe(n); return (await readFile(await got[n - 1].path())).toString('latin1'); };
+  await page.locator('#export-3mf').click(); await expect(page.locator('#dialog')).toContainText('EXPORT 3MF');
+  const place = await threemf(4);
+  expect(place.match(/<item /g)).toHaveLength(1); expect(place.match(/<volume /g)).toHaveLength(2);
+  // … ou un objet par corps, côte à côte.
+  await page.locator('#export-3mf').click(); await page.locator('#export-layout').selectOption('flat');
+  const flat = await threemf(5);
+  expect(flat.match(/<object /g)).toHaveLength(2); expect(flat.match(/<item /g)).toHaveLength(2);
 });

@@ -108,7 +108,7 @@ let solve ?(from = []) a drivers =
       List.find_opt
         (fun (j : Joint.t) ->
           match (j.limits, List.assoc_opt j.name pose) with
-          | Some (lo, hi), Some q -> q < lo -. 1e-9 || q > hi +. 1e-9
+          | Some (lo, hi), Some q -> q < lo -. 1e-5 || q > hi +. 1e-5 (* une coordonnée couplée est résolue à 1e-7 près *)
           | _ -> false)
         a.tree
     in

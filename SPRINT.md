@@ -263,7 +263,8 @@ du cache Playwright).
   dans un ancien document, les numéros `Face.frame` d'un résultat qui contient une révolution changent.
   Limite : la face k d'une extrusion à arcs dépend du découpage de l'arc.
 - **Export séparé des corps** (bouteille et bouchon) : le bouton STL propose un fichier par corps ou un
-  seul pour tout, avec les dimensions et le volume de chacun ; en 3MF, un objet par corps, à sa place.
+  seul pour tout, avec les dimensions et le volume de chacun ; en 3MF, un seul objet
+  qui garde les corps à leur place (un trancheur repose chaque objet sur le plateau), ou un objet par corps, côte à côte.
   `Mesh.split` garde une cavité fermée avec le corps qui l'entoure. Scénario `export.spec.js`.
 - **Raccord tangent d'un lissage** (Takeoff, ch. 9) : `Shape.loft ~start:(Shape.takeoff ())`, réglé au
   dialogue Lissage (Départ, Arrivée : Libre ou Tangent, étendue, angle). La queue et la dérive de l'avion

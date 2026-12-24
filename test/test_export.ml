@@ -33,6 +33,57 @@ let%expect_test "3MF : archive lisible" =
     (has "unit=\"millimeter\"") (has "name=\"tetra\"");
   [%expect {| "PK\003\004" true true true |}]
 
+(* Valeurs entre guillemets qui suivent [key=] dans [s], dans l'ordre. *)
+let attrs s key =
+  let k = " " ^ key ^ "=\"" in
+  let n = String.length k in
+  let rec go i acc =
+    if i + n > String.length s then List.rev acc
+    else if String.sub s i n = k then
+      let j = String.index_from s (i + n) '"' in
+      go j (String.sub s (i + n) (j - i - n) :: acc)
+    else go (i + 1) acc
+  in
+  go 0 []
+
+let deux_pieces =
+  Cad_export.Threemf.
+    [ obj ~color:(200, 30, 30) "socle" tetra;
+      obj ~transform:(Geom.Frame.at 0. 0. 3.) "couvercle & bord" tetra ]
+
+let%expect_test "3MF d'un mécanisme en place : un objet, les hauteurs relatives restent" =
+  (* Un objet par pièce : PrusaSlicer repose chacune sur le plateau, l'assemblage est perdu. *)
+  let s = Cad_export.Threemf.to_string ~assembly:"boite" deux_pieces in
+  let show k = Printf.printf "%s : %s\n" k (String.concat " " (attrs s k)) in
+  List.iter show [ "objectid"; "z"; "v1"; "p1"; "firstid"; "lastid"; "value" ];
+  [%expect {|
+    objectid : 2
+    z : 0 0 0 1 3 3 3 4
+    v1 : 0 0 0 1 4 4 4 5
+    p1 : 0 0 0 0
+    firstid : 0 4
+    lastid : 3 7
+    value : boite socle ModelPart couvercle &amp; bord ModelPart |}]
+
+let%expect_test "3MF à plat : chaque pièce à z = 0, sans chevauchement, à la ligne au bord" =
+  let open Cad_export.Threemf in
+  let vide = obj "vide" { Mesh.vertices = [||]; triangles = [||] } in
+  List.iter
+    (fun o ->
+      let p = Geom.Frame.origin o.transform in
+      Printf.printf "%s (%g, %g, %g)\n" o.name p.x p.y p.z)
+    (flat ~gap:5. ~width:8. (deux_pieces @ (vide :: deux_pieces)));
+  [%expect {|
+    socle (0, 0, 0)
+    couvercle & bord (6, 0, 0)
+    socle (0, 6, 0)
+    couvercle & bord (6, 6, 0) |}]
+
+let%expect_test "3MF : une cote au-delà de 100 mm garde son micron" =
+  let m = { tetra with Mesh.vertices = Array.map (fun x -> x *. 1234.5678) tetra.Mesh.vertices } in
+  print_endline (List.nth (attrs (Cad_export.Threemf.to_string [ Cad_export.Threemf.obj "t" m ]) "x") 1);
+  [%expect {| 1234.5678 |}]
+
 let%expect_test "triangle réduit à une arête : hors du STL, et sans effet sur la distance" =
   (* Tétraèdre dont l'arête 0-1 porte un sommet 4, confondu avec 1 à 1e-12 près. *)
   let m =
