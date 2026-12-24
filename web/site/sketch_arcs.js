@@ -126,6 +126,8 @@ export function fillet(ed, p, r, chamfer = false) {
     cons(ed, 'arc_radius', [k], r);
     return null;
   }
+  const ll = filletOpenLines(ed, p, r);
+  if (ll !== undefined) return ll;
   const la = filletLineArc(ed, p, r);
   return la === undefined ? 'Congé : cliquez un sommet d’un contour, ou le point où une ligne rejoint un arc.' : la;
 }
@@ -172,3 +174,32 @@ function filletLineArc(ed, p, r) {
   return null;
 }
 function norm(x, y) { const n = Math.hypot(x, y) || 1; return { x: x / n, y: y / n }; }
+
+// Congé au sommet p de deux lignes d'un tracé ouvert (pas encore un contour : Black Book ch. 2,
+// Practical 2). Comme dans un contour : arc tangent aux deux, lignes raccourcies, sommet gardé
+// comme intersection de deux lignes de construction. undefined si p ne joint pas deux lignes.
+function filletOpenLines(ed, p, r) {
+  const ls = ed.lines.map((l, i) => [l, i]).filter(([l]) => l.includes(p));
+  if (ls.length !== 2 || ed.arcs.some((a) => a.a === p || a.b === p)) return undefined;
+  const [[L1, li], [L2, lj]] = ls, prev = L1[0] === p ? L1[1] : L1[0], next = L2[0] === p ? L2[1] : L2[0];
+  const P = ed.pts[p], U = ed.pts[prev], V = ed.pts[next];
+  const u = norm(U.x - P.x, U.y - P.y), v = norm(V.x - P.x, V.y - P.y);
+  const half = Math.acos(Math.max(-1, Math.min(1, u.x * v.x + u.y * v.y))) / 2;
+  if (half < 1e-3 || half > Math.PI / 2 - 1e-3) return 'Congé : sommet plat.';
+  const t = r / Math.tan(half), bis = norm(u.x + v.x, u.y + v.y), d = r / Math.sin(half);
+  if (t > Math.hypot(U.x - P.x, U.y - P.y) || t > Math.hypot(V.x - P.x, V.y - P.y)) return 'Congé : rayon trop grand pour ces lignes.';
+  const p1 = add(ed, P.x + u.x * t, P.y + u.y * t), p2 = add(ed, P.x + v.x * t, P.y + v.y * t), c = add(ed, P.x + bis.x * d, P.y + bis.y * d);
+  const kk = ([a, b]) => (a < b ? `${a},${b}` : `${b},${a}`), o1 = kk(L1), o2 = kk(L2);
+  ed.lines[li] = L1.map((x) => (x === p ? p1 : x)); ed.lines[lj] = L2.map((x) => (x === p ? p2 : x));
+  if (ed.openProfile) ed.openProfile = ed.openProfile.map((x) => (x === o1 ? kk(ed.lines[li]) : x === o2 ? kk(ed.lines[lj]) : x));
+  const left = (P.x - U.x) * (V.y - P.y) - (P.y - U.y) * (V.x - P.x) > 0, k = ed.arcs.length;
+  ed.arcs.push(left ? { c, a: p1, b: p2 } : { c, a: p2, b: p1 });
+  ed.openArcs = new Set([...(ed.openArcs ?? []), k]);
+  const keep = ed.lines.length;
+  ed.lines.push([prev, p], [p, next]);
+  for (const q of ed.cons) if (['length', 'equal_length'].includes(q.kind)) q.refs = q.refs.map((x) => (x === li ? keep : x === lj ? keep + 1 : x));
+  cons(ed, 'parallel', [keep, li]); cons(ed, 'parallel', [keep + 1, lj]);
+  cons(ed, 'tangent_arc', [li, k]); cons(ed, 'tangent_arc', [lj, k]);
+  cons(ed, 'arc_radius', [k], r);
+  return null;
+}
