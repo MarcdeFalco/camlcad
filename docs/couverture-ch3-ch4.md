@@ -72,9 +72,9 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Tuyau | section carrée ou triangulaire | sans intérêt | c'est un balayage |
 | Réseau | rectangulaire, deux directions, symétrique | testé | `features`, `reseau_sym` |
 | Réseau | circulaire autour d'un axe d'origine | testé | `tuto_cendrier`, `reseau_circ_sym` |
-| Réseau | circulaire autour d'un axe de la pièce | à faire | trous autour d'un moyeu qui n'est pas à l'origine |
-| Réseau | étendue totale au lieu du pas ; copies supprimées | à faire | |
-| Réseau | le long d'un chemin | à faire | |
+| Réseau | circulaire autour d'un cylindre de la pièce, cliqué | testé | `ch4_reseaux`, `parts_geom.ml` |
+| Réseau | étendue totale au lieu du pas ; copies omises d’un clic | testé | `ch4_reseaux` |
+| Réseau | le long du contour d'une face ou d'une esquisse, d'un chemin ouvert | testé | `ch4_reseaux`, `parts_geom.ml` |
 | Réseau | géométrique : trous répartis sur une face ou dans une esquisse | testé | `ch4_motif`, `parts_geom.ml` |
 | Symétrie | plan d'origine | testé | `features` |
 | Symétrie | plan de construction ou face de la pièce | à faire | |

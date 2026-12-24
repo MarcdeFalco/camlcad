@@ -26,7 +26,7 @@ import { Bodies } from './bodies.js';
 import { Inspect } from './inspect.js'; import { Measure } from './measure.js'; import { Section } from './section.js';
 import { Print3D, drawingDialog } from './print.js';
 import { prepareEdit, sameCode, sketchOf, findSketch, descOf } from './sketch_parse.js';
-import * as feats from './dialogs_features.js';
+import * as feats from './dialogs_features.js'; import { pattern } from './dialogs_pattern.js';
 import * as paths from './dialogs_paths.js';
 
 const $ = (id) => document.getElementById(id);
@@ -224,7 +224,7 @@ function startPicking(extrude = false) {
 }
 // Perçage : un clic sur une face plane donne la position et la direction (Black Book ch. 4).
 const faces = new FaceCommands({ mesh: () => lastMesh, hint, notify, dialogs, insertPlane: (c) => newPlane(c), clearFace: () => showFace(null) });
-const selGeo = () => vp.highlight?.geometry;
+const selGeo = () => vp.highlight?.geometry, withGeo = (f, k = 0) => selected != null && (vp.highlight || k > 100 ? f() : setTimeout(withGeo, 50, f, k + 1)); // le maillage de la feature choisie arrive du worker un peu après le clic
 function stopPicking() { fresh = null; picking = extrudePick = false; vp.hidePlanes(); hint(null); }
 function hint(t) { $('hint').hidden = !t; $('hint').textContent = t ?? ''; }
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => sketch.setTool(b.dataset.tool);
@@ -253,8 +253,8 @@ const COMMANDS = {
   revolve: () => (sketch.active ? sketch.finish('revolve') || notify('Fermez un contour ou tracez un cercle avant la révolution.', true) : (notify('Esquissez d’abord le profil, puis « Révolution ».'), startPicking())),
   ...faces.commands,
   torus: () => dialogs.primitive('torus'), coil: () => dialogs.primitive('coil'), thread: () => feats.threadRod(dialogs),
-  pattern: () => needSel('pattern') && feats.pattern(dialogs, journal.features[selected], selGeo(), usedAsCut(selected)),
-  mirror: () => needSel('mirror') && feats.mirror(dialogs, journal.features[selected], selGeo(), usedAsCut(selected)),
+  pattern: () => needSel('pattern') && withGeo(() => pattern(dialogs, journal.features[selected], selGeo(), usedAsCut(selected))),
+  mirror: () => needSel('mirror') && withGeo(() => feats.mirror(dialogs, journal.features[selected], selGeo(), usedAsCut(selected))),
   measure: () => measure.start(), zebra: () => notify(vp.toggleZebra() ? 'Analyse zébrée : bandes réfléchies.' : 'Analyse zébrée retirée.'), draft: () => notify(vp.toggleDraft() ? 'Dépouille (démoulage selon +z) : vert en dépouille, jaune vertical, rouge en contre-dépouille.' : 'Analyse de dépouille retirée.'), section: () => section.open(), props: () => inspect.properties(),
   help: () => shortcutsHelp(dialogs), shell: () => { const f = face; showFace(null); shellDialog(dialogs, { face: f, feat: f || selected == null ? null : journal.features[selected] }); }, loft: () => (sketch.active ? sketch.finish('loft') : loftProfiles(dialogs)), split: () => feats.split(dialogs, allPlanes()), combine: () => feats.combine(dialogs, journal), move: () => feats.move(dialogs), scale: () => feats.scale(dialogs),
   offsetplane: () => { const f = face; showFace(null); offsetPlane(dialogs, newPlane, f); }, angleplane: () => anglePlane(dialogs, (f) => newPlane(`(* construction *) ${frameCode(f)}`)),

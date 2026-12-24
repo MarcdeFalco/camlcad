@@ -16,7 +16,7 @@ n'existe pas : ne pas inventer de fonction (pas de `fillet`, `chamfer`, `hull`, 
 | `Cad.Loc` | `Loc` | | positions (`Loc.of_pos __POS__`) |
 | `Geom.V2`, `Geom.V3` | | `V2`, `V3` | vecteurs |
 | `Geom.Frame`, `Geom.Plane` | | `Frame`, `Plane` | repères, plans d'esquisse |
-| `Cad_parts.Gear`, `.Thread`, `.Text`, `.Boss`, `.Snap`, `.Grid` | | | engrenages, filetages, texte, bossages de vissage, clips, motifs de trous |
+| `Cad_parts.Gear`, `.Thread`, `.Text`, `.Boss`, `.Snap`, `.Grid`, `.Repeat` | | | engrenages, filetages, texte, bossages de vissage, clips, motifs de trous, réseaux |
 | `Cad_mech.Part`, `.Joint`, `.Assembly` | | | mécanismes (`open Cad_mech`) |
 
 ## Geom
@@ -254,6 +254,13 @@ type Grid.shape = Hex | Round | Square      (* size : plat à plat, diamètre ou
 val Grid.holes : ?shape:Grid.shape -> ?margin:float -> size:float -> wall:float -> Cad.Profile.t -> Cad.Profile.t
   (* à retirer du profil (Profile.difference) ou à extruder pour couper *)
 val Grid.centres : ?shape:Grid.shape -> ?margin:float -> size:float -> wall:float -> Cad.Profile.t -> Geom.V2.t list
+
+(* Repeat : réunion de n copies, l'original compris ; skip : numéros omis, à partir de 0 *)
+val Repeat.around : ?deg:float -> ?center:bool -> ?skip:int list -> at:Geom.V3.t -> axis:Geom.V3.t -> n:int -> Cad.Shape.t -> Cad.Shape.t
+val Repeat.along : ?align:bool -> ?closed:bool -> ?step:float -> ?skip:int list -> from:Geom.V2.t -> n:int
+  -> Geom.Frame.t -> Geom.V2.t list -> Cad.Shape.t -> Cad.Shape.t
+  (* le long d'un chemin du plan xy du repère ; from : centre de la forme dans ce plan ; align : tourne avec le chemin *)
+val Repeat.outline : Cad.Profile.t -> Geom.V2.t list   (* contour d'un profil simple, chemin fermé *)
 ```
 
 ## Cad_mech

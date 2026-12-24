@@ -241,3 +241,6 @@ ol.picklist li:not(.hint) span::before { counter-increment:p; content:counter(p)
 .dbody details:not([open]) { height:0; }
 .dbody details > summary { position:absolute; left:10px; bottom:14px; cursor:pointer; color:var(--muted); font-size:12px; }
 .measure-main { color:var(--text); font-weight:600; font-size:13px; margin:2px 0; }
+.chips { display:flex; flex-wrap:wrap; gap:3px; max-height:84px; overflow:auto; }
+.chips button { min-width:22px; padding:1px 4px; font-size:11px; }
+.chips button.off { opacity:.45; text-decoration:line-through; }

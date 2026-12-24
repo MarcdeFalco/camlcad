@@ -17,3 +17,16 @@ clip à 90° : passe quand la lame s'efface de 1             ok
 motif hexagones : 36 ouvertures, genre et volume             ok
 motif ronds : 36 ouvertures, genre et volume                 ok
 motif carrés : 36 ouvertures, genre et volume               ok
+autour d'un axe décentré : 4 copies                        ok
+autour : copie 1 omise                                       ok
+autour : secteur de 90° centré, 2 copies                   ok
+contour fermé : 4 copies aux milieux des côtés            ok
+contour fermé : l'écart au chemin est gardé sans rotation ok
+contour fermé : avec rotation, l'écart tourne aussi        ok
+contour fermé : copies tournées de 90°                    ok
+contour fermé : pas plus d'un tour                          ok
+chemin ouvert : jusqu'au bout                                ok
+chemin ouvert : parcouru depuis l'autre bout                 ok
+chemin ouvert : pas de 20, rien au-delà du bout             ok
+cercle : 8 copies orientées, à 0,01 près                  ok
+chemin dans un autre plan                                    ok
