@@ -43,9 +43,11 @@ export const startTrace = (ed) => ({ l: ed.lines.map(([a, b]) => side(a, b)), p:
 // Suppression : M.l et M.p, ancien indice → nouveau (sketch_delete.js).
 export function traceDelete(ed, M) {
   if (!ed.trace) return;
+  const { li, ghost, c, a, e } = ed.trace;
   const move = (old, m) => { const out = []; for (const [i, j] of m) out[j] = old[i] ?? null; return out; };
-  ed.trace = { l: move(ed.trace.l, M.l), p: move(ed.trace.p, M.p) };
+  ed.trace = { l: move(ed.trace.l, M.l), p: move(ed.trace.p, M.p), ...(li ? { li: move(li, M.l), ghost: move(ghost, M.l), c: move(c, M.c), a: move(a, M.a), e: move(e, M.e), cut: true } : {}) }; // rangs d'une esquisse du code (sketch_source.js)
 }
+export const sameTopology = (trace) => !trace.cut; // rien n'a été supprimé
 // Nom actuel du côté qui s'appelait n au début : celui de sa ligne, sinon de ses deux points.
 function newName(n, trace, lines) {
   const l = trace.l.indexOf(n);

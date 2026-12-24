@@ -1,10 +1,11 @@
 import { frameFromNumbers } from './planes.js';
 import { evalExpr } from './expr.js';
-import { fromSolver, solverCons } from './sketch_angle.js';
+import { fromSolver, solverCons } from './sketch_angle.js'; import { fromJournal } from './sketch_source.js';
 
 // Relecture d'une esquisse écrite par l'éditeur (format de Cad.Sketch_desc.to_code) pour la
-// rouvrir à la souris (« Modifier l'esquisse », Black Book ch. 2). Le code reste la source :
-// si le texte n'est pas exactement celui que l'éditeur écrirait, on refuse (édition à la main).
+// rouvrir à la souris (« Modifier l'esquisse », Black Book ch. 2). Le code reste la source : si le
+// texte n'est pas exactement celui que l'éditeur écrirait, l'esquisse se rouvre telle qu'elle s'est
+// évaluée (prepareSource), et seules les retouches sont reportées dans le texte (sketch_source.js).
 
 const num = (s) => Number(s.replace(/[()]/g, ''));
 const idx = (s) => Number(s.slice(1));
@@ -85,7 +86,7 @@ export function sketchPlane(code, name, planes) {
   const use = new RegExp(`\\(([a-z_][\\w']*), ${name}\\)`).exec(code) ?? new RegExp(`\\b${name}\\b[^\\n]*\\|> place ([a-z_][\\w']*)\\)`).exec(code) ?? new RegExp(`\\b${name}\\b(?:(?!let%)[\\s\\S]){0,400}?\\|> place ([a-z_][\\w']*)\\)`).exec(code);
   // Esquisse terminée que rien n'utilise encore : son plan est déclaré juste avant elle.
   const before = !use && new RegExp(`let ([a-z_][\\w']*) = [^\\n]* in\\n\\s*let%sketch ${name} =`).exec(code);
-  if (!use && !before) return null;
+  if (!use && !before) return inlinePlane(code, name, planes);
   const pl = (use ?? before)[1];
   if (planes[pl]) return { frame: planes[pl].frame, code: pl };
   const def = new RegExp(`let ${pl} = (.*) in\\n`).exec(code);
@@ -99,22 +100,45 @@ export function sketchPlane(code, name, planes) {
   return null;
 }
 
-// Tout ce qu'il faut pour rouvrir l'esquisse `name` : { data, frame, planeCode, text } ou un message.
+// Plan écrit sur place : « … name |> place Geom.Plane.xz », « Shape.on plan2 (extrude … name) ».
+function inlinePlane(code, name, planes) {
+  const P = String.raw`(?:Shape\.)?(?:place|on)\s+(?:Geom\.)?(Plane\.(?:xy|xz|yz)|[a-z_][\w']*)(?![\w'.])`, gap = String.raw`(?:(?!let%|\bin\b)[\s\S]){0,400}?`;
+  const m = new RegExp(`(?<![\\w'])${name}(?![\\w'])${gap}\\|>\\s*${P}`).exec(code) ?? new RegExp(`${P}\\s*\\(${gap}(?<![\\w'])${name}(?![\\w'])`).exec(code);
+  const p = m && (planes[m[1]] ?? planes[/^Plane\.(\w\w)$/.exec(m[1])?.[1].toUpperCase()]);
+  return p ? { frame: p.frame, code: planes[m[1]] ? m[1] : `Geom.${m[1]}` } : null;
+}
+
+// Tout ce qu'il faut pour rouvrir l'esquisse `name` écrite par l'éditeur : { data, frame, planeCode,
+// text }, ou null (écrite ou retouchée à la main : prepareSource).
 export function prepareEdit(code, name, planes, params = []) {
   const body = findSketch(code, name), data = body && parseSketch(body.text, params), pl = body && sketchPlane(code, name, planes);
-  if (!data || !pl) return `Esquisse « ${name} » : pas au format de l’éditeur, modifiez-la dans le code.`;
+  if (!data || !pl) return null;
   return { data, frame: pl.frame ?? frameFromNumbers(pl.literal), planeCode: pl.code, text: body.text, name };
+}
+// La même, d'après ce que l'évaluation a dessiné (journal), quelle que soit son écriture.
+// args : texte des valeurs dans le code (worker, « sketch_source »). null : jamais évaluée.
+export function prepareSource(code, name, planes, journal, args) {
+  const s = journal?.sketches?.find((x) => x.name === name);
+  if (!s) return null;
+  const pl = sketchPlane(code, name, planes) ?? lyingPlane(code, name, planes);
+  return { data: fromJournal(s, args), frame: pl.frame ?? frameFromNumbers(pl.literal), planeCode: pl.code, name };
+}
+// Esquisse posée sans plan : à plat (extrude), ou debout si elle ne sert qu'à une révolution.
+function lyingPlane(code, name, planes) {
+  const turned = new RegExp(`\\brevolve\\b[^\\n]*(?<![\\w'])${name}(?![\\w'])`).test(code), k = turned ? 'XZ' : 'XY';
+  return { frame: planes[k].frame, code: `Geom.Plane.${k.toLowerCase()}` };
 }
 // Même esquisse au sens de la structure : les positions et rayons initiaux (valeurs de départ
 // du solveur, qui bougent quand un paramètre change) ne comptent pas.
 const shape = (c) => c.replace(OPEN, '').replace(/(Sketch\.point(?: ~fixed:true)?) \(?-?[\d.]+\)? \(?-?[\d.]+\)?/g, '$1 _ _')
   .replace(/(Sketch\.circle p\d+) \(?-?[\d.]+\)?/g, '$1 _').replace(/\s+/g, ' ').trim();
 export const sameCode = (a, b) => shape(a) === shape(b);
-// Esquisse utilisée par une feature (extrusion, révolution…) : le premier nom esquisseN de sa définition.
+// Esquisse utilisée par une feature (extrusion, révolution…) : le premier nom lié par let%sketch
+// qui paraît dans sa définition.
 export function sketchOf(code, feat) {
-  const m = new RegExp(`let%feat ${feat} =([\\s\\S]{0,600}?)\\n  in\\n|let%feat ${feat} =([^\\n]*) in\\n`).exec(code);
-  const body = m && (m[1] ?? m[2]); const s = body && /\b(esquisse\d+)\b/.exec(body);
-  return s ? s[1] : null;
+  const names = new Set([...code.matchAll(/let%sketch\s+([a-z_][\w']*)/g)].map((m) => m[1]));
+  const m = new RegExp(`let%feat\\s+${feat}\\s*=((?:(?!let%|\\bDoc\\.return\\b)[\\s\\S])*)`).exec(code);
+  return m?.[1].match(/(?<![\w'.~])[a-z_][\w']*/g)?.find((w) => names.has(w)) ?? null;
 }
 // Description pour le solveur (Cad.Sketch_desc) des structures de l'éditeur.
 export function descOf(ed) {

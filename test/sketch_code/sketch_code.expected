@@ -1,0 +1,301 @@
+=== retouchée
+rien
+  (inchangé)
+cote 40 → 45
+  -     and* p1 = Sketch.point 60. 40. (* en haut à droite *)
+  +     and* p1 = Sketch.point 60. 45. (* en haut à droite *)
+  -     and* p3 = Sketch.point 0. 40.
+  +     and* p3 = Sketch.point 0. 45.
+  -                  length bas largeur; length l1 40.;
+  +                  length bas largeur; length l1 45.;
+cote largeur → largeur / 2
+  -     and* p1 = Sketch.point 60. 40. (* en haut à droite *)
+  -     and* p2 = Sketch.point 60. 0.
+  +     and* p1 = Sketch.point 30. 40. (* en haut à droite *)
+  +     and* p2 = Sketch.point 30. 0.
+  -                  length bas largeur; length l1 40.;
+  +                  length bas (largeur /. 2.); length l1 40.;
+cote largeur → 50
+  -     and* p1 = Sketch.point 60. 40. (* en haut à droite *)
+  -     and* p2 = Sketch.point 60. 0.
+  +     and* p1 = Sketch.point 50. 40. (* en haut à droite *)
+  +     and* p2 = Sketch.point 50. 0.
+  -                  length bas largeur; length l1 40.;
+  +                  length bas 50.; length l1 40.;
+diamètre
+  -     let* percage = Sketch.circle centre 3. in
+  +     let* percage = Sketch.circle centre 4.5 in
+  -                  radius percage 3. (* vis M6 *) ]
+  +                  radius percage 4.5 (* vis M6 *) ]
+cercle ajouté
+  +     let* p5 = Sketch.point 25. 8.
+  +     in
+  +     let* c1 = Sketch.circle p5 2.
+  +     in
+  -                  radius percage 3. (* vis M6 *) ]
+  +                  radius percage 3. (* vis M6 *);
+  +                  radius c1 2. ]
+  -     Sketch.(loop [ coin; p2; p1; p3 ] - disk percage)
+  +     Sketch.(loop [ coin; p2; p1; p3 ] - disk percage - disk c1)
+cercle effacé
+  -     and* centre = Sketch.point marge (marge *. 1.5)
+  -     let* percage = Sketch.circle centre 3. in
+  -                  length bas largeur; length l1 40.;
+  -                  radius percage 3. (* vis M6 *) ]
+  +                  length bas largeur; length l1 40.
+  +                   (* vis M6 *) ]
+  -     Sketch.(loop [ coin; p2; p1; p3 ] - disk percage)
+  +     Sketch.(loop [ coin; p2; p1; p3 ])
+contrainte ôtée au début
+  -         Sketch.[ horizontal bas; (* bien droit *)
+  +         Sketch.[ (* bien droit *)
+contrainte ôtée à la fin
+  -                  length bas largeur; length l1 40.;
+  -                  radius percage 3. (* vis M6 *) ]
+  +                  length bas largeur; length l1 40.
+  +                   (* vis M6 *) ]
+contrainte ôtée à la fin, une autre ajoutée
+  -     and* p1 = Sketch.point 60. 40. (* en haut à droite *)
+  +     and* p1 = Sketch.point 60. 60. (* en haut à droite *)
+  -     and* p3 = Sketch.point 0. 40.
+  +     and* p3 = Sketch.point 0. 60.
+  -                  length bas largeur; length l1 40.;
+  -                  radius percage 3. (* vis M6 *) ]
+  +                  length bas largeur;
+  +                  equal_length bas l1  (* vis M6 *) ]
+rectangle ajouté dedans
+  +     let* p5 = Sketch.point 20. 20.
+  +     and* p6 = Sketch.point 30. 20.
+  +     and* p7 = Sketch.point 30. 30.
+  +     and* p8 = Sketch.point 20. 30.
+  +     in
+  +     let* l4 = Sketch.line p5 p6
+  +     and* l5 = Sketch.line p6 p7
+  +     and* l6 = Sketch.line p7 p8
+  +     and* l7 = Sketch.line p8 p5
+  +     in
+  -                  radius percage 3. (* vis M6 *) ]
+  +                  radius percage 3. (* vis M6 *);
+  +                  horizontal l4;
+  +                  vertical l5;
+  +                  horizontal l6;
+  +                  vertical l7 ]
+  -     Sketch.(loop [ coin; p2; p1; p3 ] - disk percage)
+  +     Sketch.(loop [ coin; p2; p1; p3 ] - disk percage - loop [ p5; p6; p7; p8 ])
+côté effacé
+  -     and* l1 = Sketch.line p2 p1
+  -                  vertical l1;
+  -                  length bas largeur; length l1 40.;
+  -                  radius percage 3. (* vis M6 *) ]
+  +                  length bas largeur; radius percage 3. (* vis M6 *) ]
+  -     Sketch.(loop [ coin; p2; p1; p3 ] - disk percage)
+  +     Sketch.(disk percage)
+coin coupé
+  -     let* coin = Sketch.point ~fixed:true 0. 0.
+  -     and* p1 = Sketch.point 60. 40. (* en haut à droite *)
+  +     let* coin = Sketch.point ~fixed:true 0. 0. (* en haut à droite *)
+  -     and* l1 = Sketch.line p2 p1
+  -     and* l2 = Sketch.line p1 p3
+  +     let* p4 = Sketch.point 60. 40.
+  +     and* p5 = Sketch.point 55. 40.
+  +     in
+  +     let* l1 = Sketch.line p2 p4
+  +     and* l2 = Sketch.line p5 p3
+  +     and* l4 = Sketch.line p4 p5
+  +     in
+  +                  vertical l3;
+  +                  length bas largeur; radius percage 3. (* vis M6 *);
+  -                  vertical l3;
+  -                  length bas largeur; length l1 40.;
+  -                  radius percage 3. (* vis M6 *) ]
+  +                  length l1 40. ]
+  -     Sketch.(loop [ coin; p2; p1; p3 ] - disk percage)
+  +     Sketch.(loop [ coin; p2; p4; p5; p3 ] - disk percage)
+tout effacé, un cercle à la place
+  -     let* coin = Sketch.point ~fixed:true 0. 0.
+  -     and* p1 = Sketch.point 60. 40. (* en haut à droite *)
+  -     and* p2 = Sketch.point 60. 0.
+  -     and* p3 = Sketch.point 0. 40.
+  -     and* centre = Sketch.point marge (marge *. 1.5)
+  +     let* p0 = Sketch.point 5. 5.
+  -     let* bas = Sketch.line coin p2
+  -     and* l1 = Sketch.line p2 p1
+  -     and* l2 = Sketch.line p1 p3
+  -     and* l3 = Sketch.line p3 coin
+  +     let* c0 = Sketch.circle p0 8.
+  -     let* percage = Sketch.circle centre 3. in
+  -         Sketch.[ horizontal bas; (* bien droit *)
+  -                  vertical l1;
+  -                  horizontal l2;
+  -                  vertical l3;
+  -                  length bas largeur; length l1 40.;
+  -                  radius percage 3. (* vis M6 *) ]
+  +         Sketch.[ radius c0 8.  (* bien droit *)
+  +                   (* vis M6 *) ]
+  -     Sketch.(loop [ coin; p2; p1; p3 ] - disk percage)
+  +     Sketch.(disk c0)
+=== dans une fonction
+rien
+  (inchangé)
+cote 30 → 25
+  -   let* b = Sketch.point 50. 0. and* c = Sketch.point 40. 20. and* d = Sketch.point 10. 20. in
+  +   let* b = Sketch.point 50. 0. and* c = Sketch.point 37.5 20. and* d = Sketch.point 12.5 20. in
+  -       Sketch.[ horizontal ab; horizontal cd; length ab largeur; vdistance a d hauteur; equal_length bc da; length cd 30. ]
+  +       Sketch.[ horizontal ab; horizontal cd; length ab largeur; vdistance a d hauteur; equal_length bc da; length cd 25. ]
+trou ajouté
+  +   let* p4 = Sketch.point 25. 8.
+  +   in
+  +   let* c0 = Sketch.circle p4 2.
+  +   in
+  -       Sketch.[ horizontal ab; horizontal cd; length ab largeur; vdistance a d hauteur; equal_length bc da; length cd 30. ]
+  +       Sketch.[ horizontal ab; horizontal cd; length ab largeur; vdistance a d hauteur; equal_length bc da; length cd 30.;
+  +                radius c0 2. ]
+  -   Sketch.loop [ a; b; c; d ]
+  +   Sketch.(Sketch.loop [ a; b; c; d ] - disk c0)
+cote avec un argument
+  -   let* b = Sketch.point 50. 0. and* c = Sketch.point 40. 20. and* d = Sketch.point 10. 20. in
+  +   let* b = Sketch.point 50. 0. and* c = Sketch.point 37.5 20. and* d = Sketch.point 12.5 20. in
+  -       Sketch.[ horizontal ab; horizontal cd; length ab largeur; vdistance a d hauteur; equal_length bc da; length cd 30. ]
+  +       Sketch.[ horizontal ab; horizontal cd; length ab largeur; vdistance a d hauteur; equal_length bc da; length cd (largeur /. 2.) ]
+cote avec un paramètre inconnu là
+  refusé : « epaisseur » n'est pas connu là où cette esquisse est écrite (« profil ») : passez-le en argument, ou mettez un nombre
+coin coupé
+  -   let* b = Sketch.point 50. 0. and* c = Sketch.point 40. 20. and* d = Sketch.point 10. 20. in
+  -   let* ab = Sketch.line a b and* bc = Sketch.line b c and* cd = Sketch.line c d and* da = Sketch.line d a in
+  +   let* c = Sketch.point 38.57 20. and* d = Sketch.point 8.57 20. in
+  +   let* cd = Sketch.line c d and* da = Sketch.line d a in
+  +   let* p3 = Sketch.point 50. 0.
+  +   and* p4 = Sketch.point 49.43 1.14
+  +   in
+  +   let* ab = Sketch.line a p3
+  +   and* bc = Sketch.line p4 c
+  +   and* l4 = Sketch.line p3 p4
+  +   in
+  -       Sketch.[ horizontal ab; horizontal cd; length ab largeur; vdistance a d hauteur; equal_length bc da; length cd 30. ]
+  +       Sketch.[ horizontal cd; vdistance a d hauteur; length cd 30.;
+  +                horizontal ab;
+  +                length ab largeur;
+  +                equal_length bc da ]
+  -   Sketch.loop [ a; b; c; d ]
+  +   Sketch.loop [ a; p3; p4; c; d ]
+=== calculée
+rien
+  (inchangé)
+cote
+  -     let* a = Sketch.point ~fixed:true 0. 0. and* b = Sketch.point 40. 0. and* c = Sketch.point 40. 20. and* e = Sketch.point 0. 20. in
+  +     let* a = Sketch.point ~fixed:true 0. 0. and* b = Sketch.point 49.99 1.17 and* c = Sketch.point 40.59 18.83 and* e = Sketch.point 0. 20. in
+  -     let+ () = Sketch.constrain (Sketch.[ distance a b 40.; distance b c 20. ] @ List.map (fun t -> Sketch.radius t (d /. 2.)) trous) in
+  +     let+ () = Sketch.constrain (Sketch.[ distance a b 50.; distance b c 20. ] @ List.map (fun t -> Sketch.radius t (d /. 2.)) trous) in
+cercle ajouté
+  -     let+ () = Sketch.constrain (Sketch.[ distance a b 40.; distance b c 20. ] @ List.map (fun t -> Sketch.radius t (d /. 2.)) trous) in
+  -     List.fold_left (fun r t -> Sketch.(r - disk t)) (Sketch.loop [ a; b; c; e ]) trous
+  +     let* p7 = Sketch.point 5. 15.
+  +     in
+  +     let* c3 = Sketch.circle p7 1.
+  +     in
+  +     let+ () = Sketch.constrain (Sketch.[ distance a b 40.; distance b c 20.;
+  +                                          radius c3 1. ] @ List.map (fun t -> Sketch.radius t (d /. 2.)) trous) in
+  +     let contour = List.fold_left (fun r t -> Sketch.(r - disk t)) (Sketch.loop [ a; b; c; e ]) trous in
+  +     Sketch.(contour - disk c3)
+longueur d'un côté sans ligne
+  -     let* a = Sketch.point ~fixed:true 0. 0. and* b = Sketch.point 40. 0. and* c = Sketch.point 40. 20. and* e = Sketch.point 0. 20. in
+  +     let* a = Sketch.point ~fixed:true 0. 0. and* b = Sketch.point 39.99 1.01 and* c = Sketch.point 31.22 18.99 and* e = Sketch.point 9.24 20. in
+  -     let+ () = Sketch.constrain (Sketch.[ distance a b 40.; distance b c 20. ] @ List.map (fun t -> Sketch.radius t (d /. 2.)) trous) in
+  +     let* l2 = Sketch.line c e
+  +     in
+  +     let+ () = Sketch.constrain (Sketch.[ distance a b 40.; distance b c 20.;
+  +                                          length l2 22. ] @ List.map (fun t -> Sketch.radius t (d /. 2.)) trous) in
+cote faite par List.map
+  refusé : cette cote vient du code, sans nombre à elle : elle se modifie dans le code
+trou de la grille effacé
+  refusé : ce point vient de « grille 3 10. » (ligne 18) : il s'efface dans le code
+contrainte sur un trou de la grille
+  refusé : ce cercle vient de « grille 3 10. » (ligne 18) : le code ne lui donne pas de nom, rien ne peut s'y attacher
+coin effacé
+  refusé : ce contour est écrit « List.fold_left (fun r t -> Sketch.(r - disk t)… » (ligne 20) : il se modifie dans le code
+=== appel
+rien
+  (inchangé)
+trou ajouté
+  -   let%sketch p = rect 40. 20. in
+  +   let%sketch p =
+  +     let open Sketch.Syntax in
+  +     let* contour = rect 40. 20. in
+  +     let* p4 = Sketch.point 25. 8.
+  +     in
+  +     let* c0 = Sketch.circle p4 2.
+  +     in
+  +     let+ () =
+  +       Sketch.constrain
+  +         Sketch.[ radius c0 2. ]
+  +     in
+  +     Sketch.(contour - disk c0) in
+contrainte sur un point de la fonction
+  refusé : ce point vient d'une fonction ou d'une répétition du code : le code ne lui donne pas de nom, rien ne peut s'y attacher
+=== courte
+rien
+  (inchangé)
+rayon coté
+  -     let+ c = Sketch.circle o 12. in
+  +     let* c = Sketch.circle o 9. in
+  +     let+ () =
+  +       Sketch.constrain
+  +         Sketch.[ radius c 9. ]
+  +     in
+second cercle
+  -     let+ c = Sketch.circle o 12. in
+  -     Sketch.disk c
+  +     let* c = Sketch.circle o 12. in
+  +     let* p1 = Sketch.point 0. 0.
+  +     in
+  +     let* c1 = Sketch.circle p1 5.
+  +     in
+  +     let+ () =
+  +       Sketch.constrain
+  +         Sketch.[ radius c1 5. ]
+  +     in
+  +     Sketch.(Sketch.disk c - disk c1)
+remplacé par un rectangle
+  -     let* o = Sketch.point ~fixed:true 0. 0. in
+  -     let+ c = Sketch.circle o 12. in
+  -     Sketch.disk c
+  +     let* p0 = Sketch.point 1. 1.
+  +     and* p1 = Sketch.point 9. 1.
+  +     and* p2 = Sketch.point 9. 9.
+  +     and* p3 = Sketch.point 1. 9.
+  +     in
+  +     let* l0 = Sketch.line p0 p1
+  +     and* l1 = Sketch.line p1 p2
+  +     and* l2 = Sketch.line p2 p3
+  +     and* l3 = Sketch.line p3 p0
+  +     in
+  +     let+ () =
+  +       Sketch.constrain
+  +         Sketch.[ horizontal l0;
+  +                  vertical l1;
+  +                  horizontal l2;
+  +                  vertical l3 ]
+  +     in
+  +     Sketch.(loop [ p0; p1; p2; p3 ])
+=== rendue
+rien
+  (inchangé)
+rayon
+  -     let* a = Sketch.point 10. 0. and* b = Sketch.point (-10.) 0. in
+  +     let* a = Sketch.point 8. 0. and* b = Sketch.point (-8.) 0. in
+  -     let* () = Sketch.constrain Sketch.[ horizontal base; arc_radius demi r; radius guide 14. ] in
+  +     let* () = Sketch.constrain Sketch.[ horizontal base; arc_radius demi 8.; radius guide 14. ] in
+trou ajouté
+  -     let* () = Sketch.constrain Sketch.[ horizontal base; arc_radius demi r; radius guide 14. ] in
+  -     Sketch.return Sketch.(path [ along demi; pt b ])
+  +     let* p3 = Sketch.point 0. 5.
+  +     in
+  +     let* c1 = Sketch.circle p3 2.
+  +     in
+  +     let* () = Sketch.constrain Sketch.[ horizontal base; arc_radius demi r; radius guide 14.;
+  +                                         radius c1 2. ] in
+  +     Sketch.return Sketch.(path [ along demi; pt b ] - disk c1)
+guide effacé
+  -     let* guide = Sketch.circle o r in
+  -     let* () = Sketch.constrain Sketch.[ horizontal base; arc_radius demi r; radius guide 14. ] in
+  +     let* () = Sketch.constrain Sketch.[ horizontal base; arc_radius demi r ] in

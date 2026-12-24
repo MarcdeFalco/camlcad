@@ -26,7 +26,8 @@ export function solverCons(c) {
   if (c.value == null) return { kind: c.kind, refs: c.refs };
   if (c.kind !== 'angle' || !c.ray) return c;
   const { ray, ...rest } = c;
-  return { ...rest, value: 180 - c.value, ...(c.expr ? { expr: `180. -. (${c.expr})` } : {}) };
+  const m = c.expr && /^180\. -\. \((.*)\)$/.exec(c.expr); // relue d'un code où elle valait c.expr sans le supplément
+  return { ...rest, value: 180 - c.value, ...(c.expr ? { expr: m ? m[1] : `180. -. (${c.expr})` } : {}) };
 }
 
 // Contrainte relue du code : angle dessiné quand les directions en donnent le supplément.

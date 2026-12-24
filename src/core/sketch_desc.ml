@@ -1,5 +1,5 @@
 type constr = { kind : string; refs : int list; value : float option; expr : string option }
-type item = P of int | A of int | Rev of int | S of int list
+type item = Drawn.item = P of int | A of int | Rev of int | S of int list
 
 type t = {
   points : (float * float * bool) array;
@@ -69,7 +69,7 @@ let is_support d i = Array.exists (fun (_, _, _, e) -> e = Some i) d.arcs
 
 type region = Loop of item list | Disk of int
 
-let nested d =
+let nested ?(guides = []) d =
   let pt i = let x, y, _ = d.points.(i) in (x, y) in
   let arc k rev =
     let c, a, b, on = d.arcs.(k) in
@@ -105,7 +105,7 @@ let nested d =
     done;
     !c
   in
-  let regs = List.map (fun l -> Loop l) d.loops @ List.init (Array.length d.circles) (fun i -> Disk i) in
+  let regs = List.map (fun l -> Loop l) d.loops @ (List.init (Array.length d.circles) Fun.id |> List.filter (fun i -> not (List.mem i guides)) |> List.map (fun i -> Disk i)) in
   (* Point témoin d'un contour : juste à l'intérieur, au milieu de son premier côté (deux
      faces voisines partagent des sommets). *)
   let inner = function

@@ -1,6 +1,6 @@
 Assembly : clamp coordinates coords driver_of gaps interferences items joints loops parts placements pull roots shapes solve stage stages sweep travel welded with_stages
 Cam : point
-Doc : ( and* ) ( and+ ) ( let* ) ( let+ ) both feature param param_int run
+Doc : ( and* ) ( and+ ) ( let* ) ( let+ ) both feature param param_int run sketch
 Face : corner_x corner_y corners distance find frame frame_of_plane named_corners names planes sides
 Font : of_string
 Frame : apply_dir equal pp to_matrix
@@ -11,7 +11,7 @@ Plane : normal
 Profile : equal id named_polygon sides view
 Rim : all balls frame_of
 Shape : equal id of_mesh on original subterms suppressed view
-Sketch : bind map points pos return solve to_doc
+Sketch : bind drawn map points pos return solve to_doc traced
 Snap : free_length
 Stages : at names order
 Swept : skin
@@ -20,4 +20,4 @@ Thread : section
 V2 : cross equal pp
 V3 : equal pp
 Worm : lead lead_angle
-Modules sans documentation : Axis Barrel Bbox Clash Closure Common_frame Contour Eval Folding Hollow Inside Journal_json Kernel Loc Loft Loft_smooth Mesh Ml_lex Nlsolve Profile_corners Rib Rigid Round Sketch_desc Source_edit Table
+Modules sans documentation : Axis Barrel Bbox Clash Closure Common_frame Contour Drawn Eval Folding Hollow Inside Journal_json Kernel Loc Loft Loft_smooth Mesh Ml_lex Nlsolve Profile_corners Rib Rigid Round Sketch_desc Source_edit Table

@@ -28,7 +28,12 @@ type constr = {
       code par [to_code] à la place de [value] ; [value] en est la valeur, pour résoudre. *)
 }
 
-type item = P of int | A of int | Rev of int | S of int list
+type sort = Sp | Sl | Sc | Sa | Se  (** point, ligne, cercle, arc, ellipse *)
+
+val signature : string -> (sort list * bool) option
+(** Références attendues par une sorte de contrainte, et si elle porte une valeur. *)
+
+type item = Drawn.item = P of int | A of int | Rev of int | S of int list
 (** Élément d'une boucle : point, arc parcouru de son début à sa fin, ou à l'envers, ou
     courbe lisse par des points ([Sketch.spline]). *)
 
@@ -47,6 +52,12 @@ type t = {
   loops : item list list;  (** boucles fermées, éléments dans l'ordre (voir [Sketch.path]) *)
 }
 
+type region = Loop of item list | Disk of int
+
+val nested : ?guides:int list -> t -> (bool * region) list
+(** Contours et cercles dans l'ordre où la région les combine, avec leur signe ([true] : ajouté).
+    [guides] : cercles tracés qui ne sont pas de la région (esquisse écrite à la main). *)
+
 val build : t -> (Sketch.region Sketch.t, string) result
 (** [Error] si un indice ou une arité est invalide, ou un [kind] inconnu. *)
 
@@ -60,3 +71,9 @@ val to_code : ?indent:int -> t -> string
     déclarations sont écrites par paquets de 30 ([let* … in] successifs, [let* () =
     Sketch.constrain …] puis [let+] pour le dernier) : le compilateur OCaml du navigateur
     déborde de sa pile sur une liste littérale d'une centaine d'éléments. *)
+
+val num : float -> string
+(** Écriture d'une position de départ (au centième), telle que [to_code] la met. *)
+
+val dim : float -> string
+(** Écriture d'une cote (au dix-millième). *)

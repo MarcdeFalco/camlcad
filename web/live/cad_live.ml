@@ -135,4 +135,10 @@ let relocate t (l : Cad.Loc.t) =
 
 let journal place (j : Cad.Doc.journal) : Cad.Doc.journal =
   { params = List.map (fun (p : Cad.Doc.param_info) -> { p with p_loc = place p.p_loc }) j.params;
-    features = List.map (fun (f : Cad.Doc.feature_info) -> { f with f_loc = place f.f_loc }) j.features }
+    features = List.map (fun (f : Cad.Doc.feature_info) -> { f with f_loc = place f.f_loc }) j.features;
+    sketches =
+      List.map
+        (fun (s : Cad.Doc.sketch_info) ->
+          let marks = List.map (fun (m : Cad.Drawn.mark) -> { m with loc = place m.loc }) s.s_drawn.marks in
+          { s with s_loc = place s.s_loc; s_drawn = { s.s_drawn with marks } })
+        j.sketches }

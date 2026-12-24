@@ -1,20 +1,23 @@
 // Géométrie d'une esquisse du code, sans la rouvrir : contours, cercles et ellipses dans son
 // plan (lissage à plusieurs profils, choix d'une esquisse dans la vue).
 import * as THREE from 'three';
-import { prepareEdit } from './sketch_parse.js';
+import { prepareEdit, prepareSource } from './sketch_parse.js';
 import { loopOutline, arcPoints } from './sketch_arcs.js';
 import { ellipseOutline } from './sketch_tools.js';
 import { freeOvals } from './sketch_curves.js';
 import { inside } from './polygon.js';
 
+// L'esquisse telle qu'elle s'est évaluée ; pas encore évaluée, telle que l'éditeur l'a écrite.
+const drawn = (ctx, name) => prepareSource(ctx.codeText(), name, ctx.allPlanes(), ctx.journal()) ?? prepareEdit(ctx.codeText(), name, ctx.allPlanes(), ctx.journal()?.params ?? []);
+
 const circle = (x, y, r) => Array.from({ length: 72 }, (_, i) => ({ x: x + r * Math.cos((i / 36) * Math.PI), y: y + r * Math.sin((i / 36) * Math.PI) }));
 
 // { name, frame, plane (code du plan), outlines: [[{x, y}]] }, ou null si l'esquisse n'est pas lisible.
 export function readSketch(ctx, name) {
-  const r = prepareEdit(ctx.codeText(), name, ctx.allPlanes(), ctx.journal()?.params ?? []);
-  if (typeof r === 'string') return null;
+  const r = drawn(ctx, name);
+  if (!r) return null;
   const s = r.data;
-  const outlines = [...s.loops.map((l) => loopOutline(s, l)), ...s.circles.map((c) => circle(s.pts[c.c].x, s.pts[c.c].y, c.r)), ...freeOvals(s).map((i) => ellipseOutline(s, s.ellipses[i]))];
+  const outlines = [...s.loops.map((l) => loopOutline(s, l)), ...s.circles.filter((c) => !c.guide).map((c) => circle(s.pts[c.c].x, s.pts[c.c].y, c.r)), ...freeOvals(s).map((i) => ellipseOutline(s, s.ellipses[i]))];
   return { name, frame: r.frame, plane: r.planeCode, outlines, sk: { frame: r.frame, loops: outlines, circles: [], lines: [] } };
 }
 
@@ -37,8 +40,8 @@ function openChain(s) {
 // Cad_parts.Repeat.outline, il suit l'esquisse), ou une seule ligne ouverte (points littéraux).
 export function readPaths(ctx) {
   return [...ctx.codeText().matchAll(/let%sketch\s+([a-z_][\w']*)/g)].flatMap(([, name]) => {
-    const r = prepareEdit(ctx.codeText(), name, ctx.allPlanes(), ctx.journal()?.params ?? []);
-    if (typeof r === 'string') return [];
+    const r = drawn(ctx, name);
+    if (!r) return [];
     const s = r.data, k = s.loops.length + s.circles.length, base = { name, label: name, frame: r.frame, plane: r.planeCode };
     if (k === 1 && !freeOvals(s).length) return [{ ...base, sketch: name, closed: true, path: s.loops.length ? loopOutline(s, s.loops[0]) : circle(s.pts[s.circles[0].c].x, s.pts[s.circles[0].c].y, s.circles[0].r) }];
     const path = k ? null : openChain(s);

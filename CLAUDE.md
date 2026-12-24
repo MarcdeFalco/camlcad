@@ -40,6 +40,8 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/core/round` : faces cylindriques nommées (axe, rayon, longueur visible) calculées sur l'arbre ; `barrel` (cylindres bruts), `inside` (point dans la matière). `Cad_parts.Thread.cut` s'en sert pour fileter une face.
 - `src/core/rib` : nervure jusqu'à la pièce (`Shape.rib`), région recalculée sur le maillage du corps, comme `hollow` pour la coque.
 - `src/core/sketch_desc` : esquisse décrite par l'éditeur (indices, contraintes nommées) → résolution et code `let%sketch`.
+- `src/core/drawn` : ce qu'une esquisse a dessiné en s'évaluant (entités, contraintes, région, et la liaison `let*` qui a créé quoi, notée par le ppx) ; `sketch_eq` : résidus des contraintes de base.
+- `web/live` `Sketch_source` (lit l'esquisse dans le code, positions comprises), `Sketch_patch` (`Sketch_region`, `Sketch_edit`) : une esquisse écrite ou retouchée à la main se modifie à la souris, seules les retouches sont écrites, sans toucher aux noms, expressions et commentaires ; refus motivé sinon. `test/sketch_code` : gestes et allers-retours tirés au sort, code réévalué à chaque fois (`PROPS_FACTOR=8` cherche plus loin).
 - `src/core/common_frame` : booléens entre solides posés sur un même plan incliné, calculés dans leur repère commun (parois confondues exactes) ; appliqué par `Eval`.
 - `src/core/loft` : lissage et balayage (contours → maillage fermé), passé au noyau par `of_mesh` ; `loft_smooth` : flancs lisses par plusieurs profils ; `hollow` : vide intérieur d'une coque (faces planes ouvertes).
 - `src/core/contour` : contours paramétrés par abscisse curviligne, correspondance entre sections de lissage.
@@ -93,6 +95,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `sketch_snap.js` : accroches : origine, milieux, intersections, sommets.
   - `sketch_overlay.js` : esquisses terminées visibles dans la vue.
   - `sketch_parse.js` : relire une esquisse pour la modifier.
+  - `sketch_source.js` : esquisse écrite à la main, rouverte telle qu'elle s'est évaluée (rang d'origine de chaque élément, noms du code).
   - `planes.js` : plans d'origine, faces planes.
   - `dialogs_loft.js`, `loft_preview.js` : lissage à plusieurs profils, aperçus.
   - `dialogs_shell.js` : coque.
@@ -101,6 +104,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `sketch_cycles.js` : contours fermés.
   - `sketch_curves.js` : cercles, ellipses et leurs arcs : intersections, tangentes.
   - `code_edit.js` : insertions dans le code.
+  - `code_tail.js` : fin du modèle (`Doc.return x`, `… |> Doc.return`, autre action) et fin d'une liaison, lues sans se fier à la mise en page.
   - `code_text.js` : nombres écrits en OCaml (`lit`, `litp`) ; ne pas les recopier.
   - `polygon.js` : point dans un polygone (`inside`).
   - `bodies.js` : corps au retour arrière.

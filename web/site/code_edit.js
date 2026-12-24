@@ -4,6 +4,7 @@ import { evalExpr } from './expr.js';
 import { basePlanes, frameFromNumbers, facePlanes } from './planes.js';
 import { isolateHistory } from '@codemirror/commands';
 import { findSketch } from './sketch_parse.js';
+import { modelTail, letEnd } from './code_tail.js';
 
 // Chaque commande de l'éditeur est une étape d'annulation à part (même rapprochée de la précédente).
 export const step = isolateHistory.of('full');
@@ -15,18 +16,27 @@ export const step = isolateHistory.of('full');
 // region() (étendue de ses étapes dans le code, et de celles des pièces posées au même endroit (shared) : les plans et
 // esquisses des autres sont ignorés).
 export function codeEdits({ view, notify, changed, beforeInsert, journal = () => null, component = () => null, region = () => null, newBody = null }) {
-  // Où insérer : avant « Doc.return X » (X est le résultat), ou, dans un assemblage, avant
+  // Où insérer : avant la fin du modèle, « Doc.return X » (X est le résultat ; voir code_tail.js), ou, dans un assemblage, avant
   // « let pièce = Part.make … X in » du composant actif. { index, prev : X, from, to : place de X }
   const lastReturn = () => {
     const doc = view.state.doc.toString(), part = component();
     if (part) return part.error ? null : { index: part.start, prev: part.valueText, from: part.value.from, to: part.value.to, indent: part.indent };
-    const re = /^([ \t]*)Doc\.return\s+(.+?)\s*$/gm;
-    let m, last = null; while ((m = re.exec(doc))) last = m;
-    return last && { index: last.index, prev: last[2].trim(), from: last.index + last[1].length, to: last.index + last[0].length, indent: last[1], ret: true };
+    const e = modelTail(doc); if (!e) return null;
+    const at = { index: e.own ? doc.lastIndexOf('\n', e.from - 1) + 1 : e.from, own: e.own, from: e.from, to: e.to, indent: e.indent, ret: true };
+    if (e.ret) { const x = doc.slice(e.value.from, e.value.to); return { ...at, prev: e.loose && !/^[\w'.]+$/.test(x) ? `(${x})` : x }; }
+    // Une autre action rend la forme (« Doc.feature … », « if … then Doc.return a else … ») : nommée, puis combinée.
+    const open = /\bopen (?:Cad\.)?Doc\.Syntax\b/.test(doc) ? '' : 'let open Doc.Syntax in\n' + e.indent, name = `forme${nextIndex()}`;
+    return { ...at, prev: name, lead: `${open}let* ${name} = ${doc.slice(e.from, e.to)} in\n` };
   };
-  const noTarget = (what) => notify(component()?.error ?? `Pas de « Doc.return … » ${what}.`, true);
+  const noTarget = (what) => notify(component()?.error ?? `Je ne trouve pas la fin de « let model = … » ${what}.`, true);
   // Écrit [ins] devant et remplace le résultat par [res], en une étape d'annulation.
-  const write = (t, ins, res) => { beforeInsert(); view.dispatch({ changes: [{ from: t.index, to: t.index, insert: ins }, ...(res ? [{ from: t.from, to: t.to, insert: (t.ret ? 'Doc.return ' : '') + res }] : [])], annotations: step }); changed(); };
+  const write = (t, ins, res) => {
+    const text = t.own === false ? `\n${ins}${t.indent}` : ins; // fin de modèle sur la même ligne que ce qui précède
+    beforeInsert();
+    view.dispatch({ changes: res && t.lead ? [{ from: t.from, to: t.to, insert: `${t.lead}${ins}${t.indent}Doc.return ${res}` }]
+      : [{ from: t.index, to: t.index, insert: text }, ...(res ? [{ from: t.from, to: t.to, insert: (t.ret ? 'Doc.return ' : '') + res }] : [])], annotations: step });
+    changed();
+  };
   // Insère une feature avant le résultat X et la combine : X + f, X - f ou X * f.
   // op « inlay » : la feature est creusée dans le résultat et devient une pièce encastrée d'une autre
   // couleur ; [inlay] : { name, color: '(r, v, b)' }.
@@ -94,17 +104,22 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     const t = lastReturn();
     if (!t) { noTarget('où insérer le plan'); return; }
     const name = `plan${nextIndex()}`;
-    view.dispatch({ changes: { from: t.index, to: t.index, insert: `${t.indent}let ${name} = ${code} in\n` } , annotations: step });
-    changed();
+    write(t, `${t.indent}let ${name} = ${code} in\n`, null);
     notify(`Plan de construction « ${name} » : Esquisse (S) s’y pose.`);
     return name;
   }
+  // Esquisse écrite à la main : de « let%sketch nom » à son « in », lignes entières.
+  const handSketch = (doc, name) => {
+    const at = new RegExp(`let%sketch\\s+${name}(?![\\w'])`).exec(doc)?.index, end = at == null ? null : letEnd(doc, at); if (end == null) return null;
+    const line = doc.lastIndexOf('\n', at - 1) + 1, own = !doc.slice(line, at).trim(), nl = /^[ \t]*\n/.exec(doc.slice(end));
+    return { header: own ? line : at, end: end + (own && nl ? nl[0].length : 0) };
+  };
   // Supprimer une esquisse (menu du navigateur) : son bloc « let%sketch … in », et le plan
   // « let planN = … in » juste au-dessus s'il ne sert qu'à elle. Refusé tant qu'une étape l'utilise.
   function deleteSketch(name) {
-    const doc = view.state.doc.toString(), b = findSketch(doc, name), word = (n) => new RegExp(`(?<![\\w'])${n}(?![\\w'])`);
-    if (!b) { notify(`« ${name} » n'est pas écrite par l'éditeur : supprimez-la dans le code.`, true); return; }
-    let from = b.header, to = b.to + '  in\n'.length;
+    const doc = view.state.doc.toString(), b = findSketch(doc, name) ?? handSketch(doc, name), word = (n) => new RegExp(`(?<![\\w'])${n}(?![\\w'])`);
+    if (!b) { notify(`« ${name} » : je ne trouve pas où elle finit, supprimez-la dans le code.`, true); return; }
+    let from = b.header, to = b.end ?? b.to + '  in\n'.length;
     const user = doc.slice(to).split('\n').findIndex((l) => word(name).test(l));
     if (user >= 0) { notify(`« ${name} » sert encore (ligne ${view.state.doc.lineAt(to).number + user}) : supprimez d'abord l'étape qui l'utilise.`, true); return; }
     const top = doc.lastIndexOf('\n', from - 2) + 1, pl = /^ *let ([a-z_][\w']*) = [^\n]* in\n$/.exec(doc.slice(top, from));

@@ -45,6 +45,7 @@
     { "n": "param", "t": "?loc:Loc.t -> ?range:float * float -> ?unit_:string -> string -> float -> float t", "d": "param name default : valeur de l'override s'il existe, sinon default." },
     { "n": "param_int", "t": "?loc:Loc.t -> ?range:int * int -> ?unit_:string -> string -> int -> int t", "d": "Paramètre entier (nombre de dents, de trous…) : comme param, mais rend un int ; p_integer est vrai et l'éditeur règle la valeur par pas de 1." },
     { "n": "feature", "t": "?loc:Loc.t -> ?suppressed:bool -> name:string -> Shape.t -> Shape.t t", "d": "Enregistre une feature nommée et rend la forme inchangée." },
+    { "n": "sketch", "t": "?loc:Loc.t -> name:string -> Drawn.t -> unit t", "d": "Note une esquisse au journal ; Sketch.to_doc l'appelle." },
     { "n": "fail", "t": "?loc:Loc.t -> string -> 'a t", "d": "" },
     { "n": "run", "t": "?overrides:(string * float) list -> 'a t -> ('a * journal, error) result", "d": "Un override qui ne correspond à aucun paramètre déclaré est une erreur, détectée après l'exécution complète : son journal est alors complet." }
   ],
@@ -104,7 +105,9 @@
     { "n": "solve", "t": "region t -> (solved, string) result", "d": "Error si le solveur ne converge pas (contraintes incompatibles ou position initiale trop lointaine)." },
     { "n": "pos", "t": "solved -> point -> Geom.V2.t", "d": "" },
     { "n": "points", "t": "region t -> Geom.V2.t array", "d": "Positions résolues des points, dans l'ordre de création, pour ce qui s'appuie sur une ligne ouverte (Shape.rib)." },
-    { "n": "to_doc", "t": "?loc:Loc.t -> region t -> Profile.t Doc.t", "d": "Résout ; un échec devient Doc.fail ~loc." }
+    { "n": "to_doc", "t": "?loc:Loc.t -> ?name:string -> region t -> Profile.t Doc.t", "d": "Résout ; un échec devient Doc.fail ~loc." },
+    { "n": "drawn", "t": "region t -> Drawn.t", "d": "Ce que l'esquisse a construit." },
+    { "n": "traced", "t": "Loc.t -> 'a t -> 'a t", "d": "traced loc m : m, en notant les entités qu'elle crée (Drawn.mark)." }
   ],
   "Face": [
     { "n": "planes", "t": "Shape.t -> plane list", "d": "" },

@@ -69,6 +69,7 @@ worker.onmessage = async ({ data: m }) => { vp.wake();
     return;
   }
   if (m.kind === 'sketch') { if (m.id === 0 && waiter) { const w = waiter; waiter = null; w(m); } else if (!plan.onSolved(m)) sketch.onSolved(m); return; }
+  if (m.kind === 'sketch_source') { plan.onLocated(m); return; }
   if (m.kind === 'edit') { edits.get(m.id)?.(m); edits.delete(m.id); return; }
   if (exporter.onMessage(m)) return;
   if (m.kind === 'pick') { const k = waitPick; waitPick = null; if (sketch.active) return; if (m.fid >= 0) selectFeature(m.fid, true); if (typeof k === 'string') COMMANDS[k](); return; }
@@ -173,11 +174,12 @@ const sketch = new SketchEditor({
   finish: (data) => {
     vp.threeQuarter(data.frame, data.drawing, data);
     if (data.editing?.reuse) { if (data.kind === 'sweep') paths.sweep(dialogs, data, () => sketch.stop()); else dialogs[data.editing.reuse]({ ...data, existing: data.editing.name }, () => sketch.stop()); return; } // esquisse existante : extrusion ou révolution seule, ou chemin d'un balayage
+    if (data.source != null) { const doc = view.state.doc.toString(); if (doc !== data.source) { sketch.resume(); notify('Le code a changé pendant l’esquisse : annulez ce changement (Ctrl+Z dans le code) pour la terminer, ou Abandonner.', true); return; } if (data.code !== doc) view.dispatch({ changes: patch(doc, data.rename(data.code)), annotations: step }); clearTimeout(debounce); evalCode(); return; } // écrite à la main : seules les retouches changent
     if (data.editing) { const b = findSketch(view.state.doc.toString(), data.editing.name); if (b) { const doc = view.state.doc.toString(); view.dispatch({ changes: { from: 0, to: doc.length, insert: data.rename(doc.slice(0, b.from) + data.code + doc.slice(b.to)) }, annotations: step }); clearTimeout(debounce); evalCode(); } return; } (['rib', 'pipe', 'holes', 'loft', 'sweep', 'keep'].includes(data.kind) ? (d, b) => paths[data.kind](dialogs, d, b) : (d, b) => dialogs[data.kind === 'revolve' ? 'revolve' : 'extrude'](d, b))(data, () => sketch.resume()); },
   done: () => showFace(null),
 });
 useParams(() => journal?.params ?? []); window.camlcadSketch = sketch; window.camlcadCode = () => view.state.doc.toString(); // inspection (tests)
-const plan = initSketchOpen({ mesh: () => lastMesh, journal: () => journal, selected: () => selected, face: () => face, code: () => view.state.doc.toString(), showFace: (f) => showFace(f), selectFeature, sketch, vp, worker, dialogs, notify, allPlanes, insertPlane, here });
+const plan = initSketchOpen({ mesh: () => lastMesh, journal: () => journal, selected: () => selected, face: () => face, code: () => view.state.doc.toString(), fresh: () => vp.upToDate(), showFace: (f) => showFace(f), selectFeature, sketch, vp, worker, dialogs, notify, allPlanes, insertPlane, here });
 const { startSketch, editSketch, onFace, newPlane, newFrame, hint, pick: startPicking, stop: stopPicking } = plan;
 let waiter = null; // réécriture d'une esquisse (profils choisis)
 // Perçage : un clic sur une face plane donne la position et la direction (Black Book ch. 4).

@@ -190,5 +190,15 @@ val points : region t -> Geom.V2.t array
 (** Positions résolues des points, dans l'ordre de création, pour ce qui s'appuie sur une ligne
     ouverte ([Shape.rib]). Lève [Invalid_argument] si l'esquisse ne se résout pas. *)
 
-val to_doc : ?loc:Loc.t -> region t -> Profile.t Doc.t
-(** Résout ; un échec devient [Doc.fail ~loc]. *)
+val to_doc : ?loc:Loc.t -> ?name:string -> region t -> Profile.t Doc.t
+(** Résout ; un échec devient [Doc.fail ~loc]. L'esquisse passe au journal ({!Doc.sketch_info})
+    sous le nom [name], résolue ou non. *)
+
+(** {2 Pour l'éditeur} *)
+
+val drawn : region t -> Drawn.t
+(** Ce que l'esquisse a construit. *)
+
+val traced : Loc.t -> 'a t -> 'a t
+(** [traced loc m] : [m], en notant les entités qu'elle crée ({!Drawn.mark}). Le ppx l'écrit autour
+    de chaque liaison [let*], [and*], [let+] placée sous un [let open Sketch.Syntax in]. *)
