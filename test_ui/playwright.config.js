@@ -8,7 +8,7 @@ export default defineConfig({
   testMatch: /.*\.spec\.js/,
   timeout: 180_000,
   expect: { timeout: 30_000 },
-  workers: 1,
+  workers: process.env.CI ? 2 : 1, // CI : deux fichiers à la fois (quatre cœurs), les assemblages sont longs
   reporter: [['list']],
   outputDir: 'results',
   globalSetup: './setup.js',

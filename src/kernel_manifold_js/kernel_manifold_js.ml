@@ -110,6 +110,11 @@ let bbox = function
       in
       if is_empty (M x) then Geom.Bbox.empty else { Geom.Bbox.min = v "min"; max = v "max" }
 
+let min_gap ~search a b =
+  match (a, b) with
+  | M x, M y when not (is_empty a || is_empty b) -> Float.min search (to_float (call x "minGap" [ Js.Unsafe.inject y; num search ]))
+  | _ -> search
+
 let genus = function Empty -> 0 | M x -> int_of_float (to_float (call x "genus" []))
 
 let to_mesh = function
@@ -123,3 +128,6 @@ let to_mesh = function
       let vertices = Array.init (3 * nv) (fun i -> to_float (Js.Unsafe.get vp ((i / 3 * np) + (i mod 3)))) in
       let triangles = Array.init (len tv) (fun i -> int_of_float (to_float (Js.Unsafe.get tv i))) in
       { Cad.Mesh.vertices; triangles }
+
+let free = function Empty -> () | M x -> ignore (call x "delete" [])
+let free_section s = ignore (call s "delete" [])
