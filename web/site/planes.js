@@ -120,19 +120,67 @@ export function faceLoops(mesh, face) {
     const i = T[3 * t + k], j = T[3 * t + ((k + 1) % 3)], kk = key(i, j);
     count.set(kk, count.has(kk) ? null : [i, j]);
   }
-  const next = new Map();
-  for (const e of count.values()) if (e) next.set(e[0], e[1]);
   const f = face.frame, loops = [];
-  // Sommets confondus (maillage indexé par Manifold : normalement uniques) : on suit next.
-  const seen = new Set();
-  for (const start of next.keys()) {
-    if (seen.has(start)) continue;
-    const loop = []; let i = start;
-    while (i != null && !seen.has(i)) { seen.add(i); const p = new THREE.Vector3(V[3 * i], V[3 * i + 1], V[3 * i + 2]).sub(f.origin); loop.push({ x: p.dot(f.x), y: p.dot(f.y) }); i = next.get(i); }
-    if (loop.length >= 3) loops.push(loop);
+  const at = (i) => { const p = new THREE.Vector3(V[3 * i], V[3 * i + 1], V[3 * i + 2]).sub(f.origin); return { x: p.dot(f.x), y: p.dot(f.y) }; };
+  // Puis jonctions en T (un sommet d'un côté posé au milieu d'une arête de l'autre, après une coque ou
+  // un congé) : l'arête est coupée à ce sommet, puis les arêtes parcourues dans les deux sens
+  // s'annulent ; sans cela, des éclats d'un centième et des contours mêlés.
+  // Sommets confondus à 0,01 mm près (indices distincts après une coque) : un seul.
+  const P = new Map(), canon = new Map(), reps = [];
+  const one = (i) => {
+    if (canon.has(i)) return canon.get(i);
+    const q = at(i), r = reps.find((k) => Math.hypot(P.get(k).x - q.x, P.get(k).y - q.y) < 0.01);
+    if (r == null) { P.set(i, q); reps.push(i); }
+    canon.set(i, r ?? i); return r ?? i;
+  };
+  let edges = [...count.values()].filter(Boolean).map(([i, j]) => [one(i), one(j)]).filter(([i, j]) => i !== j);
+  for (let pass = 0, split = true; split && pass < 8; pass++) {
+    split = false;
+    edges = edges.flatMap(([i, j]) => {
+      const a = P.get(i), b = P.get(j), L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+      if (L2 < 1e-12) return [[i, j]];
+      let best = null, bt = 1;
+      for (const [m, q] of P) {
+        if (m === i || m === j) continue;
+        const t = ((q.x - a.x) * (b.x - a.x) + (q.y - a.y) * (b.y - a.y)) / L2;
+        if (t <= 1e-6 || t >= 1 - 1e-6 || t >= bt) continue;
+        if (Math.abs((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x)) / Math.sqrt(L2) < 0.01) { best = m; bt = t; }
+      }
+      if (best == null) return [[i, j]];
+      split = true; return [[i, best], [best, j]];
+    });
   }
+  const dir = new Map(); for (const [i, j] of edges) dir.set(`${i},${j}`, (dir.get(`${i},${j}`) ?? 0) + 1);
+  // Arêtes de bord parcourues une à une (un sommet peut en porter plusieurs : contours qui se
+  // touchent) ; les morceaux qui ne se referment pas sont raboutés bout à bout.
+  const out = new Map();
+  for (const [i, j] of edges) if (!dir.get(`${j},${i}`)) out.set(i, [...(out.get(i) ?? []), j]);
+  const chains = [];
+  for (const start of out.keys()) {
+    while (out.get(start)?.length) {
+      const c = [start]; let i = start;
+      for (let j; (j = out.get(i)?.shift()) != null && j !== start; i = j) c.push(j);
+      chains.push({ c, closed: i === start || out.get(i) == null });
+    }
+  }
+  const near = (a, b) => Math.hypot(P.get(a).x - P.get(b).x, P.get(a).y - P.get(b).y) < 0.05;
+  for (let joined = true; joined; ) {
+    joined = false;
+    for (const u of chains) for (const v of chains) {
+      if (u === v || !u.c.length || !v.c.length || near(u.c[0], u.c.at(-1))) continue;
+      if (near(u.c.at(-1), v.c[0])) { u.c.push(...v.c); v.c = []; joined = true; }
+    }
+  }
+  for (const { c } of chains) if (c.length >= 3) loops.push(c.map((i) => P.get(i)));
   const area = (l) => Math.abs(l.reduce((s, p, k) => s + p.x * l[(k + 1) % l.length].y - l[(k + 1) % l.length].x * p.y, 0)) / 2;
-  return loops.sort((a, b) => area(b) - area(a));
+  // Deux faces confondues (deux corps qui se touchent, vus ensemble) : chaque contour une fois.
+  const box = (l) => [Math.min(...l.map((p) => p.x)), Math.min(...l.map((p) => p.y)), Math.max(...l.map((p) => p.x)), Math.max(...l.map((p) => p.y))];
+  const kept = [];
+  for (const l of loops.sort((a, b) => area(b) - area(a))) {
+    const b = box(l), A = area(l);
+    if (!kept.some((k) => Math.abs(area(k) - A) <= 0.01 * A && box(k).every((v, n) => Math.abs(v - b[n]) < 0.05))) kept.push(l);
+  }
+  return kept;
 }
 
 // Contour fermé rond ? → { c, r } dans le plan de la face.

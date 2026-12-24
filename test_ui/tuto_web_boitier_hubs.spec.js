@@ -6,6 +6,8 @@
 import { test, expect } from './fixtures.js';
 import { cmd, open, shot, sketchPoint, worldPoint, code, triangles, humanClick, humanSketch } from './lib.js';
 import { exportStl, rayHits } from './geometry.js';
+// Abscisses mesurées au centième près (bords projetés arrondis au centième).
+const near = (got, want) => { expect(got.length).toBeGreaterThanOrEqual(want.length); want.forEach((w, k) => expect(Math.abs(got[k] - w)).toBeLessThanOrEqual(0.02)); };
 const row = (page, l) => page.locator('#dialog .drow', { hasText: l });
 
 test('boîtier Hubs : deux moitiés aux coins arrondis, chanfreinées, en coque', async ({ page }) => {
@@ -69,7 +71,37 @@ test('boîtier Hubs : deux moitiés aux coins arrondis, chanfreinées, en coque'
   await page.locator('#tree .row', { hasText: /^⏚corps 1/ }).dblclick(); await settle();
   await expect(page.getByRole('button', { name: 'Terminer le composant' })).toBeVisible();
   await page.locator('#home').click(); await settle(); await page.locator('.cubeface', { hasText: 'Avant' }).click(); await settle(); await page.locator('.cubearrow.down').click(); await settle(); await fit();
-  await shell([10, 5, 0]); await home(); await shot(page, 'web-hubs-7-coque-haut');
+  await shell([10, 5, 0]); await shot(page, 'web-hubs-7-coque-haut');
+  // 6. Rebord d'emboîtement (Hubs : décalages du bord projeté). Rainure dans la moitié haute : sur
+  // le chant du dessous, bord projeté, contour extérieur décalé de 1,2 vers l'intérieur, la bande
+  // jusqu'au bord intérieur coupée sur 3.
+  const rim = async (off, at) => {
+    await page.getByRole('button', { name: 'Esquisse' }).click(); await humanClick(page, await worldPoint(page, at[0]));
+    await expect(page.locator('#palette')).toBeVisible(); await page.waitForTimeout(500);
+    await page.getByRole('button', { name: 'Projeter' }).click(); await page.waitForTimeout(300);
+    await page.locator('[data-tool=offset]').click(); await humanClick(page, await worldPoint(page, at[1]));
+    await expect(page.locator('#sketch-ask input')).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type(String(off)); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+    await expect(page.locator('#sketch-status')).not.toContainText('⚠');
+  };
+  await rim(1.2, [[0, -28.8, 0], [0, -30, 0]]); await shot(page, 'web-hubs-8-rainure-esquisse');
+  // Extrusion : la bande cliquée dans la vue (comme on clique un profil dans Fusion), coupée sur 3.
+  const band = async (at, d, op, n) => {
+    await page.getByRole('button', { name: "Terminer l'esquisse" }).click(); await page.keyboard.press('e');
+    await expect(page.locator('#dialog')).toContainText('EXTRUSION');
+    await humanClick(page, await worldPoint(page, at));
+    await row(page, 'Opération').locator('select').selectOption({ label: op });
+    await page.locator('#gizmo-field').click(); await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type(String(d)); await page.keyboard.press('Enter');
+    await expect(page.locator('#dialog')).toBeHidden(); await settle();
+  };
+  await band([0, -28.2, 0], -3, 'Couper'); await home(); await shot(page, 'web-hubs-9-rainure');
+  // Lèvre de la moitié basse : sur son chant du dessus, contour extérieur décalé de 1,4 (0,2 de jeu
+  // dans la rainure), la bande jusqu'au bord intérieur montée de 2.
+  await page.getByRole('button', { name: 'Terminer le composant' }).click(); await settle();
+  await page.locator('#tree .row', { hasText: /^.corps 2/ }).dblclick(); await settle();
+  await page.locator('#home').click(); await settle(); await page.locator('.cubeface', { hasText: 'Dessus' }).click(); await settle(); await fit();
+  await rim(1.4, [[0, -28.8, 0], [0, -30, 0]]);
+  await band([0, -28.1, 0], 2, 'Joindre'); await home(); await shot(page, 'web-hubs-10-levre');
   // Deux coques de 2,4 qui se referment : fond à -8 et -5,6, dessus à 5,6 et 8 ; parois de 2,4 sur le côté.
   await page.getByRole('button', { name: 'Terminer le composant' }).click(); await settle();
   const all = await exportStl(page);
@@ -77,4 +109,10 @@ test('boîtier Hubs : deux moitiés aux coins arrondis, chanfreinées, en coque'
   expect(z).toEqual([-8, -5.6, 5.6, 8]);
   const y = rayHits(all.tris, [0, -40, 4], [0, 1, 0]).map((t) => Math.round((t - 40) * 100) / 100);
   expect(y.slice(0, 2)).toEqual([-30, -27.6]);
+  // Rainure : de y = -28,8 à -27,6 sur 3 de haut dans la moitié haute.
+  const g = rayHits(all.tris, [0, -40, 2.5], [0, 1, 0]).map((t) => Math.round((t - 40) * 100) / 100);
+  near(g, [-30, -28.8]);
+  // Lèvre de 1 dans la rainure de 1,2 : 0,2 de jeu côté extérieur.
+  const lv = rayHits(all.tris, [0, -40, 1], [0, 1, 0]).map((t) => Math.round((t - 40) * 100) / 100);
+  near(lv, [-30, -28.8, -28.6, -27.6]);
 });
