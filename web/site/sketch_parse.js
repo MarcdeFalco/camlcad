@@ -113,3 +113,11 @@ export function descOf(ed) {
     loops: ed.loops,
   };
 }
+// Étape qui prend l'esquisse [name] comme profil (extrusion, révolution, lissage, balayage) :
+// son nom, ou null. Une telle esquisse ne doit pas perdre tous ses contours fermés.
+export function profileUse(code, name) {
+  const m = new RegExp(`\\b(extrude|revolve|loft|sweep)\\b[^\\n]*(?<![\\w'])${name}(?![\\w'])`).exec(code);
+  if (!m) return null;
+  const feats = [...code.slice(0, m.index).matchAll(/let%feat\s+([\w']+)/g)];
+  return feats.at(-1)?.[1] ?? name;
+}

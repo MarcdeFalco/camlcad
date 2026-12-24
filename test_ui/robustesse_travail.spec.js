@@ -160,3 +160,17 @@ test('document remplacé par un exemple puis page rechargée : retrouvé dans le
   await expect.poll(() => code(page)).toBe(mine);
   await expect.poll(() => triangles(page)).toBe(12);
 });
+
+test('Ctrl+S enregistre le document (.ml), même depuis le code ; Ctrl+O ouvre un fichier', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('ControlOrMeta+s')]);
+  expect(dl.suggestedFilename()).toBe('sans titre.ml');
+  await page.locator('.cm-content').click();
+  const [dl2] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('ControlOrMeta+s')]);
+  expect(dl2.suggestedFilename()).toBe('sans titre.ml');
+  await page.locator('#status').click(); // hors du code
+  await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('ControlOrMeta+o')]);
+});
