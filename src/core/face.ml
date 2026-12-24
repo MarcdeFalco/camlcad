@@ -89,3 +89,71 @@ let find ?(eps = 1e-4) s q =
         if V3.dist p.normal n < eps && Float.abs (V3.dot n (V3.sub q.point p.point)) < eps then Some i else go (i + 1) r
   in
   go 0 (planes s)
+
+(* Sommets des faces, dans l'ordre de [planes]. *)
+let rec polys (p : Profile.t) =
+  match Profile.view p with
+  | Polygon ps -> if List.length ps >= 3 then [ ps ] else []
+  | Union (a, b) | Intersection (a, b) | Difference (a, b) -> polys a @ polys b
+  | Translate (d, q) -> List.map (List.map (V2.add d)) (polys q)
+  | Rotate (deg, q) -> List.map (List.map (V2.rotate ~deg)) (polys q)
+  | Circle _ | Offset _ -> []
+
+let rec all_corners (s : Shape.t) : V3.t list list =
+  match Shape.view s with
+  | Cube { size; center } ->
+      let o = if center then V3.scale (-0.5) size else V3.zero in
+      let c i j k = V3.add o (V3.v (if i then size.x else 0.) (if j then size.y else 0.) (if k then size.z else 0.)) in
+      let f = false and t = true in
+      [ [ c f f f; c t f f; c t t f; c f t f ]; [ c f f t; c t f t; c t t t; c f t t ];
+        [ c f f f; c t f f; c t f t; c f f t ]; [ c f t f; c t t f; c t t t; c f t t ];
+        [ c f f f; c f t f; c f t t; c f f t ]; [ c t f f; c t t f; c t t t; c t f t ] ]
+  | Cylinder _ -> [ []; [] ]
+  | Extrude { profile; h; twist; scale_top; taper } ->
+      let ps = List.concat (polys profile) in
+      let at z (u : V2.t) = V3.v u.x u.y z in
+      let ends = [ List.map (at 0.) ps; List.map (at h) ps ] in
+      if twist <> 0. || scale_top <> 1. || taper <> 0. then ends
+      else
+        (* un flanc par côté, dans l'ordre de [sides] (côtés nuls écartés de même) *)
+        let rec flanks (p : Profile.t) =
+          match Profile.view p with
+          | Polygon l ->
+              let a = Array.of_list l and n = List.length l in
+              if n < 3 then []
+              else
+                List.init n (fun i -> (a.(i), a.((i + 1) mod n)))
+                |> List.filter (fun (u, w) -> V2.norm (V2.sub w u) > 1e-12)
+          | Union (a, b) | Intersection (a, b) | Difference (a, b) -> flanks a @ flanks b
+          | Translate (d, q) -> List.map (fun (u, w) -> (V2.add u d, V2.add w d)) (flanks q)
+          | Rotate (deg, q) -> List.map (fun (u, w) -> (V2.rotate ~deg u, V2.rotate ~deg w)) (flanks q)
+          | Circle _ | Offset _ -> []
+        in
+        ends @ List.map (fun (u, w) -> [ at 0. u; at 0. w; at h w; at h u ]) (flanks profile)
+  | Loft ((f0, p0) :: _ as l) ->
+      let f1, p1 = List.nth l (List.length l - 1) in
+      let pts f p = List.map (fun (u : V2.t) -> Frame.apply f (V3.v u.x u.y 0.)) (List.concat (polys p)) in
+      [ pts f0 p0; pts f1 p1 ]
+  | Union (a, b) | Intersection (a, b) | Difference (a, b) -> all_corners a @ all_corners b
+  | Place (f, c) -> List.map (List.map (Frame.apply f)) (all_corners c)
+  | Mirror (m, c) ->
+      let m = V3.normalize m in
+      List.map (List.map (fun v -> V3.sub v (V3.scale (2. *. V3.dot v m) m))) (all_corners c)
+  | Scale (k, c) ->
+      if k.x = 0. || k.y = 0. || k.z = 0. then []
+      else List.map (List.map (fun (v : V3.t) -> V3.v (k.x *. v.x) (k.y *. v.y) (k.z *. v.z))) (all_corners c)
+  | Empty | Sphere _ | Revolve _ | Loft [] | Sweep _ | Mesh _ -> []
+
+let corners s k =
+  match List.nth_opt (all_corners s) k with
+  | Some c when k >= 0 -> c
+  | _ -> invalid_arg (Printf.sprintf "Face.corners : pas de face %d" k)
+
+let corner s k i =
+  let f = frame s k in
+  match List.nth_opt (corners s k) i with
+  | Some v when i >= 0 -> Frame.apply (Frame.inverse f) v
+  | _ -> invalid_arg (Printf.sprintf "Face.corner : pas de sommet %d sur la face %d" i k)
+
+let corner_x s k i = (corner s k i).x
+let corner_y s k i = (corner s k i).y

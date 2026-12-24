@@ -38,6 +38,8 @@ export function parseSketch(text, params = []) {
     else { const expr = rest.replace(/^\((.*)\)$/, '$1'), v = evalExpr(expr, params); cons.push({ kind, refs, value: kind === 'radius' ? v : v, expr }); }
   }
   for (let i = 0; i < cons.length; i++) cons[i] = fromSolver(cons[i], lines); // angle dessiné (sketch_angle.js)
+  // Sommet de la face d'appui (« Face.corner_x … ») : valeur reprise de la position écrite.
+  for (const c of cons) if (c.expr?.startsWith('Face.') && !Number.isFinite(c.value) && pts[c.refs[0]] && pts[c.refs[1]]) c.value = c.kind === 'hdistance' ? pts[c.refs[1]].x - pts[c.refs[0]].x : pts[c.refs[1]].y - pts[c.refs[0]].y;
   const reg = /Sketch\.\((.*)\)\s*$/.exec(text.trim());
   if (!reg) return null;
   // Listes « loop [ … ] » et « path [ … ] » (une courbe y porte sa propre liste) : crochets appariés.

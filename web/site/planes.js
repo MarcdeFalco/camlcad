@@ -88,7 +88,7 @@ export function facePlanes(code, journal) {
   const out = {};
   for (const m of code.matchAll(/let\s+([a-z_][\w']*)\s*=\s*Face\.frame\s+([a-z_][\w']*)\s+(\d+)\s+in\b/g)) {
     const a = journal?.features?.find((ft) => ft.name === m[2])?.faces?.[Number(m[3])];
-    if (a) out[m[1]] = { frame: frameOfPlane(faceVec(a, 0), faceVec(a, 3)), code: m[1], label: m[1], face: true };
+    if (a) out[m[1]] = { frame: frameOfPlane(faceVec(a, 0), faceVec(a, 3)), code: m[1], label: m[1], face: true, ref: [m[2], Number(m[3])] };
   }
   return out;
 }
@@ -144,4 +144,16 @@ export function modelPoints(mesh, f) {
     if (!seen.has(k)) { seen.add(k); out.push({ x, y }); }
   }
   return out;
+}
+
+// Sommets de la face qui porte l'esquisse (plan « Face.frame feature k », écrit tel quel ou par
+// un plan nommé), en coordonnées du plan : { ref: [feature, k], pts: [{ x, y }] }, ou null.
+// Un point accroché à l'un d'eux s'écrit « Face.corner_x feature k i » : il suit la face.
+export function faceCorners(journal, planeCode, planes, f) {
+  const m = /^Face\.frame ([a-z_][\w']*) (\d+)$/.exec(planeCode ?? ''), ref = m ? [m[1], Number(m[2])] : planes?.[planeCode]?.ref;
+  const a = ref && journal?.features?.find((ft) => ft.name === ref[0])?.faces?.[ref[1]];
+  if (!a) return null;
+  const pts = [];
+  for (let i = 6; i + 2 < a.length; i += 3) { const d = faceVec(a, i).sub(f.origin); pts.push({ x: d.dot(f.x), y: d.dot(f.y) }); }
+  return { ref, pts };
 }

@@ -4,7 +4,7 @@
 import * as THREE from 'three'; import { SketchMarks } from './sketch_marks.js';
 import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick, ellipseClick, ellipseOutline } from './sketch_tools.js';
 import { parseDim } from './expr.js'; import { splitIntoFaces } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo, forgetSketch } from './sketch_history.js';
-import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js'; import { snapPoint, axisSnap } from './sketch_snap.js';
+import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js'; import { snapPoint, axisSnap, faceCornerPoint } from './sketch_snap.js';
 import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { solverCons, rayFlip, drawnAngle } from './sketch_angle.js'; import { dropAuto } from './sketch_auto.js';
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
@@ -47,7 +47,7 @@ export class SketchEditor extends SketchMarks {
     if (this.faceLoops?.length) { // sur une face : cadrée sur elle
       const P = this.faceLoops.flat(), xs = P.map((p) => p.x), ys = P.map((p) => p.y);
       const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
-      dist = Math.max(30, (1.25 * Math.max(h, w / camera.aspect)) / (2 * t));
+      dist = Math.max(30, (1.6 * Math.max(h, w / camera.aspect)) / (2 * t)); // de la marge : les coins de la face hors du cube de vue
       target.addScaledVector(f.x, (Math.max(...xs) + Math.min(...xs)) / 2).addScaledVector(f.y, (Math.max(...ys) + Math.min(...ys)) / 2);
     } else if (this.modelPts?.length) { // sur un plan : centrée sur l'origine, assez loin pour voir la pièce projetée
       const ex = Math.max(...this.modelPts.map((p) => Math.abs(p.x))), ey = Math.max(...this.modelPts.map((p) => Math.abs(p.y)));
@@ -119,7 +119,7 @@ export class SketchEditor extends SketchMarks {
     const n = this.nearest(q);
     if (n && n.kind === 'p') return n.i;
     const v = snapPoint(this, q); // origine, intersection de courbes, sommet de la face ou de la pièce
-    if (v) { const i = this.pts.push({ x: v.x, y: v.y, fixed: v.kind === 'origin' || v.kind === 'face' }) - 1; for (const [k, r, val] of v.cons) this.cons.push({ kind: k, refs: [i, r], ...(val === undefined ? {} : { value: val, auto: true }) }); return i; }
+    if (v) { const fc = v.kind === 'face' && faceCornerPoint(this, v); if (fc != null && fc !== false) return fc; const i = this.pts.push({ x: v.x, y: v.y, fixed: v.kind === 'origin' || v.kind === 'face' }) - 1; for (const [k, r, val] of v.cons) this.cons.push({ kind: k, refs: [i, r], ...(val === undefined ? {} : { value: val, auto: true }) }); return i; }
     const ax = !n && axisSnap(this, q); // sur un axe du repère, faute de mieux
     if (ax) { const i = this.pts.push({ x: ax.x, y: ax.y, fixed: false }) - 1; for (const [k, o, val] of ax.cons) this.cons.push({ kind: k, refs: [o, i], value: val, auto: true }); return i; }
     return inferPoint(this, q, n); // accroche sur une ligne (milieu) ou un cercle : contrainte implicite

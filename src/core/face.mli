@@ -40,6 +40,21 @@ val distance : Geom.Frame.t -> Shape.t -> int -> float
     Extent « To ») : la hauteur suit la face quand un paramètre la déplace. Lève
     [Invalid_argument] comme {!frame}. *)
 
+val corners : Shape.t -> int -> Geom.V3.t list
+(** Sommets de la face [k] (dans le monde), dans l'ordre de leur contour : les quatre coins
+    d'une face de cube ou d'un flanc d'extrusion, les sommets des polygones du profil pour le
+    bas et le haut d'une extrusion (tous les polygones, trous compris) ou les bouts d'un
+    lissage ; liste vide pour un cylindre ou une face sans sommet connu. Comme pour
+    {!planes}, rien n'est découpé : un coin recouvert par une union reste. Lève
+    [Invalid_argument] comme {!frame}. *)
+
+val corner_x : Shape.t -> int -> int -> float
+val corner_y : Shape.t -> int -> int -> float
+(** [corner_x s k i], [corner_y s k i] : coordonnées du sommet [i] de la face [k] dans le
+    repère {!frame}[ s k] (une esquisse posée sur la face y accroche ses points : ils
+    suivent la face quand un paramètre l'allonge). Lèvent [Invalid_argument] si la face ou
+    le sommet n'existe pas. *)
+
 val find : ?eps:float -> Shape.t -> plane -> int option
 (** Numéro de la première face de [s] qui porte ce plan (même normale, même plan, à [eps]
     près ; défaut 1e-4). *)

@@ -51,3 +51,19 @@ let%expect_test "distance à une face : suit la hauteur, signée selon le repèr
     10 25 -20
     Face.distance : pas de face 99
     |}]
+
+let%expect_test "sommets d'une face, dans son repère : ils suivent la largeur" =
+  let p w = Shape.(extrude ~h:10. (Profile.polygon Geom.V2.[ v 0. 0.; v w 0.; v w 30.; v 0. 30. ])) in
+  let show s k = List.iteri (fun i _ -> Printf.printf "(%g %g) " (Face.corner_x s k i) (Face.corner_y s k i)) (Face.corners s k); print_newline () in
+  show (p 50.) 1; show (p 80.) 1;
+  (* flanc avant (y = 0), debout : x le long de la plaque, y vers le haut *)
+  show (p 50.) 2;
+  show Shape.(cube (Geom.V3.v 20. 20. 10.)) 1;
+  (try ignore (Face.corner_x (p 50.) 1 9) with Invalid_argument m -> print_endline m);
+  [%expect {|
+    (0 0) (50 0) (50 30) (0 30)
+    (0 0) (80 0) (80 30) (0 30)
+    (0 0) (50 0) (50 10) (0 10)
+    (0 0) (20 0) (20 20) (0 20)
+    Face.corner : pas de sommet 9 sur la face 1
+    |}]
