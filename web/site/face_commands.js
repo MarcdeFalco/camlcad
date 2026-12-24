@@ -15,7 +15,7 @@ export class FaceCommands {
     const edge = (kind) => this.start('Cliquez la première face de l’arête', (h1, f1) =>
       setTimeout(() => this.start('Cliquez la seconde face de l’arête', (h2, f2) => feats.edgeFinish(dialogs, kind, f1, faceLoops(mesh(), f1), f2, faceLoops(mesh(), f2), mesh()))));
     this.commands = {
-      hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => feats.hole(dialogs, hit.point.clone(), f.frame, through(hit.point, f.frame.z))),
+      hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => feats.hole(dialogs, hit.point.clone(), f.frame, through(hit.point, f.frame.z), faceSketch(dialogs.ctx.journal(), f))),
       presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => feats.pressPull(dialogs, f, faceLoops(mesh(), f))),
       fillet: () => edge('fillet'), chamfer: () => edge('chamfer'),
       thread: () => feats.threadRod(dialogs),

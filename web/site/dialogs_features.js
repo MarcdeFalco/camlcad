@@ -17,8 +17,9 @@ const METRIC_LABELS = Object.fromEntries(Object.keys(METRIC).map((k) => [k, k.re
 const AXIS_CODE = { X: 'Geom.V3.ex', Y: 'Geom.V3.ey', Z: 'Geom.V3.ez' };
 
 // Perçage au point `p` d'une face plane de repère `frame` (z = normale sortante).
-// through : profondeur pour « traversant » (diagonale de la pièce).
-export function hole(d, p, frame, through) {
+// through : profondeur pour « traversant » (diagonale de la pièce). fs : face de la pièce
+// (faceSketch) : le perçage est posé dans « Face.frame feature k » et suit la face.
+export function hole(d, p, frame, through, fs = {}) {
   const P = { type: 'simple', dia: 5, depth: 10, thru: true, cbDia: 9, cbDepth: 3, csDia: 10, size: 'M5' };
   const depth = () => (P.thru ? through : P.depth);
   const preview = () => {
@@ -49,13 +50,15 @@ export function hole(d, p, frame, through) {
     key: 'hole',
     ok: () => {
       if (!(P.dia > 0 && depth() > 0)) return false;
-      const n = d.ctx.nextIndex(), name = `percage${n}`, h = depth(), e = 0.01; // dépasse un peu de la face
+      const F = fs.ref && fs.frame; // traversant sur une face qui suit : assez long pour que la pièce grandisse (sauf taraudage, coûteux)
+      const n = d.ctx.nextIndex(), name = `percage${n}`, h = F && P.thru && P.type !== 'tap' ? Math.max(depth(), 1000) : depth(), e = 0.01; // dépasse un peu de la face
       const cyl = (r, hh) => `cylinder ~r:${lit(r)} ~h:${lit(hh + e)} () |> translate (Geom.V3.v 0. 0. ${litp(-hh)})`;
       let tool = cyl(P.dia / 2, h);
       if (P.type === 'tap') { const [dm, pas] = METRIC[P.size]; tool = `Cad_parts.Thread.tap ~d:${lit(dm)} ~pitch:${lit(pas)} ~h:${lit(h)} () |> translate (Geom.V3.v 0. 0. ${litp(-h)})`; }
       if (P.type === 'cb') tool = `(${tool}) + (${cyl(P.cbDia / 2, P.cbDepth)})`;
       if (P.type === 'cs') { const hc = (P.csDia - P.dia) / 2; tool = `(${tool}) + (extrude ~h:${lit(hc + e)} ~scale_top:${lit((P.csDia / 2 + e) / (P.dia / 2))} (Profile.circle ~r:${lit(P.dia / 2)}) |> translate (Geom.V3.v 0. 0. ${litp(-hc)}))`; }
-      const code = `  let%feat ${name} =\n    let repere = Geom.Frame.make ~origin:${v3(p)} ~x:${v3n(frame.x)} ~z:${v3n(frame.z)} in\n    Shape.((${tool}) |> place repere)\n  in\n`;
+      const o = F && p.clone().sub(F.origin), at = F ? ` |> translate ${v3({ x: o.dot(F.x), y: o.dot(F.y), z: 0 })}` : '';
+      const code = `  let%feat ${name} =\n    let repere = ${F ? fs.code : `Geom.Frame.make ~origin:${v3(p)} ~x:${v3n(frame.x)} ~z:${v3n(frame.z)}`} in\n    Shape.((${tool})${at} |> place repere)\n  in\n`;
       d.ctx.insert(code, name, 'cut', n);
     },
   });
