@@ -200,6 +200,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `debutant_porte_cles.spec.js` | Second passage d’un débutant : prénom accentué d’un porte-clés (aperçu en forme de lettres, vide entre lettres mesuré dans le STL), mode d’emploi de l’outil d’esquisse, double-clic, Réseau sans sélection |
 | `esquisse_dessous.spec.js` | Esquisse sous une pièce posée sur XY : la face l’emporte sur le plan confondu, qui se prend toujours à côté de la pièce |
 | `ch4_percage_types.spec.js` | Black Book ch. 4 (Hole) au clic humain : perçage borgne à fond plat, fraisure à 90° traversante (cotes et volumes du STL) |
+| `pieces_equerre`, `pieces_boitier`, `pieces_organiseur`, `pieces_support`, `pieces_bouton`, `pieces_tournees` (poulie, adaptateur), `pieces_atelier` (passe-câble, pince, pied réglable) | Dix objets utiles à imprimer, au clic humain depuis un document vide (`atelier.js`), cotes fixées d'avance en fonction de paramètres ; puis trois paramètres changés, encombrement et volume comparés au calcul à la main |
 
 ## Longs exercices en étapes
 

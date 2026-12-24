@@ -1,6 +1,6 @@
 // Faces planes de la pièce et plans d'origine : repères d'esquisse et leur code.
 import * as THREE from 'three';
-import { faceIndex, faceOfRef, designation, FACE_REF } from './face_names.js';
+import { faceIndex, faceOfRef, designation, FACE_REF, cornerCode as pointCode } from './face_names.js';
 
 // Points au micromètre, directions à 1e-5 (au centième, un plan incliné dévierait d'un demi-degré).
 const lit = (x, k) => { const s = String(Math.round(x * k) / k + 0), t = s.includes('.') ? s : s + '.'; return x < 0 && t !== '0.' ? `(${t})` : t; };
@@ -195,6 +195,13 @@ export function faceCorners(journal, planeCode, planes, f) {
   const a = face.ft.faces[face.k], pts = [];
   for (let i = 6; i + 2 < a.length; i += 3) { const d = faceVec(a, i).sub(f.origin); pts.push({ x: d.dot(f.x), y: d.dot(f.y) }); }
   return { face, pts };
+}
+
+// Coordonnée d'un bord de face écrite par un de ses sommets : code(k, v) = « Face.point_x feature
+// "nom" "p3" » pour un sommet dont la coordonnée k ('x' ou 'y') vaut v, ou null. C = faceCorners(…).
+export function cornerCode(C, k, v) {
+  const i = C ? C.pts.findIndex((p) => Math.abs(p[k] - v) < 2e-3) : -1;
+  return i < 0 ? null : pointCode(C.face, k, i);
 }
 
 // Le plan d'une esquisse est-il une face de la pièce, tournée vers side·z ? (une poche qui en part

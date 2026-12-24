@@ -3,11 +3,10 @@
 // « évider seulement ce corps », les ajouts restent pleins et sont coupés à la paroi (l'anse
 // d'une cruche), ce que Fusion demande de faire avec Trim.
 import { el } from './timeline.js';
-import { num, choice, row } from './dialogs.js';
+import { choice, row } from './dialogs.js';
+import { dims } from './dim_input.js';
 import { faceSketch } from './planes.js';
 import { designation } from './face_names.js';
-
-const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 
 // « Dessus de boite1 » plutôt que « face 2 de boite1 » : d'après la normale, dans les vues du cube.
 const SIDES = [['Droite', 1, 0, 0], ['Gauche', -1, 0, 0], ['Arrière', 0, 1, 0], ['Avant', 0, -1, 0], ['Dessus', 0, 0, 1], ['Dessous', 0, 0, -1]];
@@ -17,7 +16,7 @@ const faceName = (n, ref) => `${SIDES.find(([, x, y, z]) => n.x * x + n.y * y + 
 export function shellDialog(d, { face, feat }) {
   const vp = d.ctx.viewport, journal = d.ctx.journal();
   if (!vp.part) { d.ctx.notify('Coque : pas encore de pièce.', true); return; }
-  const P = { t: 2, body: feat ? feat.name : '' }, open = []; // open : { code, label, mesh }
+  const P = { t: 2, body: feat ? feat.name : '' }, C = dims(P), open = []; // open : { code, label, mesh }
   const list = el('ul', { id: 'shell-faces', className: 'picklist' });
   const drop = (o) => { if (o.mesh) { vp.scene.remove(o.mesh); o.mesh.geometry.dispose(); o.mesh.material.dispose(); } open.splice(open.indexOf(o), 1); refresh(); };
   const refresh = () => {
@@ -37,7 +36,7 @@ export function shellDialog(d, { face, feat }) {
   if (P.body && !bodies.includes(P.body)) P.body = '';
   if (bodies.length < 2) P.body = '';
   d.open(feat ? `COQUE · ${feat.name}` : 'COQUE', [
-    row('Épaisseur', num(P.t, (v) => { P.t = v; }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
+    row('Épaisseur', C.input('t', { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
     row('Faces ouvertes', el('span', { className: 'hint', textContent: 'clic : ouvrir ou refermer' })), list,
     ...(bodies.length > 1 ? [row('Évider', choice({ '': 'Toute la pièce', ...Object.fromEntries(bodies.map((n) => [n, `${n} seul`])) }, P.body, (v) => { P.body = v; }))] : []),
   ], {
@@ -46,7 +45,7 @@ export function shellDialog(d, { face, feat }) {
       if (!(P.t > 0)) return false;
       const n = d.ctx.nextIndex(), name = `coque${n}`, all = d.ctx.resultExpr();
       const body = P.body || (/^[a-z_][\w']*$/.test(all) ? all : `(${all})`);
-      d.ctx.insert(`  let%feat ${name} =\n    Shape.cavity ~t:${lit(P.t)} ~openings:[ ${open.map((o) => o.code).join('; ')} ] ${body}\n  in\n`, name, 'cut', n);
+      d.ctx.insert(`  let%feat ${name} =\n    Shape.cavity ~t:${C.code('t')} ~openings:[ ${open.map((o) => o.code).join('; ')} ] ${body}\n  in\n`, name, 'cut', n);
       if (!open.length) d.ctx.notify('Pièce creuse, sans ouverture : vue de dehors, rien ne change. « Coupe » montre le vide.');
     },
   });
