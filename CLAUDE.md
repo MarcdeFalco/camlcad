@@ -7,7 +7,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `dune build @check 2>&1 | head -50` : typage rapide (toujours filtrer la sortie).
 - `dune test` : tests d'expectation (ppx_expect) et propriétés (QCheck).
 - `npm ci --prefix test_js && dune build @test_js/runtest-js` : lois du noyau manifold-3d et worker web sous Node.
-- `scripts/build-manifold.sh` puis `dune build @test_native/runtest-native` : noyau natif, mêmes `.expected` que `test_js/`.
+- `scripts/build-manifold.sh` puis `dune build @test_native/runtest-native` : noyau natif, mêmes `.expected` que `test_js/`, et propriétés aléatoires de `test_native/props` (graine fixe ; `PROPS_SEED=7 PROPS_FACTOR=10 _build/default/test_native/props/run_parts.exe` cherche plus loin). Un défaut trouvé se garde réduit dans `test/suites/regressions.ml` (deux noyaux).
 - `dune exec cad -- PIÈCE [-D nom=valeur] [--stl F] [--3mf F [--a-plat]] [--json]` : CLI natif.
 - `dune build --profile release @web/site` : site statique de l'éditeur dans `_build/default/web/site`.
 - `cd test_ui && npx playwright test` : scénarios d'interface sur le vrai site (souris, clavier, captures dans `test_ui/shots/`) ; voir `test_ui/README.md`. Toute évolution de l'UI se vérifie par un scénario.
@@ -37,6 +37,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/core/face` : faces planes d'un solide calculées sur l'arbre ; `Face.frame feature k` = plan d'esquisse sur une face, qui suit les paramètres (l'éditeur l'écrit pour une esquisse sur une face).
 - `src/core/sketch_desc` : esquisse décrite par l'éditeur (indices, contraintes nommées) → résolution et code `let%sketch`.
 - `src/core/loft` : lissage et balayage (contours → maillage fermé), passé au noyau par `of_mesh` ; `loft_smooth` : flancs lisses par plusieurs profils ; `hollow` : vide intérieur d'une coque (faces planes ouvertes).
+- `src/core/contour` : contours paramétrés par abscisse curviligne, correspondance entre sections de lissage.
 - `src/core/journal_json` : arbre de features en JSON (format dans le `.mli`).
 - `src/core/source_edit` : réécritures du source depuis la frise (cotes, → paramètre, `[@@suppress]`, renommer, supprimer), lexicales.
 - `src/parts` (`Cad_parts`) : pièces paramétriques réutilisables (`Gear` : développante ; `Thread` : filetages ISO ; `Text` : police à traits ; `Gearing` : couronne, crémaillère, chevrons, mise en phase ; `Worm` : vis sans fin et roue ; `Pivot` : axe clipsé, pointes captives).
