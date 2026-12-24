@@ -131,3 +131,19 @@ test('supprimer temporairement une étape qui porte un perçage : le modèle s�
   await expect(page.locator('#status')).toContainText('12 triangles'); // il reste boite2
   await expect(page.locator('#status')).not.toHaveClass(/err/);
 });
+
+test('pousser / tirer le flanc d’un cylindre : refusé (pas d’ailette tirée d’une facette)', async ({ page }) => {
+  await open(page, 'nouveau');
+  await cmd(page, 'Cylindre');
+  await page.getByRole('button', { name: 'OK' }).click(); // r 10, h 10, centré sur l'origine
+  await expect.poll(() => triangles(page)).toBeGreaterThan(20);
+  const before = await code(page);
+  await cmd(page, 'Pousser/tirer');
+  await clickAt(page, await worldPoint(page, [0, -10, 5])); // flanc avant
+  await expect(page.locator('#notice')).toContainText('cette face est courbe');
+  await expect(page.locator('#dialog')).toBeHidden();
+  expect(await code(page)).toBe(before);
+  await cmd(page, 'Pousser/tirer'); // le dessus, plan, reste possible
+  await clickAt(page, await worldPoint(page, [0, 0, 10]));
+  await expect(page.locator('#dialog')).toContainText('POUSSER');
+});
