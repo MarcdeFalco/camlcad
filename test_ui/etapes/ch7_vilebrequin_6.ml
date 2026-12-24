@@ -110,7 +110,7 @@ let model : Cad_mech.Assembly.t Doc.t =
   let plan20 = Geom.Plane.offset 37.5 Geom.Plane.xy in
   let%sketch esquisse21 =
     let open Sketch.Syntax in
-    let* p0 = Sketch.point ~fixed:true (-6.) (-16.)
+    let* p0 = Sketch.point ~fixed:true (-7.) (-16.)
     and* p1 = Sketch.point (-4.) (-18.)
     and* p2 = Sketch.point 4. (-18.)
     and* p3 = Sketch.point ~fixed:true 6. (-16.)

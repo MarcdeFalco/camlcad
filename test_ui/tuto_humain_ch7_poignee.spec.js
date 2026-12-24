@@ -50,7 +50,7 @@ test('ch. 7 Practical 1 : poignée assemblée au clic humain', async ({ page }) 
     await page.keyboard.press('a'); for (const [x, y] of [[0, 60], [7, 60], [0, 67]]) await humanSketch(page, x, y);
     await contour(page, [[0, 67], [0, 0]]);
     await shot(page, 'ch7-p1-profil');
-    await page.locator('#sketch-revolve').click(); await expect(page.locator('#dialog')).toContainText('RÉVOLUTION'); await ok(); await feats(1);
+    await cmd(page, 'Révolution'); await expect(page.locator('#dialog')).toContainText('RÉVOLUTION'); await ok(); await feats(1);
     await shot(page, 'ch7-p1-poignee');
     expect(await box(page)).toEqual([expect.closeTo(-8, 1), expect.closeTo(-8, 1), 0, expect.closeTo(8, 1), expect.closeTo(8, 1), 67]);
     await page.getByRole('button', { name: 'Terminer le composant' }).click(); await page.waitForTimeout(1500);

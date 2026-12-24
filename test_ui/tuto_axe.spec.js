@@ -16,7 +16,7 @@ test('Practice 3 : axe tourné par révolution', async ({ page }) => {
     await shot(page, '340-axe-profil');
   });
   await step('révolution', async () => {
-    await page.locator('#sketch-revolve').click();
+    await cmd(page, 'Révolution');
     await expect(row(page, 'Axe').locator('select')).toHaveValue('Y');
     await shot(page, '341-axe-revolution');
     await page.getByRole('button', { name: 'OK' }).click();

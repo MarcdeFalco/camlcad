@@ -25,7 +25,7 @@ test('ch. 7 Practical 2 : répartiteur de freinage (2) vérin, coude et tige', a
     await component(page, 'coude');
     await sketchOn(page, 'Plan XZ', [-14, -12, 20, 16]); await contour(page, [[0, -8], [0, 12], [12, 12]]);
     await page.getByRole('button', { name: 'Congé' }).click(); await humanSketch(page, 0, 12); await page.keyboard.type('7'); await page.keyboard.press('Enter');
-    await page.locator('#sketch-pipe').click(); await sel(page, 'Rayon').fill('4'); await sel(page, 'Paroi').fill('1.2'); await ok(page); await feats(page, 1);
+    await cmd(page, 'Tuyau'); await sel(page, 'Rayon').fill('4'); await sel(page, 'Paroi').fill('1.2'); await ok(page); await feats(page, 1);
     expect((await box(page)).map((v) => Math.round(v))).toEqual([-4, -4, -8, 12, 4, 16]); await finishComponent(page);
     await component(page, 'tige'); await cylinder(page, 5, 100); await feats(page, 1);
     await cmd(page, 'Tige filetée'); await sel(page, 'Taille').selectOption({ label: 'M10' }); await sel(page, 'Longueur').fill('25'); await page.locator('#dialog .drow', { hasText: 'Position' }).locator('input').nth(2).fill('99'); await ok(page); await feats(page, 2);

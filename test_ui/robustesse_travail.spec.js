@@ -137,3 +137,26 @@ test('document vide : rien à exporter ni à imprimer', async ({ page }) => {
   await page.getByRole('button', { name: 'OK' }).click();
   for (const b of ['#export-stl', '#export-3mf', '#print3d']) await expect(page.locator(b)).toBeEnabled();
 });
+
+test('document remplacé par un exemple puis page rechargée : retrouvé dans les récents', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  await page.locator('#docname').fill('cale'); await page.locator('#docname').press('Enter');
+  const mine = await code(page);
+  await page.locator('#examples').selectOption('support'); // regarder un exemple…
+  await expect(page.locator('#status')).toContainText('468 triangles');
+  await page.locator('#examples').selectOption('engrenage'); // …puis un autre : l'exemple intact n'est pas gardé
+  await expect(page.locator('#docname')).toHaveValue('engrenage');
+  await page.waitForTimeout(600);
+  await page.reload(); // Ctrl+Z ne remonte plus jusqu'à la cale
+  await expect(page.locator('#notice')).toContainText('repris');
+  const opts = page.locator('#examples optgroup[label="Récents"] option');
+  await expect(opts).toHaveCount(1);
+  await expect(opts.first()).toContainText('cale');
+  await page.locator('#examples').selectOption({ label: await opts.first().textContent() });
+  await expect(page.locator('#docname')).toHaveValue('cale');
+  await expect.poll(() => code(page)).toBe(mine);
+  await expect.poll(() => triangles(page)).toBe(12);
+});

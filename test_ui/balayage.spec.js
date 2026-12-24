@@ -18,7 +18,7 @@ test('balayage d’un cercle le long d’un chemin', async ({ page }) => {
   await page.locator('[data-tool=poly]').click();
   await clickSketch(page, -25, -10); await clickSketch(page, -5, -10); await clickSketch(page, -5, 8);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Balayage' }).click();
+  await cmd(page, 'Balayage');
   await expect(page.locator('#dialog')).toContainText('BALAYAGE');
   await expect(page.locator('#dialog')).toContainText('2 segment(s)');
   await shot(page, '171-balayage');
