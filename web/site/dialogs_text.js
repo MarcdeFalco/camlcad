@@ -4,21 +4,19 @@
 // de la pièce (fs.ref), le texte est posé dans « Face.on feature "nom" » : il suit la face.
 import * as THREE from 'three';
 import { el } from './timeline.js';
-import { choice, row } from './dialogs.js';
+import { choice, row, mm } from './dialogs.js';
 import { dims } from './dim_input.js';
 import { frameCode } from './planes.js';
 import { textMesh, textWidth } from './text_strokes.js';
 import { fontText, fontList, openFont } from './fonts.js';
 import { INLAY, inlayRow, colorCode } from './inlay.js';
+import { lit, litp } from './code_text.js';
 
-const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
-const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
 // Chaîne OCaml : guillemets, barres et passages à la ligne échappés, autres caractères de contrôle retirés.
 const ocamlString = (s) => `"${s.replace(/[\u0000-\u0009\u000b-\u001f]/g, '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
 
 // Nom d'une incrustation d'après son texte.
 const inlayName = (t) => { const s = t.trim().split(/\s+/).join(' '); return `texte ${s.length > 16 ? `${s.slice(0, 15)}…` : s}`; };
-const mm = () => el('span', { className: 'unit', textContent: 'mm' });
 const LAST = 'camlcad-texte'; // police et couleur du dernier texte écrit
 const last = () => { try { return JSON.parse(localStorage.getItem(LAST)) ?? {}; } catch { return {}; } };
 
@@ -109,7 +107,6 @@ export function cylinderText(d, p, c) {
     m.matrixAutoUpdate = false; m.matrix.makeBasis(frame.x, frame.y, frame.z).setPosition(frame.origin);
     d.setPreview(m, P.op === 'cut' ? 0xe74c3c : 0x2ecc71);
   };
-  const mm = () => el('span', { className: 'unit', textContent: 'mm' });
   const input = el('input', { value: P.text, id: 'text-value' });
   input.oninput = () => { P.text = input.value; preview(); };
   d.open('TEXTE SUR UN ARBRE', [

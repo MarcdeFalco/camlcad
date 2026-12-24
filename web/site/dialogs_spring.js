@@ -2,12 +2,10 @@
 // conique, donné par ses tours ou sa hauteur (Cad_parts.Swept.spring).
 import * as THREE from 'three';
 import { el } from './timeline.js';
-import { num, choice, row, BODY_OPS } from './dialogs.js';
+import { num, choice, row, BODY_OPS, mm } from './dialogs.js';
+import { lit, litp } from './code_text.js';
 
-const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
-const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
 const COLOR = { join: 0x2ecc71, cut: 0xe74c3c, intersect: 0x3d8bff };
-const mm = () => el('span', { className: 'unit', textContent: 'mm' });
 class Helix extends THREE.Curve {
   constructor(P) { super(); this.P = P; }
   getPoint(t, out = new THREE.Vector3()) { const { P } = this, a = (P.left ? -1 : 1) * 2 * Math.PI * P.turns * t, r = P.R + (P.R1 - P.R) * t; return out.set(r * Math.cos(a), r * Math.sin(a), P.pitch * P.turns * t); }
