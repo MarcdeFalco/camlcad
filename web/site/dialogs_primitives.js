@@ -35,7 +35,7 @@ export const withPrimitives = (Base) => class extends Base {
     ], {
       key: kind,
       ok: () => {
-        if ({ box: ['l', 'w', 'h'], cylinder: ['r', 'h'], sphere: ['r'], torus: ['R', 'rt'] }[kind].some((k) => !(P[k] > 0)) || (kind === 'torus' && P.rt >= P.R)) { this.ctx.notify(kind === 'torus' && P.rt >= P.R ? 'Tore : le tube doit être plus fin que le rayon de l’axe.' : 'Dimensions : des valeurs strictement positives (une boîte plate ne donne pas de solide).', true); return false; }
+        if ({ box: ['l', 'w', 'h'], cylinder: ['r', 'h'], sphere: ['r'], torus: ['R', 'rt'] }[kind].some((k) => !(P[k] > 0)) || (kind === 'torus' && P.rt >= P.R)) { this.ctx.notify(kind === 'torus' && P.rt >= P.R ? 'Tore : le tube doit être plus fin que le rayon de l’axe.' : `Dimensions : des valeurs strictement positives (${kind === 'box' ? 'une boîte plate' : 'une cote nulle'} ne donne pas de solide).`, true); return false; }
         const n = this.ctx.nextIndex(), name = { box: 'boite', cylinder: 'cylindre', sphere: 'sphere', torus: 'tore' }[kind] + n;
         const turn = { z: '', x: ' |> rotate ~axis:Geom.V3.ey ~deg:90.', y: ' |> rotate ~axis:Geom.V3.ex ~deg:(-90.)' }[P.axis]; // l'axe z amené sur x ou y
         const at = P.pos.x || P.pos.y || P.pos.z || C.any('x', 'y', 'z') ? ` |> translate (Geom.V3.v ${C.code('x')} ${C.code('y')} ${C.code('z')})` : '';

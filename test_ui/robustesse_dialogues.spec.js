@@ -225,3 +225,19 @@ test('impression 3D, 500 exemplaires ou écart négatif : dit, au lieu d’un pl
   await page.locator('#print-gap').fill('-20');
   await expect(page.locator('#notice')).toContainText('Écart : positif ou nul');
 });
+
+test('cote négative : dite négative, pas illisible ; cylindre de rayon nul : pas « une boîte plate »', async ({ page }) => {
+  await open(page, 'nouveau');
+  await cmd(page, 'Boîte');
+  const longueur = page.locator('#dialog .drow', { hasText: 'Longueur' }).locator('input').first();
+  await longueur.fill('-10'); await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(page.locator('#notice')).toContainText('Valeur négative');
+  await expect(page.locator('#notice')).not.toContainText('illisible');
+  await longueur.fill('abc'); await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(page.locator('#notice')).toContainText('Cote illisible'); // une vraie faute de frappe le reste
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await cmd(page, 'Cylindre');
+  await page.locator('#dialog .drow', { hasText: 'Rayon' }).locator('input').first().fill('0');
+  await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(page.locator('#notice')).toContainText('une cote nulle ne donne pas de solide');
+});
