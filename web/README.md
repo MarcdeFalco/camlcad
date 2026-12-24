@@ -77,8 +77,8 @@ menu circulaire au clic droit dans la vue, frise en bas, annuler / rétablir (�
   F ajuster, ? la liste.
 - **Fichier** : Ouvrir… un .ml, Enregistrer le code ; le dernier document est repris au
   rechargement de la page.
-- **Export** STL (solide) et 3MF (solide, ou pièces d'un mécanisme placées à la pose
-  courante avec leurs couleurs, pour l'impression en place).
+- **Export** STL (solide) et 3MF (solide, ou pièces d'un mécanisme à la pose courante, réunies
+  en un seul objet pour que le trancheur garde leurs places : impression en place).
 
 Fichiers : `toplevel.ml` (worker, protocole en tête), `hook/` (rendez-vous
 `model`), `site/` (HTML ; `main.js` : worker, code, résultats, commandes ; `viewport.js` : vue three.js, cube de vue ;
