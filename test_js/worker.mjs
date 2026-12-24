@@ -38,6 +38,7 @@ show('ppx', await ask({ kind: 'eval', id: 7, code: 'open Cad\nlet model =\n  let
 {
   const code = fs.readFileSync(path.join(dir, 'bielle.ml'), 'utf8');
   const m = await ask({ kind: 'eval', id: 8, code });
+  if (!m.parts) throw new Error(`bielle : pas de mécanisme en réponse : ${JSON.stringify({ kind: m.kind, ok: m.ok, error: m.error })}`);
   console.log('bielle :', m.ok, m.mode, m.parts.map((p) => p.name).join(','), m.coords.map((c) => `${c.name}[${c.lo},${c.hi}]${c.unit}`).join(' '), m.matrices.length, m.interferences.length);
   for (const q of [0, 90, 180]) {
     const p = await ask({ kind: 'pose', id: 9, overrides: [['manivelle', q]] });
