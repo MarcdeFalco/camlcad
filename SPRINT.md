@@ -250,6 +250,13 @@ du cache Playwright).
   le long de l'hélice (144 triangles par tour au lieu de 5 000). Vue redessinée à la demande. Mémoire
   du noyau rendue après chaque pose (`Eval.sweep`). Accroches : bord de devant prioritaire, éclats
   de filet ignorés. Cotes des pièces inventées (les fichiers du livre ne sont pas fournis).
+- Chapitre 7, lot 3 (24/12) : **Practice 2 (vilebrequin, quatre pistons)** au clic humain, du
+  document vide au 3MF : vingt pièces, quatre boucles fermées, course des pistons égale à la formule
+  bielle-manivelle, aucune collision sur un tour, jeux de 0,24 à 0,29 mm. Liaison entre pièces déjà
+  en place : sens, décalage et angle repris de leur position. Une manivelle portée par une pièce
+  encastrée au bâti reste pilotable. Accroche sur le bord d'un maneton dans son flasque (`Rim`,
+  numéros existants inchangés). Pièces à plat du 3MF contrôlées sur trois mécanismes. Cotes
+  inventées ; bâti, semelle et coussinets fendus ajoutés pour l'impression.
 - Chapitre 9 (surfaces), Practical 2 (cruche) au clic humain : lissage lisse par plusieurs
   profils, coque d'un corps quelconque (faces planes ouvertes, un corps seul), plans décalés
   chaînés, balayage le long d'un arc avec aperçu, Ajuster entre deux cercles, distance tapée
