@@ -13,7 +13,7 @@ complet**, que l'utilisateur ouvre par *Fichier > Ouvrir…* ou colle dans le pa
 Avant d'écrire, lire `references/api.md` (signatures exactes ; ce qui n'y est pas n'existe pas),
 `references/mecanismes.md` si quelque chose bouge ou se clipse, `references/impression-3d.md` pour les cotes. Puis
 partir de l'exemple le plus proche : tous compilent et sont vérifiés (solides fermés, course sans
-contact).
+contact, sauf les dents d'un clip au passage).
 
 | Exemple | Montre |
 |---|---|

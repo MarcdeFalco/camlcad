@@ -207,3 +207,25 @@ let%expect_test "révolution d'angle négatif : les bouts regardent hors de la m
     -60 debut : (0 1 0)
     -60 fin : (-0.866 -0.5 0)
     |}]
+
+let%expect_test "repère centré sur une face : mêmes axes que on, origine projetée du point donné" =
+  let pupitre h =
+    Shape.(extrude ~h:100. (Profile.polygon Geom.V2.[ v 0. 0.; v 80. 0.; v 80. h; v 0. 25. ]) |> place Geom.Plane.yz)
+  in
+  let pv (v : Geom.V3.t) = Printf.sprintf "(%.3g %.3g %.3g)" (v.x +. 0.) (v.y +. 0.) (v.z +. 0.) in
+  let show s n p =
+    let f = Face.at s n p and g = Face.on s n in
+    Printf.printf "%s : origine %s, x %s, y %s, axes de on %b\n" n (pv (Geom.Frame.origin f)) (pv (Geom.Frame.x_axis f))
+      (pv (Geom.Frame.y_axis f))
+      (Geom.V3.dist (Geom.Frame.x_axis f) (Geom.Frame.x_axis g) +. Geom.V3.dist (Geom.Frame.z_axis f) (Geom.Frame.z_axis g) < 1e-9)
+  in
+  List.iter (fun h -> show (pupitre h) "c2" (Geom.V3.v 50. 40. ((25. +. h) /. 2.))) [ 55.; 85. ];
+  show (pupitre 55.) "c1" (Geom.V3.v 50. 0. 20.);
+  show Shape.empty "c1" (Geom.V3.v 1. 2. 3.);
+  (match Face.at (pupitre 55.) "haute" Geom.V3.zero with _ -> () | exception Invalid_argument e -> print_endline e);
+  [%expect {|
+    c2 : origine (50 40 40), x (1 0 0), y (0 0.936 0.351), axes de on true
+    c2 : origine (50 40 55), x (1 0 0), y (0 0.8 0.6), axes de on true
+    c1 : origine (50 80 20), x (-1 0 0), y (0 0 1), axes de on true
+    c1 : origine (1 2 3), x (1 0 0), y (0 1 0), axes de on true
+    Face.at : pas de face « haute » (faces : bas, c0, c1, c2, c3, haut) |}]

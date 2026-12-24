@@ -88,6 +88,12 @@ val on : Shape.t -> string -> Geom.Frame.t
     solide vide (étape supprimée). Lève [Invalid_argument] si aucune face ne porte ce nom, ou si
     plusieurs plans différents le portent. *)
 
+val at : Shape.t -> string -> Geom.V3.t -> Geom.Frame.t
+(** [at s nom p] : le repère {!on}[ s nom], mêmes axes, dont l'origine est le point [p] du monde
+    projeté sur la face. Pour centrer un dessin sur une face, inclinée ou non, en donnant un point
+    connu de la pièce. Repère du monde déplacé en [p] pour le solide vide. Lève
+    [Invalid_argument] comme {!on}. *)
+
 val upto : Geom.Frame.t -> Shape.t -> string -> float
 (** [upto f s nom] : distance signée, le long de l'axe z de [f], de l'origine de [f] à la face
     nommée de [s]. 0 pour le solide vide. Lève [Invalid_argument] comme {!on}. *)

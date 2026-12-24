@@ -114,6 +114,7 @@
     { "n": "corner_y", "t": "Shape.t -> int -> int -> float", "d": "corner_x s k i, corner_y s k i : coordonnées du sommet i de la face k dans le repère frame s k (une esquisse posée sur la face y accroche ses points : ils suivent la face quand un paramètre l'allonge)." },
     { "n": "find", "t": "?eps:float -> Shape.t -> plane -> int option", "d": "Numéro de la première face de s qui porte ce plan (même normale, même plan, à eps près ; défaut 1e-4)." },
     { "n": "on", "t": "Shape.t -> string -> Geom.Frame.t", "d": "on s nom : repère d'esquisse (frame_of_plane) de la face nommée." },
+    { "n": "at", "t": "Shape.t -> string -> Geom.V3.t -> Geom.Frame.t", "d": "at s nom p : le repère on s nom, mêmes axes, dont l'origine est le point p du monde projeté sur la face." },
     { "n": "upto", "t": "Geom.Frame.t -> Shape.t -> string -> float", "d": "upto f s nom : distance signée, le long de l'axe z de f, de l'origine de f à la face nommée de s." },
     { "n": "names", "t": "Shape.t -> string option list", "d": "Nom complet de chaque face de planes, dans le même ordre : Some \"\" pour une facette sans nom, None si le nom désigne plusieurs plans." },
     { "n": "point_x", "t": "Shape.t -> string -> string -> float", "d": "" },
