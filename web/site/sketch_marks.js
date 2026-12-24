@@ -88,7 +88,7 @@ export class SketchMarks {
       const el = document.createElement('div'), align = c.value === 0 && (c.kind === 'hdistance' || c.kind === 'vdistance'); // point aligné sur un centre (quadrant) : symbole, pas une cote « 0 »
       if (c.value != null && !align) {
         el.className = 'dim' + (c.expr ? ' fx' : ''); el.textContent = (c.expr ? 'ƒ ' : '') + (c.kind === 'radius' ? `Ø${fmt(2 * c.value)}` : (c.kind === 'arc_radius' ? 'R' : '') + fmt(c.value) + (c.kind === 'angle' ? '°' : ''));
-        el.title = `${this.consText(c)}\nDouble-clic : modifier la cote`;
+        el.title = `${this.consText(c)}${c.expr ? ` : ${c.expr}` : ''}\nDouble-clic : modifier la cote`;
         el.ondblclick = (e) => { e.stopPropagation(); this.editDim(i, el); };
       } else { el.className = 'glyph'; el.textContent = align ? (c.kind === 'hdistance' ? '¦' : '┄') : SketchMarks.GLYPH[c.kind] ?? '·'; el.title = this.consText(c); }
       el.dataset.x = at.x; el.dataset.y = at.y; el.dataset.n = n;

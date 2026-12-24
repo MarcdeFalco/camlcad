@@ -33,12 +33,14 @@ let regions t =
     (List.map (fun l -> `Path (Sketch_edit.canonical arcs l)) t.d.loops
     @ List.filter_map (fun i -> if List.mem i t.guides then None else Some (`Disk i)) (List.init (Array.length t.d.circles) Fun.id))
 
+(* Refus qui trahissent une retouche mal écrite, pas une limite du code de la personne. *)
+let faulty m = List.exists (fun p -> String.length m >= String.length p && String.sub m 0 (String.length p) = p) [ "deux retouches"; "cette retouche ne" ]
 let bad_overlap m = incr failures; Printf.printf "ÉCHEC : %s\n" m
 
 (* Écrit le geste, réévalue, compare. Rend le nouveau code. *)
 let write ?(quiet = false) ~name code (src : S.t) t =
   match Sketch_patch.apply src (change t) with
-  | Error m -> if not quiet then Printf.printf "  refusé : %s\n" m else if String.length m > 10 && String.sub m 0 12 = "deux retouch" then bad_overlap m; None
+  | Error m -> if not quiet then Printf.printf "  refusé : %s\n" m else if faulty m then bad_overlap m; None
   | Ok w -> (
       if not quiet then if w.code = code then print_endline "  (inchangé)" else diff code w.code;
       let bad fmt = Printf.ksprintf (fun s -> incr failures; Printf.printf "  ÉCHEC : %s\n" s; if quiet then print_endline w.code) fmt in

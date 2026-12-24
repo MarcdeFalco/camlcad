@@ -111,8 +111,9 @@ let edit (t : Sketch_source.t) (d : Desc.t) ~guides ~origin ~name ~taken ~fresh 
                 (* Région calculée : nommée, pour qu'on puisse encore y ajouter et en ôter à la souris. *)
                 let base = base_name () in
                 let ind = "\n" ^ String.make (column t.code expr.s) ' ' in
-                add expr.s expr.s (sp "let %s = " base);
-                add expr.e expr.e (sp " in%sSketch.(%s%s)" ind base (suffix ~q:""))
+                let l, r = if t.returned then ("(", ")") else ("", "") in
+                add expr.s expr.s (sp "%slet %s = " l base);
+                add expr.e expr.e (sp " in%sSketch.(%s%s)%s" ind base (suffix ~q:"") r)
             | _, Some r -> add r.e r.e (suffix ~q:"")
             | Sum _, None -> add expr.e expr.e (suffix ~q:"")
             | Leaf _, None -> add expr.s expr.s "Sketch.("; add expr.e expr.e (suffix ~q:"" ^ ")")))

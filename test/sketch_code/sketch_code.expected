@@ -299,3 +299,29 @@ guide effacé
   -     let* guide = Sketch.circle o r in
   -     let* () = Sketch.constrain Sketch.[ horizontal base; arc_radius demi r; radius guide 14. ] in
   +     let* () = Sketch.constrain Sketch.[ horizontal base; arc_radius demi r ] in
+=== récursive
+rien
+  (inchangé)
+trou ajouté
+  -     Sketch.return (List.fold_left (fun r t -> Sketch.(r - disk t)) (Sketch.loop [ a; b; c; d ]) trous)
+  +     let* p7 = Sketch.point 20. 10.
+  +     in
+  +     let* c3 = Sketch.circle p7 2.
+  +     in
+  +     let* () =
+  +       Sketch.constrain
+  +         Sketch.[ radius c3 2. ]
+  +     in
+  +     Sketch.return (let contour = (List.fold_left (fun r t -> Sketch.(r - disk t)) (Sketch.loop [ a; b; c; d ]) trous) in
+  +                   Sketch.(contour - disk c3))
+cote d'un côté sans ligne
+  -     let* a = Sketch.point ~fixed:true 0. 0. and* b = Sketch.point 60. 0. and* c = Sketch.point 60. 20. and* d = Sketch.point 0. 20. in
+  +     let* a = Sketch.point ~fixed:true 0. 0. and* b = Sketch.point 50. 0. and* c = Sketch.point 60. 20. and* d = Sketch.point 0. 20. in
+  +     let* l0 = Sketch.line a b
+  +     in
+  +     let* () =
+  +       Sketch.constrain
+  +         Sketch.[ length l0 50. ]
+  +     in
+trou effacé
+  refusé : ce point vient de « trous 0 » (ligne 16) : il s'efface dans le code

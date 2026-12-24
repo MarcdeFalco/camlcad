@@ -136,6 +136,29 @@ let model =
   Doc.return s
 |}
 
+(* Trous d'une fonction récursive, région calculée par un fold et rendue par Sketch.return. *)
+let recursive = {|open Cad
+
+let model =
+  let n = 3 in
+  let%sketch p =
+    let open Sketch.Syntax in
+    let* a = Sketch.point ~fixed:true 0. 0. and* b = Sketch.point 60. 0. and* c = Sketch.point 60. 20. and* d = Sketch.point 0. 20. in
+    let rec trous i =
+      if i = n then Sketch.return []
+      else
+        let* o = Sketch.point ~fixed:true (10. +. (20. *. float i)) 10. in
+        let* t = Sketch.circle o 3. in
+        let* suite = trous (i + 1) in
+        Sketch.return (t :: suite)
+    in
+    let* trous = trous 0 in
+    Sketch.return (List.fold_left (fun r t -> Sketch.(r - disk t)) (Sketch.loop [ a; b; c; d ]) trous)
+  in
+  let%feat s = Shape.extrude ~h:3. p in
+  Doc.return s
+|}
+
 let all =
   [ ("retouchée", "contour", retouchee,
      [ ("cote 40 → 45", cote "length" 1 45.);
@@ -175,4 +198,8 @@ let all =
     ("rendue", "p", rendue,
      [ ("rayon", cote "arc_radius" 0 8.);
        ("trou ajouté", disk 0. 5. 2.);
-       ("guide effacé", fun t -> erase ~circles:[ 0 ] t) ]) ]
+       ("guide effacé", fun t -> erase ~circles:[ 0 ] t) ]);
+    ("récursive", "p", recursive,
+     [ ("trou ajouté", disk 20. 10. 2.);
+       ("cote d'un côté sans ligne", hold ~value:50. "length" [ 0 ]);
+       ("trou effacé", fun t -> erase ~circles:[ 1 ] t) ]) ]
