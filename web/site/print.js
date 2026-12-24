@@ -7,7 +7,7 @@ import { choice, row } from './dialogs.js';
 import { Layers } from './print_layers.js';
 
 export const PRINTERS = { mk4: ['Prusa MK4', 250, 210, 220], bambu: ['Bambu Lab X1/P1', 256, 256, 256], ender: ['Creality Ender 3', 220, 220, 250], mini: ['Prusa Mini', 180, 180, 180] };
-const COS45 = Math.SQRT1_2;
+const COS45 = Math.SQRT1_2 + 1e-4; // une pente à 45° juste s'imprime sans support : les arrondis de calcul ne la rougissent pas
 
 export class Print3D {
   // ctx : viewport, dialogs, notify, mesh() (maillage évalué ; mécanisme : pièces placées, avec bodies),
