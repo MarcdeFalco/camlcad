@@ -164,9 +164,23 @@ export class Viewport {
   view(name) { const v = VIEWS[name]; this.orient(new THREE.Vector3(...v.dir), new THREE.Vector3(...v.up), ...this.framing()); }
   home() { this.orient(ISO.clone(), new THREE.Vector3(0, 0, 1), ...this.framing()); }
   // Vue de trois quarts sur un plan (après une esquisse, pour voir l'extrusion).
-  threeQuarter(frame) {
-    const d = ISO.clone().addScaledVector(frame.z, 0.8); // vue de départ, penchée vers la normale du plan
-    this.orient(d, new THREE.Vector3(0, 0, 1));
+  // sk (données de fin d'esquisse) : vue prise d'un côté d'où le profil se voit (une oreille
+  // derrière le moyeu se voit de derrière).
+  threeQuarter(frame, sk) {
+    const d = ISO.clone().addScaledVector(frame.z, 0.8).normalize(), up = new THREE.Vector3(0, 0, 1); // vue de départ, penchée vers la normale du plan
+    const P = [...(sk?.loops ?? []).flat(), ...(sk?.circles ?? [])];
+    if (!P.length) { this.orient(d, up); return; }
+    const c = frame.origin.clone().addScaledVector(frame.x, P.reduce((a, p) => a + p.x, 0) / P.length).addScaledVector(frame.y, P.reduce((a, p) => a + p.y, 0) / P.length);
+    if (this.part) { // première vue d'où le centre du profil n'est pas caché par la pièce
+      const dist = this.camera.position.distanceTo(this.controls.target), rc = new THREE.Raycaster();
+      const seen = (v) => { const o = c.clone().addScaledVector(v, dist); rc.set(o, v.clone().negate()); const h = rc.intersectObject(this.part, true)[0]; return !h || h.distance > dist - 0.5; };
+      const alt = [d, d.clone().setY(-d.y), d.clone().setX(-d.x), d.clone().setX(-d.x).setY(-d.y)].map((v) => v.normalize()).find(seen);
+      if (alt) d.copy(alt);
+    }
+    // Profil caché par le dialogue de commande (à droite) : la vue glisse pour le mettre à gauche.
+    const dist = this.camera.position.distanceTo(this.controls.target), w = 2 * dist * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.aspect;
+    const right = new THREE.Vector3().crossVectors(up, d).normalize(), x = c.clone().sub(this.controls.target).dot(right);
+    this.orient(d, up, x > 0.05 * w ? this.controls.target.clone().addScaledVector(right, x + 0.15 * w) : this.controls.target.clone(), dist);
   }
   lookAt(frame) { this.orient(frame.z.clone(), frame.y.clone(), frame.origin.clone()); }
 

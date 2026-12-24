@@ -55,7 +55,7 @@ export class Dialogs {
     const head = el('div', { className: 'dhead' }, el('span', { textContent: title }));
     this.box.replaceChildren(head, el('div', { className: 'dbody' }, ...rows), el('div', { className: 'dfoot' }, ...(cancel === false ? [] : [ca]), okB));
     this.box.hidden = false;
-    this.box.querySelector('input,select')?.focus();
+    const first = this.box.querySelector('input,select'); first?.focus(); first?.select?.(); // la frappe remplace la valeur proposée
   }
   get key() { return this.box.hidden ? null : this.current?.key; }
   ok() { const c = this.current; if (c?.ok && c.ok() === false) return; this.close(); }

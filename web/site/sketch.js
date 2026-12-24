@@ -8,7 +8,7 @@ import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } f
 import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc, fillet } from './sketch_arcs.js';
 import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { rayFlip, drawnAngle } from './sketch_angle.js'; import { dropAuto } from './sketch_auto.js';
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
-import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf } from './sketch_parse.js';
+import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf } from './sketch_parse.js'; import { curveCandidates, addCurveConstraint } from './sketch_curve_cons.js'; import { intersectPart, slice, splitFixed } from './sketch_intersect.js';
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
 
 const $ = (id) => document.getElementById(id); const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
@@ -26,7 +26,7 @@ export class SketchEditor extends SketchMarks {
   // data : esquisse relue du code (sketch_parse.js) ; editing : { name } pour la réécrire.
   start(plane, planeCode, data = null, editing = null, faceLoops = null) {
     this.plane = plane; this.planeCode = planeCode; this.editing = editing; this.faceLoops = faceLoops;
-    this.pts = []; this.lines = []; this.circles = []; this.arcs = []; this.ellipses = []; this.cons = []; this.loops = [];
+    this.pts = []; this.lines = []; this.circles = []; this.arcs = []; this.ellipses = []; this.cons = []; this.loops = []; this.refKeys = null;
     if (data) Object.assign(this, structuredClone(data));
     this.tool = data ? 'select' : 'rect'; /* rouverte : on y modifie d'abord */ this.chain = null; this.pending = null; this.hover = null; this.sel = []; this.dof = null; this.error = null; this.asking = null; this.code = null;
     this.show(); this.hist = null; record(this);
@@ -122,7 +122,7 @@ export class SketchEditor extends SketchMarks {
     if (n && n.kind === 'p') return n.i;
     const v = snapPoint(this, q); // origine, intersection de courbes, sommet de la face ou de la pièce
     if (v) { const fc = v.kind === 'face' && faceCornerPoint(this, v); if (fc != null && fc !== false) return fc; const i = this.pts.push({ x: v.x, y: v.y, fixed: v.kind === 'origin' || v.kind === 'face' || !this.pts.length, ...(v.kind === 'axis' && !this.pts.length ? { auto: true } : {}) }) - 1; for (const [k, r, val] of v.cons) this.cons.push({ kind: k, refs: [i, r], ...(val === undefined ? {} : { value: val, auto: true }) }); return i; }
-    return inferPoint(this, q, n); // accroche sur une ligne (milieu) ou un cercle : contrainte implicite
+    return splitFixed(this, inferPoint(this, q, n)); // accroche sur une ligne (milieu) ou un cercle : contrainte implicite ; ligne fixe coupée (sketch_intersect.js)
   }
 
   // Survol : élastique du tracé en cours et point d'accroche.
@@ -185,7 +185,7 @@ export class SketchEditor extends SketchMarks {
     const tools = { r: 'rect', l: 'poly', c: 'circle', a: 'arc', p: 'polygon', d: 'dim', s: 'select', t: 'trim' };
     if (e.key === 'x' && this.sel.length) { if (toggleConstruction(this)) this.changed(); } else if (tools[e.key]) this.setTool(tools[e.key]);
   }
-  project() { if (projectFace(this)) this.changed(); }
+  project() { if (projectFace(this)) this.changed(); } intersect() { const e = intersectPart(this); if (e) { this.toolError = e; this.redraw(); } else this.changed(); } // Intersecter : section de la pièce par le plan
   remove() { if (deleteSelection(this)) { this.asking = null; this.changed(); } }
   setTool(t) { this.toolError = null; this.dropPending(); this.tool = t; this.chain = null; this.spl = null; this.redraw(); }
   // Premier clic d'un rectangle ou d'un cercle abandonné : retire le point s'il ne sert à rien.
@@ -249,10 +249,11 @@ export class SketchEditor extends SketchMarks {
     if (s.length >= 2 && s[s.length - 1].kind === 'p') out.push(['patternc', 'Réseau circulaire', s.slice(), 6]);
     if (s.length >= 2 && s[s.length - 1].kind === 'l') out.push(['mirror', `Symétrie / L${s[s.length - 1].i + 1}`, s.slice()]);
     if (kinds === 'pc' || kinds === 'cp') out.push(['on_circle', 'Sur le cercle', [L('p')[0], L('c')[0]]]);
-    return out;
+    return out.concat(curveCandidates(this)); // alignés, concentriques, tangents (sketch_curve_cons.js)
   }
 
   addConstraint([kind, label, refs, dflt]) {
+    if (addCurveConstraint(this, kind, refs)) { this.sel = []; this.changed(); return; }
     if (kind === 'mirror') { this.sel = []; const err = mirror(this, refs.slice(0, -1), refs[refs.length - 1].i); if (err) { this.toolError = err; this.redraw(); } else this.changed(); return; }
     if (kind === 'patternc' && this.asking) {
       const n = Math.round(this.asking.value); this.asking = null; this.sel = [];
@@ -295,7 +296,7 @@ export class SketchEditor extends SketchMarks {
 
 
   panel(show) {
-    if (!show) { const live = document.getElementById('sketch-live'); if (live) live.hidden = true; }
+    if (!show) { const live = document.getElementById('sketch-live'); if (live) live.hidden = true; } slice(this, false); // coupe retirée en quittant
     $('palette').hidden = !show;
     this.ctx.mode(show);
   }

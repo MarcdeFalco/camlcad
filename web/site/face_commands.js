@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as feats from './dialogs_features.js';
 import { faceLoops, frameCode, faceSketch, loopCircle } from './planes.js';
 import { textDialog } from './dialogs_text.js';
+import { faceCircle, roundCircularEdge } from './edge_round.js';
 
 // Centre de gravité d'un contour (coordonnées de la face), au centième.
 function centre(l) {
@@ -26,7 +27,14 @@ export class FaceCommands {
       return cs.length && cs[0].distanceTo(hit.point) < mm ? cs[0] : hit.point.clone();
     };
     const edge = (kind) => this.start('Cliquez la première face de l’arête', (h1, f1) =>
-      setTimeout(() => this.start('Cliquez la seconde face de l’arête', (h2, f2) => feats.edgeFinish(dialogs, kind, f1, faceLoops(mesh(), f1), f2, faceLoops(mesh(), f2), mesh()))));
+      setTimeout(() => this.start('Cliquez la seconde face de l’arête', (h2, f2) => {
+        // Une face en disque (bout de tuyau, dessus d'un bossage) : son bord circulaire, l'autre
+        // clic étant sur la surface courbe (une facette du maillage, ou rien de plan).
+        const l1 = faceLoops(mesh(), f1), l2 = f2 && faceLoops(mesh(), f2), c1 = faceCircle(l1), c2 = l2 && faceCircle(l2);
+        if (c1 || c2) roundCircularEdge(dialogs, kind, c1 ? f1 : f2, c1 ?? c2);
+        else if (f2) feats.edgeFinish(dialogs, kind, f1, l1, f2, l2, mesh());
+        else ctx.notify('Arête : deux faces planes à arête droite, ou une face en disque et la surface courbe qui la borde.', true);
+      }, true)));
     this.commands = {
       hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => { const p = centred(hit, f); feats.hole(dialogs, p, f.frame, through(p, f.frame.z), faceSketch(dialogs.ctx.journal(), f)); }),
       presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => feats.pressPull(dialogs, f, faceLoops(mesh(), f), false, faceSketch(dialogs.ctx.journal(), f))),
@@ -63,11 +71,12 @@ export class FaceCommands {
   // Extrusion d'une face plane (sans esquisse), même dialogue que Pousser/tirer.
   extrude(f) { this.ctx.clearFace?.(); feats.pressPull(this.ctx.dialogs, f, faceLoops(this.ctx.mesh(), f), true, faceSketch(this.ctx.dialogs.ctx.journal(), f)); }
   get active() { return this.act != null; }
-  start(text, act) {
+  // curved : l'action prend aussi un clic sur une surface courbe (f null).
+  start(text, act, curved = false) {
     const m = this.ctx.mesh();
     if (!m || !m.triangles.length) { this.ctx.notify('Pas de pièce.', true); return; }
-    this.act = act; document.body.classList.add('pick-face'); this.ctx.hint(`${text} (Échap pour annuler).`);
+    this.act = act; this.curved = curved; document.body.classList.add('pick-face'); this.ctx.hint(`${text} (Échap pour annuler).`);
   }
   cancel() { this.act = null; document.body.classList.remove('pick-face'); this.ctx.hint(null); }
-  onFace(hit, f) { const a = this.act; this.cancel(); a(hit, f); }
+  onFace(hit, f) { if (!f && !this.curved) return; const a = this.act; this.cancel(); a(hit, f); }
 }

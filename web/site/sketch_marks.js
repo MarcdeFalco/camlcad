@@ -19,13 +19,15 @@ export class SketchMarks {
     equal_length: 'Même longueur', angle: 'Angle', coincident: 'Confondus', distance: 'Distance', hdistance: 'Écart x', vdistance: 'Écart y',
     radius: 'Rayon', equal_radius: 'Même rayon', concentric: 'Concentriques', tangent: 'Tangente', on_line: 'Sur la droite',
     midpoint: 'Milieu', on_circle: 'Sur le cercle', on_ellipse: 'Sur l’ellipse', tangent_ellipse: 'Tangente', arc_radius: 'Rayon', tangent_arc: 'Tangente', symmetric: 'Symétrie', point_line_distance: 'Distance au côté',
+    tangent_circle_arc: 'Tangents', tangent_arcs: 'Tangents', tangent_circles: 'Tangents',
   };
-  static GLYPH = { horizontal: 'H', vertical: 'V', parallel: '∥', perpendicular: '⊥', equal_length: '=', equal_radius: '=', concentric: '◎', tangent: 'T', coincident: '•', on_line: '⋯', midpoint: 'M', on_circle: '○', on_ellipse: '○', tangent_ellipse: 'T', tangent_arc: 'T', symmetric: '⇋' };
+  static GLYPH = { horizontal: 'H', vertical: 'V', parallel: '∥', perpendicular: '⊥', equal_length: '=', equal_radius: '=', concentric: '◎', tangent: 'T', coincident: '•', on_line: '⋯', midpoint: 'M', on_circle: '○', on_ellipse: '○', tangent_ellipse: 'T', tangent_arc: 'T', symmetric: '⇋', tangent_circle_arc: 'T', tangent_arcs: 'T', tangent_circles: 'T' };
   // Types des références de chaque contrainte : p point, l ligne, c cercle, a arc, e ellipse.
   static REFS = {
     horizontal: 'l', vertical: 'l', length: 'l', parallel: 'll', perpendicular: 'll', equal_length: 'll', angle: 'll',
     coincident: 'pp', distance: 'pp', hdistance: 'pp', vdistance: 'pp', radius: 'c', equal_radius: 'cc', concentric: 'cc',
     tangent: 'lc', on_line: 'pl', midpoint: 'pl', on_circle: 'pc', on_ellipse: 'pe', tangent_ellipse: 'lep', arc_radius: 'a', tangent_arc: 'la', symmetric: 'ppl', point_line_distance: 'pl',
+    tangent_circle_arc: 'ca', tangent_arcs: 'aa', tangent_circles: 'cc',
   };
   refName(kind, k, i) { return ({ p: 'P', l: 'L', c: 'C', a: 'A', e: 'E' }[SketchMarks.REFS[kind]?.[k]] ?? '#') + (i + 1); }
   consText(c) {

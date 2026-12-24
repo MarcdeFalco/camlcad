@@ -181,6 +181,7 @@ fix p x y  coincident p q  horizontal l  vertical l  distance p q d  length l d
 equal_length l1 l2  parallel l1 l2  perpendicular l1 l2  angle l1 l2 deg
 on_line p l  point_line_distance p l d  midpoint p l  radius c r  equal_radius c1 c2
 on_circle p c  tangent l c  concentric c1 c2  arc_radius a r  tangent_arc l a
+tangent_circles c1 c2  tangent_circle_arc c a  tangent_arcs a1 a2 (* extérieure ou intérieure : la plus proche *)
 on_ellipse p e  tangent_ellipse l e p (* p : point de contact *)
 symmetric p q l  hdistance p q dx (* x q - x p, signé *)  vdistance p q dy
 

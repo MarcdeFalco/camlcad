@@ -19,7 +19,8 @@ type constr = {
       ["coincident" | "distance" | "hdistance" | "vdistance"] : sur des points ;
       ["radius" | "equal_radius" | "concentric"] : sur des cercles ;
       ["tangent"] : ligne, cercle ; ["on_line" | "midpoint"] : point, ligne ;
-      ["on_circle"] : point, cercle ; ["symmetric"] : point, point, ligne ; ["point_line_distance"] : point, ligne (valeur) ; ["arc_radius"] : arc ; ["on_ellipse"] : point, ellipse ; ["tangent_ellipse"] : ligne, ellipse, point ; ["tangent_arc"] : ligne, arc. *)
+      ["on_circle"] : point, cercle ; ["symmetric"] : point, point, ligne ; ["point_line_distance"] : point, ligne (valeur) ; ["arc_radius"] : arc ; ["on_ellipse"] : point, ellipse ; ["tangent_ellipse"] : ligne, ellipse, point ; ["tangent_arc"] : ligne, arc ;
+      ["tangent_circle_arc"] : cercle, arc ; ["tangent_arcs"] : arc, arc ; ["tangent_circles"] : cercle, cercle. *)
   refs : int list;  (** indices dans [lines], [points], [circles] ou [arcs] selon [kind] *)
   value : float option;  (** longueur, distance, angle (degrés) ou rayon *)
   expr : string option;
