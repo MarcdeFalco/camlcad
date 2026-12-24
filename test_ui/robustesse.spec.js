@@ -60,3 +60,29 @@ test('fenêtre étroite : la vue prend toute la largeur', async ({ page }) => {
   expect(r.width).toBeGreaterThan(850);
   await shot(page, '200-fenetre-etroite');
 });
+
+test('annuler en esquisse retire le dernier tracé, sans toucher au code', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  const before = await code(page);
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 0, 10);
+  await page.locator('[data-tool=circle]').click();
+  await clickSketch(page, 10, 0); await clickSketch(page, 14, 0);
+  const count = () => page.evaluate(() => [window.camlcadSketch.lines.length, window.camlcadSketch.circles.length]);
+  await expect.poll(count).toEqual([4, 1]);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(count).toEqual([4, 0]);
+  await page.getByRole('button', { name: '↶' }).click(); // bouton de la barre : même effet en esquisse
+  await expect.poll(count).toEqual([0, 0]);
+  expect(await code(page)).toBe(before); // la boîte est toujours là
+  await page.getByRole('button', { name: '↷' }).click();
+  await expect.poll(count).toEqual([4, 0]);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect.poll(count).toEqual([4, 1]);
+  await expect(page.locator('#sketch-status')).toContainText('degré');
+});
