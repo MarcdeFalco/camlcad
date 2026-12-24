@@ -18,6 +18,7 @@ test('paroi en biseau : l’épaisseur minimale est celle du bord fin', async ({
   await expect.poll(() => triangles(page)).toBe(12);
   await cmd(page, 'Épaisseur');
   const info = page.locator('#thickness-info');
+  await expect(info).toContainText('minimale :', { timeout: 30000 }); // « Analyse en cours… » d’abord
   const min = async () => Number((await info.textContent()).match(/minimale : ([\d.,]+) mm/)[1].replace(',', '.'));
   expect(await min()).toBeGreaterThan(0.25); expect(await min()).toBeLessThan(0.4);
   await expect(info).toContainText('un trait de 0,38 mm');
