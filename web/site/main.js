@@ -15,14 +15,13 @@ import { FaceCommands } from './face_commands.js';
 import { groupMenus, shortcutsHelp, foldablePalette } from './toolbar.js';
 import { markingMenu } from './marking.js';
 import { initFiles, saveBlob } from './files.js'; import { initDocuments } from './documents.js'; import { openParams as paramsDialog } from './params.js'; import { showSketch, hideSketch, refreshSketches } from './sketch_overlay.js'; import { importStl, sendImports } from './imports.js'; import { drawingSolid } from './dialogs_drawing.js'; import { importDrawing } from './sketch_import.js'; import { sketchUndo, sketchRedo, savedSketch } from './sketch_history.js'; import { appearanceDialog, applyLook } from './appearance.js'; import { thicknessDialog } from './thickness.js'; import { faceJumps } from './face_watch.js';
-import { initAssembly } from './assembly.js'; import { cycleImages } from './exploded.js'; import { Timeline, replaceCode, notify, stlBlob, fmt } from './timeline.js';
-import { Viewport } from './viewport.js';
+import { initAssembly } from './assembly.js'; import { cycleImages } from './exploded.js'; import { Timeline, replaceCode, notify, fmt } from './timeline.js'; import { Viewport } from './viewport.js';
 import { Dialogs } from './dialogs.js'; import { gear } from './dialogs_gear.js';
 import { loftProfiles } from './dialogs_loft.js'; import { shellDialog } from './dialogs_shell.js'; import { offsetPlane, anglePlane } from './dialogs_planes.js';
 import { codeEdits, locRangeIn } from './code_edit.js';
 import { Bodies } from './bodies.js';
 import { Inspect } from './inspect.js'; import { Measure } from './measure.js'; import { Section } from './section.js';
-import { Print3D } from './print.js'; import { DrawingWorkspace } from './drawing_ws.js';
+import { Print3D } from './print.js'; import { Exporter } from './export.js'; import { DrawingWorkspace } from './drawing_ws.js';
 import { prepareEdit, sameCode, sketchOf, findSketch, descOf } from './sketch_parse.js';
 import * as feats from './dialogs_features.js';
 
@@ -71,7 +70,7 @@ worker.onmessage = async ({ data: m }) => { vp.wake();
   }
   if (m.kind === 'sketch') { if (m.id === 0 && waiter) { const w = waiter; waiter = null; w(m); } else if (m.id === 0 && verify) { const v = verify; verify = null; openVerified(v, m); } else sketch.onSolved(m); return; }
   if (m.kind === 'edit') { edits.get(m.id)?.(m); edits.delete(m.id); return; }
-  if (m.kind === 'export3mf') { download(new Blob([m.data], { type: 'model/3mf' }), '3mf'); return; }
+  if (exporter.onMessage(m)) return;
   if (m.kind === 'pick') { const k = waitPick; waitPick = null; if (sketch.active) return; if (m.fid >= 0) selectFeature(m.fid, true); if (typeof k === 'string') COMMANDS[k](); return; }
   if (asm.onMessage(m)) return;
   inflight = false;
@@ -141,7 +140,7 @@ const dialogs = new Dialogs({
   run: (msg, done) => timeline.run(msg, done), isEmpty: () => !/let%feat\b/.test(asm.comps.text()), // d’après le code : l’évaluation peut être en retard sur des commandes enchaînées
   onClose: () => { if (picking) stopPicking(); if (faces.active) faces.cancel(); },
 });
-const print = new Print3D({ viewport: vp, dialogs, notify, mesh: () => lastMesh ?? mech.mesh(), show: (on) => mech.visible(on), export3mf, name: () => docName(), download: (b, ext, name) => download(b, ext, name) });
+const print = new Print3D({ viewport: vp, dialogs, notify, mesh: () => lastMesh ?? mech.mesh(), show: (on) => mech.visible(on), export3mf: (flat) => exporter.send3mf(flat), name: () => docName(), download: (b, ext, name) => download(b, ext, name) });
 // Assemblage et composant ouvert : la vue, la frise et les commandes se limitent à lui.
 const asm = initAssembly({ viewport: vp, dialogs, notify, worker, code: () => view.state.doc.toString(), docName: () => docName(), download: (...a) => download(...a), journal: () => journal, rerender: () => renderTimeline(), settled,
   write: (c) => { replaceCode(view, c); clearTimeout(debounce); evalCode(); }, opened: () => { if (sketch.active) sketch.stop(); stopPicking(); selected = null; vp.setHighlight(null); showFace(null); if (rollbackAt != null) timeline.setMarker(null); asm.reopen(); showMesh(asm.mesh()); if (lastMesh) vp.fit(); showTab(null); renderTimeline(); } });
@@ -376,11 +375,11 @@ function showMesh(m) {
   if (!m) vp.clearPart(); else if (rollbackAt == null) vp.setPart(m); else timeline.setMarker(rollbackAt);
 }
 // ---------- Export ----------
-$('export-stl').onclick = () => download(stlBlob(lastMesh), 'stl');
+const exporter = new Exporter({ worker, viewport: vp, dialogs, notify, mesh: () => lastMesh, name: () => docName(), download: (b, ext, name) => download(b, ext, name), highlight: () => { if (selected != null) featureMesh(selected, 0); } });
+$('export-stl').onclick = () => exporter.stl(); $('export-3mf').onclick = () => exporter.threemf();
 $('print3d').onclick = () => print.open(); $('undo').onclick = () => (sketch.active ? sketchUndo(sketch) : undo(view)); $('redo').onclick = () => (sketch.active ? sketchRedo(sketch) : redo(view)); // en esquisse : ses propres tracés
 const drawingWs = new DrawingWorkspace({ notify, mesh: () => lastMesh ?? mech.assemblyMesh(), name: () => docName(), download: (b, ext, name) => download(b, ext, name) }); $('drawing').onclick = () => drawingWs.open();
 const download = (blob, ext, name) => saveBlob(blob, `${name ?? (docName())}.${ext}`);
-function export3mf(flat) { worker.postMessage({ kind: 'export3mf', id: 0, flat, overrides: [] }); } $('export-3mf').onclick = () => export3mf(false);
 // ---------- Documents ----------
 async function loadDoc(name, code) {
   if (sketch.active && sketch.hist?.past.length) { notify('Esquisse en cours : terminez-la (ou abandonnez-la) avant de changer de document.', true); return false; } if (sketch.active) sketch.stop();

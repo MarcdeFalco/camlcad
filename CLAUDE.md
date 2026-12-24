@@ -53,6 +53,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `web/site/`, perçage, filetage et cotes : `dialogs_hole.js` (perçage), `hole_refs.js` (distances aux bords, centre d'un bord rond), `cylinder_face.js` (axe et rayon d'une face cylindrique), `dim_input.js` (champ de cote : nombre, calcul ou expression de paramètres), `sketch_fillet.js` (outil Congé : sommet, ou deux courbes sans sommet commun).
 - `skills/camlcad/` : skill Claude « écrire un fichier camlcad » (SKILL.md, `references/`, `examples/` compilés en bibliothèque, testés par `test/test_skill.ml`, `test_js/skill*.ml|mjs`). Toute évolution d'API visible des modèles se reporte dans `references/api.md`.
 - `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/`.
+- `web/site/export.js` : export STL et 3MF, corps séparés compris.
 - `web/site/extrude_more.js` : options d'étendue de l'extrusion (départ, second côté, traversant, paroi mince).
 - `docs/couverture-ch3-ch4.md` : outils des chapitres 3 et 4 du Black Book, présents, testés, à faire ou écartés ; à tenir à jour.
 - Suivi du sprint : `SPRINT.md`.
