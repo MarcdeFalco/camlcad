@@ -1,9 +1,7 @@
 (** Filetages métriques ISO (profil triangulaire à 60°), pour visser des pièces imprimées.
 
-    Le filet est obtenu en extrudant avec torsion une section perpendiculaire à l'axe : un
-    contour dont le rayon varie de façon triangulaire avec l'angle, entre le rayon du noyau
-    et le rayon extérieur. Une torsion d'un tour par pas en fait une hélice (filet à droite,
-    un seul filet). Axe : z, de 0 à [h]. Unités : mm. *)
+    Le filet est maillé le long de ses deux hélices, crête et fond : 4 triangles par segment,
+    soit 144 par tour avec les 36 segments par défaut. Filet à droite, un seul filet. Axe : z, de 0 à [h]. Unités : mm. *)
 
 val pitch : float -> float
 (** Pas gros ISO pour un diamètre nominal (M2 … M24), par exemple [pitch 6. = 1.] ;
@@ -11,8 +9,8 @@ val pitch : float -> float
 
 val section : ?segments:int -> d:float -> pitch:float -> unit -> Cad.Profile.t
 (** Section à z = 0 : diamètre extérieur [d], profondeur du filet [0.6134 pitch]
-    (filetage extérieur ISO). [segments] : points sur le tour (défaut 36 ; la torsion ajoute
-    une tranche tous les 5°, soit environ 5 000 triangles par tour). *)
+    (filetage extérieur ISO), crête à 180°. [segments] : points sur le tour (défaut 36).
+    Une torsion d'un tour par pas en refait le filet, en bien plus de triangles que [rod]. *)
 
 val rod : ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t
 (** Tige filetée (vis) de hauteur [h]. Lève [Invalid_argument] si [d], [pitch] ou [h] <= 0,

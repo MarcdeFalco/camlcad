@@ -285,8 +285,8 @@ test('commande de pièce dans un mécanisme : refusée, le code reste juste', as
   const before = await code(page);
   await page.getByRole('button', { name: 'SOLIDE' }).click();
   await page.getByRole('button', { name: 'Boîte' }).click();
-  await page.getByRole('button', { name: 'OK' }).click();
-  await expect(page.locator('#notice')).toContainText('Document de mécanisme');
+  await expect(page.locator('#notice')).toContainText('Document de mécanisme'); // dès le clic, avant tout dialogue
+  await expect(page.locator('#dialog')).toBeHidden();
   expect(await code(page)).toBe(before);
   await expect(page.locator('#status')).toContainText('pièces');
 });
@@ -314,4 +314,147 @@ test('Abandonner une esquisse dessinée demande un second clic', async ({ page }
   expect(await page.evaluate(() => window.camlcadSketch.active)).toBe(true); // rien de perdu
   await page.locator('#sketch-cancel').click();
   await expect.poll(() => page.evaluate(() => window.camlcadSketch.active)).toBe(false);
+});
+
+test('supprimer un paramètre qui ne sert à rien, depuis le dialogue', async ({ page }) => {
+  await open(page, 'support');
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.locator('#param-new-name').fill('essai');
+  await page.locator('#param-new-value').fill('3');
+  await page.getByRole('button', { name: '+ Ajouter' }).click();
+  await expect.poll(() => code(page)).toContain('let%param essai');
+  const row = page.locator('#dialog .prow', { hasText: 'essai' });
+  await expect(row).toHaveClass(/unused/);
+  await expect(page.locator('#dialog .prow', { hasText: 'longueur' }).locator('.pdrop')).toHaveCount(0); // utilisé : pas de ✕
+  await row.locator('.pdrop').click();
+  await expect.poll(() => code(page)).not.toContain('let%param essai');
+  await expect(page.locator('#dialog .prow', { hasText: 'essai' })).toHaveCount(0); // dialogue rouvert sans lui
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+});
+
+test('changer de document pendant une esquisse dessinée : refusé, rien n’est perdu', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 0, 10);
+  await page.locator('#examples').selectOption('support');
+  await expect(page.locator('#notice')).toContainText('Esquisse en cours');
+  expect(await page.evaluate(() => [window.camlcadSketch.active, window.camlcadSketch.lines.length])).toEqual([true, 4]);
+  await expect(page.locator('#docname')).toHaveValue('sans titre');
+  await page.getByRole('button', { name: 'Nouveau' }).click();
+  await expect(page.locator('#notice')).toContainText('Esquisse en cours'); // pas « Nouveau document »
+  expect(await page.evaluate(() => window.camlcadSketch.active)).toBe(true);
+});
+
+test('menu d’un plan de construction : supprimer, refusé tant qu’une esquisse y est posée', async ({ page }) => {
+  await open(page, 'nouveau');
+  for (const d of ['10', '20']) {
+    await page.getByRole('button', { name: 'Plan décalé' }).click();
+    await page.locator('#dialog .drow', { hasText: 'Distance' }).locator('input').fill(d);
+    await page.getByRole('button', { name: 'OK' }).click();
+  }
+  await expect.poll(() => code(page)).toContain('Geom.Plane.offset 20.');
+  const row = (n) => page.locator('#tree .row', { hasText: n });
+  // Une esquisse gardée sur plan1.
+  await row('plan1').click();
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -10, -10); await clickSketch(page, 0, 0);
+  await page.getByRole('button', { name: 'Terminer l\'esquisse' }).click();
+  await expect(page.locator('#tree .row', { hasText: /^\W*esquisse\d/ })).toHaveCount(1);
+  await row('plan1').click({ button: 'right' });
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(page.locator('#notice')).toContainText('sert encore');
+  await row('plan2').click({ button: 'right' });
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(row('plan2')).toHaveCount(0);
+  expect(await code(page)).not.toContain('offset 20.');
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+});
+
+test('une esquisse posée sur une face renumérotée est signalée', async ({ page }) => {
+  await open(page, 'nouveau');
+  const model = (pts) => `open Cad\nlet model : Shape.t Doc.t =\n  let%feat e = Shape.(extrude ~h:10. (Profile.polygon [ ${pts} ])) in\n  let p = Face.frame e 2 in\n  let%feat c = Shape.(cylinder ~r:2. ~h:5. () |> translate (Geom.V3.v 5. 5. 0.) |> place p) in\n  Doc.return Shape.(e + c)\n`;
+  const type = async (t) => { await page.locator('.cm-content').click(); await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.insertText(t); };
+  await type(model('Geom.V2.v 0. 0.; Geom.V2.v 20. 0.; Geom.V2.v 20. 20.; Geom.V2.v 0. 20.'));
+  await expect.poll(() => triangles(page)).toBeGreaterThan(12); // pavé et cylindre évalués
+  // Un sommet ajouté au début du profil : le flanc 2 n'est plus celui de devant.
+  await type(model('Geom.V2.v 0. 0.; Geom.V2.v 10. (-5.); Geom.V2.v 20. 0.; Geom.V2.v 20. 20.; Geom.V2.v 0. 20.'));
+  await expect(page.locator('#notice')).toContainText('la face e 2 n\'est plus la même');
+});
+
+test('rechargement juste après une modification : elle est gardée', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await page.reload(); // aussitôt, sans attendre la sauvegarde différée
+  await expect(page.locator('#status')).toContainText('triangles', { timeout: 90_000 });
+  await expect.poll(() => code(page)).toContain('let%feat boite1');
+});
+
+test('fenêtre étroite : les boutons de droite de la barre restent accessibles', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await open(page, 'support');
+  const bar = page.locator('#appbar');
+  await page.locator('#export-stl').scrollIntoViewIfNeeded();
+  const b = await page.locator('#export-stl').boundingBox(), r = await bar.boundingBox();
+  expect(b.x + b.width).toBeLessThanOrEqual(r.x + r.width + 1); // visible dans la barre (défilée)
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#export-stl').click()]);
+  expect(dl.suggestedFilename()).toBe('support.stl');
+});
+
+test('mode sombre : nom du document et boutons des dialogues lisibles', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page, 'support');
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  // Luminance du texte contre celle du fond effectif (en remontant aux parents si transparent).
+  const contrast = (sel) => page.evaluate((sel) => {
+    const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    let e = document.querySelector(sel); const fg = lum(getComputedStyle(e).color);
+    while (e && /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(e).backgroundColor)) e = e.parentElement;
+    return Math.abs(fg - lum(getComputedStyle(e ?? document.body).backgroundColor));
+  }, sel);
+  expect(await contrast('#docname')).toBeGreaterThan(100);
+  expect(await contrast('#dialog .padd button')).toBeGreaterThan(100); // « + Ajouter »
+  expect(await contrast('#param-new-name')).toBeGreaterThan(100);
+});
+
+test('supprimer temporairement une étape qui porte un perçage : le modèle s’évalue encore', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click(); await page.getByRole('button', { name: 'OK' }).click();
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.locator('#dialog .drow', { hasText: 'Position' }).locator('input').first().fill('30');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(24);
+  await page.getByRole('button', { name: 'Perçage' }).click();
+  await clickAt(page, await worldPoint(page, [10, 10, 10])); // sur boite1
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => code(page)).toContain('Face.frame boite1 1');
+  await page.locator('#timeline .feat', { hasText: 'boite1' }).click({ button: 'right' });
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Supprimer temporairement' }).click();
+  await expect.poll(() => code(page)).toContain('[@@suppress]');
+  await expect(page.locator('#status')).toContainText('12 triangles'); // il reste boite2
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+});
+
+test('clics rapides pendant la résolution de l’esquisse : la pièce reste juste', async ({ page }) => {
+  // Machine lente simulée : le worker rend chaque résolution d'esquisse 400 ms plus tard (dans
+  // l'ordre) ; chaque clic d'ajustement arrive donc avant la réponse au précédent.
+  const src = await (await import('node:fs/promises')).readFile(`${process.env.CAMLCAD_SITE ?? new URL('../_build/default/web/site', import.meta.url).pathname}/worker.js`, 'utf8'); // même site que fixtures.js
+  await page.route('http://camlcad.test/worker.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "const post = self.postMessage.bind(self); self.postMessage = (m, t) => (m && m.kind === 'sketch' ? setTimeout(() => post(m, t), 400) : post(m, t));\n" + src }));
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -30, -10); await clickSketch(page, -10, 5);
+  await clickSketch(page, -20, -5); await clickSketch(page, 0, 10);
+  await page.keyboard.press('t');
+  for (const [x, y] of [[-10, 0], [-15, 5], [-20, 0], [-15, -5]]) await clickSketch(page, x, y);
+  await page.getByRole('button', { name: 'Extruder' }).click();
+  await page.locator('#gizmo-field').fill('5');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBeGreaterThan(12);
+  await cmd(page, 'Propriétés');
+  const vol = Number((await page.locator('#props-volume').textContent()).match(/([\d.]+) cm³/)[1]);
+  expect(vol).toBeCloseTo(2.5, 2); // (300 + 300 − 100) mm² × 5 mm, comme sans hâte
 });

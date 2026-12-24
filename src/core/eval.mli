@@ -28,5 +28,10 @@ module Make (K : Kernel.S) : sig
   (** [(nœuds calculés, hits du cache)]. Un sous-terme partagé compte un hit à
       chaque réutilisation, y compris pendant la première évaluation. *)
 
+  val sweep : t -> keep:Shape.t list -> int
+  (** Oublie tout ce qui ne sert à aucune forme de [keep] et rend sa mémoire au noyau
+      ([Kernel.free]) ; rend le nombre de solides oubliés. Les solides obtenus par [solid]
+      pour une forme hors de [keep] ne doivent plus servir. *)
+
   val clear : t -> unit
 end

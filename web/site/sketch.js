@@ -4,12 +4,12 @@
 import * as THREE from 'three'; import { SketchMarks } from './sketch_marks.js';
 import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick, ellipseClick, ellipseOutline } from './sketch_tools.js';
 import { parseDim } from './expr.js'; import { splitIntoFaces, closesByEnds } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo, forgetSketch } from './sketch_history.js';
-import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js'; import { snapPoint, faceCornerPoint } from './sketch_snap.js';
+import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js'; import { snapPoint, faceCornerPoint, gridPoint } from './sketch_snap.js';
+import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc, fillet } from './sketch_arcs.js';
 import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { rayFlip, drawnAngle } from './sketch_angle.js'; import { dropAuto } from './sketch_auto.js';
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
 import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf } from './sketch_parse.js';
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
-import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc, fillet } from './sketch_arcs.js';
 
 const $ = (id) => document.getElementById(id); const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
 
@@ -127,7 +127,7 @@ export class SketchEditor extends SketchMarks {
 
   // Survol : élastique du tracé en cours et point d'accroche.
   move(e) {
-    this.hover = this.local(e);
+    this.hover = this.local(e); if (this.pending != null && TWO_CLICK[this.tool]) this.hover = gridPoint(this, this.hover);
     this.drawRubber();
   }
 
@@ -139,7 +139,7 @@ export class SketchEditor extends SketchMarks {
     if (TWO_CLICK[this.tool]) {
       if (this.pending == null) { this.pending = this.pointAt(q); this.redraw(); }
       else if (Math.hypot(q.x - this.pts[this.pending].x, q.y - this.pts[this.pending].y) < this.tol() / 4) return; // double-clic : pas de forme de taille nulle
-      else { const a = this.pending; this.pending = null; if (TWO_CLICK[this.tool][0](this, a, q, this.sides())) this.changed(); else this.redraw(); }
+      else { const a = this.pending; this.pending = null; if (TWO_CLICK[this.tool][0](this, a, gridPoint(this, q), this.sides())) this.changed(); else this.redraw(); }
     } else if (this.tool === 'arc' || THREE_CLICK[this.tool]) {
       if (this.pending == null) this.pending = this.pointAt(q);
       else if (this.pending2 == null) this.pending2 = this.pointAt(q);
@@ -174,7 +174,7 @@ export class SketchEditor extends SketchMarks {
   }
 
   key(e) {
-    if (e.target.closest('input,select,.cm-editor')) return;
+    if (e.target.closest('input:not([type=checkbox]),select,.cm-editor')) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); (e.shiftKey ? sketchRedo : sketchUndo)(this); return; }
     if (typedDims(this, e)) return;
     if (e.key === 'Escape') {
@@ -198,10 +198,13 @@ export class SketchEditor extends SketchMarks {
 
   desc() { return descOf(this); }
 
-  changed() { record(this); this.toolError = null; this.solving = (this.solving ?? 0) + 1; this.ctx.solve(this.desc()); this.redraw(); }
+  changed() { record(this); this.toolError = null; this.solving = 1; this.seq = (this.seq ?? 0) + 1; this.ctx.solve(this.desc(), this.seq); this.redraw(); }
 
   onSolved(m) {
-    this.solving = Math.max(0, (this.solving ?? 0) - 1);
+    // Réponse d'une résolution dépassée (clics rapides pendant qu'elle tournait) : ses points et son
+    // code décrivent une esquisse qui n'existe plus ; appliqués par numéro, ils faussaient la pièce.
+    if (m.id !== this.seq) return;
+    this.solving = 0;
     if (!this.active) return;
     const auto = this.autoCons, user = this.userCons, worse = !m.ok || m.redundant > (this.redundant ?? 0); this.autoCons = this.userCons = null; // H/V déduite au tracé, ou accroche qui contredit la contrainte choisie : retirée (sketch_auto.js)
     if (worse && ((auto && this.cons.includes(auto) && this.cons.splice(this.cons.indexOf(auto), 1)) || (user && dropAuto(this, user)))) { this.changed(); return; }
@@ -211,7 +214,7 @@ export class SketchEditor extends SketchMarks {
       this.dof = m.dof; this.redundant = m.redundant; this.code = m.code; this.error = null;
     } else this.error = m.error;
     this.redraw();
-    if (this.waitFinish && !this.solving) { const k = this.waitFinish; this.waitFinish = null; if (m.ok) this.finish(k); return; }
+    if (this.waitFinish && !this.solving) { const k = this.waitFinish; this.waitFinish = null; if (m.ok && !this.finish(k)) { this.toolError = 'Le contour n’est pas fermé : reliez ses extrémités.'; this.redraw(); } return; }
     if (this.pendingFinish) { const k = this.pendingFinish; this.pendingFinish = null; if (m.ok) { this.split = true; this.finish(k); } } // découpé une fois : pas de nouvelle découpe
   }
 

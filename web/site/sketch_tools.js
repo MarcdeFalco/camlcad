@@ -10,7 +10,7 @@ const cons = (ed, kind, refs, value) => ed.cons.push(value === undefined ? { kin
 function rect2(ed, a, q) {
   const A = ed.pts[a];
   if (Math.abs(q.x - A.x) < 1e-6 || Math.abs(q.y - A.y) < 1e-6) return false;
-  const c = ed.pointAt(q), b = add(ed, q.x, A.y), d = add(ed, A.x, q.y), l = ed.lines.length;
+  const c = ed.pointAt(q), C = ed.pts[c], b = add(ed, C.x, A.y), d = add(ed, A.x, C.y), l = ed.lines.length; // C : le point accroché, pas le clic
   ed.lines.push([a, b], [b, c], [c, d], [d, a]);
   ed.loops.push([a, b, c, d]);
   ['horizontal', 'vertical', 'horizontal', 'vertical'].forEach((k, i) => cons(ed, k, [l + i]));

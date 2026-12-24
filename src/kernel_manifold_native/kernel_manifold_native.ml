@@ -26,6 +26,7 @@ external scale_ : raw -> float -> float -> float -> raw = "cc_scale"
 external of_mesh_ : float array -> int array -> raw = "cc_of_mesh"
 external is_empty_ : raw -> bool = "cc_is_empty"
 external volume_ : raw -> float = "cc_volume"
+external min_gap_ : raw -> raw -> float -> float = "cc_min_gap"
 external genus_ : raw -> int = "cc_genus"
 external bbox_ : raw -> float array = "cc_bbox"
 external mesh_ : raw -> float array * int array = "cc_mesh"
@@ -76,6 +77,11 @@ let of_mesh (m : Cad.Mesh.t) =
 
 let is_empty = function Empty -> true | M x -> is_empty_ x
 let volume = function Empty -> 0. | M x -> volume_ x
+let min_gap ~search a b =
+  match (a, b) with
+  | M x, M y when not (is_empty_ x || is_empty_ y) -> Float.min search (min_gap_ x y search)
+  | _ -> search
+
 let genus = function Empty -> 0 | M x -> genus_ x
 
 let bbox = function
@@ -90,3 +96,7 @@ let to_mesh = function
   | M x ->
       let vertices, triangles = mesh_ x in
       { Cad.Mesh.vertices; triangles }
+
+(* Blocs « custom » : le ramasse-miettes d'OCaml les libère. *)
+let free (_ : solid) = ()
+let free_section (_ : section) = ()

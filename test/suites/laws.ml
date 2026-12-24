@@ -69,6 +69,12 @@ module Make (K : Cad.Kernel.S) = struct
       (close ~rel:1e-5 (vol (Shape.extrude ~taper:(Float.atan 0.5 *. 180. /. Float.pi) ~h:10. (Profile.rect ~center:true ~w:20. ~h:20. ()))) (7000. /. 3.));
     check "texte : « I » de 6, trait 1, extrudé de 1 = 11"
       (close ~rel:1e-6 (vol (Shape.extrude ~h:1. (Cad_parts.Text.profile ~stroke:1. ~size:6. "I"))) 11.);
+    check "distance entre solides : 3, plafonnée, nulle au recouvrement"
+      (let b d = solid (Shape.translate (v d 0. 0.) cube) in
+       close ~rel:1e-5 (K.min_gap ~search:10. (solid cube) (b 13.)) 3.
+       && K.min_gap ~search:2. (solid cube) (b 13.) = 2.
+       && K.min_gap ~search:2. (solid cube) (b 5.) = 0.
+       && K.min_gap ~search:2. (solid cube) K.empty = 2.);
     check "maillage importé : volume du cube"
       (close ~rel:1e-6 (vol (Shape.of_mesh (E.mesh c cube))) 1000.);
     let mesh = E.mesh c Shape.(a - b) in

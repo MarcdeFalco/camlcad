@@ -238,6 +238,18 @@ du cache Playwright).
 - Correctif (vu en CI, PR 46) : une esquisse terminée avant sa première résolution reprenait le
   code de l'esquisse précédente ; Lissage et Garder attendent la résolution comme Terminer.
 
+- Chapitre 7, lot 1 (24/12) : vrai éditeur d'assemblage. Commande Composant (SOLIDE et MÉCANISME) :
+  les commandes de modelage écrivent dans le composant ouvert, les autres pièces restent en
+  transparence. Liaison : accroches cliquées dans la vue (bords ronds `Rim`, faces, sommets,
+  milieux), aperçu, Retourner, Entre 2 faces, décalage, angle, butées, vis. Copie avec les liaisons
+  internes, pièce tirée à la souris, interférences sur la course, jeux. `Assembly.assemble` accepte
+  les liaisons dans n'importe quel ordre. Scénario `tuto_humain_ch7_poignee.spec.js` (Practical 1).
+- Chapitre 7, lot 2 (24/12) : **Practical 2 (répartiteur de freinage)** et **Practice 1 (moteur et
+  renvoi d'angle)** au clic humain, du document vide au 3MF, collisions contrôlées sur toute la
+  course. Commande Engrenage (roues droites et coniques, `Gear.wheel`, `Gear.bevel`). Filets maillés
+  le long de l'hélice (144 triangles par tour au lieu de 5 000). Vue redessinée à la demande. Mémoire
+  du noyau rendue après chaque pose (`Eval.sweep`). Accroches : bord de devant prioritaire, éclats
+  de filet ignorés. Cotes des pièces inventées (les fichiers du livre ne sont pas fournis).
 - Chapitre 9 (surfaces), Practical 2 (cruche) au clic humain : lissage lisse par plusieurs
   profils, coque d'un corps quelconque (faces planes ouvertes, un corps seul), plans décalés
   chaînés, balayage le long d'un arc avec aperçu, Ajuster entre deux cercles, distance tapée
@@ -278,8 +290,9 @@ du cache Playwright).
   l'ellipse et de la courbe ; profils choisis en cliquant la région dans la vue ;
   texte dans l'esquisse elle-même (police à contours).
 - Chapitre 3 : lissage et balayage de profils à trous, chemin courbe (arcs, courbes).
+- Chapitre 6 : coque d'un corps quelconque.
+- Chapitre 7 : étude de mouvement enregistrée dans le code.
 - Chapitre 7 : liaisons choisies dans la vue (ports affichés) ; étude de mouvement enregistrée dans le code.
-- Frise : réordonner les étapes par glisser (Source_edit « move »).
 
 ## Écarts connus avec Fusion (pas encore traités)
 - Supprimer l'outil d'une étape combinée laisse `resultatN` (devenu une simple copie) dans la frise.
