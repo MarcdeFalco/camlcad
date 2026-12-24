@@ -9,12 +9,13 @@ const row = (page, l) => page.locator('#dialog .drow', { hasText: l });
 test('ch. 6 Practice 1 : bielle, au clic humain', async ({ page }) => {
   test.setTimeout(300000);
   const fit = async () => { await page.keyboard.press('f'); await page.waitForTimeout(400); };
+  const back = async () => { await page.mouse.move(576, 497); await page.mouse.wheel(0, 240); await page.waitForTimeout(500); }; // un cran de molette : le dessin déborde à gauche de l'axe
   const S = (x, y) => humanSketch(page, x, y);
   const line = async (x, y, dx, dy, len, ang) => { await page.keyboard.press('l'); await S(x, y); await page.mouse.move(...await sketchPoint(page, x + dx, y + dy), { steps: 3 }); await page.keyboard.type(String(len)); await page.keyboard.press('Tab'); await page.keyboard.type(String(ang)); await page.keyboard.press('Enter'); await page.keyboard.press('Escape'); await page.waitForTimeout(200); };
   const circle = async (x, y, d) => { await page.keyboard.press('c'); await S(x, y); await page.mouse.move(...await sketchPoint(page, x + d / 4, y + 1), { steps: 3 }); await page.keyboard.type(String(d)); await page.keyboard.press('Enter'); await page.waitForTimeout(200); };
   await open(page);
   await page.locator('#tree .row', { hasText: 'Plan XY' }).click(); await expect(page.locator('#palette')).toBeVisible(); await page.waitForTimeout(400);
-  await line(0, 0, 20, 1, 250, 0); await fit();
+  await line(0, 0, 20, 1, 250, 0); await fit(); await back();
   const pick = async (...pts) => { await page.keyboard.press('Escape'); await page.locator('[data-tool=select]').click(); await S(...pts[0]); await page.keyboard.down('Shift'); for (const p of pts.slice(1)) await S(...p); await page.keyboard.up('Shift'); };
   // Le solveur a répondu : les points lus ensuite sont à leur place définitive (CI lente).
   const solved = () => expect.poll(() => page.evaluate(() => window.camlcadSketch.solving ?? 0)).toBe(0);
@@ -56,7 +57,7 @@ test('ch. 6 Practice 1 : bielle, au clic humain', async ({ page }) => {
   await sym(42, null, 1); await again('esquisse1'); await sym(28, 'Couper', 2); await home(); await shot(page, 'p61-9-plaques'); await vol(132.1, 0.7);
   // Corps : Ø63, Ø35, bords du bras repris sur le coin des plaques, raccords R83 et R35.
   await plane('XY');
-  await line(0, 0, 20, 1, 250, 0); await fit(); await pick([120, 0]); await button('Construction');
+  await line(0, 0, 20, 1, 250, 0); await fit(); await back(); await pick([120, 0]); await button('Construction');
   await circle(0, 0, 63); await circle(250, 0, 35);
   await line(88, 11.24, 30, -1, 120, -1.5); await pick([120, 0], [150, 9.6]); await button('Angle'); await val(1.5);
   await shot(page, 'p61-10-corps');
