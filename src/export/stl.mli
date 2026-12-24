@@ -2,7 +2,8 @@
     puis 50 octets par triangle (normale, 3 sommets en float32 LE, attribut 0). *)
 
 val to_string : Cad.Mesh.t -> string
-(** Taille : [84 + 50 × n_triangles]. *)
+(** Taille : [84 + 50 × n], n triangles : ceux du maillage, moins ceux qui n'ont plus trois
+    sommets distincts en float32 (le reste demeure fermé). *)
 
 val to_file : string -> Cad.Mesh.t -> unit
 

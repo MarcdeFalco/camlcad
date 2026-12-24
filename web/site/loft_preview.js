@@ -1,0 +1,70 @@
+// Aperçu d'un lissage : la même construction que Cad.Loft_smooth (abscisse curviligne depuis
+// une direction commune, splines cubiques naturelles), en plus grossier.
+import * as THREE from 'three';
+
+const N = 60, SUB = 8;
+const area = (l) => l.reduce((s, p, i) => { const q = l[(i + 1) % l.length]; return s + p.x * q.y - q.x * p.y; }, 0) / 2;
+
+// N points d'un contour, depuis le point vu du centre dans la direction (dx, dy).
+function resample(l, dx, dy) {
+  const a = area(l), c = l.reduce((s, p, i) => { const q = l[(i + 1) % l.length], k = p.x * q.y - q.x * p.y; return { x: s.x + (p.x + q.x) * k, y: s.y + (p.y + q.y) * k }; }, { x: 0, y: 0 });
+  c.x /= 6 * a; c.y /= 6 * a;
+  let best = { d: -1, i: 0, q: l[0] };
+  l.forEach((p, i) => {
+    const q = l[(i + 1) % l.length], ca = dx * (p.y - c.y) - dy * (p.x - c.x), cb = dx * (q.y - c.y) - dy * (q.x - c.x);
+    if ((ca <= 0) === (cb <= 0)) return;
+    const t = ca / (ca - cb), w = { x: p.x + t * (q.x - p.x), y: p.y + t * (q.y - p.y) }, d = (w.x - c.x) * dx + (w.y - c.y) * dy;
+    if (d > best.d) best = { d, i, q: w };
+  });
+  const ps = [best.q, ...l.map((_, k) => l[(best.i + 1 + k) % l.length]), best.q], s = [0];
+  for (let i = 1; i < ps.length; i++) s.push(s[i - 1] + Math.hypot(ps[i].x - ps[i - 1].x, ps[i].y - ps[i - 1].y));
+  const L = s[s.length - 1]; let i = 0;
+  return Array.from({ length: N }, (_, k) => {
+    const t = (k / N) * L; while (i < ps.length - 2 && s[i + 1] <= t) i++;
+    const u = (t - s[i]) / (s[i + 1] - s[i] || 1); return { x: ps[i].x + u * (ps[i + 1].x - ps[i].x), y: ps[i].y + u * (ps[i + 1].y - ps[i].y) };
+  });
+}
+
+// Sections d'un balayage (comme Cad.Loft.sweep_sections, sans l'étirement des coudes) : le
+// contour, recentré, posé perpendiculairement au chemin (points 3D) à chacun de ses sommets.
+export function sweepSections(outline, pts) {
+  const xs = outline.map((p) => p.x), ys = outline.map((p) => p.y), mid = (a) => (Math.min(...a) + Math.max(...a)) / 2, cx = mid(xs), cy = mid(ys);
+  const prof = outline.map((p) => ({ x: p.x - cx, y: p.y - cy })), d = pts.slice(1).map((p, i) => p.clone().sub(pts[i]).normalize());
+  let x = d[0].clone().cross(new THREE.Vector3(0, 0, 1)); x = x.length() < 1e-9 ? new THREE.Vector3(1, 0, 0) : x.normalize();
+  return pts.map((o, i) => {
+    const z = i === 0 ? d[0].clone() : i === pts.length - 1 ? d[i - 1].clone() : d[i - 1].clone().add(d[i]).normalize();
+    x = x.clone().addScaledVector(z, -x.dot(z)).normalize();
+    return { frame: { origin: o, x, y: z.clone().cross(x), z }, outline: prof };
+  });
+}
+
+// sections : [{ frame, outline }] dans l'ordre ; rend un maillage three.js (flancs seuls).
+export function loftPreview(sections, smooth) {
+  let z0 = sections[0].frame.z, dir = sections[0].frame.x.clone();
+  const rings = sections.map(({ frame: f, outline }) => {
+    let l = outline; if ((area(l) > 0) !== (f.z.dot(z0) >= 0)) l = [...l].reverse(); z0 = f.z.dot(z0) >= 0 ? f.z : f.z.clone().negate();
+    let dx = dir.dot(f.x), dy = dir.dot(f.y); const n = Math.hypot(dx, dy); if (n < 1e-6) { dx = 1; dy = 0; } else { dx /= n; dy /= n; }
+    dir = f.x.clone().multiplyScalar(dx).addScaledVector(f.y, dy);
+    return resample(l, dx, dy).map((p) => f.origin.clone().addScaledVector(f.x, p.x).addScaledVector(f.y, p.y));
+  });
+  const k = rings.length, u = [0]; let out = rings;
+  if (smooth && k > 2) {
+    for (let i = 1; i < k; i++) u.push(u[i - 1] + Math.max(1e-6, rings[i].reduce((s, p, j) => s + p.distanceTo(rings[i - 1][j]), 0) / N));
+    const M = rings[0].map((_, j) => { // dérivées secondes (Thomas), par colonne
+      const c = [0], d = [new THREE.Vector3()], m = Array.from({ length: k }, () => new THREE.Vector3());
+      const slope = (i) => rings[i + 1][j].clone().sub(rings[i][j]).divideScalar(u[i + 1] - u[i]);
+      for (let i = 1; i < k - 1; i++) { const a = u[i] - u[i - 1], h = u[i + 1] - u[i], den = 2 * (a + h) - a * c[i - 1]; c.push(h / den); d.push(slope(i).sub(slope(i - 1)).multiplyScalar(6).addScaledVector(d[i - 1], -a).divideScalar(den)); }
+      for (let i = k - 2; i >= 1; i--) m[i] = d[i].clone().addScaledVector(m[i + 1], -c[i]);
+      return m;
+    });
+    out = [rings[0]];
+    for (let i = 0; i < k - 1; i++) for (let r = 1; r <= SUB; r++) {
+      const b = r / SUB, a = 1 - b, h = (u[i + 1] - u[i]) ** 2 / 6;
+      out.push(rings[i].map((p, j) => p.clone().multiplyScalar(a).addScaledVector(rings[i + 1][j], b).addScaledVector(M[j][i], (a ** 3 - a) * h).addScaledVector(M[j][i + 1], (b ** 3 - b) * h)));
+    }
+  }
+  const pos = out.flat().flatMap((p) => p.toArray()), idx = [];
+  for (let i = 0; i < out.length - 1; i++) for (let j = 0; j < N; j++) { const a = i * N + j, b = i * N + ((j + 1) % N); idx.push(a, b, b + N, a, b + N, a + N); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return new THREE.Mesh(g);
+}

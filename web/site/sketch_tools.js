@@ -68,6 +68,7 @@ function circle(ed, c, q) {
 }
 
 import { slot } from './sketch_arcs.js';
+import { ellipseGeo, angleAt, pointOn, tangentPoints } from './sketch_curves.js';
 import { closeOpenProfile } from './sketch_trim.js';
 import { tangentArc } from './sketch_tangent.js';
 
@@ -86,8 +87,8 @@ export function inferPoint(ed, q, n) {
   } else if (n?.kind === 'c') {
     const C = ed.pts[ed.circles[n.i].c], r = ed.circles[n.i].r, d = Math.hypot(q.x - C.x, q.y - C.y) || 1;
     at.x = C.x + ((q.x - C.x) * r) / d; at.y = C.y + ((q.y - C.y) * r) / d; c = ['on_circle', n.i];
-  }
-  ed.pts.push({ ...at, fixed: ed.pts.length === 0 });
+  } else if (n?.kind === 'e') { const g = ellipseGeo(ed, n.i); Object.assign(at, pointOn(g, angleAt(g, q))); c = ['on_ellipse', n.i]; }
+  ed.pts.push({ ...at, fixed: ed.pts.length === 0, ...(ed.pts.length ? {} : { auto: true }) }); // auto : tenu faute de mieux, libéré par une cote
   const p = ed.pts.length - 1;
   if (c) ed.cons.push({ kind: c[0], refs: [p, c[1]] });
   return p;
@@ -208,6 +209,15 @@ export function ellipseClick(ed, q) {
   ed.pending = ed.pending2 = null;
   return ry > 1e-3;
 }
+// Ellipse aux cotes tapées : grand et petit axes entiers, le grand vers le curseur q (calé sur
+// l'horizontale ou la verticale à 15° près). Le petit axe n'est pas une inconnue du solveur.
+export function typedEllipse(ed, major, minor, q, expr) {
+  const c = ed.pending, C = ed.pts[c], th = Math.atan2(q.y - C.y, q.x - C.x), quart = Math.round(th / (Math.PI / 2)) * (Math.PI / 2), square = Math.abs(th - quart) < Math.PI / 12, t = square ? quart : th;
+  const a = ed.pending2 ?? add(ed, 0, 0); Object.assign(ed.pts[a], { x: C.x + (major / 2) * Math.cos(t), y: C.y + (major / 2) * Math.sin(t) });
+  ed.ellipses.push({ c, a, ry: minor / 2 }); ed.pending = ed.pending2 = null;
+  ed.cons.push({ kind: 'distance', refs: [c, a], value: major / 2, ...(expr ? { expr: `(${expr}) /. 2.` } : {}) });
+  if (square) cons(ed, Math.abs(Math.cos(t)) > 0.5 ? 'vdistance' : 'hdistance', [c, a], 0);
+}
 export function ellipseOutline(ed, e) {
   const C = ed.pts[e.c], A = ed.pts[e.a], rx = Math.hypot(A.x - C.x, A.y - C.y) || 1, ux = (A.x - C.x) / rx, uy = (A.y - C.y) / rx;
   return Array.from({ length: 64 }, (_, k) => { const t = (2 * Math.PI * k) / 64, a = rx * Math.cos(t), b = e.ry * Math.sin(t); return { x: C.x + a * ux - b * uy, y: C.y + a * uy + b * ux }; });
@@ -219,11 +229,14 @@ export function polyClick(ed, q, at = null) {
   const first = ed.chain ? ed.chain[0] : null, i = at ?? ed.pointAt(q);
   if (!ed.chain) { ed.chain = [i]; return; }
   const prev = ed.chain[ed.chain.length - 1];
-  if (i !== prev) {
+  if (i !== prev && !ed.lines.some(([a, b]) => (a === prev && b === i) || (a === i && b === prev))) { // déjà tracée : pas de doublon
     ed.lines.push([prev, i]);
     // Contrainte implicite : ligne presque horizontale ou verticale (à 3° près).
     const A = ed.pts[prev], B = ed.pts[i], ang = Math.abs(Math.atan2(B.y - A.y, B.x - A.x) * 180 / Math.PI) % 180, l = ed.lines.length - 1;
     if (ang < 3 || ang > 177 || Math.abs(ang - 90) < 3) { cons(ed, ang < 3 || ang > 177 ? 'horizontal' : 'vertical', [l]); ed.autoCons = ed.cons[ed.cons.length - 1]; } // retirée si elle rend l'esquisse redondante (sketch.js)
+    // Bout accroché au point de tangence d'une ellipse : la ligne lui reste tangente.
+    const on = ed.cons.find((c) => c.kind === 'on_ellipse' && c.refs[0] === i);
+    if (on && tangentPoints(ellipseGeo(ed, on.refs[1]), A).some((X) => Math.hypot(X.x - B.x, X.y - B.y) < 1e-6)) cons(ed, 'tangent_ellipse', [l, on.refs[1], i]);
     ed.openProfile = [...(ed.openProfile ?? []), prev < i ? `${prev},${i}` : `${i},${prev}`];
   }
   if (i === first && ed.chain.length >= 3) { ed.loops.push(ed.chain.slice()); ed.openProfile = ed.openProfile.filter((k) => !ed.chain.some((p, j) => { const r = ed.chain[(j + 1) % ed.chain.length]; return k === (p < r ? `${p},${r}` : `${r},${p}`); })); ed.chain = null; }
@@ -244,6 +257,6 @@ export function orientAngle(ed, refs, v) {
 export function faceVertex(ed, q) {
   if (!q) return null;
   let best = null, d0 = ed.tol();
-  for (const p of [...(ed.faceLoops?.flat() ?? []), ...(ed.modelPts ?? [])]) { const d = Math.hypot(p.x - q.x, p.y - q.y); if (d < d0) { d0 = d; best = { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 }; } }
+  for (const p of [...(ed.faceLoops?.flat() ?? []), ...(ed.modelPts?.snaps ?? [])]) { const d = Math.hypot(p.x - q.x, p.y - q.y); if (d < d0) { d0 = d; best = { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 }; } }
   return best;
 }

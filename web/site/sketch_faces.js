@@ -4,7 +4,8 @@
 // et reste aussi une région à part ; deux rectangles qui se croisent donnent trois régions.
 // Les courbes coupées le sont dans l'esquisse (points d'intersection contraints sur leurs
 // courbes), si bien que le code reste paramétrique.
-import { key, split, splitArc, arcGeo, circleTs, TAU, ccwd } from './sketch_trim.js';
+import { key, split, splitArc } from './sketch_trim.js';
+import { arcGeo, circleGeo, ellipseGeo, freeOvals, angleAt, pointOn, offCurve, lineTs, meet, TAU, ccwd } from './sketch_curves.js';
 import { loopPoints } from './sketch_arcs.js';
 import { deleteSelection } from './sketch_delete.js';
 
@@ -21,6 +22,13 @@ function profileSets(ed) {
     s.forEach((p, i) => { const q = s[(i + 1) % s.length]; if (p !== q && !pairs.has(key(p, q))) lines.add(key(p, q)); });
   }
   return { lines, arcs };
+}
+// Vrai si des lignes et des arcs de profil, mis bout à bout, se referment (un cycle, sans rien couper).
+export function closesByEnds(ed) {
+  const { lines, arcs } = profileSets(ed), up = ed.pts.map((P) => ed.pts.findIndex((o) => near(o, P)));
+  const root = (i) => { while (up[i] !== i) i = up[i]; return i; };
+  const join = (a, b) => { const r = root(a), s = root(b); up[r] = s; return r === s; };
+  return ed.lines.some(([a, b]) => lines.has(key(a, b)) && join(a, b)) || [...arcs].some((k) => ed.arcs[k] && join(ed.arcs[k].a, ed.arcs[k].b));
 }
 // Point d'intersection : un point existant s'il est là, sinon un nouveau.
 function pointAtXY(ed, P) {
@@ -45,17 +53,10 @@ function cutArc(ed, k, n, prof) {
   prof.arcs.add(k); prof.arcs.add(k2);
   return true;
 }
-const onArc = (ed, k, P) => { const g = arcGeo(ed, k), t = ccwd(Math.atan2(P.y - g.C.y, P.x - g.C.x) - g.ta); return t < g.span + E || t > TAU - E; };
-// Intersections de deux cercles (centres C, D ; rayons r, s).
-function circles2(C, r, D, s) {
-  const dx = D.x - C.x, dy = D.y - C.y, d = Math.hypot(dx, dy);
-  if (d < 1e-9 || d > r + s + 1e-6 || d < Math.abs(r - s) - 1e-6) return [];
-  const a = (r * r - s * s + d * d) / (2 * d), h = Math.sqrt(Math.max(0, r * r - a * a)), mx = C.x + (a * dx) / d, my = C.y + (a * dy) / d;
-  return (h < 1e-7 ? [0] : [-1, 1]).map((g) => ({ x: mx - (g * h * dy) / d, y: my + (g * h * dx) / d }));
-}
+const onArc = (ed, k, P) => { const g = arcGeo(ed, k), t = ccwd(angleAt(g, P) - g.ta); return t < g.span + E || t > TAU - E; };
 
 // Coupe une intersection (la première trouvée) ; rend vrai si l'esquisse a changé.
-function cutOne(ed, prof, onCircle) {
+function cutOne(ed, prof, onClosed) {
   const L = ed.lines.map((l, j) => [l, j]).filter(([[a, b]]) => prof.lines.has(key(a, b))), A = [...prof.arcs].filter((k) => ed.arcs[k]);
   const P = (i) => ed.pts[i];
   for (const [[a, b], i] of L) for (const [[c, d], j] of L) {
@@ -69,7 +70,7 @@ function cutOne(ed, prof, onCircle) {
   }
   for (const [[a, b], i] of L) for (const k of A) {
     const g = arcGeo(ed, k);
-    for (const t of circleTs(P(a), P(b), g.C, g.r, -E, 1 + E)) {
+    for (const t of lineTs(P(a), P(b), g, -E, 1 + E)) {
       const X = { x: P(a).x + t * (P(b).x - P(a).x), y: P(a).y + t * (P(b).y - P(a).y) };
       if (!onArc(ed, k, X)) continue;
       const n = pointAtXY(ed, X);
@@ -79,7 +80,7 @@ function cutOne(ed, prof, onCircle) {
   for (const k of A) for (const m of A) {
     if (m <= k) continue;
     const g = arcGeo(ed, k), h = arcGeo(ed, m);
-    for (const X of circles2(g.C, g.r, h.C, h.r)) {
+    for (const X of meet(g, h)) {
       if (!onArc(ed, k, X) || !onArc(ed, m, X)) continue;
       const n = pointAtXY(ed, X);
       if (cutArc(ed, k, n, prof) | cutArc(ed, m, n, prof)) return true;
@@ -89,32 +90,34 @@ function cutOne(ed, prof, onCircle) {
   const ends = new Set([...L.flatMap(([[a, b]]) => [a, b]), ...A.flatMap((k) => [ed.arcs[k].a, ed.arcs[k].b])]);
   for (const k of A) {
     const g = arcGeo(ed, k);
-    for (const e of ends) if (e !== ed.arcs[k].a && e !== ed.arcs[k].b && e !== ed.arcs[k].c && Math.abs(Math.hypot(P(e).x - g.C.x, P(e).y - g.C.y) - g.r) < 1e-3 && onArc(ed, k, P(e)) && cutArc(ed, k, e, prof)) return true;
+    for (const e of ends) if (e !== ed.arcs[k].a && e !== ed.arcs[k].b && e !== ed.arcs[k].c && Math.abs(offCurve(g, P(e))) < 1e-3 && onArc(ed, k, P(e)) && cutArc(ed, k, e, prof)) return true;
   }
-  // Cercles : points d'appui notés, le cercle devient des arcs ensuite.
-  ed.circles.forEach((ci, i) => {
-    const C = P(ci.c), pts = [];
-    for (const [[a, b]] of L) for (const t of circleTs(P(a), P(b), C, ci.r, -E, 1 + E)) pts.push({ x: P(a).x + t * (P(b).x - P(a).x), y: P(a).y + t * (P(b).y - P(a).y) });
-    for (const k of A) { const g = arcGeo(ed, k); for (const X of circles2(C, ci.r, g.C, g.r)) if (onArc(ed, k, X)) pts.push(X); }
-    ed.circles.forEach((cj, j) => { if (j !== i) pts.push(...circles2(C, ci.r, P(cj.c), cj.r)); });
-    // Extrémités de courbes posées sur le cercle (congé tangent : le calcul d'intersection
+  // Cercles et ellipses entières : points d'appui notés, la courbe devient des arcs ensuite.
+  const closed = [...ed.circles.map((_, i) => ['c', i, circleGeo(ed, i)]), ...freeOvals(ed).map((i) => ['e', i, ellipseGeo(ed, i)])];
+  for (const [kind, i, g] of closed) {
+    const pts = [];
+    for (const [[a, b]] of L) for (const t of lineTs(P(a), P(b), g, -E, 1 + E)) pts.push({ x: P(a).x + t * (P(b).x - P(a).x), y: P(a).y + t * (P(b).y - P(a).y) });
+    for (const k of A) for (const X of meet(g, arcGeo(ed, k))) if (onArc(ed, k, X)) pts.push(X);
+    for (const o of closed) if (o[2] !== g) pts.push(...meet(g, o[2]));
+    // Extrémités de courbes posées dessus (congé tangent : le calcul d'intersection
     // rate le contact à 1e-4 près) : points de coupe aussi.
-    const ends = new Set([...L.flatMap(([[a, b]]) => [a, b]), ...A.flatMap((k) => [ed.arcs[k].a, ed.arcs[k].b])]);
-    for (const e of ends) if (Math.abs(Math.hypot(P(e).x - C.x, P(e).y - C.y) - ci.r) < 1e-3) pts.push({ ...P(e) });
-    if (pts.length) onCircle.set(i, pts);
-  });
+    for (const e of ends) if (Math.abs(offCurve(g, P(e))) < 1e-3) pts.push({ ...P(e) });
+    if (pts.length) onClosed.set(`${kind}${i}`, pts);
+  }
   return false;
 }
 
-// Un cercle coupé en au moins deux points devient des arcs (même centre) ; ses contraintes
-// passent aux arcs (rayon, tangence) ou à son centre (concentrique).
-function circleToArcs(ed, i, pts, prof) {
-  const ci = ed.circles[i], C = ed.pts[ci.c];
+// Une courbe fermée (cercle ou ellipse) coupée en au moins deux points devient des arcs de même
+// centre. L'ellipse reste leur support ; les contraintes d'un cercle passent aux arcs (rayon,
+// tangence) ou à son centre (concentrique).
+function closedToArcs(ed, id, pts, prof) {
+  const oval = id[0] === 'e', i = Number(id.slice(1)), ci = oval ? ed.ellipses[i] : ed.circles[i], g = oval ? ellipseGeo(ed, i) : circleGeo(ed, i), th = (n) => ccwd(angleAt(g, ed.pts[n]));
   const ns = [...new Set(pts.map((X) => pointAtXY(ed, X)))].filter((n) => n !== ci.c)
-    .sort((m, n) => Math.atan2(ed.pts[m].y - C.y, ed.pts[m].x - C.x) - Math.atan2(ed.pts[n].y - C.y, ed.pts[n].x - C.x));
+    .sort((m, n) => th(m) - th(n));
   if (ns.length < 2) return false;
-  const ks = ns.map((n, j) => ed.arcs.push({ c: ci.c, a: n, b: ns[(j + 1) % ns.length] }) - 1);
+  const ks = ns.map((n, j) => ed.arcs.push({ c: ci.c, a: n, b: ns[(j + 1) % ns.length], ...(oval ? { e: i } : {}) }) - 1);
   ks.forEach((k) => prof.arcs.add(k));
+  if (oval) { ed.cons = ed.cons.filter((c) => !(c.kind === 'on_ellipse' && c.refs[1] === i && ns.includes(c.refs[0]))); return true; } // ses arcs tiennent leurs bouts
   for (const c of ed.cons) {
     const at = c.refs.indexOf(i);
     if (c.kind === 'radius' && c.refs[0] === i) { c.kind = 'arc_radius'; c.refs = [ks[0]]; }
@@ -141,7 +144,7 @@ function faces(ed, prof) {
   // Point d'une arête à 2 % de son départ : départage les courbes tangentes au sommet.
   const sample = (e, rev, f) => {
     if (e.k == null) { const [s, t] = rev ? [P(e.v), P(e.u)] : [P(e.u), P(e.v)]; return { x: s.x + f * (t.x - s.x), y: s.y + f * (t.y - s.y) }; }
-    const g = arcGeo(ed, e.k), th = g.ta + (rev ? (1 - f) : f) * g.span; return { x: g.C.x + g.r * Math.cos(th), y: g.C.y + g.r * Math.sin(th) };
+    const g = arcGeo(ed, e.k), th = g.ta + (rev ? (1 - f) : f) * g.span; return pointOn(g, th);
   };
   const half = [], out = new Map();
   edges.forEach((e) => [false, true].forEach((rev) => {
@@ -169,15 +172,15 @@ function faces(ed, prof) {
 // Avant d'extruder : coupe aux intersections, cercles coupés en arcs, contours = faces.
 // Rend vrai si l'esquisse a changé (il faut la résoudre à nouveau).
 export function splitIntoFaces(ed) {
-  if (ed.loops.some((l) => l.some((it) => typeof it !== 'number' && it.s)) || (ed.ellipses ?? []).length) return false;
+  if (ed.loops.some((l) => l.some((it) => typeof it !== 'number' && it.s))) return false;
   const prof = profileSets(ed), before = JSON.stringify([ed.lines, ed.arcs, ed.circles.length, ed.loops]);
   for (let round = 0, more = true; more && round < 20; round++) {
-    const onCircle = new Map();
-    for (let guard = 0; guard < 500 && cutOne(ed, prof, onCircle); guard++) onCircle.clear();
+    const onClosed = new Map();
+    for (let guard = 0; guard < 500 && cutOne(ed, prof, onClosed); guard++) onClosed.clear();
     // Cercles coupés : du plus grand indice au plus petit (la suppression renumérote) ; puis
     // un nouveau passage coupe les lignes aux points posés sur ces cercles.
     more = false;
-    for (const i of [...onCircle.keys()].sort((x, y) => y - x)) if (circleToArcs(ed, i, onCircle.get(i), prof)) more = true;
+    for (const id of [...onClosed.keys()].sort((x, y) => Number(y.slice(1)) - Number(x.slice(1)))) if (closedToArcs(ed, id, onClosed.get(id), prof)) more = true;
   }
   const { loops, edges } = faces(ed, prof);
   ed.loops = loops;

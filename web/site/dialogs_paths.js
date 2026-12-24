@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { el } from './timeline.js';
 import { num, choice, row, OPS } from './dialogs.js';
 import { sketchPlane } from './sketch_parse.js';
+import { readSketch } from './sketch_read.js';
+import { loftPreview, sweepSections } from './loft_preview.js';
 import { section, sweptRegion, ribSide } from './rib_plane.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
@@ -147,26 +149,6 @@ export function pipe(d, sk, back) {
   preview();
 }
 
-// Coque (ch. 6, Shell) d'une extrusion écrite par l'éditeur : on retire le même profil décalé
-// vers l'intérieur de t, extrudé de h − t au-dessus d'un fond d'épaisseur t (dessus ouvert).
-// def : texte de la liaison de la feature ; rend un message si elle n'est pas une extrusion simple.
-export function shell(d, f, def) {
-  const m = /extrude ~h:([\d.]+) ([a-z_][\w']*) \|> place ([a-z_][\w']*)/.exec(def ?? '');
-  if (!m) { d.ctx.notify('Coque : choisissez une extrusion « un côté » faite par l’éditeur.', true); return; }
-  const [, h, esq, plan] = m, P = { t: 2 };
-  d.open(`COQUE · ${f.name}`, [
-    row('Épaisseur', num(P.t, (v) => { P.t = v; }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
-    el('div', { className: 'hint', textContent: `Parois et fond de cette épaisseur, dessus ouvert (hauteur ${h} mm).` }),
-  ], {
-    key: 'shell',
-    ok: () => {
-      if (!(P.t > 0 && P.t < Number(h))) return false;
-      const n = d.ctx.nextIndex(), name = `coque${n}`, t = lit(P.t);
-      d.ctx.insert(`  let%feat ${name} =\n    Shape.(extrude ~h:(${h} -. ${t} +. 0.01) (Profile.offset (-. ${t}) ${esq}) |> translate (Geom.V3.v 0. 0. ${t}) |> place ${plan})\n  in\n`, name, 'cut', n);
-    },
-  });
-}
-
 // Perçages aux points (ch. 4, Hole « from sketch points ») : un trou à chaque point isolé de
 // l'esquisse, vers l'intérieur de la matière (côté opposé à la normale du plan), Couper.
 export function holes(d, sk, back) {
@@ -237,24 +219,29 @@ export function loft(d, sk, back) {
 }
 
 // Balayage (ch. 3, Sweep) : le profil d'une esquisse du code suit le chemin formé par les
-// lignes ouvertes de l'esquisse qu'on termine (une seule ligne brisée), posé perpendiculaire
+// lignes et arcs ouverts de l'esquisse qu'on termine (un seul chemin), posé perpendiculaire
 // à son départ (Shape.sweep). Le chemin est écrit dans le plan de l'esquisse.
 export function sweep(d, sk, back) {
   const key = (p) => `${Math.round(p.x * 1e6)},${Math.round(p.y * 1e6)}`, adj = new Map(), at = new Map();
   for (const [a, b] of sk.ribs) for (const [p, q] of [[a, b], [b, a]]) { at.set(key(p), p); adj.set(key(p), [...(adj.get(key(p)) ?? []), key(q)]); }
   const ends = [...adj].filter(([, v]) => v.length === 1).map(([k]) => k);
-  if ([...adj.values()].some((v) => v.length > 2) || ends.length !== 2) { d.ctx.notify('Balayage : le chemin doit être une seule ligne brisée ouverte.', true); back(); return; }
+  if ([...adj.values()].some((v) => v.length > 2) || ends.length !== 2) { d.ctx.notify('Balayage : le chemin doit être d’un seul tenant et ouvert (lignes et arcs bout à bout).', true); back(); return; }
   const path = [ends[0]];
   while (path.length <= sk.ribs.length) path.push(adj.get(path[path.length - 1]).find((k) => k !== path[path.length - 2]));
   const pts = path.map((k) => at.get(k));
   const others = sketchTargets(d);
   if (!others.length) { d.ctx.notify('Balayage : gardez d’abord une esquisse de profil (bouton Garder).', true); back(); return; }
   const P = { prof: others[others.length - 1].name, op: 'join' };
+  const f = sk.frame, pts3 = pts.map((p) => f.origin.clone().addScaledVector(f.x, p.x).addScaledVector(f.y, p.y));
+  const preview = () => {
+    const o = readSketch(d.ctx, P.prof)?.outlines;
+    d.setPreview(o?.length === 1 ? loftPreview(sweepSections(o[0], pts3), false) : null, { join: 0x2ecc71, cut: 0xe74c3c, intersect: 0x3d8bff }[P.op]);
+  };
   d.open('BALAYAGE', [
     row('Chemin', el('span', { className: 'hint', textContent: `${pts.length - 1} segment(s)` })),
-    row('Profil', choice(Object.fromEntries(others.map((o) => [o.name, o.name])), P.prof, (v) => { P.prof = v; })),
+    row('Profil', choice(Object.fromEntries(others.map((o) => [o.name, o.name])), P.prof, (v) => { P.prof = v; preview(); })),
     el('div', { className: 'hint', textContent: 'Le profil est posé perpendiculairement au départ du chemin.' }),
-    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; })),
+    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; preview(); })),
   ], {
     key: 'sweep', cancel: back,
     ok: () => {
@@ -263,4 +250,5 @@ export function sweep(d, sk, back) {
       d.ctx.insert(`  let plan${n} = ${sk.planeCode} in\n  let%feat ${name} =\n    Shape.sweep ${P.prof} (List.map (fun (x, y) -> Geom.Frame.apply plan${n} (Geom.V3.v x y 0.)) [ ${list} ])\n  in\n`, name, P.op, n);
     },
   });
+  preview();
 }

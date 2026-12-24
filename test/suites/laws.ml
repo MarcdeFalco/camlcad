@@ -48,6 +48,19 @@ module Make (K : Cad.Kernel.S) = struct
        close ~rel:1e-6 (vol (Shape.loft [ (Geom.Plane.xy, sq 20.); (Geom.Plane.offset 10. Geom.Plane.xy, sq 10.) ])) (7000. /. 3.));
     check "balayage : carré 2 le long d'un L 10 + 10"
       (close ~rel:1e-5 (vol (Shape.sweep (Profile.rect ~center:true ~w:2. ~h:2. ()) [ v 0. 0. 0.; v 0. 0. 10.; v 10. 0. 10. ])) 80.);
+    let disc z r = (Geom.Plane.offset z Geom.Plane.xy, Profile.circle ~r) in
+    let vase = Shape.loft ~smooth:true [ disc 0. 10.; disc 2. 15.; disc 24. 13.5; disc 31. 11.5; disc 45. 15.5 ] in
+    check "lissage lisse : fermé, genre 0, z de 0 à 45"
+      (let bb = K.bbox (solid vase) in
+       K.genus (solid vase) = 0 && close ~rel:1e-5 bb.min.z 0. && close ~rel:1e-5 bb.max.z 45.);
+    let top = Geom.Frame.at 0. 0. 45. in
+    check "coque : le vide ouvert ne perce que le dessus"
+      (let s = Shape.shell ~t:1. ~openings:[ top ] vase in
+       K.genus (solid s) = 0
+       && close ~rel:1e-3 (vol s) (vol vase -. vol Shape.(cavity ~t:1. ~openings:[ top ] vase * vase)));
+    check "coque : boîte 20 × 20 × 10, paroi 2, dessus ouvert"
+      (let s = Shape.shell ~t:2. ~openings:[ Geom.Frame.at 0. 0. 10. ] (Shape.cube (v 20. 20. 10.)) in
+       close ~rel:1e-5 (vol s) (4000. -. (16. *. 16. *. 8.)));
     check "dépouille : tronc de pyramide 20 → 10"
       (close ~rel:1e-5 (vol (Shape.extrude ~taper:(Float.atan 0.5 *. 180. /. Float.pi) ~h:10. (Profile.rect ~center:true ~w:20. ~h:20. ()))) (7000. /. 3.));
     check "texte : « I » de 6, trait 1, extrudé de 1 = 11"

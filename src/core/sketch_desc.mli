@@ -19,7 +19,7 @@ type constr = {
       ["coincident" | "distance" | "hdistance" | "vdistance"] : sur des points ;
       ["radius" | "equal_radius" | "concentric"] : sur des cercles ;
       ["tangent"] : ligne, cercle ; ["on_line" | "midpoint"] : point, ligne ;
-      ["on_circle"] : point, cercle ; ["symmetric"] : point, point, ligne ; ["point_line_distance"] : point, ligne (valeur) ; ["arc_radius"] : arc ; ["tangent_arc"] : ligne, arc. *)
+      ["on_circle"] : point, cercle ; ["symmetric"] : point, point, ligne ; ["point_line_distance"] : point, ligne (valeur) ; ["arc_radius"] : arc ; ["on_ellipse"] : point, ellipse ; ["tangent_ellipse"] : ligne, ellipse, point ; ["tangent_arc"] : ligne, arc. *)
   refs : int list;  (** indices dans [lines], [points], [circles] ou [arcs] selon [kind] *)
   value : float option;  (** longueur, distance, angle (degrés) ou rayon *)
   expr : string option;
@@ -35,11 +35,13 @@ type t = {
   points : (float * float * bool) array;  (** x, y (valeurs initiales), fixe *)
   lines : (int * int) array;  (** indices de points *)
   circles : (int * float) array;  (** centre (indice de point), rayon initial *)
-  arcs : (int * int * int) array;
-  (** centre, début, fin (indices de points) ; sens trigonométrique du début à la fin *)
+  arcs : (int * int * int * int option) array;
+  (** centre, début, fin (indices de points) ; sens trigonométrique du début à la fin ;
+      ellipse qui porte l'arc (indice dans [ellipses]), [None] pour un arc de cercle *)
   ellipses : (int * int * float) array;
   (** centre, extrémité du grand axe (indices de points), demi-petit axe ; régions comme
-      les cercles d'avant (retirées des boucles et des cercles, sinon réunies) *)
+      les cercles d'avant (retirées des boucles et des cercles, sinon réunies), sauf celles
+      qui portent un arc : de simples supports *)
   constraints : constr list;
   loops : item list list;  (** boucles fermées, éléments dans l'ordre (voir [Sketch.path]) *)
 }

@@ -133,15 +133,41 @@ export function faceLoops(mesh, face) {
   return loops.sort((a, b) => area(b) - area(a));
 }
 
-// Sommets de la pièce projetés sur le plan d'esquisse (repère f), sans doublons : ils
-// accrochent le curseur comme les arêtes projetées d'un modeleur (esquisse sur un plan milieu).
+// Sommets qui accrochent, parmi ceux du maillage : coins (trois arêtes vives, ou deux qui
+// tournent), quadrants des bords ronds (là où le bord projeté rebrousse en x ou en y), et
+// points où une arête vive touche le plan d'esquisse. Les
+// sommets d'une surface courbe, dus au seul découpage en triangles, n'en sont pas.
+function snapVertices(mesh, X, Y, Z) {
+  const V = mesh.vertices, T = mesh.triangles, edge = new Map(), at = new Map(), n = V.length / 3, normal = (t) => {
+    const [a, b, c] = [T[t], T[t + 1], T[t + 2]].map((i) => 3 * i), u = [0, 1, 2].map((k) => V[b + k] - V[a + k]), v = [0, 1, 2].map((k) => V[c + k] - V[a + k]);
+    const w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...w); return l < 1e-9 ? null : w.map((x) => x / l); // triangle réduit à une arête
+  };
+  const link = (i, j) => { for (const [a, b] of [[i, j], [j, i]]) (at.get(a) ?? at.set(a, []).get(a)).push(b); };
+  for (let t = 0; t < T.length; t += 3) {
+    const m = normal(t); if (!m) continue;
+    for (let k = 0; k < 3; k++) {
+      const i = T[t + k], j = T[t + ((k + 1) % 3)], id = Math.min(i, j) * n + Math.max(i, j), o = edge.get(id);
+      if (!o) edge.set(id, m); else if (o[0] * m[0] + o[1] * m[1] + o[2] * m[2] < 0.9) link(i, j); // arête vive : plus de 25°
+    }
+  }
+  const back = (a, p, b) => { const d = p - a, e = b - p; return Math.abs(d) + Math.abs(e) > 1e-4 && d * e <= 1e-9; };
+  return [...at].filter(([p, nb]) => {
+    if (nb.length !== 2 || Math.abs(Z(p)) < 1e-3) return true;
+    const [a, b] = nb, d = [0, 1, 2].map((k) => V[3 * p + k] - V[3 * a + k]), e = [0, 1, 2].map((k) => V[3 * b + k] - V[3 * p + k]);
+    const l = Math.hypot(...d), m = Math.hypot(...e), turn = d[0] * e[0] + d[1] * e[1] + d[2] * e[2];
+    if (turn < (Math.min(l, m) > 5 ? 0.9925 : 0.86) * l * m) return true; // tourne de plus de 30° (7° entre deux longs côtés : un grand rond est découpé plus fin)
+    return back(X(a), X(p), X(b)) || back(Y(a), Y(p), Y(b));
+  }).map(([p]) => p);
+}
+
+// Pièce projetée sur le plan d'esquisse (repère f), sans doublons : tous ses sommets cadrent la
+// vue ; ceux de `snaps` accrochent le curseur, comme les arêtes projetées d'un modeleur.
 export function modelPoints(mesh, f) {
   const V = mesh?.vertices; if (!V || V.length > 3 * 20000) return [];
-  const seen = new Set(), out = [];
-  for (let i = 0; i < V.length; i += 3) {
-    const dx = V[i] - f.origin.x, dy = V[i + 1] - f.origin.y, dz = V[i + 2] - f.origin.z;
-    const x = Math.round((dx * f.x.x + dy * f.x.y + dz * f.x.z) * 100) / 100, y = Math.round((dx * f.y.x + dy * f.y.y + dz * f.y.z) * 100) / 100, k = `${x},${y}`;
-    if (!seen.has(k)) { seen.add(k); out.push({ x, y }); }
-  }
+  const along = (a) => (i) => (V[3 * i] - f.origin.x) * a.x + (V[3 * i + 1] - f.origin.y) * a.y + (V[3 * i + 2] - f.origin.z) * a.z, X = along(f.x), Y = along(f.y), Z = along(f.z);
+  const project = (ids) => { const seen = new Map(), r = (v) => Math.round(v * 100) / 100; for (const i of ids) { const x = r(X(i)), y = r(Y(i)); seen.set(`${x},${y}`, { x, y }); } return [...seen.values()]; };
+  const all = Array.from({ length: V.length / 3 }, (_, i) => i), out = project(all);
+  out.front = all.reduce((m, i) => Math.max(m, Z(i)), 0); // ce que la pièce dépasse devant le plan (vers la caméra)
+  out.snaps = project(snapVertices(mesh, X, Y, Z));
   return out;
 }

@@ -4,11 +4,11 @@
 
 export const ICONS = {
   cube: '▣', cylinder: '◎', sphere: '●', extrude: '⬆', revolve: '↻', union: '∪',
-  difference: '∖', intersection: '∩', mirror: '⇋', empty: '∅',
+  difference: '∖', intersection: '∩', mirror: '⇋', empty: '∅', loft: '⏢', sweep: '⤳', cavity: '⊔', mesh: '△',
 };
 export const KIND = {
   cube: 'boîte', cylinder: 'cylindre', sphere: 'sphère', extrude: 'extrusion', revolve: 'révolution',
-  union: 'union', difference: 'enlèvement', intersection: 'intersection', mirror: 'symétrie', empty: 'vide',
+  union: 'union', difference: 'enlèvement', intersection: 'intersection', mirror: 'symétrie', empty: 'vide', loft: 'lissage', sweep: 'balayage', cavity: 'coque', mesh: 'maillage',
 };
 export const fmt = (x) => (Math.abs(x) >= 100 ? x.toFixed(0) : Number(x.toPrecision(4)).toString());
 export const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -249,6 +249,9 @@ export function notify(text, isError) {
 
 // STL binaire d'un maillage {vertices, triangles}.
 export function stlBlob({ vertices: v, triangles: t }) {
+  // Sans les triangles réduits à une arête une fois les sommets arrondis en float32 (comme Cad_export.Stl).
+  const f = Float32Array.from(v), at = (i) => `${f[3 * i] + 0},${f[3 * i + 1] + 0},${f[3 * i + 2] + 0}`;
+  t = Array.from({ length: t.length / 3 }, (_, i) => [t[3 * i], t[3 * i + 1], t[3 * i + 2]]).filter((q) => { const [a, b, c] = q.map(at); return a !== b && b !== c && c !== a; }).flat();
   const n = t.length / 3, buf = new ArrayBuffer(84 + 50 * n), dv = new DataView(buf);
   dv.setUint32(80, n, true);
   for (let i = 0; i < n; i++) {

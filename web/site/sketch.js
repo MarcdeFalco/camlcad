@@ -3,10 +3,11 @@
 // "sketch") ; « Terminer l'esquisse » passe la main à la boîte d'extrusion, qui écrit le code.
 import * as THREE from 'three'; import { SketchMarks } from './sketch_marks.js';
 import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick, ellipseClick, ellipseOutline } from './sketch_tools.js';
-import { parseDim } from './expr.js'; import { splitIntoFaces } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo, forgetSketch } from './sketch_history.js';
-import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js'; import { snapPoint, axisSnap } from './sketch_snap.js';
-import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { solverCons, rayFlip, drawnAngle } from './sketch_angle.js'; import { dropAuto } from './sketch_auto.js';
+import { parseDim } from './expr.js'; import { splitIntoFaces, closesByEnds } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo, forgetSketch } from './sketch_history.js';
+import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js'; import { snapPoint } from './sketch_snap.js';
+import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { rayFlip, drawnAngle } from './sketch_angle.js'; import { dropAuto } from './sketch_auto.js';
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
+import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf } from './sketch_parse.js';
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
 import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc, fillet } from './sketch_arcs.js';
 
@@ -27,7 +28,7 @@ export class SketchEditor extends SketchMarks {
     this.plane = plane; this.planeCode = planeCode; this.editing = editing; this.faceLoops = faceLoops;
     this.pts = []; this.lines = []; this.circles = []; this.arcs = []; this.ellipses = []; this.cons = []; this.loops = [];
     if (data) Object.assign(this, structuredClone(data));
-    this.tool = 'rect'; this.chain = null; this.pending = null; this.hover = null; this.sel = []; this.dof = null; this.error = null; this.asking = null; this.code = null;
+    this.tool = data ? 'select' : 'rect'; /* rouverte : on y modifie d'abord */ this.chain = null; this.pending = null; this.hover = null; this.sel = []; this.dof = null; this.error = null; this.asking = null; this.code = null;
     this.show(); this.hist = null; record(this);
     if (data) this.changed();
   }
@@ -49,9 +50,10 @@ export class SketchEditor extends SketchMarks {
       const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
       dist = Math.max(30, (1.25 * Math.max(h, w / camera.aspect)) / (2 * t));
       target.addScaledVector(f.x, (Math.max(...xs) + Math.min(...xs)) / 2).addScaledVector(f.y, (Math.max(...ys) + Math.min(...ys)) / 2);
-    } else if (this.modelPts?.length) { // sur un plan : centrée sur l'origine, assez loin pour voir la pièce projetée
-      const ex = Math.max(...this.modelPts.map((p) => Math.abs(p.x))), ey = Math.max(...this.modelPts.map((p) => Math.abs(p.y)));
-      dist = Math.max(dist, (1.15 * Math.max(ey, ex / camera.aspect)) / t);
+    } else if (this.modelPts?.length) { // sur un plan : la pièce projetée et l'origine, entières (perspective : ce qui avance grossit)
+      const xs = [0, ...this.modelPts.map((p) => p.x)], ys = [0, ...this.modelPts.map((p) => p.y)], [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      dist = Math.max(dist, (1.15 * Math.max(y1 - y0, (x1 - x0) / camera.aspect)) / (2 * t) + this.modelPts.front);
+      target.addScaledVector(f.x, (x0 + x1) / 2).addScaledVector(f.y, (y0 + y1) / 2);
     }
     controls.target.copy(target);
     camera.up.copy(f.y);
@@ -66,7 +68,7 @@ export class SketchEditor extends SketchMarks {
 
   // Retire l'esquisse de la vue ; ses données restent pour resume().
   suspend() {
-    const { scene, camera, controls } = this.ctx; this.pendingFinish = null; this.split = false; // fin en attente : pas pour l'esquisse suivante
+    const { scene, camera, controls } = this.ctx; this.pendingFinish = this.waitFinish = null; this.split = false; // fin en attente : pas pour l'esquisse suivante
     if (this.group) { scene.remove(this.group); this.group = null; }
     if (this.onCam) controls.removeEventListener('change', this.onCam);
     this.labels().replaceChildren();
@@ -74,7 +76,6 @@ export class SketchEditor extends SketchMarks {
     this.panel(false);
   }
   stop() { this.suspend(); forgetSketch(); this.ctx.done(); }
-
   get active() { return this.group != null; }
 
   // Point du plan (coordonnées locales) sous la souris.
@@ -108,6 +109,7 @@ export class SketchEditor extends SketchMarks {
       const C = this.pts[c.c], d = Math.abs(Math.hypot(q.x - C.x, q.y - C.y) - c.r);
       if (d < t && (!best || d < best.d)) best = { kind: 'c', i, d };
     });
+    for (const i of freeOvals(this)) { const d = Math.abs(offCurve(ellipseGeo(this, i), q)); if (d < t && (!best || d < best.d)) best = { kind: 'e', i, d }; }
     this.arcs.forEach((_, i) => {
       const d = Math.min(...arcPoints(this, i).map((p) => d2(p, q)));
       if (d < t && (!best || d < best.d)) best = { kind: 'a', i, d };
@@ -119,9 +121,7 @@ export class SketchEditor extends SketchMarks {
     const n = this.nearest(q);
     if (n && n.kind === 'p') return n.i;
     const v = snapPoint(this, q); // origine, intersection de courbes, sommet de la face ou de la pièce
-    if (v) { const i = this.pts.push({ x: v.x, y: v.y, fixed: v.kind === 'origin' || v.kind === 'face' }) - 1; for (const [k, r, val] of v.cons) this.cons.push({ kind: k, refs: [i, r], ...(val === undefined ? {} : { value: val, auto: true }) }); return i; }
-    const ax = !n && axisSnap(this, q); // sur un axe du repère, faute de mieux
-    if (ax) { const i = this.pts.push({ x: ax.x, y: ax.y, fixed: false }) - 1; for (const [k, o, val] of ax.cons) this.cons.push({ kind: k, refs: [o, i], value: val, auto: true }); return i; }
+    if (v) { const i = this.pts.push({ x: v.x, y: v.y, fixed: v.kind === 'origin' || v.kind === 'face' || !this.pts.length, ...(v.kind === 'axis' && !this.pts.length ? { auto: true } : {}) }) - 1; for (const [k, r, val] of v.cons) this.cons.push({ kind: k, refs: [i, r], ...(val === undefined ? {} : { value: val, auto: true }) }); return i; }
     return inferPoint(this, q, n); // accroche sur une ligne (milieu) ou un cercle : contrainte implicite
   }
 
@@ -138,6 +138,7 @@ export class SketchEditor extends SketchMarks {
     const q = this.local(e); if (!q) return;
     if (TWO_CLICK[this.tool]) {
       if (this.pending == null) { this.pending = this.pointAt(q); this.redraw(); }
+      else if (Math.hypot(q.x - this.pts[this.pending].x, q.y - this.pts[this.pending].y) < this.tol() / 4) return; // double-clic : pas de forme de taille nulle
       else { const a = this.pending; this.pending = null; if (TWO_CLICK[this.tool][0](this, a, q, this.sides())) this.changed(); else this.redraw(); }
     } else if (this.tool === 'arc' || THREE_CLICK[this.tool]) {
       if (this.pending == null) this.pending = this.pointAt(q);
@@ -191,15 +192,16 @@ export class SketchEditor extends SketchMarks {
   dropPending() {
     const i = this.pending; this.pending = null; this.pending2 = null;
     if (i == null || i !== this.pts.length - 1 || i === 0) return;
-    const used = this.lines.some((l) => l.includes(i)) || this.circles.some((c) => c.c === i) || this.arcs.some((a) => [a.c, a.a, a.b].includes(i)) || this.cons.some((c) => c.refs.includes(i));
+    const used = this.lines.some((l) => l.includes(i)) || this.circles.some((c) => c.c === i) || this.arcs.some((a) => [a.c, a.a, a.b].includes(i)) || this.ellipses.some((e) => e.c === i || e.a === i) || this.cons.some((c) => c.refs.includes(i));
     if (!used) this.pts.pop();
   }
 
   desc() { return descOf(this); }
 
-  changed() { record(this); this.toolError = null; this.ctx.solve(this.desc()); this.redraw(); }
+  changed() { record(this); this.toolError = null; this.solving = (this.solving ?? 0) + 1; this.ctx.solve(this.desc()); this.redraw(); }
 
   onSolved(m) {
+    this.solving = Math.max(0, (this.solving ?? 0) - 1);
     if (!this.active) return;
     const auto = this.autoCons, user = this.userCons, worse = !m.ok || m.redundant > (this.redundant ?? 0); this.autoCons = this.userCons = null; // H/V déduite au tracé, ou accroche qui contredit la contrainte choisie : retirée (sketch_auto.js)
     if (worse && ((auto && this.cons.includes(auto) && this.cons.splice(this.cons.indexOf(auto), 1)) || (user && dropAuto(this, user)))) { this.changed(); return; }
@@ -209,6 +211,7 @@ export class SketchEditor extends SketchMarks {
       this.dof = m.dof; this.redundant = m.redundant; this.code = m.code; this.error = null;
     } else this.error = m.error;
     this.redraw();
+    if (this.waitFinish && !this.solving) { const k = this.waitFinish; this.waitFinish = null; if (m.ok) this.finish(k); return; }
     if (this.pendingFinish) { const k = this.pendingFinish; this.pendingFinish = null; if (m.ok) { this.split = true; this.finish(k); } } // découpé une fois : pas de nouvelle découpe
   }
 
@@ -232,7 +235,7 @@ export class SketchEditor extends SketchMarks {
     if (kinds === 'p') out.push(['fix', this.pts[L('p')[0]].fixed ? 'Libérer' : 'Fixer', L('p')]);
     // Cercle : coté au diamètre, comme dans un modeleur (la contrainte reste un rayon).
     if (kinds === 'c') out.push(['radius', 'Diamètre', L('c'), 2 * this.circles[L('c')[0]].r]);
-    if (kinds === 'a') out.push(['arc_radius', 'Rayon', L('a'), arcRadius(this, L('a')[0])]);
+    if (kinds === 'a' && this.arcs[L('a')[0]].e == null) out.push(['arc_radius', 'Rayon', L('a'), arcRadius(this, L('a')[0])]);
     if (kinds === 'la' || kinds === 'al') out.push(['tangent_arc', 'Tangente', [L('l')[0], L('a')[0]]]);
     if (kinds === 'cc') out.push(['equal_radius', 'Même rayon', L('c')], ['concentric', 'Concentriques', L('c')]);
     if (kinds === 'lc' || kinds === 'cl') out.push(['tangent', 'Tangente', [L('l')[0], L('c')[0]]]);
@@ -282,6 +285,7 @@ export class SketchEditor extends SketchMarks {
     const ex = this.asked?.expr; this.asked = null; // cote en expression (paramètres)
     const ray = kind === 'angle' && rayFlip(this.lines, refs); // angle dessiné entre demi-droites : supplément pour le solveur
     if (kind === 'angle' && value != null) refs = orientAngle(this, refs, ray ? 180 - value : value); // angle orienté : du côté où il est déjà
+    if (SketchMarks.REFS[kind] === 'pp') { const a = refs.map((i) => this.pts[i]); if (a.every((p) => p.fixed)) for (const p of a) if (p.auto) p.fixed = false; } // premier point, tenu faute de mieux : la cote à l'origine le place
     this.cons.push(this.userCons = value === undefined ? { kind, refs } : { kind, refs, value: kind === 'radius' ? value / 2 : value, ...(ray ? { ray } : {}), ...(ex ? { expr: kind === 'radius' ? `(${ex}) /. 2.` : ex } : {}) });
     this.sel = []; this.changed();
   }
@@ -295,17 +299,18 @@ export class SketchEditor extends SketchMarks {
 
   // Profil pour l'extrusion : points résolus, boucles et cercles, code let%sketch.
   finish(kind = 'extrude') {
+    if (this.solving && !this.pendingFinish) { this.waitFinish = kind; return true; } // cote tapée puis Entrée aussitôt : fin après la résolution
     if (this.pendingFinish) { this.pendingFinish = kind; return true; } // Terminer puis E aussitôt : la dernière demande l'emporte
-    if (['extrude', 'revolve', 'keep'].includes(kind) && !this.error && !this.split && splitIntoFaces(this)) { this.pendingFinish = kind; this.changed(); return true; } // régions du dessin, puis fin après résolution
-    const rib = (['rib', 'pipe', 'sweep'].includes(kind) && (this.openLines().length || (kind === 'pipe' && this.pipeSegments().length)) && !this.error) || (kind === 'holes' && this.freePoints().length && !this.error);
+    if (['extrude', 'revolve', 'loft', 'keep'].includes(kind) && !this.error && !this.split && splitIntoFaces(this)) { this.pendingFinish = kind; this.changed(); return true; } // régions du dessin, puis fin après résolution
+    const rib = (['rib', 'pipe', 'sweep'].includes(kind) && (this.openLines().length || (kind !== 'rib' && this.pipeSegments().length)) && !this.error) || (kind === 'holes' && this.freePoints().length && !this.error);
     if (!rib && !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length || (kind === 'keep' && (this.pts.length > 1 || this.circles.length))))) return false; // Terminer : toute esquisse dessinée
     const data = {
       frame: this.plane, planeCode: this.planeCode, code: this.code,
       kind, editing: this.editing, desc: descOf(this), loops: this.loops.map((l) => loopOutline(this, l)),
       // Lignes (axes possibles d'une révolution), nommées comme dans la palette.
       lines: this.lines.map(([a, b], i) => ({ name: `L${i + 1}`, a: { ...this.pts[a] }, b: { ...this.pts[b] } })),
-      circles: this.circles.map((c) => ({ x: this.pts[c.c].x, y: this.pts[c.c].y, r: c.r })), ellipses: this.ellipses.map((e) => ellipseOutline(this, e)),
-      ribs: kind === 'pipe' ? this.pipeSegments() : this.openLines().map(([a, b]) => [{ ...this.pts[a] }, { ...this.pts[b] }]), points: this.freePoints().map((i) => ({ ...this.pts[i] })),
+      circles: this.circles.map((c) => ({ x: this.pts[c.c].x, y: this.pts[c.c].y, r: c.r })), ellipses: freeOvals(this).map((i) => ellipseOutline(this, this.ellipses[i])),
+      ribs: ['pipe', 'sweep'].includes(kind) ? this.pipeSegments() : this.openLines().map(([a, b]) => [{ ...this.pts[a] }, { ...this.pts[b] }]), points: this.freePoints().map((i) => ({ ...this.pts[i] })),
     };
     this.suspend();
     this.ctx.finish(data);
@@ -331,7 +336,7 @@ export class SketchEditor extends SketchMarks {
     const inLoop = (a, b) => (chain.includes(a) && chain.includes(b)) || seqs.some((l) => l.some((p, k) => { const r = l[(k + 1) % l.length]; return (p === a && r === b) || (p === b && r === a); }));
     this.lines.forEach(([a, b], i) => seg([this.pts[a], this.pts[b]], col('l', i), !inLoop(a, b) && !this.openProfile?.includes(a < b ? `${a},${b}` : `${b},${a}`)));
     for (const l of this.loops) for (const it of l) if (it.s) seg(splinePoints(this, it.s), 0x1f6feb, false);
-    for (const e of this.ellipses) seg([...ellipseOutline(this, e), ellipseOutline(this, e)[0]], 0x1f6feb, false);
+    for (const i of freeOvals(this)) { const l = ellipseOutline(this, this.ellipses[i]); seg([...l, l[0]], col('e', i), false); }
     if (this.spl?.length > 1) seg(splinePoints(this, this.spl), 0x1f6feb, true);
     this.arcs.forEach((_, i) => seg(arcPoints(this, i), col('a', i), !this.openArcs?.has(i) && !seqs.some((l) => l.includes(this.arcs[i].a) && l.includes(this.arcs[i].b)))); // arc tracé (profil) : plein
     this.circles.forEach((c, i) => {
@@ -380,20 +385,10 @@ export class SketchEditor extends SketchMarks {
     for (const b of document.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === this.tool);
     $('sketch-project').disabled = !this.faceLoops;
     $('sketch-holes').disabled = !this.freePoints().length || !!this.error;
-    $('sketch-rib').disabled = $('sketch-sweep').disabled = !(this.openLines().length && !this.error);
-    $('sketch-pipe').disabled = !(this.pipeSegments().length && !this.error); // tuyau : coudes en arc, contours fermés aussi
+    $('sketch-rib').disabled = !(this.openLines().length && !this.error);
+    $('sketch-pipe').disabled = $('sketch-sweep').disabled = !(this.pipeSegments().length && !this.error); // tuyau, balayage : coudes en arc, contours fermés aussi
     $('sketch-finish').disabled = !(this.code && !this.error && (this.pts.length > 1 || this.circles.length));
-    $('sketch-revolve').disabled = $('sketch-loft').disabled = $('sketch-extrude').disabled = !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length));
+    $('sketch-revolve').disabled = $('sketch-loft').disabled = $('sketch-extrude').disabled = !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length || closesByEnds(this))); // contour de lignes et d'arcs bout à bout : ses régions sont reconnues à la fin (finish)
     this.rubber = null; this.drawRubber(); this.drawLabels();
   }
-}
-
-// Description pour le solveur (Cad.Sketch_desc) des structures de l'éditeur.
-export function descOf(ed) {
-  return {
-    points: ed.pts.map((p) => [p.x, p.y, p.fixed]),
-    lines: ed.lines, circles: ed.circles.map((c) => [c.c, c.r]), arcs: ed.arcs.map((a) => [a.c, a.a, a.b]), ellipses: (ed.ellipses ?? []).map((e) => [e.c, e.a, e.ry]),
-    constraints: ed.cons.map(solverCons), // angle dessiné → angle des directions (sketch_angle.js)
-    loops: ed.loops,
-  };
 }

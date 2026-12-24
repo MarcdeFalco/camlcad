@@ -5,18 +5,12 @@
 // garde le lien : fixe à l'origine, milieu de la ligne, « sur la ligne » ou « sur le cercle »
 // de chaque courbe à une intersection.
 import { faceVertex } from './sketch_tools.js';
-import { arcGeo, circleTs, ccwd, TAU } from './sketch_trim.js';
+import { arcGeo, circleGeo, ellipseGeo, freeOvals, angleAt, pointOn, tangentPoints, lineTs, meet, ccwd, TAU } from './sketch_curves.js';
 
-const onArc = (g, X) => { const t = ccwd(Math.atan2(X.y - g.C.y, X.x - g.C.x) - g.ta); return t <= g.span + 1e-6 || t > TAU - 1e-6; };
-function circles2(C, r, D, s) {
-  const dx = D.x - C.x, dy = D.y - C.y, d = Math.hypot(dx, dy);
-  if (d < 1e-9 || d > r + s || d < Math.abs(r - s)) return [];
-  const a = (r * r - s * s + d * d) / (2 * d), h = Math.sqrt(Math.max(0, r * r - a * a)), mx = C.x + (a * dx) / d, my = C.y + (a * dy) / d;
-  return [-1, 1].map((g) => ({ x: mx - (g * h * dy) / d, y: my + (g * h * dx) / d }));
-}
+const onArc = (g, X) => { const t = ccwd(angleAt(g, X) - g.ta); return t <= g.span + 1e-6 || t > TAU - 1e-6; };
 
 // Accroche sous le curseur q (coordonnées du plan) : { x, y, kind, cons } ou null.
-// kind : 'origin' | 'inter' | 'mid' | 'quad' | 'face' ; cons : contraintes [kind, courbe ou point, valeur?] du point posé.
+// kind : 'origin' | 'inter' | 'mid' | 'quad' | 'tan' | 'face' | 'axis' ; cons : contraintes [kind, courbe ou point, valeur?] du point posé.
 export function snapPoint(ed, q) {
   if (!q) return null;
   const t = ed.tol(), P = (i) => ed.pts[i], hits = [];
@@ -24,7 +18,8 @@ export function snapPoint(ed, q) {
   consider({ x: 0, y: 0 }, 'origin');
   const curves = [
     ...ed.lines.map(([a, b], i) => ({ l: i, A: P(a), B: P(b) })),
-    ...ed.circles.map((c, i) => ({ c: i, C: P(c.c), r: c.r })),
+    ...ed.circles.map((_, i) => ({ c: i, g: circleGeo(ed, i) })),
+    ...freeOvals(ed).map((i) => ({ e: i, g: ellipseGeo(ed, i) })),
     ...ed.arcs.map((_, k) => ({ k, g: arcGeo(ed, k) })),
   ];
   for (const u of curves) if (u.l != null) consider({ x: (u.A.x + u.B.x) / 2, y: (u.A.y + u.B.y) / 2 }, 'mid', [['midpoint', u.l]]); // milieu d'une ligne
@@ -33,8 +28,15 @@ export function snapPoint(ed, q) {
     const C = P(c.c);
     for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) consider({ x: C.x + dx * c.r, y: C.y + dy * c.r }, 'quad', [['on_circle', i], [dx ? 'vdistance' : 'hdistance', c.c, 0]]);
   });
-  const tag = (u) => (u.l != null ? [['on_line', u.l]] : u.c != null ? [['on_circle', u.c]] : []);
-  const circ = (u) => (u.c != null ? { C: u.C, r: u.r } : { C: u.g.C, r: u.g.r });
+  // Ellipse : bouts des axes (alignés sur le centre si les axes sont ceux du plan) et, quand on
+  // tire une ligne, points où elle lui est tangente (la ligne posée le restera, voir polyClick).
+  const from = ed.tool === 'poly' && ed.chain ? P(ed.chain[ed.chain.length - 1]) : null;
+  for (const i of freeOvals(ed)) {
+    const g = ellipseGeo(ed, i), c = ed.ellipses[i].c;
+    for (const k of [1, 2, 3]) { const X = pointOn(g, (k * Math.PI) / 2), dx = Math.abs(X.x - g.C.x) < 1e-6, dy = Math.abs(X.y - g.C.y) < 1e-6; consider(X, 'quad', [['on_ellipse', i], ...(dx || dy ? [[dx ? 'hdistance' : 'vdistance', c, 0]] : [])]); }
+    if (from) for (const X of tangentPoints(g, from)) consider(X, 'tan', [['on_ellipse', i]]);
+  }
+  const tag = (u) => (u.l != null ? [['on_line', u.l]] : u.c != null ? [['on_circle', u.c]] : u.e != null ? [['on_ellipse', u.e]] : []);
   const keep = (u, X) => u.k == null || onArc(u.g, X);
   for (let i = 0; i < curves.length; i++) for (let j = i + 1; j < curves.length; j++) {
     const u = curves[i], v = curves[j];
@@ -45,18 +47,23 @@ export function snapPoint(ed, q) {
       const w = { x: v.A.x - u.A.x, y: v.A.y - u.A.y }, a = (w.x * s.y - w.y * s.x) / den, b = (w.x * r.y - w.y * r.x) / den;
       if (a > 1e-6 && a < 1 - 1e-6 && b > 1e-6 && b < 1 - 1e-6) xs = [{ x: u.A.x + a * r.x, y: u.A.y + a * r.y }]; // croisement, pas un sommet commun
     } else if (u.l != null || v.l != null) {
-      const L = u.l != null ? u : v, K = u.l != null ? v : u, { C, r } = circ(K);
-      xs = circleTs(L.A, L.B, C, r, 1e-6, 1 - 1e-6).map((s) => ({ x: L.A.x + s * (L.B.x - L.A.x), y: L.A.y + s * (L.B.y - L.A.y) })).filter((X) => keep(K, X));
+      const L = u.l != null ? u : v, K = u.l != null ? v : u;
+      xs = lineTs(L.A, L.B, K.g).map((s) => ({ x: L.A.x + s * (L.B.x - L.A.x), y: L.A.y + s * (L.B.y - L.A.y) })).filter((X) => keep(K, X));
     } else {
-      const a = circ(u), b = circ(v);
-      xs = circles2(a.C, a.r, b.C, b.r).filter((X) => keep(u, X) && keep(v, X));
+      xs = meet(u.g, v.g).filter((X) => keep(u, X) && keep(v, X));
     }
     for (const X of xs) consider(X, 'inter', [...tag(u), ...tag(v)]);
   }
   hits.sort((a, b) => a.d - b.d);
   if (hits.length) return hits[0];
   const f = faceVertex(ed, q);
-  return f ? { ...f, kind: 'face', cons: [] } : null;
+  if (f) return { ...f, kind: 'face', cons: [] };
+  if (ed.nearest(q)) return null;
+  // Dans le vide, près d'un axe du repère : tenu dessus si l'esquisse a son origine, sinon posé (une cote peut l'en écarter).
+  const a = axisSnap(ed, q);
+  if (a) return { ...a, kind: 'axis' };
+  const ax = Math.abs(q.x) < t / 2, ay = Math.abs(q.y) < t / 2;
+  return ax || ay ? { x: ax ? 0 : q.x, y: ay ? 0 : q.y, kind: 'axis', cons: [] } : null;
 }
 
 // Axes du repère (le x et le y projetés d'un modeleur), en dernier recours (rien d'autre sous le

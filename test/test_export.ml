@@ -32,3 +32,14 @@ let%expect_test "3MF : archive lisible" =
   Printf.printf "%S %b %b %b\n" (String.sub s 0 4) (has "3D/3dmodel.model")
     (has "unit=\"millimeter\"") (has "name=\"tetra\"");
   [%expect {| "PK\003\004" true true true |}]
+
+let%expect_test "triangle réduit à une arête : hors du STL, et sans effet sur la distance" =
+  (* Tétraèdre dont l'arête 0-1 porte un sommet 4, confondu avec 1 à 1e-12 près. *)
+  let m =
+    { Cad.Mesh.vertices = [| 0.; 0.; 0.; 10.; 0.; 0.; 0.; 10.; 0.; 0.; 0.; 10.; 10. -. 1e-12; 0.; 0. |];
+      triangles = [| 0; 2; 4; 4; 2; 1; 0; 1; 3; 1; 2; 3; 0; 3; 2; 0; 4; 1 |] }
+  in
+  let back = Cad_export.Stl.(of_string (to_string m)) in
+  Printf.printf "%b %d -> %b %d ; distance %.3f" (Cad.Mesh.is_closed m) (Cad.Mesh.n_triangles m) (Cad.Mesh.is_closed back)
+    (Cad.Mesh.n_triangles back) (Cad.Mesh.distance m (Geom.V3.v 3. 3. (-2.)));
+  [%expect {| true 6 -> true 4 ; distance 2.000 |}]

@@ -12,6 +12,7 @@ type state = {
   points_rev : point list;
   circles_rev : circle list;
   constrs_rev : constr list;
+  on_ovals : (int * int * int) list;  (* point, centre et bout d'une ellipse : appartenance déjà posée *)
 }
 type 'a t = state -> 'a * state
 
@@ -41,7 +42,8 @@ let circle ?(fixed_radius = false) c r s =
   let k = { c; r } in
   (k, { s with circles_rev = k :: s.circles_rev })
 
-type arc = { ac : point; as_ : point; ae : point }
+type ellipse = { ec : point; ea : point; ery : float }
+type arc = { ac : point; as_ : point; ae : point; on : ellipse option }
 
 let start_ l = l.a
 let end_ l = l.b
@@ -94,7 +96,38 @@ let arc_r v a = Float.hypot (px v a.as_ -. px v a.ac) (py v a.as_ -. py v a.ac)
 
 let arc c a b s =
   let same_r v = [ Float.hypot (px v b -. px v c) (py v b -. py v c) -. Float.hypot (px v a -. px v c) (py v a -. py v c) ] in
-  ({ ac = c; as_ = a; ae = b }, { s with constrs_rev = same_r :: s.constrs_rev })
+  ({ ac = c; as_ = a; ae = b; on = None }, { s with constrs_rev = same_r :: s.constrs_rev })
+
+let ellipse c a ry s = if ry <= 0. then invalid_arg "Sketch.ellipse : demi-petit axe négatif ou nul" else ({ ec = c; ea = a; ery = ry }, s)
+
+(* Repère de l'ellipse : direction du grand axe et demi-grand axe. *)
+let axes v e =
+  let x = px v e.ea -. px v e.ec and y = py v e.ea -. py v e.ec in
+  let rx = Float.hypot x y in
+  if rx < 1e-12 then (1., 0., 1e-12) else (x /. rx, y /. rx, rx)
+
+(* Coordonnées de p réduites aux demi-axes : l'ellipse est le cercle unité. *)
+let reduced v e p =
+  let ux, uy, rx = axes v e in
+  let x = px v p -. px v e.ec and y = py v p -. py v e.ec in
+  (((x *. ux) +. (y *. uy)) /. rx, ((y *. ux) -. (x *. uy)) /. e.ery)
+
+let on_ellipse p e v = let x, y = reduced v e p in [ e.ery *. (Float.hypot x y -. 1.) ]
+
+(* Normale à l'ellipse en p, perpendiculaire à la ligne. *)
+let tangent_ellipse l e p v =
+  let ux, uy, rx = axes v e and x, y = reduced v e p in
+  let nx = x /. rx and ny = y /. e.ery in
+  let tx = (dx v l *. ux) +. (dy v l *. uy) and ty = (dy v l *. ux) -. (dx v l *. uy) in
+  [ ((nx *. tx) +. (ny *. ty)) /. safe (Float.hypot nx ny *. len v l) ]
+
+let oval_arc e a b s =
+  let hold s p =
+    let k = (p.id, e.ec.id, e.ea.id) in
+    if p.id = e.ea.id || List.mem k s.on_ovals then s
+    else { s with on_ovals = k :: s.on_ovals; constrs_rev = on_ellipse p e :: s.constrs_rev }
+  in
+  ({ ac = e.ec; as_ = a; ae = b; on = Some e }, List.fold_left hold s [ a; b ])
 
 let arc_center a = a.ac
 let arc_start a = a.as_
@@ -105,8 +138,19 @@ let arc_radius a r v = [ arc_r v a -. r ]
    perpendiculaire à la ligne) : la forme « distance = rayon » y a un gradient nul. *)
 let tangent_arc l a v =
   match List.find_opt (fun p -> p.id = l.a.id || p.id = l.b.id) [ a.as_; a.ae ] with
+  | Some p when a.on <> None -> tangent_ellipse l (Option.get a.on) p v
   | Some p -> [ (((px v a.ac -. px v p) *. dx v l) +. ((py v a.ac -. py v p) *. dy v l)) /. safe (len v l) ]
-  | None -> ( match on_line a.ac l v with [ d ] -> [ Float.abs d -. arc_r v a ] | _ -> assert false)
+  | None ->
+      (* Demi-largeur de la courbe perpendiculairement à la ligne : le rayon d'un cercle. *)
+      let half =
+        match a.on with
+        | None -> arc_r v a
+        | Some e ->
+            let ux, uy, rx = axes v e and n = safe (len v l) in
+            let nx = -.dy v l /. n and ny = dx v l /. n in
+            Float.hypot (rx *. ((nx *. ux) +. (ny *. uy))) (e.ery *. ((ny *. ux) -. (nx *. uy)))
+      in
+      ( match on_line a.ac l v with [ d ] -> [ Float.abs d -. half ] | _ -> assert false)
 let symmetric p q l v =
   let mx = (px v p +. px v q) /. 2. and my = (py v p +. py v q) /. 2. in
   [ ((dx v l *. (my -. py v l.a)) -. (dy v l *. (mx -. px v l.a))) /. safe (len v l);
@@ -116,8 +160,6 @@ let hdistance p q d v = [ px v q -. px v p -. d ]
 let vdistance p q d v = [ py v q -. py v p -. d ]
 
 (* Régions *)
-type ellipse = { ec : point; ea : point; ery : float }
-
 type edge = Pt of point | Along of arc | Back of arc | Spline of point list
 type region = Path of edge list | Disk of circle | Oval of ellipse | Union of region * region | Diff of region * region
 
@@ -126,7 +168,6 @@ let along a = Along a
 let back a = Back a
 let spline ps = if List.length ps < 2 then invalid_arg "Sketch.spline : au moins deux points" else Spline ps
 let path es = Path es
-let ellipse c a ry s = if ry <= 0. then invalid_arg "Sketch.ellipse : demi-petit axe négatif ou nul" else ({ ec = c; ea = a; ery = ry }, s)
 let oval e = Oval e
 let loop ps = Path (List.map pt ps)
 
@@ -149,6 +190,16 @@ let vertices v es =
           Geom.V2.v (f p0.x p1.x p2.x p3.x) (f p0.y p1.y p2.y p3.y)
         in
         a.(0) :: List.concat (List.init (n - 1) (fun i -> List.init 8 (fun k -> cr (at (i - 1)) (at i) (at (i + 1)) (at (i + 2)) (float_of_int (k + 1) /. 8.))))
+    | Along { on = Some e; as_; ae; _ } ->
+        let ux, uy, rx = axes v e in
+        let angle p = let x, y = reduced v e p in Float.atan2 y x in
+        let t0 = angle as_ in
+        let sweep = let d = angle ae -. t0 in if d <= 1e-9 then d +. (2. *. Float.pi) else d in
+        let n = max 2 (int_of_float (Float.ceil (sweep /. rad 5.))) in
+        List.init (n + 1) (fun k ->
+            let t = t0 +. (sweep *. float_of_int k /. float_of_int n) in
+            let x = rx *. cos t and y = e.ery *. sin t in
+            Geom.V2.v (px v e.ec +. (x *. ux) -. (y *. uy)) (py v e.ec +. (x *. uy) +. (y *. ux)))
     | Along a ->
         let cx = px v a.ac and cy = py v a.ac and r = arc_r v a in
         let t0 = Float.atan2 (py v a.as_ -. cy) (px v a.as_ -. cx) in
@@ -208,7 +259,7 @@ type solved = {
 let pos s p = s.points.(p.id)
 
 let solve (m : region t) =
-  let region, st = m { vars_rev = []; nvars = 0; points_rev = []; circles_rev = []; constrs_rev = [] } in
+  let region, st = m { vars_rev = []; nvars = 0; points_rev = []; circles_rev = []; constrs_rev = []; on_ovals = [] } in
   let x0 = Array.of_list (List.rev st.vars_rev) in
   let cs = List.rev st.constrs_rev in
   let f v = Array.of_list (List.concat_map (fun c -> c v) cs) in
