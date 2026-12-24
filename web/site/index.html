@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>camlcad</title>
+<!-- Un modèle .ml reçu de quelqu'un est un programme : il s'exécute dans le worker, qui hérite de
+     cette règle (voir main.js). Il ne peut donc rien envoyer ailleurs que vers le site et ses CDN. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net https://esm.sh; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://esm.sh; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
 { "imports": {
@@ -122,7 +125,7 @@
         <button data-more data-tool="arc3" title="Arc par trois points : début, fin, puis un point de l'arc"><i>⌒</i>Arc 3 points</button>
         <button data-tool="slot" title="Oblong centre à centre : premier centre, second centre"><i>⊂⊃</i>Oblong</button>
         <button data-tool="ellipse" title="Ellipse : centre, extrémité du grand axe, puis le petit axe"><i>⬭</i>Ellipse</button>
-        <button data-tool="spline" title="Courbe lisse par points ; cliquez le premier pour la fermer"><i>∿</i>Courbe</button>
+        <button data-tool="spline" title="Courbe lisse par points ; cliquez le premier pour la fermer, ou recliquez le dernier (Entrée) pour la laisser ouverte : ses bouts se raccordent aux lignes et aux arcs"><i>∿</i>Courbe</button>
         <button data-tool="polygon" title="Polygone régulier inscrit : centre puis sommet (P)"><i>⬡</i>Polygone</button>
         <button data-more data-tool="cpolygon" title="Polygone régulier circonscrit : centre puis milieu d'un côté (cote : apothème)"><i>⬢</i>Polygone circonscrit</button>
         <label class="sides" title="Nombre de côtés du polygone">côtés <input id="poly-sides" type="number" value="6" min="3" max="24"></label>

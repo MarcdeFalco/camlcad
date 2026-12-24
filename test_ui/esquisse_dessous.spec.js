@@ -27,7 +27,7 @@ test('logement dessiné sous une boîte, vue de dessous', async ({ page }) => {
   await shot(page, 'esquisse-dessous-apercu');
   await ok(page); await expect.poll(() => triangles(page)).toBeGreaterThan(12);
   await shot(page, 'esquisse-dessous-logement');
-  expect(await code(page)).toContain('Face.frame boite1 0');
+  expect(await code(page)).toContain('Face.on boite1 "bas"');
   const s = await exportStl(page); expect(s.closed).toBe(true);
   expect(s.volume).toBeCloseTo(30 * 30 * 10 - 14 * 14 * 4, -2);
   expect(rayHits(s.tris, [15, 15, -5], [0, 0, 1])[0]).toBeCloseTo(9, 1); // creusé vers le haut, sur 4 mm

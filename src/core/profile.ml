@@ -1,4 +1,4 @@
-type t = { id : int; v : view }
+type t = { id : int; v : view; names : string list }
 
 and view =
   | Polygon of Geom.V2.t list
@@ -12,7 +12,7 @@ and view =
 
 (* Clé de hash-consing : les fils sont remplacés par leurs identifiants. *)
 type key =
-  | KPolygon of Geom.V2.t list
+  | KPolygon of Geom.V2.t list * string list
   | KCircle of float
   | KUnion of int * int
   | KDifference of int * int
@@ -24,8 +24,8 @@ type key =
 let table : (key, t) Hashtbl.t = Hashtbl.create 256
 let counter = ref 0
 
-let key = function
-  | Polygon ps -> KPolygon ps
+let key names = function
+  | Polygon ps -> KPolygon (ps, names)
   | Circle r -> KCircle r
   | Union (a, b) -> KUnion (a.id, b.id)
   | Difference (a, b) -> KDifference (a.id, b.id)
@@ -34,17 +34,23 @@ let key = function
   | Translate (v, a) -> KTranslate (v, a.id)
   | Rotate (d, a) -> KRotate (d, a.id)
 
-let mk v =
-  let k = key v in
+let mk ?(names = []) v =
+  let k = key names v in
   match Hashtbl.find_opt table k with
   | Some p -> p
   | None ->
       incr counter;
-      let p = { id = !counter; v } in
+      let p = { id = !counter; v; names } in
       Hashtbl.add table k p;
       p
 
 let polygon ps = mk (Polygon ps)
+
+let named_polygon ~sides ps =
+  if List.length sides <> List.length ps then invalid_arg "Profile.named_polygon : un nom par côté";
+  mk ~names:sides (Polygon ps)
+
+let sides p = p.names
 
 let rect ?(center = false) ~w ~h () =
   let x0, y0 = if center then (-.w /. 2., -.h /. 2.) else (0., 0.) in

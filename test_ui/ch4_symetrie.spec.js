@@ -31,7 +31,7 @@ test('symétrie par une face de la pièce, puis par un plan de construction', as
   await shot(page, 'ch4-symetrie-face');
   let t = await triangles(page);
   await ok(page); await waitEval(page, t);
-  expect(await code(page)).toMatch(/Cad_parts\.Repeat\.mirror \(Face\.frame /);
+  expect(await code(page)).toMatch(/Cad_parts\.Repeat\.mirror \(Face\.on /);
   let s = await exportStl(page);
   expect(s.closed).toBe(true);
   expect(s.min).toEqual([0, 0, 0]); expect(s.max).toEqual([60, 20, 15]);

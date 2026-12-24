@@ -119,6 +119,29 @@ test('cote d’esquisse nulle ou négative : refusée, le dessin ne s’écrase 
   expect(await width()).toBe(30);
 });
 
+test('champ vidé : OK refusé, au lieu d’écrire l’ancienne valeur', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  const x = page.locator('#dialog .xyz input').first();
+  await x.fill('7'); await x.fill('');
+  await page.locator('#dialog .primary').click();
+  await expect(page.locator('#dialog')).toBeVisible();
+  await expect(page.locator('body')).toContainText('Champ vide ou illisible');
+  expect(await code(page)).not.toContain('boite');
+  await x.fill('9');
+  await page.locator('#dialog .primary').click();
+  await expect.poll(() => code(page)).toContain('Geom.V3.v 9. 0. 0.');
+});
+
+test('valeur impossible refusée sans message propre au dialogue : dite quand même', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click(); await page.locator('#dialog .primary').click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  await cmd(page, 'Déplacer');
+  await page.locator('#dialog .primary').click(); // déplacement nul
+  await expect(page.locator('body')).toContainText('Rien à créer avec ces valeurs');
+});
+
 test('congé, chanfrein et décalage d’esquisse trop grands : refusés, le dessin ne se croise pas', async ({ page }) => {
   await open(page, 'nouveau');
   await page.locator('#tree .row', { hasText: 'Plan XY' }).click();
@@ -141,4 +164,21 @@ test('congé, chanfrein et décalage d’esquisse trop grands : refusés, le des
   await page.locator('[data-tool=fillet]').click();
   await clickSketch(page, -20, -10); await ask('5');
   await expect.poll(count).toEqual([7, 6, 1, 1]); // arc, son centre et deux rayons de construction
+});
+
+test('cote qui contredit les autres : refusée, l’esquisse reste résolue et se termine', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.locator('#tree .row', { hasText: 'Plan XY' }).click();
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 10, 10);
+  await page.locator('[data-tool=dim]').click();
+  const dim = async (x, y, v) => { await clickSketch(page, x, y); await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type(v); await page.keyboard.press('Enter'); };
+  await dim(-5, -10, '30'); // côté bas
+  await expect(page.locator('#sketch-dims .dim')).toHaveCount(1);
+  await dim(-5, 10, '40'); // côté haut, déjà égal au bas par le rectangle
+  await expect(page.locator('#sketch-status')).toContainText('Cote refusée');
+  await expect(page.locator('#sketch-dims .dim')).toHaveCount(1);
+  await expect(page.locator('#sketch-status')).not.toContainText('incompatibles');
+  await page.locator('#sketch-extrude').click(); // l'esquisse se termine
+  await expect(page.locator('#dialog')).toContainText('EXTRUSION');
 });

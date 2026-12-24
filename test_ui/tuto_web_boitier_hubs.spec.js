@@ -53,7 +53,7 @@ test('boîtier Hubs : deux moitiés aux coins arrondis, chanfreinées, en coque'
   await humanClick(page, await worldPoint(page, [10, 5, 0])); await page.keyboard.press('e');
   await expect(page.locator('#dialog')).toContainText('EXTRUSION');
   await row(page, 'Opération').locator('select').selectOption({ label: 'Nouveau corps' });
-  await page.locator('#dialog input[type=number]').first().fill('8'); await page.keyboard.press('Enter'); await settle();
+  await page.locator('#dialog .drow input:not([type=checkbox])').first().fill('8'); await page.keyboard.press('Enter'); await settle();
   await expect(page.locator('#tree')).toContainText('corps 2'); await fit(); await shot(page, 'web-hubs-4-bas');
   await cmd(page, 'Chanfrein'); await humanClick(page, await worldPoint(page, [0, -30, -8]));
   await expect(page.locator('#dialog')).toContainText('bord entier de la face');
@@ -61,7 +61,7 @@ test('boîtier Hubs : deux moitiés aux coins arrondis, chanfreinées, en coque'
   await home(); await shot(page, 'web-hubs-5-deux-moities');
   // 5. Coque de 2,4 : moitié basse ouverte par le haut (la moitié haute, transparente, laisse cliquer).
   const shell = async (at) => {
-    await cmd(page, 'Coque'); await page.locator('#dialog input[type=number]').fill('2.4');
+    await cmd(page, 'Coque'); await page.locator('#dialog .drow input:not([type=checkbox])').fill('2.4');
     await humanClick(page, await worldPoint(page, at)); await expect(page.locator('#shell-faces li button')).toHaveCount(1);
     const t = await triangles(page); await page.getByRole('button', { name: 'OK' }).click(); await expect.poll(() => triangles(page), { timeout: 60000 }).not.toBe(t); await settle();
   };

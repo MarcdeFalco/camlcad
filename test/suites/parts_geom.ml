@@ -188,4 +188,64 @@ module Make (K : Cad.Kernel.S) = struct
     check "congé du bord : volume du coin de 2 moins le quart de disque, à 6 %" (near (0.06 *. per *. 0.858) (pris cg) (per *. 4. *. (1. -. (Float.pi /. 4.))));
     check "chanfrein retiré d'un bloc : une seule pièce" (K.genus (solid Shape.(bloc - ch)) = 0);
     check "chanfrein trop grand (plus que le demi-côté) : outil vide" (vol (Cad_parts.Edge_band.chamfer ~d:11. c) = 0.)
+
+  (* Filet taillé sur une face de la pièce : il suit le diamètre, la hauteur, la plaque. *)
+  let () =
+    let open Cad_parts in
+    let open Cad in
+    let v = Geom.V3.v in
+    let goujon e d h = Shape.(cube (v 40. 30. e) + translate (v 20. 15. (e -. 1.)) (cylinder ~r:(d /. 2.) ~h:(h +. 1.) ())) in
+    List.iter
+      (fun (e, d, h) ->
+        let c = goujon e d h in
+        let f = Shape.(c - Thread.cut c "flanc") in
+        let tige = vol (Thread.rod ~d ~pitch:(Thread.coarse d) ~h ()) in
+        let n = Printf.sprintf "goujon M%g long de %g sur %g mm : " d h e in
+        check (n ^ "volume plaque + tige filetée") (near (0.002 *. vol f) (vol f) ((1200. *. e) +. tige));
+        check (n ^ "un corps, plaque intacte")
+          (List.length (Mesh.split (K.to_mesh (solid f))) = 1 && near 1e-3 (vol Shape.(f * cube (v 40. 30. e))) (1200. *. e)))
+      [ (6., 8., 20.); (6., 12., 20.); (11., 12., 35.) ];
+    let ecrou d e = Shape.(cube (v 30. 30. e) - translate (v 15. 15. (-3.)) (cylinder ~r:(d /. 2.) ~h:60. ())) in
+    List.iter
+      (fun (d, m, e) ->
+        let c = ecrou d e in
+        let p = Thread.pitch m in
+        let f = Shape.(c - Thread.cut ~clearance:0.3 c "flanc") in
+        (* Même phase : crête à l'opposé de l'axe x du repère de la face. *)
+        let vis = Shape.(Thread.rod ~d:m ~pitch:p ~h:(e +. (4. *. p)) () |> translate (v 0. 0. (-2. *. p)) |> place (Round.on c "flanc").frame) in
+        let coince = vol Shape.(f * vis) and libre = vol Shape.(c * vis) in
+        check (Printf.sprintf "trou de %g, plaque de %g : la vis M%g entre, pas avant" d e m) (coince < 0.02 && libre > 5.))
+      [ (4.918, 6., 8.); (6.647, 8., 8.); (6.647, 8., 14.) ];
+    let c = goujon 6. 8. 20. in
+    let bout far = bbox (Thread.cut ~h:5. ~far c "flanc") in
+    check "filet sur 5 mm, depuis le bas ou depuis le haut"
+      (near 1e-6 (bout false).min.z 6. && near 1e-6 (bout false).max.z 11. && near 1e-6 (bout true).min.z 21. && near 1e-6 (bout true).max.z 26.)
+
+  (* Nervure jusqu'à la pièce : elle suit l'équerre. *)
+  let () =
+    let open Cad in
+    let v = Geom.V3.v and p = Geom.V2.v in
+    let equerre b h ep = Shape.(cube (v b 30. ep) + cube (v ep 30. h)) in
+    let plan = Geom.Frame.make ~origin:(v 0. 15. 0.) ~x:Geom.V3.ex ~z:(v 0. (-1.) 0.) in
+    List.iter
+      (fun (b, h, ep) ->
+        let c = equerre b h ep in
+        let from = p (b -. 10.) ep and upto = p ep (h -. 6.) in
+        let s = Shape.(c + rib ~t:5. ~on:plan ~from ~upto c) in
+        let triangle = (b -. 10. -. ep) *. (h -. 6. -. ep) /. 2. *. 5. in
+        check (Printf.sprintf "nervure d'une équerre %g x %g, épaisse de %g : le triangle, un corps" b h ep)
+          (near 0.1 (vol s -. vol c) triangle && K.genus (solid s) = 0 && List.length (Mesh.split (K.to_mesh (solid s))) = 1))
+      [ (40., 30., 4.); (60., 30., 4.); (40., 50., 4.); (40., 30., 7.) ];
+    (* Contre un cylindre : prolongée jusqu'à lui, quel que soit son rayon. *)
+    List.iter
+      (fun r ->
+        let c = Shape.(cube (v 60. 30. 4.) + translate (v 10. 15. 0.) (cylinder ~r ~h:30. ())) in
+        let s = Shape.(c + rib ~extend:true ~t:3. ~on:plan ~from:(p 50. 12.) ~upto:(p 30. 12.) c) in
+        let x = 10. +. r in
+        (* Rien ne ressort de l'autre côté du cylindre. Longueur moyenne sur l'épaisseur : le cylindre s'écarte du plan de r - √(r² - y²). *)
+        let creux = 2. /. 3. *. 1.5 *. 1.5 *. 1.5 /. (2. *. r) *. 8. in
+        check (Printf.sprintf "nervure prolongée jusqu'à un cylindre de rayon %g" r)
+          (near 0.6 (vol s -. vol c) (((50. -. x) *. 8. *. 3.) +. creux) && List.length (Mesh.split (K.to_mesh (solid s))) = 1))
+      [ 5.; 9. ];
+    check "nervure sans matière en face : vide" (near 1e-9 (vol (Shape.rib ~t:5. ~on:plan ~from:(p 70. 4.) ~upto:(p 90. 4.) (equerre 40. 30. 4.))) 0.)
 end

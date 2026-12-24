@@ -1,7 +1,7 @@
 // Congé et chanfrein d'un bord rond (test « débutant », décembre 2026) : arrondir le dessus d'un
 // bouton est la première chose qu'on veut faire, et c'était refusé. Volumes comparés au calcul exact.
 import { test, expect } from './fixtures.js';
-import { open, shot, worldPoint, clickAt, cmd, code } from './lib.js';
+import { open, shot, worldPoint, clickAt, cmd, code, triangles } from './lib.js';
 
 const volume = async (page) => {
   await cmd(page, 'Propriétés');
@@ -13,9 +13,14 @@ const cylindre = async (page, r, h, z = '0') => {
   await cmd(page, 'Cylindre');
   for (const v of [r, h]) { await page.keyboard.type(v); await page.keyboard.press('Tab'); }
   if (z !== '0') await page.locator('#dialog .xyz input').nth(2).fill(z);
+  const n = await triangles(page);
   await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).not.toBe(n); // pièce affichée et cadrée avant de viser son bord
 };
+// Pièce à jour à l'écran : sinon le clic suivant tombe sur la vue d'avant (échecs vus en CI).
+const calculee = (page) => page.waitForFunction(() => window.camlcadView.upToDate() && window.camlcadView.part);
 const arete = async (page, outil, p, texte, cote) => {
+  await calculee(page);
   await cmd(page, 'Ajuster'); await cmd(page, outil);
   await clickAt(page, await worldPoint(page, p));
   await expect(page.locator('#dialog')).toContainText(texte);

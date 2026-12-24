@@ -3,7 +3,8 @@
 // esquisse ou d'une face. Un clic sur une copie de l'aperçu l'omet ou la rétablit.
 import * as THREE from 'three';
 import { el } from './timeline.js';
-import { num, choice, row, OPS } from './dialogs.js';
+import { choice, row, OPS } from './dialogs.js';
+import { dims } from './dim_input.js';
 import { cylinderFace } from './cylinder_face.js';
 import { faceLoops, faceRepere, faceSketch } from './planes.js';
 import { readPaths } from './sketch_read.js';
@@ -22,6 +23,7 @@ const code = (s) => (/^[a-z_][\w']*$/.test(s) ? s : `(${s})`);
 // `f` : feature répétée ; `geo` : son maillage (aperçu) ; cut : elle sert à couper.
 export function pattern(d, f, geo, cut = false) {
   const P = { type: 'rect', dir1: 'X', n1: 3, s1: 10, dir2: 'Y', n2: 1, s2: 10, span: 'step', axis: 'Z', n: 6, angle: 360, sym: false, align: true, spread: 'all', step: 10, op: cut || /^(poche|percage)/.test(f.name) ? 'cut' : 'join' };
+  const C = dims(P, () => preview()), whole = { min: 1, read: (v) => Math.max(1, Math.round(v)) };
   const skip = new Set(), axes = Object.fromEntries(Object.keys(AXES).map((k) => [k, { label: `${k} (origine)`, at: new THREE.Vector3(), dir: new THREE.Vector3(...AXES[k]) }]));
   const paths = Object.fromEntries(readPaths(d.ctx).map((p) => [p.name, p]));
   P.path = Object.keys(paths)[0] ?? '';
@@ -56,7 +58,6 @@ export function pattern(d, f, geo, cut = false) {
       Object.assign(el('button', { type: 'button', textContent: String(i + 1), className: off.has(i) ? 'off' : '', disabled: fixed(i) || ms[i] === null }), { onclick: () => toggle(i) }))));
   };
   const set = (k, f = (v) => v) => (v) => { P[k] = f(v); preview(); };
-  const whole = (v) => Math.max(1, Math.round(v));
   const check = (id, k) => Object.assign(el('input', { type: 'checkbox', id, checked: P[k] }), { onchange: (e) => { P[k] = e.target.checked; preview(); } });
   const reset = (k) => (v) => { P[k] = v; rows(); preview(); };
   const body = el('div');
@@ -68,26 +69,26 @@ export function pattern(d, f, geo, cut = false) {
         row('Mesure', choice({ step: 'Pas entre deux copies', total: 'Étendue totale' }, P.span, (v) => {
           // Même réseau, coté autrement.
           const k = (n) => (v === 'total' ? Math.max(1, n - 1) : 1 / Math.max(1, n - 1)), r = (x) => Math.round(x * 1e4) / 1e4;
-          P.s1 = r(P.s1 * k(P.n1)); P.s2 = r(P.s2 * k(P.n2)); reset('span')(v);
+          C.set('s1', r(P.s1 * k(P.n1))); C.set('s2', r(P.s2 * k(P.n2))); reset('span')(v);
         })),
         row('Direction 1', choice(XYZ, P.dir1, set('dir1'))),
-        row('Nombre 1', num(P.n1, set('n1', whole), { step: 1, min: 1 })), row(`${S} 1`, num(P.s1, set('s1')), unit('mm')),
+        row('Nombre 1', C.input('n1', whole)), row(`${S} 1`, C.input('s1'), unit('mm')),
         row('Direction 2', choice(XYZ, P.dir2, set('dir2'))),
-        row('Nombre 2', num(P.n2, set('n2', whole), { step: 1, min: 1 })), row(`${S} 2`, num(P.s2, set('s2')), unit('mm')),
+        row('Nombre 2', C.input('n2', whole)), row(`${S} 2`, C.input('s2'), unit('mm')),
         row('Symétrique', check('pattern-sym', 'sym')), // copies centrées sur l'original
       ],
       circ: () => [
         row('Axe', choice(Object.fromEntries(Object.entries(axes).map(([k, a]) => [k, a.label])), P.axis, set('axis'))),
         el('div', { className: 'hint', textContent: 'Ou cliquez un cylindre de la pièce (arbre, trou) : son axe est pris.' }),
-        row('Nombre', num(P.n, set('n', whole), { step: 1, min: 1 })), row('Angle total', num(P.angle, set('angle')), unit('°')),
+        row('Nombre', C.input('n', whole)), row('Angle total', C.input('angle'), unit('°')),
         row('Symétrique', check('pattern-csym', 'sym')),
       ],
       path: () => [
         row('Chemin', Object.keys(paths).length ? choice(Object.fromEntries(Object.entries(paths).map(([k, p]) => [k, p.label])), P.path, set('path')) : el('span', { className: 'hint', textContent: 'à choisir' })),
         el('div', { className: 'hint', textContent: 'Cliquez une face plane pour suivre son contour, ou choisissez une esquisse.' }),
-        row('Nombre', num(P.n, set('n', whole), { step: 1, min: 1 })),
+        row('Nombre', C.input('n', whole)),
         row('Répartition', choice({ all: 'Sur tout le chemin', step: 'Pas donné' }, P.spread, reset('spread'))),
-        ...(P.spread === 'step' ? [row('Pas', num(P.step, set('step'), { min: 0 }), unit('mm'))] : []),
+        ...(P.spread === 'step' ? [row('Pas', C.input('step', { min: 0 }), unit('mm'))] : []),
         row('Tourne avec le chemin', check('pattern-align', 'align')),
       ],
     }[P.type]());
@@ -104,21 +105,22 @@ export function pattern(d, f, geo, cut = false) {
       let expr;
       if (P.type === 'rect') {
         const [a, b] = [AXES[P.dir1], AXES[P.dir2]];
-        const ix = (v, m) => (P.sym && m > 1 ? `(float ${v} -. ${lit((m - 1) / 2)})` : `float ${v}`);
-        const term = (v, m, s) => `${ix(v, m)} *. ${litp(s)}${P.span === 'total' && m > 2 ? ` /. ${lit(m - 1)}` : ''}`;
-        const comp = (k) => [a[k] ? term('i', P.n1, P.s1) : '', b[k] ? term('j', P.n2, P.s2) : ''].filter(Boolean).join(' +. ') || '0.';
-        const list = `List.concat (List.init ${P.n1} (fun i -> List.init ${P.n2} (fun j ->\n      ${f.name} |> translate (Geom.V3.v (${comp(0)}) (${comp(1)}) (${comp(2)})))))`;
+        const N = (k) => C.count(k), vary = (k) => C.any(k); // nombre donné par un paramètre : tout s'écrit avec lui
+        const ix = (v, k) => (P.sym && (P[k] > 1 || vary(k)) ? `(float ${v} -. ${vary(k) ? `(float (${N(k)} - 1) /. 2.)` : lit((P[k] - 1) / 2)})` : `float ${v}`);
+        const term = (v, k, s) => `${ix(v, k)} *. ${C.code(s)}${P.span !== 'total' ? '' : vary(k) ? ` /. float (max 1 (${N(k)} - 1))` : P[k] > 2 ? ` /. ${lit(P[k] - 1)}` : ''}`;
+        const comp = (k) => [a[k] ? term('i', 'n1', 's1') : '', b[k] ? term('j', 'n2', 's2') : ''].filter(Boolean).join(' +. ') || '0.';
+        const list = `List.concat (List.init ${N('n1')} (fun i -> List.init ${N('n2')} (fun j ->\n      ${f.name} |> translate (Geom.V3.v (${comp(0)}) (${comp(1)}) (${comp(2)})))))`;
         expr = `Shape.(union (${off.length ? `List.filteri (fun k _ -> not (List.mem k [ ${off.join('; ')} ])) (${list})` : list}))`;
       } else if (P.type === 'circ') {
         const A = axes[P.axis], c0 = P.sym && P.angle < 360 ? (P.n - 1) / 2 : 0, step = P.angle >= 360 ? 360 / P.n : P.angle / Math.max(1, P.n - 1);
-        if (AXIS_CODE[P.axis] && !off.length) expr = `Shape.(union (List.init ${P.n} (fun i -> ${f.name} |> rotate ~axis:${AXIS_CODE[P.axis]} ~deg:(${c0 ? `(float i -. ${lit(c0)})` : 'float i'} *. ${lit(step)}))))`;
-        else expr = `Cad_parts.Repeat.around ${P.angle >= 360 ? '' : `~deg:${litp(P.angle)} `}${c0 ? '~center:true ' : ''}${sk}~at:${v3(A.at)} ~axis:${AXIS_CODE[P.axis] ?? v3(A.dir, 1e6)} ~n:${P.n} ${f.name}`;
+        if (AXIS_CODE[P.axis] && !off.length && !C.any('n', 'angle')) expr = `Shape.(union (List.init ${P.n} (fun i -> ${f.name} |> rotate ~axis:${AXIS_CODE[P.axis]} ~deg:(${c0 ? `(float i -. ${lit(c0)})` : 'float i'} *. ${lit(step)}))))`;
+        else expr = `Cad_parts.Repeat.around ${P.angle >= 360 && !C.any('angle') ? '' : `~deg:${C.code('angle')} `}${c0 ? '~center:true ' : ''}${sk}~at:${v3(A.at)} ~axis:${AXIS_CODE[P.axis] ?? v3(A.dir, 1e6)} ~n:${C.count('n')} ${f.name}`;
       } else {
         const p = paths[P.path];
         if (!geo) return no('Réseau : la géométrie de cette étape n’est pas encore calculée, recommencez.');
         if (!p) return no('Réseau : choisissez le chemin, une esquisse ou une face plane.');
         if (P.spread === 'step' && !(P.step > 0)) return no('Réseau : le pas doit être positif.');
-        expr = `Cad_parts.Repeat.(along ${P.align ? '~align:true ' : ''}${p.closed ? '~closed:true ' : ''}${P.spread === 'step' ? `~step:${lit(P.step)} ` : ''}${sk}~from:(${v2(from(p))}) ~n:${P.n} ${code(p.plane)}\n      ${p.sketch ? `(outline ${p.sketch})` : `[ ${p.path.map(v2).join('; ')} ]`} ${f.name})`;
+        expr = `Cad_parts.Repeat.(along ${P.align ? '~align:true ' : ''}${p.closed ? '~closed:true ' : ''}${P.spread === 'step' ? `~step:${C.code('step')} ` : ''}${sk}~from:(${v2(from(p))}) ~n:${C.count('n')} ${code(p.plane)}\n      ${p.sketch ? `(outline ${p.sketch})` : `[ ${p.path.map(v2).join('; ')} ]`} ${f.name})`;
       }
       d.ctx.insert(`  let%feat ${name} =\n    ${expr}\n  in\n`, name, P.op, n);
     },

@@ -42,7 +42,7 @@ test('crochets et logements qui s’assemblent', async ({ page }) => {
   await shot(page, 'ch4-clip-logement');
   await ok(page);
   await waitEval(page, 12);
-  expect(await code(page)).toContain('place (Face.frame boite1 1)');
+  expect(await code(page)).toContain('place (Face.on boite1 "haut")');
   const b = await exportStl(page);
   expect(b.closed).toBe(true);
   // Retourné sur le corps (z → 20 − z, y inchangé par symétrie de la plaque) : jeu de 0,2 devant

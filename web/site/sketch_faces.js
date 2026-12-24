@@ -6,30 +6,30 @@
 // courbes), si bien que le code reste paramétrique.
 import { key, split, splitArc } from './sketch_trim.js';
 import { arcGeo, circleGeo, ellipseGeo, freeOvals, angleAt, pointOn, offCurve, lineTs, meet, TAU, ccwd } from './sketch_curves.js';
-import { loopPoints, splinePoints } from './sketch_arcs.js';
+import { loopPoints } from './sketch_arcs.js';
+import { splines, openSplines, isClosed, splinePairs, splineAt } from './sketch_splines.js';
 import { deleteSelection } from './sketch_delete.js';
 
 const E = 1e-6;
 const near = (P, Q) => Math.hypot(P.x - Q.x, P.y - Q.y) < 0.05; // contacts presque tangents : le point calculé retombe sur le sommet tracé
 
-// Arêtes de profil actuelles : lignes (clés), arcs et courbes lisses ouvertes (listes de points,
-// celles d'un contour mêlé de lignes comprises).
+// Arêtes de profil actuelles : lignes (clés) et arcs (les courbes lisses en sont toujours).
 export function profileSets(ed) {
-  const lines = new Set(ed.openProfile ?? []), arcs = new Set(ed.openArcs ?? []), splines = [...(ed.splines ?? [])];
+  const lines = new Set(ed.openProfile ?? []), arcs = new Set(ed.openArcs ?? []);
   for (const l of ed.loops) {
-    const arcIn = l.filter((it) => typeof it !== 'number' && !it.s).map((it) => it.a ?? it.r), sp = l.filter((it) => it.s).map((it) => it.s);
-    arcIn.forEach((k) => arcs.add(k)); splines.push(...sp);
-    const pairs = new Set([...arcIn.map((k) => key(ed.arcs[k].a, ed.arcs[k].b)), ...sp.map((x) => key(x[0], x.at(-1)))]), s = l.flatMap((it) => (it.s ? [it.s[0], it.s.at(-1)] : loopPoints(ed, [it])));
+    const arcIn = l.filter((it) => typeof it !== 'number' && !it.s).map((it) => it.a ?? it.r);
+    arcIn.forEach((k) => arcs.add(k));
+    const pairs = new Set([...arcIn.map((k) => key(ed.arcs[k].a, ed.arcs[k].b)), ...splinePairs(l)]), s = loopPoints(ed, l);
     s.forEach((p, i) => { const q = s[(i + 1) % s.length]; if (p !== q && !pairs.has(key(p, q))) lines.add(key(p, q)); });
   }
-  return { lines, arcs, splines };
+  return { lines, arcs };
 }
 // Vrai si des lignes et des arcs de profil, mis bout à bout, se referment (un cycle, sans rien couper).
 export function closesByEnds(ed) {
-  const { lines, arcs, splines } = profileSets(ed), up = ed.pts.map((P) => ed.pts.findIndex((o) => near(o, P)));
+  const { lines, arcs } = profileSets(ed), up = ed.pts.map((P) => ed.pts.findIndex((o) => near(o, P)));
   const root = (i) => { while (up[i] !== i) i = up[i]; return i; };
   const join = (a, b) => { const r = root(a), s = root(b); up[r] = s; return r === s; };
-  return ed.lines.some(([a, b]) => lines.has(key(a, b)) && join(a, b)) || [...arcs].some((k) => ed.arcs[k] && join(ed.arcs[k].a, ed.arcs[k].b)) || splines.some((s) => join(s[0], s.at(-1)));
+  return ed.lines.some(([a, b]) => lines.has(key(a, b)) && join(a, b)) || [...arcs].some((k) => ed.arcs[k] && join(ed.arcs[k].a, ed.arcs[k].b)) || openSplines(ed).some((s) => join(s[0], s.at(-1)));
 }
 // Point d'intersection : un point existant s'il est là, sinon un nouveau.
 function pointAtXY(ed, P) {
@@ -88,7 +88,12 @@ function cutOne(ed, prof, onClosed) {
     }
   }
   // Extrémité d'une courbe posée sur l'intérieur d'un arc (contact tangent) : l'arc est coupé là.
-  const ends = new Set([...L.flatMap(([[a, b]]) => [a, b]), ...A.flatMap((k) => [ed.arcs[k].a, ed.arcs[k].b])]);
+  const ends = new Set([...L.flatMap(([[a, b]]) => [a, b]), ...A.flatMap((k) => [ed.arcs[k].a, ed.arcs[k].b]), ...openSplines(ed).flatMap((s) => [s[0], s.at(-1)])]);
+  // Bout d'une courbe lisse posé sur une ligne : la ligne est coupée là.
+  for (const [[a, b], i] of L) for (const e of openSplines(ed).flatMap((s) => [s[0], s.at(-1)])) {
+    const dx = P(b).x - P(a).x, dy = P(b).y - P(a).y, l2 = dx * dx + dy * dy || 1, t = ((P(e).x - P(a).x) * dx + (P(e).y - P(a).y) * dy) / l2;
+    if (t > E && t < 1 - E && Math.hypot(P(a).x + t * dx - P(e).x, P(a).y + t * dy - P(e).y) < 1e-3 && cutLine(ed, i, e, prof)) return true;
+  }
   for (const k of A) {
     const g = arcGeo(ed, k);
     for (const e of ends) if (e !== ed.arcs[k].a && e !== ed.arcs[k].b && e !== ed.arcs[k].c && Math.abs(offCurve(g, P(e))) < 1e-3 && onArc(ed, k, P(e)) && cutArc(ed, k, e, prof)) return true;
@@ -136,7 +141,7 @@ function faces(ed, prof) {
   const P = (i) => ed.pts[i], edges = [];
   ed.lines.forEach(([a, b]) => { if (prof.lines.has(key(a, b))) edges.push({ u: a, v: b }); });
   for (const k of prof.arcs) if (ed.arcs[k]) edges.push({ u: ed.arcs[k].a, v: ed.arcs[k].b, k });
-  for (const sp of prof.splines) edges.push({ u: sp[0], v: sp.at(-1), sp }); // courbe lisse : bout à bout, non coupée
+  for (const s of openSplines(ed)) edges.push({ u: s[0], v: s.at(-1), s });
   // Arêtes pendantes retirées (un sommet de degré 1 ne borde aucune face).
   for (let again = true; again;) {
     const deg = new Map(); for (const e of edges) for (const x of [e.u, e.v]) deg.set(x, (deg.get(x) ?? 0) + 1);
@@ -145,7 +150,7 @@ function faces(ed, prof) {
   }
   // Point d'une arête à 2 % de son départ : départage les courbes tangentes au sommet.
   const sample = (e, rev, f) => {
-    if (e.sp) { const q = splinePoints(ed, e.sp), t = (rev ? 1 - f : f) * (q.length - 1), j = Math.min(q.length - 2, Math.floor(t)), u = t - j; return { x: q[j].x + u * (q[j + 1].x - q[j].x), y: q[j].y + u * (q[j + 1].y - q[j].y) }; }
+    if (e.s) return splineAt(ed, e.s, rev ? 1 - f : f);
     if (e.k == null) { const [s, t] = rev ? [P(e.v), P(e.u)] : [P(e.u), P(e.v)]; return { x: s.x + f * (t.x - s.x), y: s.y + f * (t.y - s.y) }; }
     const g = arcGeo(ed, e.k), th = g.ta + (rev ? (1 - f) : f) * g.span; return pointOn(g, th);
   };
@@ -165,17 +170,17 @@ function faces(ed, prof) {
       h = l[(i - 1 + l.length) % l.length]; // le suivant dans le sens horaire
     }
     // Aire (arcs échantillonnés) : positive pour une face bornée.
-    const n = (e) => (e.k == null && !e.sp ? 1 : 12), pts = cyc.flatMap((x) => Array.from({ length: n(x.e) }, (_, j) => sample(x.e, x.rev, j / n(x.e))));
+    const pts = cyc.flatMap((x) => { const n = x.e.s ? 8 * x.e.s.length : x.e.k == null ? 1 : 12; return Array.from({ length: n }, (_, j) => sample(x.e, x.rev, j / n)); });
     const area = pts.reduce((s, p, j) => { const q = pts[(j + 1) % pts.length]; return s + p.x * q.y - q.x * p.y; }, 0) / 2;
-    if (area > 1e-6) loops.push(cyc.map((x) => (x.e.sp ? { s: x.rev ? [...x.e.sp].reverse() : x.e.sp } : x.e.k == null ? x.from : x.rev ? { r: x.e.k } : { a: x.e.k })));
+    if (area > 1e-6) loops.push(cyc.map((x) => (x.e.s ? { s: x.rev ? [...x.e.s].reverse() : [...x.e.s] } : x.e.k == null ? x.from : x.rev ? { r: x.e.k } : { a: x.e.k })));
   }
+  for (const s of splines(ed)) if (isClosed(s)) loops.push([{ s: [...s] }]); // courbe fermée : un contour à elle seule
   return { loops, edges };
 }
 
 // Avant d'extruder : coupe aux intersections, cercles coupés en arcs, contours = faces.
 // Rend vrai si l'esquisse a changé (il faut la résoudre à nouveau).
 export function splitIntoFaces(ed) {
-  if (ed.loops.some((l) => l.length === 1 && l[0].s)) return false; // courbe lisse fermée : son contour tel quel
   const prof = profileSets(ed), before = JSON.stringify([ed.lines, ed.arcs, ed.circles.length, ed.loops]);
   for (let round = 0, more = true; more && round < 20; round++) {
     const onClosed = new Map();
@@ -187,9 +192,8 @@ export function splitIntoFaces(ed) {
   }
   const { loops, edges } = faces(ed, prof);
   ed.loops = loops;
-  const inFace = new Set(edges.map((e) => (e.k == null ? key(e.u, e.v) : `a${e.k}`)));
+  const inFace = new Set(edges.filter((e) => !e.s).map((e) => (e.k == null ? key(e.u, e.v) : `a${e.k}`)));
   ed.openProfile = [...prof.lines].filter((k) => !inFace.has(k) && ed.lines.some(([a, b]) => key(a, b) === k));
   ed.openArcs = new Set([...prof.arcs].filter((k) => ed.arcs[k] && !inFace.has(`a${k}`)));
-  const spIn = new Set(edges.filter((e) => e.sp).map((e) => e.sp)); ed.splines = prof.splines.filter((s) => !spIn.has(s));
   return JSON.stringify([ed.lines, ed.arcs, ed.circles.length, ed.loops]) !== before;
 }

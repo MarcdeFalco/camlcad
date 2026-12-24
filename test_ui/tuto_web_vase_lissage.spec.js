@@ -44,7 +44,7 @@ test('vase 2 du tutoriel : lissage de formes décalées, puis coque', async ({ p
   expect(full.max[2]).toBeCloseTo(120, 1); expect(full.min[2]).toBeCloseTo(0, 1);
   // 6. Coque par le dessus, 2 mm.
   await cmd(page, 'Coque');
-  await page.locator('#dialog input[type=number]').fill('2');
+  await page.locator('#dialog .drow input:not([type=checkbox])').fill('2');
   await humanClick(page, await worldPoint(page, [2, 3, 120]));
   await expect(page.locator('#shell-faces li button')).toHaveCount(1);
   await ok(); await page.keyboard.press('f'); await shot(page, 'web-vase2-3-vase');

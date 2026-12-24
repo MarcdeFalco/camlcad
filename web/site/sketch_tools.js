@@ -188,24 +188,6 @@ export function rubberShape(tool, A, q, n) {
   return Array.from({ length: m + 1 }, (_, k) => ({ x: A.x + r * Math.cos(a0 + (2 * Math.PI * k) / m), y: A.y + r * Math.sin(a0 + (2 * Math.PI * k) / m) }));
 }
 
-// Outil Courbe (spline, ch. 2) : chaque clic ajoute un point de passage ; cliquer le premier
-// ferme la courbe, qui devient un contour. Rend vrai si l'esquisse a changé.
-export function splineClick(ed, q) {
-  const i = ed.pointAt(q);
-  if (!ed.spl) { ed.spl = [i]; return false; }
-  if (i === ed.spl[0] && ed.spl.length >= 3) { ed.loops.push([{ s: [...ed.spl, i] }]); ed.spl = null; return true; }
-  if (i === ed.spl[ed.spl.length - 1]) return endSpline(ed); // second clic sur le dernier point : courbe ouverte
-  ed.spl.push(i);
-  return curveEnd(ed, i) && endSpline(ed); // posée sur le bout d'une ligne, d'un arc ou d'une courbe : finie là
-}
-const curveEnd = (ed, i) => ed.lines.some((l) => l.includes(i)) || ed.arcs.some((a) => a.a === i || a.b === i) || (ed.splines ?? []).some((s) => s[0] === i || s.at(-1) === i);
-// Courbe lisse ouverte (Entrée, double clic, ou bout d'une autre courbe) : un bord de profil
-// comme une ligne, qui ferme un contour avec elles (sketch_faces.js).
-export function endSpline(ed) {
-  if (!(ed.spl?.length >= 2)) return false;
-  ed.splines = [...(ed.splines ?? []), ed.spl]; ed.spl = null; return true;
-}
-
 // Ellipse (ch. 2) : centre, extrémité du grand axe, puis un point qui donne le demi-petit axe
 // (sa distance au grand axe). Rend vrai à la création.
 export function ellipseClick(ed, q) {
@@ -239,9 +221,11 @@ export function polyClick(ed, q, at = null) {
   const prev = ed.chain[ed.chain.length - 1];
   if (i !== prev && !ed.lines.some(([a, b]) => (a === prev && b === i) || (a === i && b === prev))) { // déjà tracée : pas de doublon
     ed.lines.push([prev, i]);
-    // Contrainte implicite : ligne presque horizontale ou verticale (à 3° près).
-    const A = ed.pts[prev], B = ed.pts[i], ang = Math.abs(Math.atan2(B.y - A.y, B.x - A.x) * 180 / Math.PI) % 180, l = ed.lines.length - 1;
-    if (ang < 3 || ang > 177 || Math.abs(ang - 90) < 3) { cons(ed, ang < 3 || ang > 177 ? 'horizontal' : 'vertical', [l]); ed.autoCons = ed.cons[ed.cons.length - 1]; } // retirée si elle rend l'esquisse redondante (sketch.js)
+    // Contrainte implicite : ligne presque horizontale ou verticale, à 3° près, ou jusqu'à 8° quand
+    // l'écart ne se voit pas à l'écran (ligne courte ou vue de loin : quelques pixels, une main ordinaire).
+    const A = ed.pts[prev], B = ed.pts[i], dx = Math.abs(B.x - A.x), dy = Math.abs(B.y - A.y), l = ed.lines.length - 1;
+    const near = (Math.atan2(Math.min(dx, dy), Math.max(dx, dy)) * 180) / Math.PI;
+    if (near < 3 || (at == null && near < 8 && Math.min(dx, dy) < 0.45 * ed.tol())) { cons(ed, dy < dx ? 'horizontal' : 'vertical', [l]); ed.autoCons = ed.cons[ed.cons.length - 1]; } // retirée si elle rend l'esquisse redondante (sketch.js)
     // Bout accroché au point de tangence d'une ellipse : la ligne lui reste tangente.
     const on = ed.cons.find((c) => c.kind === 'on_ellipse' && c.refs[0] === i);
     if (on && tangentPoints(ellipseGeo(ed, on.refs[1]), A).some((X) => Math.hypot(X.x - B.x, X.y - B.y) < 1e-6)) cons(ed, 'tangent_ellipse', [l, on.refs[1], i]);
@@ -260,14 +244,14 @@ export function orientAngle(ed, refs, v) {
   return Math.abs(th - v) <= Math.abs(th + v) ? refs : [refs[1], refs[0]];
 }
 
+// Sommets de la face d'appui et sommets de la pièce projetés sur le plan : ils accrochent le
+// curseur (comme les arêtes du modèle dans un modeleur) ; le point posé y est fixe. Rend le sommet (coordonnées du plan) ou null.
 // Centres des bords circulaires de la face d'appui (un contour aux points équidistants de leur
 // centre), calculés une fois par face : un cercle s'y centre comme sur l'arête d'un modeleur.
 const circleCenters = (loops) => (loops ?? []).filter((l) => l.length >= 8).flatMap((l) => {
   const c = l.reduce((m, p) => ({ x: m.x + p.x / l.length, y: m.y + p.y / l.length }), { x: 0, y: 0 }), r = l.map((p) => Math.hypot(p.x - c.x, p.y - c.y)), R = r.reduce((m, x) => m + x / r.length, 0);
   return R > 1e-3 && r.every((x) => Math.abs(x - R) < 0.02 * R + 0.01) ? [c] : [];
 });
-// Sommets de la face d'appui, centres de ses bords circulaires et sommets de la pièce projetés sur
-// le plan : ils accrochent le curseur (comme les arêtes du modèle dans un modeleur) ; le point posé y est fixe. Rend le sommet (coordonnées du plan) ou null.
 export function faceVertex(ed, q) {
   if (!q) return null;
   let best = null, d0 = ed.tol();

@@ -18,10 +18,11 @@ test('vase 1 du tutoriel : révolution d’une courbe lisse, puis coque', async 
   await page.keyboard.press('s'); await page.locator('#tree .row', { hasText: 'Plan XZ' }).click(); await expect(page.locator('#palette')).toBeVisible();
   await line(0, 0, 0, 20, 150); await page.keyboard.press('f'); await page.waitForTimeout(400);
   await line(0, 0, 20, 0, 40); await line(0, 150, 20, 0, 30);
-  // 4. Courbe lisse d'un bout à l'autre : elle se termine sur le bout de la ligne du haut.
+  // 4. Courbe lisse d'un bout à l'autre, posée sur le bout de la ligne du haut ; Entrée la termine.
   await page.locator('[data-tool=spline]').click();
   for (const [x, y] of [[40, 0], [50, 45], [26, 95], [22, 125], [30, 150]]) await S(x, y);
-  await expect.poll(() => page.evaluate(() => window.camlcadSketch.splines?.length ?? 0)).toBe(1);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => (window.camlcadSketch.splines ?? []).filter((x) => x[0] !== x.at(-1)).length)).toBe(1);
   await shot(page, 'web-vase1-1-profil');
   // 6. Révolution : le profil fermé par la courbe, autour de l'axe y de l'esquisse (la ligne d'axe).
   await cmd(page, 'Révolution');
@@ -32,7 +33,7 @@ test('vase 1 du tutoriel : révolution d’une courbe lisse, puis coque', async 
   expect(full.max[2] - full.min[2]).toBeCloseTo(150, 1);
   // 7. Coque par le dessus : 2 mm.
   await cmd(page, 'Coque');
-  await page.locator('#dialog input[type=number]').fill('2');
+  await page.locator('#dialog .drow input:not([type=checkbox])').fill('2');
   await humanClick(page, await worldPoint(page, [3, 2, full.max[2]]));
   await expect(page.locator('#shell-faces li button')).toHaveCount(1);
   await ok(); await page.keyboard.press('f'); await shot(page, 'web-vase1-3-vase');

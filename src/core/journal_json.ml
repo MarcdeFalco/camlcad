@@ -54,30 +54,40 @@ let rec op s =
   | Scale (_, s) -> op s
   | Loft _ -> "loft"
   | Cavity _ -> "cavity"
+  | Rib _ -> "rib"
   | Sweep _ -> "sweep"
   | Mesh _ -> "mesh"
   | Place (_, s) -> op s
 
 (* Une face : normale, point, puis ses sommets. Les sommets se calculent une fois pour toutes les
    faces : un contour d'arcs en a des centaines. *)
-let faces shape =
+let faces shape corners =
   let rec go ps cs =
     match (ps, cs) with
     | [], _ -> []
     | (p : Face.plane) :: ps, cs ->
         let c, cs = match cs with c :: r -> (c, r) | [] -> ([], []) in
         arr (List.map num (Geom.V3.[ p.normal.x; p.normal.y; p.normal.z; p.point.x; p.point.y; p.point.z ]
-                           @ List.concat_map (fun (v : Geom.V3.t) -> [ v.x; v.y; v.z ]) c))
+                           @ List.concat_map (fun (_, (v : Geom.V3.t)) -> [ v.x; v.y; v.z ]) c))
         :: go ps cs
   in
-  go (Face.planes shape) (Face.all_corners shape)
+  go (Face.planes shape) corners
+
+(* Une face ronde : nom, début de l'axe, direction, rayon, longueur, arbre ou trou. *)
+let round (n, (c : Round.t)) =
+  let o = Geom.Frame.origin c.frame and d = Geom.Frame.z_axis c.frame in
+  arr (escape n :: List.map num Geom.V3.[ o.x; o.y; o.z; d.x; d.y; d.z; c.r; c.h ] @ [ string_of_bool c.outer ])
 
 let feature (f : Doc.feature_info) =
+  let corners = Face.named_corners f.f_shape in
   obj
     [ ("id", string_of_int f.f_id); ("name", escape f.f_name); ("loc", loc f.f_loc);
       ("deps", arr (List.map string_of_int f.f_deps)); ("shape", string_of_int (Shape.id f.f_shape));
       ("op", escape (op f.f_shape)); ("suppressed", string_of_bool f.f_suppressed);
-      ("faces", arr (faces f.f_shape)) ]
+      ("faces", arr (faces f.f_shape corners));
+      ("rounds", arr (List.map round (Round.all f.f_shape)));
+      ("face_names", arr (List.map (opt escape) (Face.names f.f_shape)));
+      ("corner_names", arr (List.map (fun l -> arr (List.map (fun (n, _) -> escape n) l)) corners)) ]
 
 let body (j : Doc.journal) =
   [ ("params", arr (List.map param j.params)); ("features", arr (List.map feature j.features)) ]

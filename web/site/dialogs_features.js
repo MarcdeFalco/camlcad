@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { el, fmt } from './timeline.js';
 import { num, choice, row, OPS, BODY_OPS } from './dialogs.js';
+import { dims, dimInput } from './dim_input.js';
 import { distanceHandle } from './gizmo.js'; import { faceRepere } from './planes.js';
 
 export const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
@@ -73,14 +74,14 @@ export function combine(d, journal) {
 export function move(d) {
   const part = d.ctx.part();
   if (!part) { d.ctx.notify('Pas de pièce à déplacer.', true); return; }
-  const P = { dx: 0, dy: 0, dz: 0, axis: 'Z', deg: 0, copy: false };
+  const P = { dx: 0, dy: 0, dz: 0, axis: 'Z', deg: 0, copy: false }, C = dims(P, () => preview());
   const preview = () => {
     const o = new THREE.Mesh(part.geometry.clone());
     o.applyMatrix4(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...AXES[P.axis]), (P.deg * Math.PI) / 180));
     o.applyMatrix4(new THREE.Matrix4().makeTranslation(P.dx, P.dy, P.dz));
     d.setPreview(o, 0x3d8bff);
   };
-  const n3 = (k) => num(P[k], (v) => { P[k] = v; preview(); });
+  const n3 = (k) => C.input(k);
   d.open('DÉPLACER', [
     row('Translation x', n3('dx'), el('span', { className: 'unit', textContent: 'mm' })),
     row('Translation y', n3('dy'), el('span', { className: 'unit', textContent: 'mm' })),
@@ -92,8 +93,8 @@ export function move(d) {
     key: 'move',
     ok: () => {
       const n = d.ctx.nextIndex(), name = `${P.copy ? 'copie' : 'deplacement'}${n}`;
-      const rot = P.deg ? ` |> rotate ~axis:${AXIS_CODE[P.axis]} ~deg:${litp(P.deg)}` : '';
-      const tr = P.dx || P.dy || P.dz ? ` |> translate ${v3x({ x: P.dx, y: P.dy, z: P.dz })}` : '';
+      const rot = P.deg || C.any('deg') ? ` |> rotate ~axis:${AXIS_CODE[P.axis]} ~deg:${C.code('deg')}` : '';
+      const tr = P.dx || P.dy || P.dz || C.any('dx', 'dy', 'dz') ? ` |> translate (Geom.V3.v ${C.code('dx')} ${C.code('dy')} ${C.code('dz')})` : '';
       if (!rot && !tr) return false;
       d.ctx.insertResult(name, (x) => (P.copy ? `Shape.(${x} + (${x}${rot}${tr}))` : `Shape.(${x}${rot}${tr})`));
     },
@@ -117,10 +118,10 @@ export function pressPull(d, face, loops, extrude = false, fs = null) {
     const m = new THREE.Mesh(g), f = face.frame; m.matrixAutoUpdate = false; m.matrix.makeBasis(f.x, f.y, f.z).setPosition(f.origin);
     d.setPreview(m, { join: 0x2ecc71, cut: 0xe74c3c, intersect: 0x3d8bff, new: 0xe67e22 }[op()]);
   };
-  const distIn = num(P.dist, (v) => { P.dist = v; preview(); d.gizmo?.set(v); });
+  const distIn = dimInput(P.dist, (v, x) => { P.dist = v; P.expr = x; preview(); d.gizmo?.set(v); });
   const opSel = choice(BODY_OPS, P.op, (v) => {
     P.op = v;
-    if (v === 'cut' && P.dist > 0) { P.dist = -P.dist; distIn.value = String(P.dist); d.gizmo?.set(P.dist); }
+    if (v === 'cut' && P.dist > 0) { P.dist = -P.dist; P.expr = null; distIn.value = String(P.dist); d.gizmo?.set(P.dist); }
     preview();
   });
   d.open(extrude ? 'EXTRUSION' : 'POUSSER / TIRER', [
@@ -136,7 +137,9 @@ export function pressPull(d, face, loops, extrude = false, fs = null) {
       const poly = (l) => `Profile.polygon [ ${l.map(R.to).map((p) => `Geom.V2.v ${litp(Math.round(p.x * 1e4) / 1e4 + 0)} ${litp(Math.round(p.y * 1e4) / 1e4 + 0)}`).join('; ')} ]`;
       const prof = loops.slice(1).reduce((acc, l) => `Profile.difference (${acc}) (${poly(l)})`, poly(loops[0]));
       const z = P.dist > 0 ? -e : -h; // recouvre la face de 0,01 mm (pas de faces confondues) ; un nouveau corps se pose dessus
-      const code = `  let%feat ${name} =\n    let repere = ${R.code} in\n    Shape.(extrude ~h:${lit(h + e)} (${prof}) |> translate (Geom.V3.v 0. 0. ${litp(z)}) |> place repere)\n  in\n`;
+      // Distance en expression de paramètres : gardée telle quelle.
+      const H = P.expr ? `    let h = ${P.dist < 0 ? `-. (${P.expr})` : P.expr} in\n` : '', hc = P.expr ? (e ? `(h +. ${lit(e)})` : 'h') : lit(h + e), zc = P.expr && P.dist < 0 ? '(-. h)' : litp(z);
+      const code = `  let%feat ${name} =\n    let repere = ${R.code} in\n${H}    Shape.(extrude ~h:${hc} (${prof}) |> translate (Geom.V3.v 0. 0. ${zc}) |> place repere)\n  in\n`;
       d.ctx.insert(code, name, op(), n);
     },
   });
@@ -145,7 +148,7 @@ export function pressPull(d, face, loops, extrude = false, fs = null) {
   if (extrude && d.ctx.viewport) {
     const l = loops[0], c = l.reduce((a, p) => ({ x: a.x + p.x / l.length, y: a.y + p.y / l.length }), { x: 0, y: 0 }), f = face.frame;
     d.gizmo = distanceHandle(d.ctx.viewport, { origin: f.origin.clone().addScaledVector(f.x, c.x).addScaledVector(f.y, c.y), dir: f.z, value: P.dist, onChange: (v) => {
-      P.dist = Math.round(v * 100) / 100; distIn.value = String(P.dist);
+      P.dist = Math.round(v * 100) / 100; P.expr = null; distIn.value = String(P.dist);
       if (P.dist < 0 && P.op === 'join') { P.op = 'cut'; opSel.value = 'cut'; } else if (P.dist > 0 && P.op === 'cut') { P.op = 'join'; opSel.value = 'join'; }
       preview();
     } });
@@ -157,11 +160,11 @@ export function pressPull(d, face, loops, extrude = false, fs = null) {
 // le dessous, ou les deux écartés le long de la normale (pour imprimer une pièce en deux).
 export function split(d, planes) {
   const keys = Object.keys(planes);
-  const P = { plane: keys[0], keep: 'both', gap: 5 };
+  const P = { plane: keys[0], keep: 'both', gap: 5 }, C = dims(P);
   d.open('DIVISER LE CORPS', [
     row('Plan', choice(Object.fromEntries(keys.map((k) => [k, planes[k].label ?? `Plan ${k}`])), P.plane, (v) => { P.plane = v; })),
     row('Garder', choice({ both: 'Les deux, séparées', above: 'Le dessus', below: 'Le dessous' }, P.keep, (v) => { P.keep = v; })),
-    row('Écart', num(P.gap, (v) => { P.gap = v; }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
+    row('Écart', C.input('gap', { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
   ], {
     key: 'split',
     ok: () => {
@@ -170,7 +173,7 @@ export function split(d, planes) {
         const head = `\n    let p = ${pc} in\n    let demi z = Shape.(cube ~center:true (Geom.V3.v 4000. 4000. 2000.) |> translate (Geom.V3.v 0. 0. z) |> place p) in\n    `;
         if (P.keep === 'above') return `${head}Shape.(${x} * demi 1000.)\n `;
         if (P.keep === 'below') return `${head}Shape.(${x} * demi (-1000.))\n `;
-        return `${head}Shape.(((${x} * demi 1000.) |> translate (Geom.V3.scale ${lit(P.gap)} (Geom.Plane.normal p))) + (${x} * demi (-1000.)))\n `;
+        return `${head}Shape.(((${x} * demi 1000.) |> translate (Geom.V3.scale ${C.code('gap')} (Geom.Plane.normal p))) + (${x} * demi (-1000.)))\n `;
       });
     },
   });

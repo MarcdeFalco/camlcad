@@ -96,7 +96,7 @@ test('déplacement au millième : écrit tel qu’il est tapé', async ({ page }
   await page.getByRole('button', { name: 'OK' }).click();
   await expect(page.locator('#status')).toContainText('12 triangles');
   await cmd(page, 'Déplacer');
-  await page.locator('#dialog input[type=number]').first().fill('12.345');
+  await page.locator('#dialog input.dimfield').first().fill('12.345');
   await page.getByRole('button', { name: 'OK' }).click();
   await expect.poll(() => code(page)).toContain('Geom.V3.v 12.345 0. 0.');
 });

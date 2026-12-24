@@ -7,9 +7,10 @@ import { el, fmt } from './timeline.js';
 import { readMesh } from './mesh_read.js';
 import { repairMesh, toStl } from './mesh_repair.js';
 import { keep, kept, freeName } from './import_store.js';
+import { initFonts, loadFont, openFont, SITE_FONTS } from './fonts.js';
 
-// Au démarrage du worker : tous les maillages gardés lui sont redonnés (avant la première évaluation).
-export async function sendImports(worker) { for (const [name, data] of await kept()) worker.postMessage({ kind: 'file', name, data }); }
+// Au démarrage du worker : tous les fichiers gardés (maillages, polices) lui sont redonnés (avant la première évaluation).
+export async function sendImports(worker) { initFonts(worker); for (const [name, data] of await kept()) worker.postMessage({ kind: 'file', name, data }); }
 
 const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9_.-]+/g, '_') || 'objet';
 
@@ -86,7 +87,16 @@ export function importStl(d, worker) {
 // redemander, une fois par nom. Rend un message clair, ou null si l'erreur est autre.
 const asked = new Set();
 export function missingFile(d, worker, error, reeval) {
-  const name = /Sys_error "(?:[^"]*\/)?([^"/]+): No such file/.exec(error)?.[1]; if (!name) return null;
+  const name = /Sys_error ?\(?"(?:[^"]*\/)?([^"/]+): No such file/.exec(error)?.[1]; if (!name) return null;
+  if (name in SITE_FONTS) { loadFont(name).then(reeval, (e) => d.ctx.notify(`${e.message}.`, true)); return `Chargement de la police « ${SITE_FONTS[name]} »…`; }
+  if (/\.ttf$/i.test(name)) {
+    if (!asked.has(name) && !d.key) {
+      asked.add(name);
+      d.open('POLICE MANQUANTE', [el('div', { id: 'import-manquant', textContent: `Le document utilise la police « ${name} », absente de ce navigateur.` })],
+        { key: 'missing', okLabel: 'Choisir le fichier…', cancelLabel: 'Plus tard', ok: () => openFont(d.ctx.notify, reeval, name) });
+    }
+    return `Police « ${name} » absente de ce navigateur : ouvrez-la (Texte, « Ouvrir une police… »), ou choisissez-en une autre dans le code.`;
+  }
   if (!asked.has(name) && !d.key) {
     asked.add(name);
     d.open('FICHIER MANQUANT', [

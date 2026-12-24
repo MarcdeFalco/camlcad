@@ -1,7 +1,7 @@
 // Copies d'esquisse (Black Book ch. 2 : Mirror, Rectangular Pattern) : les éléments
 // sélectionnés sont recopiés et liés aux originaux par des contraintes (symétrie par
 // rapport à une ligne, écarts en x et y), ce qui garde la copie associative.
-import { loopPoints } from './sketch_arcs.js'; import { profileSets } from './sketch_faces.js'; import { key } from './sketch_trim.js';
+import { loopPoints } from './sketch_arcs.js'; import { splines, splineIndex } from './sketch_splines.js'; import { profileSets } from './sketch_faces.js'; import { key } from './sketch_trim.js';
 
 const cons = (ed, kind, refs, value) => ed.cons.push(value === undefined ? { kind, refs } : { kind, refs, value });
 
@@ -13,6 +13,7 @@ function usedPoints(ed, items) {
     if (kind === 'l') ed.lines[i].forEach((p) => s.add(p));
     if (kind === 'c') s.add(ed.circles[i].c);
     if (kind === 'a') { const a = ed.arcs[i]; [a.c, a.a, a.b, ...(a.e == null ? [] : [ed.ellipses[a.e].a])].forEach((p) => s.add(p)); }
+    if (kind === 's') splines(ed)[i].forEach((p) => s.add(p));
     if (kind === 'e') { s.add(ed.ellipses[i].c); s.add(ed.ellipses[i].a); }
   }
   return [...s];
@@ -20,7 +21,7 @@ function usedPoints(ed, items) {
 
 // Copie générique : map(p) donne le point image (créé au besoin) ; flip : orientation inversée.
 function copy(ed, items, map, flip) {
-  const L = new Map(), A = new Map(), O = new Map(), prof = profileSets(ed), inLoop = new Set();
+  const L = new Map(), A = new Map(), S = new Set(), O = new Map(), prof = profileSets(ed), inLoop = new Set();
   const oval = (e) => { if (!O.has(e)) { const o = ed.ellipses[e]; O.set(e, ed.ellipses.push({ ...o, c: map(o.c), a: map(o.a) }) - 1); } return O.get(e); }; // ellipse copiée une fois, même portée par plusieurs arcs
   for (const { kind, i } of items) {
     if (kind === 'l') {
@@ -29,11 +30,12 @@ function copy(ed, items, map, flip) {
     if (kind === 'c') { const c = ed.circles[i]; ed.circles.push({ c: map(c.c), r: c.r }); cons(ed, 'equal_radius', [i, ed.circles.length - 1]); }
     if (kind === 'a') { const a = ed.arcs[i]; A.set(i, ed.arcs.length); ed.arcs.push({ c: map(a.c), a: map(flip ? a.b : a.a), b: map(flip ? a.a : a.b), ...(a.e == null ? {} : { e: oval(a.e) }) }); if (ed.openArcs?.has(i)) ed.openArcs.add(ed.arcs.length - 1); }
     if (kind === 'e') oval(i);
+    if (kind === 's') { S.add(i); splines(ed).push(splines(ed)[i].map(map)); }
   }
   // Boucles entièrement choisies : recopiées (à l'envers si l'orientation est inversée).
   const hasLine = (p, q) => ed.lines.some(([a, b], k) => L.has(k) && ((a === p && b === q) || (a === q && b === p)));
   for (const l of [...ed.loops]) {
-    const arcsOk = l.every((it) => typeof it === 'number' || A.has(it.a ?? it.r));
+    const arcsOk = l.every((it) => typeof it === 'number' || (it.s ? S.has(splineIndex(ed, it.s)) : A.has(it.a ?? it.r)));
     const seq = loopPoints(ed, l);
     const linesOk = l.every((it, k) => {
       const next = l[(k + 1) % l.length];
@@ -41,8 +43,8 @@ function copy(ed, items, map, flip) {
       return hasLine(it, next);
     });
     if (!arcsOk || !linesOk || !seq.length) continue;
-    seq.forEach((p, k) => inLoop.add(key(p, seq[(k + 1) % seq.length]))); l.forEach((it) => { if (typeof it !== 'number') inLoop.add(it.a ?? it.r); });
-    const img = l.map((it) => (typeof it === 'number' ? map(it) : it.a != null ? { a: A.get(it.a) } : { r: A.get(it.r) }));
+    seq.forEach((p, k) => inLoop.add(key(p, seq[(k + 1) % seq.length]))); l.forEach((it) => { if (typeof it !== 'number' && !it.s) inLoop.add(it.a ?? it.r); });
+    const img = l.map((it) => (typeof it === 'number' ? map(it) : it.s ? { s: flip ? it.s.map(map).reverse() : it.s.map(map) } : it.a != null ? { a: A.get(it.a) } : { r: A.get(it.r) }));
     ed.loops.push(flip ? img.reverse() : img);
   }
   // Une ligne ou un arc de profil copié sans sa boucle entière reste du profil (pas de construction).

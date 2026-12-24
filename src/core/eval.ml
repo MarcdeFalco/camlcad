@@ -167,6 +167,13 @@ module Make (K : Kernel.S) = struct
               let v = Hollow.cavity ~t ~openings m in
               (* Paroi plus épaisse que la pièce : il ne reste pas de vide, la coque est pleine. *)
               if Mesh.volume v <= 1e-6 *. Mesh.volume m || Hollow.folded_area m v > 0.25 then K.empty else K.of_mesh v
+          | Rib { t; _ } when not (t > 0.) -> K.empty
+          | Rib { t; on; from; upto; extend; body } -> (
+              match Rib.region ~extend ~bite:(t /. 2.) (Rib.section (K.to_mesh (solid c body)) on) from upto with
+              | None -> K.empty
+              | Some ps ->
+                  let k = K.extrude (K.section_of_contours [ ps ]) ~h:t ~twist:0. ~scale_top:1. in
+                  K.transform (Geom.Frame.compose on (Geom.Frame.at 0. 0. (-.t /. 2.))) k)
           | Loft { sections = l; smooth; start; finish } ->
               let outline p = Loft.outline ~segments:(segments q ~r:(radius p) ~deg:360.) p in
               let ls = List.filter_map (fun (f, p) -> Option.map (fun o -> (f, o)) (outline p)) l in
@@ -203,7 +210,7 @@ module Make (K : Kernel.S) = struct
           | Union (a, b) | Difference (a, b) | Intersection (a, b) ->
               let t = prepared c s in
               if t == s then (shape a; shape b) else shape t
-          | Place (_, a) | Mirror (_, a) | Scale (_, a) | Cavity { body = a; _ } -> shape a)
+          | Place (_, a) | Mirror (_, a) | Scale (_, a) | Cavity { body = a; _ } | Rib { body = a; _ } -> shape a)
     in
     Common_frame.clear c.frames;
     List.iter shape keep;

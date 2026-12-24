@@ -41,6 +41,7 @@ export function initAssembly(ctx) {
   return {
     mech, comps,
     get active() { return mech.active; },
+    models: (cmd) => solid.has(cmd), // commande qui écrit une étape dans le code
     blocked(cmd) { const t = solid.has(cmd) && comps.target(); if (t?.error) notify(t.error, true); return !!t?.error; },
     commands: {
       component: () => comps.create(), copycomp: () => comps.copy(), joint: () => joint(), link: () => linkDialog(shared, mech.state?.coords ?? []),

@@ -19,7 +19,6 @@ let support (m : Mesh.t) (p : Face.plane) =
 
 let shape =
   let size = mm 3. 30. in
-  (* Révolution d'angle négatif : normales des deux bouts inversées dans [Face.planes], signalé. *)
   let* s =
     G.oneof
       [ (let+ v = G.map3 V3.v size size size and+ center = G.bool in ("cube", 6, Shape.cube ~center v));
@@ -27,7 +26,7 @@ let shape =
         (let+ ps = convex 5. 20. and+ h = size and+ rev = G.bool in ("extrusion", 2 + List.length ps, Shape.extrude ~h (poly (if rev then List.rev ps else ps))));
         (let+ ps = star ~min_n:8 10. 20. and+ h = size in ("extrusion percée", 2 + List.length ps + 4, Shape.extrude ~h Profile.(difference (poly ps) (rect ~center:true ~w:1. ~h:1. ()))));
         (let+ ps = convex 5. 20. and+ h = size and+ k = mm 0.3 2. in ("lissage", 2, Shape.loft [ (Plane.xy, poly ps); (Plane.offset h Plane.xy, poly (List.map (V2.scale k) ps)) ]));
-        (let+ w = size and+ h = size and+ x = size and+ deg = mm 10. 350. in ("révolution", 4, Shape.revolve ~deg (Profile.translate (V2.v x 0.) (Profile.rect ~w ~h ()))));
+        (let+ w = size and+ h = size and+ x = size and+ deg = mm 10. 350. and+ neg = G.bool in let deg = if neg then -.deg else deg in ("révolution", 4, Shape.revolve ~deg (Profile.translate (V2.v x 0.) (Profile.rect ~w ~h ()))));
         (let+ v = G.map3 V3.v (mm 10. 30.) (mm 10. 30.) (mm 10. 30.) and+ t = mm 0.5 3. in ("vide de coque", 6, Shape.cavity ~t ~openings:[ Frame.at 0. 0. v.z ] (Shape.cube v))) ]
   in
   let* f = frame 40. in let* n = dir in
@@ -42,7 +41,7 @@ let shape =
 
 let run () =
   prop ~count:300 "faces : chaque plan annoncé est une face, normale sortante" ~print:(fun (n, _, _) -> n) shape
-    (fun (_, n, s) ->
+    (fun (sorte, n, s) ->
       let m = K.to_mesh (solid s) in
       let l = Face.planes s in
       if List.length l <> n then fail "%d faces au lieu de %d" (List.length l) n;
@@ -52,4 +51,14 @@ let run () =
           let f = Face.frame s i in
           near ~abs:1e-5 "repère sur la face" (V3.dot p.normal (V3.sub (Frame.origin f) p.point)) 0.;
           near "z du repère" (V3.dot (Frame.z_axis f) p.normal) 1.;
-          match Face.find s p with None -> fail "face %d introuvable" i | Some _ -> ()) l)
+          match Face.find s p with None -> fail "face %d introuvable" i | Some _ -> ()) l;
+      (* Par nom : la même face ; sommets dans leur plan. *)
+      let names = Face.names s and corners = Face.named_corners s in
+      if List.length names <> n || List.length corners <> n then fail "noms ou sommets : pas un par face";
+      List.iteri (fun i (p : Face.plane) ->
+          (match List.nth names i with
+           (* Deux polygones sans esquisse ont chacun un côté « c0 » : ambigu, sans nom. *)
+           | None when String.starts_with ~prefix:"extrusion percée" sorte -> ()
+           | None | Some "" -> fail "face %d sans nom unique" i
+           | Some nom -> if Face.find s { p with point = Frame.origin (Face.on s nom) } = None || V3.dist (Frame.z_axis (Face.on s nom)) p.normal > 1e-6 then fail "« %s » n'est pas la face %d" nom i);
+          List.iter (fun (_, v) -> near ~abs:1e-5 "sommet dans la face" (V3.dot p.normal (V3.sub v p.point)) 0.) (List.nth corners i)) l)

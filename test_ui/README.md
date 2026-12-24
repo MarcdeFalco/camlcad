@@ -62,6 +62,8 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `liaison.spec.js` | Black Book ch. 7 : deux pièces tapées dans le code, liaison pivot créée au dialogue, pilotée au curseur |
 | `esquisse_supprimer.spec.js` | Black Book ch. 2 et 3 : Suppr d'un cercle et d'un côté (contour ouvert), projection du contour d'une face, cercle accroché à un coin projeté |
 | `conge.spec.js` | Black Book ch. 6 : congé R3 puis chanfrein 2 sur deux arêtes d'une boîte (volumes) |
+| `conge_parametres.spec.js` | Deux congés voisins, écrits par le nom des faces de leur arête : longueur, hauteur et rayon changés, volume exact |
+| `cube_pliant_1.spec.js` à `_4` | Cube pliant refait au clic depuis un document vide : six plaques dessinées en place, cinq charnières à axe pris, logements, taquets en dépouille, puis un chiffre incrusté par plaque et le 3MF en couleurs ; toutes les cotes en paramètres |
 | `plan.spec.js` | Black Book ch. 11 et 1 : plan automatique de l'équerre (5 vues dont coupe A-A et isométrique, cotes 60 / 30 / 25, échelle 2:1), capture PNG de la vue |
 | `tuto_humain_ch11_practical1.spec.js` | Ch. 11, Practical 1 au clic humain : bague du kit (refaite), vue de dessus 1:1 et projetée, repères de centre, cotes Ø64, Ø35, 2× Ø6, 2× Ø10, 14, 10, isométrique, coupe, cartouche, SVG et PDF ; le diamètre passe à 70, les cotes suivent |
 | `tuto_humain_ch11_practical2.spec.js` | Ch. 11, Practical 2 : mise en plan de l'assemblage bielle-manivelle, nomenclature et bulles |
@@ -98,6 +100,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `depouille.spec.js` | Black Book ch. 3 : carré de 20 extrudé de 10 avec dépouille atan(0,5) : tronc de pyramide (volume) |
 | `etude.spec.js` | Black Book ch. 7 : bielle-manivelle, étude de mouvement à trois étapes lue dans la vue |
 | `texte.spec.js` | Black Book ch. 2 et 3 : texte en relief puis gravé sur le dessus d'un pavé (Cad_parts.Text, volumes) |
+| `texte_police.spec.js` | Texte sur deux lignes dans Fira Code, gravé ; lettre incrustée d'une autre couleur, à fleur, 3MF à deux filaments, rechargement ; police ouverte par l'utilisateur, illisible refusée, manquante redemandée |
 | `esquisse_points.spec.js` | Black Book ch. 2 : rectangle par trois points (aire), cercles par deux et trois points, arc par trois points |
 | `couches.spec.js` | Impression 3D : 150 couches de 0,2 mm sur l'équerre, première couche (contour), couche du milieu au clavier, couches de 0,3 mm |
 | `esquisse_construction.spec.js` | Black Book ch. 2 : hexagone circonscrit (apothème), rectangle passé en construction (X) puis rétabli, seul l'hexagone extrudé |
@@ -123,6 +126,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `frise.spec.js` | Double-clic sur une feature, cote modifiée ; marqueur glissé (corps présents à l'étape), menu contextuel « Revenir avant cette étape », lecteur |
 | `vue.spec.js` | Cube de vue : face Dessus, flèches vers les faces voisines, orbite à la souris, vue de départ, face Avant |
 | `export.spec.js` | Bouton STL : fichier téléchargé, STL binaire cohérent avec la pièce ; pièce en deux corps : un STL par corps ou un seul, 3MF en un objet qui garde les places ou un objet par corps |
+| `export_couleurs.spec.js` | Plaque et lettres d'une autre couleur : couleur choisie au clic droit et gardée dans le code, 3MF à un filament par couleur, écrit pour PrusaSlicer ou OrcaSlicer, en place, par groupe encastré ou pièce par pièce |
 | `lissage_raccord.spec.js` | Raccord tangent d'un lissage au départ d'un cylindre, puis évasé de 30° |
 | `mecanisme.spec.js` | Bielle-manivelle : onglet MÉCANISME, animation (l'image change), curseur de mouvement, interférences |
 | `tuto_demarrage.spec.js` | Audit UX : ouverture sur un document vide (carte de départ, Esquisse qui pulse), plaque extrudée, nom du document, exemple puis ↶, Nouveau |
@@ -148,7 +152,8 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `tuto_humain_practical2.spec.js` | Practical 2 au clic humain, figure par figure : ligne de 70 à 80° tapée au tracé, symétrie, Terminer puis E aussitôt, flasque sur la face du bout (esquisse à l'endroit, −5 tapé), plan milieu, nervure d'une seule ligne jusqu'à la pièce |
 | `tuto_humain_practical3.spec.js` | Practical 3 au clic humain : arc coté R60 et 35, réseau ×10 (ligne courte sélectionnée sous sa cote), moyeu puis couronne par Répéter l'extrusion au clic droit (esquisse redessinée) ; esquisse écrite par paquets (pas de « Stack overflow ») |
 | `tuto_humain_practical4.spec.js` | Practical 4 à la lettre du livre, geste pour geste : Horizontaux/Verticaux sur deux cercles, arcs par trois points rendus concentriques, congés R8 tangents au Ø70 (Tangents arc-cercle), Ajuster jusqu'au départ d'un congé (entièrement contrainte) ; Répéter l'extrusion au clic droit ; oreille avec Coupe de la pièce et Intersecter, lignes posées sur la section, -14, -14, -4 en coupe, symétrie du corps (volumes à chaque étape) |
-| `tuto_face_parametrique.spec.js` | Esquisse sur la face du dessus d'une boîte : écrite sur `Face.frame boite1 1` ; la hauteur (paramètre) passe de 10 à 30, le bossage esquissé suit ; l'esquisse se rouvre sur la face |
+| `faces_stables.spec.js` | Bossage sur un flanc, puis l'esquisse du dessous change (trou supprimé, congé) : le bossage reste sur son flanc (`Face.on extrusion1 "p2-p3"`) ; une face disparue est signalée par son nom |
+| `tuto_face_parametrique.spec.js` | Esquisse sur la face du dessus d'une boîte : écrite sur `Face.on boite1 "haut"` ; la hauteur (paramètre) passe de 10 à 30, le bossage esquissé suit ; l'esquisse se rouvre sur la face |
 | `tuto_humain_ch6_crochet.spec.js` | Black Book ch. 6, Practical 1 (crochet) à la lettre : ligne partie du quadrant du Ø120, arc 3 points, ajuster, congé R20 entre la ligne et le cercle ; plan décalé au haut du chemin, profil Ø25, commande Balayage hors esquisse (chemin puis profil), congé de 10 sur le bord rond du bout, cliqué |
 | `tuto_humain_ch6_ecrou.spec.js` | Black Book ch. 6, Practical 2 (écrou papillon) au clic humain : paramètre D, trapèze accroché à l'axe x et coté en expressions de D, révolution, aile cotée en D (tangentes au rond), symétrie ; toute la pièce suit D = 8, 12, 14, 10 (volume contrôlé), puis filetage intérieur M10 |
 | `tuto_humain_practice6.spec.js` | Black Book ch. 5, Practice 6 (équerre à oreilles) au clic humain : demi-pièce, trou à 20 et 27,5 des bords, symétrie de toute la pièce, logement tourné à 45° (volume, boîte) |
@@ -157,11 +162,12 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `tuto_humain_practice9.spec.js` | Black Book ch. 5, Practice 9 (levier) au clic humain : deux cercles et leurs tangentes, bossages par les régions de l'esquisse reprise, nervure de paroi à paroi, trous au centre des bords ronds (volume, hauteurs) |
 | `tuto_humain_practice10.spec.js` | Black Book ch. 5, Practice 10 (vis à tête conique) au clic humain : révolution puis filetage M50 × 4 sur 60 d'une face cylindrique (volume) |
 | `tuto_humain_ch6_practice1.spec.js` | Black Book ch. 6, Practice 1 (bielle) au clic humain : plaques à oreilles (R13, cinq R72), corps (R83, R35), dessus en R78 et pente, rainure à âme, alésages (volume à chaque étape, boîte, trous) |
+| `esquisse_touche_e.spec.js` | E en esquisse ouvre l'extrusion sans s'écrire dans le champ Distance |
 | `esquisse_conge_courbes.spec.js` | congé entre deux cercles, un cercle et une ligne, rayon impossible refusé ; angle tapé de 1,5° gardé ; côté de contour symétrisé resté du profil |
 | `tuto_humain_ch6_practice2.spec.js` | Black Book ch. 6, Practice 2 (écrou annulaire) au clic humain : plan décalé, extrusions et cotes en expressions de D ; D = 5, 6, 8, 10 (boîte, volume en D³) |
 | `tuto_humain_ch9_avion.spec.js` | Black Book ch. 9, Practical 1 (avion jouet) au clic humain : ellipses aux axes tapés, quart d'ellipse par Ajuster, lignes accrochées aux points de tangence, cotes depuis l'origine, zoom à la molette sous le curseur, lissages entre plans, aile copiée par symétrie d'un clic sur la pièce, pare-brise coupé ; STL fermé, envergure, volume, symétrie |
 | `tuto_humain_ch9_souris.spec.js` | Black Book ch. 9, Practice 1 (souris) au clic humain : profil de lignes et d'arcs (dos tangent), extrusion symétrique, creux lissé entre une face et un plan décalé, copié en creux par symétrie, fente sur la face inclinée, molette en tore d'axe Y ; STL fermé, profondeurs |
-| `tuto_humain_ch9_bouteille.spec.js` | Black Book ch. 9, Practice 2 (bouteille) au clic humain, aux cotes du plan : demi-profil entièrement contraint, révolution, coque de 1 mm (goulot en `Face.frame revolution1 k`), bouchon à 0,3 mm de jeu, languette par régions cliquées ; STL fermé, paroi, fond, col, jeu |
+| `tuto_humain_ch9_bouteille.spec.js` | Black Book ch. 9, Practice 2 (bouteille) au clic humain, aux cotes du plan : demi-profil entièrement contraint, révolution, coque de 1 mm (goulot en `Face.on revolution1 "p8-p9"`), bouchon à 0,3 mm de jeu, languette par régions cliquées ; STL fermé, paroi, fond, col, jeu |
 | `tuto_humain_ch9_cruche.spec.js` | Black Book ch. 9, Practical 2 (cruche) au clic humain : cinq plans décalés chaînés (distance tapée aussitôt), bec par deux cercles ajustés l'un contre l'autre, lissage lisse des six profils, anse balayée le long d'un arc, coque de 1 mm du lissage seul ; STL exporté relu (`geometry.js`) : fermé, volume, paroi et fond de 1 mm, intérieur dégagé |
 | `tuto_humain_ch2_practical1.spec.js` | Black Book ch. 2, Practical 1 au clic humain : contour de huit lignes à longueurs tapées, calées sur l'horizontale ou la verticale quand le curseur en est proche ; esquisse entièrement contrainte |
 | `tuto_humain_ch7_poignee.spec.js` | Black Book ch. 7, Practical 1 (poignée) au clic humain, depuis un document vide : moyeu, composant « poignée » tourné, encastrement par clic sur deux bords ronds, copie, second encastrement ; position au centième, aucune interférence, jeux, 3MF |
@@ -181,6 +187,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `tuto_coin_de_face.spec.js` | Point accroché à un coin de la face d'appui : écrit `Face.corner_x/y boite1 1 i`, il suit la face ; la largeur (paramètre) double, le bossage reste dans le coin ; l'esquisse se rouvre |
 | `tuto_regions_clic.spec.js` | Comme dans Fusion : pendant l'extrusion, régions choisies d'un clic dans la vue (anneau seul, puis la couronne ajoutée) |
 | `robustesse_*.spec.js` | Chasse aux bugs (gestes hors des tutoriels, pertes de travail, résultats faux), un fichier par thème (dialogues, valeurs tapées, fichiers et feuilles, travail gardé, faces, évaluation, affichage) : un test par défaut corrigé, rouge avant sa correction. |
+| `securite.spec.js` | Site public : un modèle reçu n’envoie rien sur le réseau et ne lit pas les fichiers gardés ; 3MF piégé refusé. |
 | `frise_ordre.spec.js` | Frise réordonnée par glisser : poche passée avant la seconde boîte (volume), base immobile, Ctrl+Z |
 | `ch3_extrusion_options.spec.js` | Black Book ch. 3 (Extrude) au clic humain : deux côtés, découpe traversante, paroi mince, départ sur une face qui suit la hauteur (volumes du STL) ; tableau des outils : `docs/couverture-ch3-ch4.md` |
 | `ch4_bossage.spec.js` | Black Book ch. 4 (Boss) au clic humain : quatre fûts M3 à insert nervurés aux coins d’une plaque, trous borgnes relus dans le STL, qui suivent l’épaisseur ; taille sans insert refusée |
@@ -196,6 +203,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `debutant_porte_cles.spec.js` | Second passage d’un débutant : prénom accentué d’un porte-clés (aperçu en forme de lettres, vide entre lettres mesuré dans le STL), mode d’emploi de l’outil d’esquisse, double-clic, Réseau sans sélection |
 | `esquisse_dessous.spec.js` | Esquisse sous une pièce posée sur XY : la face l’emporte sur le plan confondu, qui se prend toujours à côté de la pièce |
 | `ch4_percage_types.spec.js` | Black Book ch. 4 (Hole) au clic humain : perçage borgne à fond plat, fraisure à 90° traversante (cotes et volumes du STL) |
+| `pieces_equerre`, `pieces_boitier`, `pieces_organiseur`, `pieces_support`, `pieces_bouton`, `pieces_tournees` (poulie, adaptateur), `pieces_atelier` (passe-câble, pince, pied réglable) | Dix objets utiles à imprimer, au clic humain depuis un document vide (`atelier.js`), cotes fixées d'avance en fonction de paramètres ; puis trois paramètres changés, encombrement et volume comparés au calcul à la main |
 
 ## Longs exercices en étapes
 

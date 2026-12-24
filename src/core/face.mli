@@ -5,16 +5,19 @@
     l'extrusion), la face bouge et l'esquisse la suit.
 
     Faces reconnues, dans cet ordre pour chaque nœud (numéros stables tant que la
-    structure de l'arbre ne change pas) :
+    structure de l'arbre ne change pas ; pour une référence qui y résiste, voir {!on}) :
     - [Cube] : −z, +z, −y, +y, −x, +x ;
     - [Cylinder] : bas, haut ;
     - [Extrude] : bas, haut ; puis, sans torsion, ni dépouille, ni échelle du haut, un flanc
       par côté des polygones du profil (dans l'ordre de [Profile.view], unions et
-      différences parcourues) ;
+      différences parcourues) ; ceux d'un profil décalé ([Profile.offset]) viennent après
+      toutes les autres faces du solide, déplacés du décalage, et sans sommet connu ;
     - [Revolve] : un disque ou une couronne par côté du profil perpendiculaire à l'axe (dans
       l'ordre de [Profile.view]) ; puis, si l'angle est inférieur à 360°, les deux bouts ;
     - [Loft] : le premier profil (vers l'arrière), le dernier (vers l'avant) ;
     - [Cavity] : celles du corps, rentrées de l'épaisseur (ouvertures : juste au-dehors) ;
+    - [Rib] : les deux joues (contre la normale du plan, puis selon elle), puis le bord porté par
+      la ligne ;
     - [Union], [Intersection] : celles de gauche puis de droite ; [Difference] : de même,
       celles de droite retournées (une face de l'outil devient une paroi du trou) ;
     - [Place], [Mirror], [Scale] : celles de l'enfant, transformées.
@@ -45,10 +48,6 @@ val distance : Geom.Frame.t -> Shape.t -> int -> float
     Extent « To ») : la hauteur suit la face quand un paramètre la déplace. Lève
     [Invalid_argument] comme {!frame} ; [0.] pour le solide vide. *)
 
-val all_corners : Shape.t -> Geom.V3.t list list
-(** Sommets de toutes les faces, dans l'ordre de {!planes} : [corners s k] en est l'élément [k].
-    À prendre pour parcourir toutes les faces : le calcul est fait une seule fois. *)
-
 val corners : Shape.t -> int -> Geom.V3.t list
 (** Sommets de la face [k] (dans le monde), dans l'ordre de leur contour : les quatre coins
     d'une face de cube ou d'un flanc d'extrusion, les sommets des polygones du profil pour le
@@ -67,3 +66,59 @@ val corner_y : Shape.t -> int -> int -> float
 val find : ?eps:float -> Shape.t -> plane -> int option
 (** Numéro de la première face de [s] qui porte ce plan (même normale, même plan, à [eps]
     près ; défaut 1e-4). *)
+
+(** {2 Par nom}
+
+    Un numéro change dès qu'une face s'ajoute avant lui : une encoche dans le profil, un arc
+    découpé plus finement. Un nom, non. Si la face n'existe plus, c'est une erreur qui la
+    nomme, jamais une autre face.
+
+    - [Cube] : ["bas"], ["haut"], ["avant"] (−y), ["arriere"] (+y), ["gauche"] (−x), ["droite"] (+x) ;
+    - [Cylinder], [Extrude] : ["bas"], ["haut"] ; flanc : le nom du côté du profil, ["p3-p7"]
+      entre les points 3 et 7 d'une esquisse (numéros de création, le plus petit d'abord),
+      ["c0"], ["c1"]… pour un [Profile.polygon] ; une facette d'arc n'a pas de nom ; côté d'un
+      profil décalé ([Profile.offset]) : ["decale:p3-p7"] ;
+    - [Revolve] : le nom du côté du profil ; ["debut"] et ["fin"] si l'angle est partiel ;
+    - [Loft] : ["debut"], ["fin"] ; [Rib] : ["bas"], ["haut"] (les joues), ["ligne"] ;
+    - [Union], [Intersection], [Difference] : ["g/"] ou ["d/"] (opérande gauche ou droite) devant
+      le nom ; le chemin peut s'omettre s'il ne reste qu'un plan de ce nom ;
+    - [Place], [Mirror], [Scale], [Cavity] : les noms de l'enfant.
+
+    Un côté coupé en deux par une encoche (["p3-p7"] devenu ["p3-p9"] … ["p7-p10"]) est
+    retrouvé : les deux morceaux portent le même plan. *)
+
+val on : Shape.t -> string -> Geom.Frame.t
+(** [on s nom] : repère d'esquisse ({!frame_of_plane}) de la face nommée. [Frame.world] pour le
+    solide vide (étape supprimée). Lève [Invalid_argument] si aucune face ne porte ce nom, ou si
+    plusieurs plans différents le portent. *)
+
+val at : Shape.t -> string -> Geom.V3.t -> Geom.Frame.t
+(** [at s nom p] : le repère {!on}[ s nom], mêmes axes, dont l'origine est le point [p] du monde
+    projeté sur la face. Pour centrer un dessin sur une face, inclinée ou non, en donnant un point
+    connu de la pièce. Repère du monde déplacé en [p] pour le solide vide. Lève
+    [Invalid_argument] comme {!on}. *)
+
+val upto : Geom.Frame.t -> Shape.t -> string -> float
+(** [upto f s nom] : distance signée, le long de l'axe z de [f], de l'origine de [f] à la face
+    nommée de [s]. 0 pour le solide vide. Lève [Invalid_argument] comme {!on}. *)
+
+val names : Shape.t -> string option list
+(** Nom complet de chaque face de {!planes}, dans le même ordre : [Some ""] pour une facette
+    sans nom, [None] si le nom désigne plusieurs plans. *)
+
+val point_x : Shape.t -> string -> string -> float
+val point_y : Shape.t -> string -> string -> float
+(** [point_x s "haut" "p3"], [point_y s "haut" "p3"] : {!corner_x} et {!corner_y} par nom, dans le
+    repère {!on}[ s "haut"]. Sommet du bas, du haut d'une extrusion ou d'un bout de lissage : le
+    point de l'esquisse, ["p3"] ; d'un flanc : ["p3/bas"], ["p3/haut"]. Sans esquisse (cube,
+    [Profile.polygon], point au milieu d'un arc) : le numéro du sommet dans la face, ["2"]. 0 pour le
+    solide vide. Lèvent [Invalid_argument], en nommant les sommets connus, si la face ou le
+    sommet n'existe pas ou n'est pas unique. *)
+
+val named_corners : Shape.t -> (string * Geom.V3.t) list list
+(** Sommets de toutes les faces de {!planes}, dans l'ordre de {!corners}, avec leur nom. Calculés
+    en une fois : pour un parcours complet, à préférer à {!corners} face par face. *)
+
+val sides : Profile.t -> (string * Geom.V2.t * Geom.V2.t * Geom.V2.t) list
+(** Côtés des polygones d'un profil : nom (vide pour une facette), normale sortante (non
+    unitaire), départ, arrivée ; sans ceux d'un contour décalé ([Profile.offset]). Pour les faces qu'un côté engendre ({!Barrel}). *)

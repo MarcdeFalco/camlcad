@@ -11,8 +11,9 @@ export const step = isolateHistory.of('full');
 // ctx : view (CodeMirror), notify(texte, erreur?), changed() (réévaluer tout de suite),
 // beforeInsert() (fin de commande : sélection effacée), component() (définition du composant actif d'un
 // assemblage, voir assembly_code.js ; { error } si aucun n'est actif ; null hors d'un assemblage),
-// newBody(code, feature) (nouveau corps : une pièce de plus dans l'assemblage),
-// region() (étendue de ses étapes dans le code : les plans et esquisses des autres sont ignorés).
+// newBody(code, { feat, inlay }) (nouveau corps : une pièce de plus dans l'assemblage ; voir components.js),
+// region() (étendue de ses étapes dans le code, et de celles des pièces posées au même endroit (shared) : les plans et
+// esquisses des autres sont ignorés).
 export function codeEdits({ view, notify, changed, beforeInsert, journal = () => null, component = () => null, region = () => null, newBody = null }) {
   // Où insérer : avant « Doc.return X » (X est le résultat), ou, dans un assemblage, avant
   // « let pièce = Part.make … X in » du composant actif. { index, prev : X, from, to : place de X }
@@ -27,12 +28,15 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
   // Écrit [ins] devant et remplace le résultat par [res], en une étape d'annulation.
   const write = (t, ins, res) => { beforeInsert(); view.dispatch({ changes: [{ from: t.index, to: t.index, insert: ins }, ...(res ? [{ from: t.from, to: t.to, insert: (t.ret ? 'Doc.return ' : '') + res }] : [])], annotations: step }); changed(); };
   // Insère une feature avant le résultat X et la combine : X + f, X - f ou X * f.
-  function insertFeature(code, feat, op, n) {
+  // op « inlay » : la feature est creusée dans le résultat et devient une pièce encastrée d'une autre
+  // couleur ; [inlay] : { name, color: '(r, v, b)' }.
+  function insertFeature(code, feat, op, n, inlay) {
     const t = lastReturn();
     if (!t) { noTarget('où insérer la feature'); return; }
     let ins = code, res = feat;
     if (!/^(Shape\.)?empty$/.test(t.prev)) {
-      if (op === 'new') { beforeInsert(); newBody(code, feat); return; }
+      if (op === 'new') { beforeInsert(); newBody(code, { feat }); return; }
+      if (op === 'inlay') { beforeInsert(); newBody(code, { feat, inlay: { ...inlay, prev: t.prev, rest: `resultat${n}` } }); return; }
       res = `resultat${n}`;
       ins += `  let%feat ${res} = Shape.(${t.prev} ${{ join: '+', cut: '-', intersect: '*' }[op]} ${feat}) in\n`;
     }
@@ -49,20 +53,22 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
   function insertParam(name, v, unit) {
     const m = /^let model\b[^\n]*=\s*\n/m.exec(view.state.doc.toString());
     if (!m) { notify('Pas de « let model … = » où ajouter le paramètre.', true); return; }
-    let lit = String(Number(v.toPrecision(10))); if (!/[.e]/.test(lit)) lit += '.';
+    // Nombre entier (dents, copies…) : écrit sans point, let%param en fait un int.
+    const int = unit === 'int'; if (int) v = Math.round(v);
+    let lit = String(Number(v.toPrecision(10))); if (!int && !/[.e]/.test(lit)) lit += '.';
     const u = unit === 'mm' ? ' [@unit "mm"]' : unit === 'deg' ? ' [@unit "°"]' : '';
-    const lo = v > 0 ? v / 4 : v - 10, hi = v > 0 ? v * 4 : v + 10, f = (x) => { let s = String(Number(x.toPrecision(6))); return /[.e]/.test(s) ? s : s + '.'; };
+    const lo = int && v > 0 ? 1 : v > 0 ? v / 4 : v - 10, hi = v > 0 ? v * 4 : v + 10, f = (x) => { if (int) return String(Math.round(x)); let s = String(Number(x.toPrecision(6))); return /[.e]/.test(s) ? s : s + '.'; };
     view.dispatch({ changes: { from: m.index + m[0].length, insert: `  let%param ${name} = ${lit} [@range ${f(lo)}, ${f(hi)}]${u} in\n` } , annotations: step });
     changed();
     notify(`Paramètre « ${name} » créé.`);
   }
-  const inside = (m) => { const r = region(); return !r || (m.index >= r.from && m.index < r.to); };
+  const inside = (m) => { const r = region(); return !r || [r, ...(r.shared ?? [])].some((x) => m.index >= x.from && m.index < x.to); };
   // Plans de construction : « let planN = Geom.Plane.offset d Geom.Plane.xy » (plan décalé).
   function constructionPlanes() {
     const out = {};
     const doc = view.state.doc.toString(), faces = facePlanes(doc, journal());
-    // Référence : plan d'origine, plan déjà nommé (décalé, de face), ou « (Face.frame feature k) ».
-    for (const m of doc.matchAll(/let\s+([a-z_][\w']*)\s*=\s*Geom\.Plane\.offset\s+([^\n]+?)\s+(?:Geom\.Plane\.(xy|xz|yz)\b|([a-z_][\w']*) in\b|\((Face\.frame [a-z_][\w']* \d+)\))/g)) {
+    // Référence : plan d'origine, plan déjà nommé (décalé, de face), ou « (Face.on feature "nom") ».
+    for (const m of doc.matchAll(/let\s+([a-z_][\w']*)\s*=\s*Geom\.Plane\.offset\s+([^\n]+?)\s+(?:Geom\.Plane\.(xy|xz|yz)\b|([a-z_][\w']*) in\b|\((Face\.(?:frame [a-z_][\w']* \d+|on [a-z_][\w']* "[^"]*"))\))/g)) {
       if (!inside(m)) continue;
       const base = m[3] ? basePlanes[m[3].toUpperCase()].frame : m[4] ? (out[m[4]] ?? faces[m[4]] ?? alias(doc, m[4], out))?.frame : facePlanes(`let f = ${m[5]} in`, journal()).f?.frame, d = evalExpr(m[2], journal()?.params ?? []); // distance : nombre ou expression de paramètres
       if (!base || !Number.isFinite(d)) continue;

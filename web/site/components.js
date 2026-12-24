@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { el } from './timeline.js';
 import { row, num as numField } from './dialogs.js';
 import { partDefs, original, assemblyCall, regionOf, toAssembly, addParts, addJoints, applyChanges, nextColor, removePart, removeItem, setArg, parseJoint, jointCode, num, relink, follow } from './assembly_code.js';
+import { inlayCode } from './inlay.js';
 
 const KEYWORDS = /^(and|as|assert|begin|class|constraint|do|done|downto|else|end|exception|external|false|for|fun|function|functor|if|in|include|inherit|initializer|lazy|let|match|method|module|mutable|new|nonrec|object|of|open|or|private|rec|sig|struct|then|to|true|try|type|val|virtual|when|while|with|mod|land|lor|lxor|lsl|lsr|asr|model|not|ignore)$/;
 // Identifiant OCaml libre tiré d'un nom de pièce.
@@ -31,7 +32,14 @@ export class Components {
   target() { return assemblyCall(this.ctx.code()) ? this.def() ?? { error: 'Document de mécanisme : ouvrez d’abord un composant (double-clic dans le navigateur), ou créez-en un.' } : null; }
   // Code du composant ouvert (étapes et définition), ou tout le document.
   text() { const d = this.def(), c = this.ctx.code(); return d ? c.slice(regionOf(c, d).from, d.end) : c; }
-  region() { const d = this.def(); return d ? regionOf(this.ctx.code(), d) : null; }
+  region() { const d = this.def(); return d ? { ...regionOf(this.ctx.code(), d), shared: this.shared(d) } : null; }
+  // Étapes des pièces écrites avant d et posées au même endroit : leurs esquisses et leurs plans tombent juste
+  // dans d aussi (un couvercle reprend le contour de sa boîte, un cadre celui de son logement).
+  shared(d) {
+    const code = this.ctx.code(), c = assemblyCall(code), root = c?.ground ? code.slice(c.ground.from, c.ground.to).trim() : c?.partIds?.[0]?.text;
+    const place = (x) => (x.atArg ? code.slice(x.atArg.from, x.atArg.to) : x.id === root ? 'Geom.Frame.at 0. 0. 0.' : `? ${x.id}`).replace(/[()\s]/g, '');
+    return this.defs().filter((x) => x.start < d.start && place(x) === place(d)).map((x) => regionOf(code, x));
+  }
   // Journal réduit aux étapes du composant ouvert (les numéros restent ceux du journal).
   scope(journal) {
     const r = journal && this.region(); if (!r) return journal;
@@ -81,21 +89,34 @@ export class Components {
     name.select();
   }
 
-  // « Nouveau corps » dans un dialogue : l'étape [feat], écrite par [steps], devient une pièce à part,
-  // là où elle a été dessinée (un couvercle sur sa boîte), au lieu de se souder à la pièce ouverte.
-  addBody(steps, feat) {
-    const { mech, notify, docName } = this.ctx, d = this.def(), at = d && mech.state?.base[mech.index(d.name)]; let c = this.ctx.code();
+  // Avant d'ajouter un corps : le document devient un assemblage s'il n'en est pas un. Rend son code,
+  // ou null (la raison est dite). [steps] : code à venir, dont les noms sont pris.
+  asAssembly(steps) {
+    const { notify, docName } = this.ctx; let c = this.ctx.code();
     if (!assemblyCall(c)) {
       const first = docName() === 'sans titre' ? 'corps 1' : docName();
-      c = toAssembly(c, identFor(c + steps, first), first); if (!c) { notify('Le code ne finit pas par « Doc.return … » : écrivez l’assemblage dans le code.', true); return; }
+      c = toAssembly(c, identFor(c + steps, first), first); if (!c) { notify('Le code ne finit pas par « Doc.return … » : écrivez l’assemblage dans le code.', true); return null; }
     }
-    if (!assemblyCall(c).parts) { notify('Assemblage écrit avec Assembly.make : ajoutez la pièce dans le code.', true); return; }
+    if (!assemblyCall(c).parts) { notify('Assemblage écrit avec Assembly.make : ajoutez la pièce dans le code.', true); return null; }
+    return c;
+  }
+  // « Nouveau corps » dans un dialogue : l'étape [feat], écrite par [steps], devient une pièce à part,
+  // là où elle a été dessinée (un couvercle sur sa boîte), au lieu de se souder à la pièce ouverte.
+  addBody(steps, { feat, inlay }) {
+    if (inlay) { this.addInlay(steps, feat, inlay); return; }
+    const { mech, notify } = this.ctx, d = this.def(), at = d && mech.state?.base[mech.index(d.name)], c = this.asAssembly(steps); if (!c) return;
     const names = new Set(partDefs(c).map((x) => x.name)); let n = names.size + 1; while (names.has(`corps ${n}`)) n++;
     const name = `corps ${n}`, id = identFor(c + steps, name);
     // « ~at » toujours écrit : la pièce reste où elle a été dessinée (voir finish).
     const [def, list] = addParts(c, [{ id, def: `Part.make ~at:${at ? atCode(at) : '(Geom.Frame.at 0. 0. 0.)'} ~color:${nextColor(c)} ${JSON.stringify(name)} ${feat}` }]);
     this.active = id; mech.selected.clear(); this.ctx.write(applyChanges(c, [{ ...def, insert: steps + def.insert }, list]));
     notify(`« ${name} » est une pièce à part, qui s’exporte seule. « Terminer le composant » montre l’ensemble.`);
+  }
+  addInlay(steps, feat, inlay) {
+    const active = this.active, c = this.asAssembly(steps); if (!c) return;
+    const r = inlayCode(c, { ...inlay, steps, feat, host: active ?? partDefs(c)[0].id });
+    this.active = r.host.id; this.ctx.mech.selected.clear(); this.ctx.write(r.code);
+    this.ctx.notify(`« ${r.name} » est incrusté dans « ${r.host.name} » : même objet à l’export 3MF, un filament par couleur.`);
   }
 
   // Copie des composants choisis, avec leurs liaisons mutuelles, à côté de l'assemblage.

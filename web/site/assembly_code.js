@@ -33,6 +33,7 @@ export function readArgs(code, i) {
   for (;;) {
     const j = skipBlank(code, i); let label = null, k = j;
     const l = /^~([a-z_][\w']*):?/.exec(code.slice(j, j + 80));
+    if (l && !l[0].endsWith(':')) { args.push({ label: l[1], start: j, from: j + 1, to: i = j + l[0].length, punned: true }); continue; } // « ~ports » seul : la valeur du même nom
     if (l) { label = l[1]; k = skipBlank(code, j + l[0].length); }
     else if (/^(in|and|then|else|done|with)\b/.test(code.slice(j, j + 5))) return { args, end: i };
     const e = skipAtom(code, k);
@@ -81,8 +82,6 @@ export function assemblyCall(code) {
   return { kind: m[1], head: m.index + m[0].length, end, parts, joints, ground: lab('ground'), couplings: lab('couplings'), line,
     partIds: parts ? listItems(code, parts.from, parts.to) : null, jointItems: listItems(code, joints.from, joints.to) };
 }
-// Position du « ] » qui ferme la liste des liaisons (ou -1).
-export function jointsListEnd(code) { const c = assemblyCall(code); return c ? c.joints.to - 1 : -1; }
 
 // Liaison écrite « Joint.genre ~name:… Part.(a @: "p") Part.(b @: "q") » → champs ; null si autrement.
 export function parseJoint(text) {
@@ -152,7 +151,7 @@ export const coordNames = (j) => (SUFFIXES[j.kind] ?? ['']).map((s) => j.name + 
 // Suivi des coordonnées quand la liaison [old] devient [now] (null : supprimée).
 export const follow = (old, now) => (n) => { const k = coordNames(old).indexOf(n); if (k < 0) return n; const x = now && now.name + n.slice(old.name.length); return x != null && coordNames(now).includes(x) ? x : null; };
 // Argument étiqueté d'une définition : remplacé, ou ajouté juste après Part.make / Part.copy.
-export const setArg = (d, arg, label, text) => (arg ? { from: arg.from, to: arg.to, insert: text } : { from: d.head, to: d.head, insert: ` ~${label}:${text}` });
+export const setArg = (d, arg, label, text) => (arg ? { from: arg.from, to: arg.to, insert: arg.punned ? `${label}:${text}` : text } : { from: d.head, to: d.head, insert: ` ~${label}:${text}` });
 // Port d'expression [expr] sur la pièce [id] : un port identique est repris, sinon il est ajouté
 // à l'original (les ports d'une copie sont les siens). → { name, change }
 export function portFor(code, id, expr, wanted) {
@@ -160,6 +159,7 @@ export function portFor(code, id, expr, wanted) {
   const same = d.ports.find((p) => p.expr.replace(/\s+/g, ' ') === expr.replace(/\s+/g, ' ')); if (same) return { name: same.name, change: null };
   let name = wanted, n = 2; while (d.ports.some((p) => p.name === name)) name = `${wanted}_${n++}`;
   const item = `(${JSON.stringify(name)}, ${expr})`, last = d.portsArg && listItems(code, d.portsArg.from, d.portsArg.to).at(-1);
+  if (d.portsArg?.punned) return { name, change: { from: d.portsArg.to, to: d.portsArg.to, insert: `:(${item} :: ports)` } };
   if (last) return { name, change: { from: last.to, to: last.to, insert: `;\n${d.indent}      ${item}` } };
   if (d.portsArg) return { name, change: { from: d.portsArg.from, to: d.portsArg.to, insert: `[ ${item} ]` } };
   return { name, change: { from: d.end, to: d.end, insert: `\n${d.indent}    ~ports:[ ${item} ]` } };

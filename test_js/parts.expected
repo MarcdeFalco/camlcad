@@ -56,3 +56,20 @@ chanfrein du bord : volume du triangle 2 × 2 sur le tour, à 4 % ok
 congé du bord : volume du coin de 2 moins le quart de disque, à 6 % ok
 chanfrein retiré d'un bloc : une seule pièce               ok
 chanfrein trop grand (plus que le demi-côté) : outil vide  ok
+goujon M8 long de 20 sur 6 mm : volume plaque + tige filetée ok
+goujon M8 long de 20 sur 6 mm : un corps, plaque intacte     ok
+goujon M12 long de 20 sur 6 mm : volume plaque + tige filetée ok
+goujon M12 long de 20 sur 6 mm : un corps, plaque intacte    ok
+goujon M12 long de 35 sur 11 mm : volume plaque + tige filetée ok
+goujon M12 long de 35 sur 11 mm : un corps, plaque intacte   ok
+trou de 4.918, plaque de 8 : la vis M6 entre, pas avant      ok
+trou de 6.647, plaque de 8 : la vis M8 entre, pas avant      ok
+trou de 6.647, plaque de 14 : la vis M8 entre, pas avant     ok
+filet sur 5 mm, depuis le bas ou depuis le haut              ok
+nervure d'une équerre 40 x 30, épaisse de 4 : le triangle, un corps ok
+nervure d'une équerre 60 x 30, épaisse de 4 : le triangle, un corps ok
+nervure d'une équerre 40 x 50, épaisse de 4 : le triangle, un corps ok
+nervure d'une équerre 40 x 30, épaisse de 7 : le triangle, un corps ok
+nervure prolongée jusqu'à un cylindre de rayon 5           ok
+nervure prolongée jusqu'à un cylindre de rayon 9           ok
+nervure sans matière en face : vide                         ok

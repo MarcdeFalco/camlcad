@@ -83,9 +83,9 @@ let sub m ts =
   Array.iteri (fun v k -> if k = 0 then (fresh.(v) <- !n; incr n)) fresh;
   let vertices = Array.make (3 * !n) 0. in
   Array.iteri (fun v k -> if k >= 0 then Array.blit m.vertices (3 * v) vertices (3 * k) 3) fresh;
-  let triangles =
-    Array.concat (List.map (fun t -> Array.init 3 (fun c -> fresh.(m.triangles.((3 * t) + c)))) ts)
-  in
+  (* Pas de List.map : sur des milliers de triangles, elle déborde de la pile (js_of_ocaml, 4.14). *)
+  let triangles = Array.make (3 * List.length ts) 0 in
+  List.iteri (fun i t -> for c = 0 to 2 do triangles.((3 * i) + c) <- fresh.(m.triangles.((3 * t) + c)) done) ts;
   { vertices; triangles }
 
 (* Le point est-il dans le maillage fermé ? Angle solide total (Van Oosterom et Strackee). *)

@@ -1,28 +1,19 @@
-// Vue 3D : scène three.js, cube de vue, barre de navigation, styles d'affichage,
-// plans d'origine (choix du plan d'esquisse). Axe z vers le haut, en mm.
+// Vue 3D : scène three.js, pièce affichée, plans d'origine (choix du plan d'esquisse). Axe z
+// vers le haut, en mm. Cadrage et cube de vue : view_camera.js ; styles et analyses : view_styles.js.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { withCamera } from './view_camera.js';
+import { withStyles } from './view_styles.js';
 
-const $ = (id) => document.getElementById(id);
-
-// Vues normalisées : direction vers la caméra et « haut » de l'écran.
-export const VIEWS = {
-  Dessus: { dir: [0, 0, 1], up: [0, 1, 0] }, Dessous: { dir: [0, 0, -1], up: [0, -1, 0] },
-  Avant: { dir: [0, -1, 0], up: [0, 0, 1] }, Arrière: { dir: [0, 1, 0], up: [0, 0, 1] },
-  Droite: { dir: [1, 0, 0], up: [0, 0, 1] }, Gauche: { dir: [-1, 0, 0], up: [0, 0, 1] },
-};
-const ISO = new THREE.Vector3(1, -1.5, 1.1).normalize();
-
-export class Viewport {
+export class Viewport extends withStyles(withCamera(class {})) {
   constructor(el) {
+    super();
     this.el = el;
     const scene = (this.scene = new THREE.Scene());
     const camera = (this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 5000));
     camera.up.set(0, 0, 1);
     camera.position.set(80, -120, 90);
-    const renderer = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }));
+    const renderer = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })); renderer.localClippingEnabled = true; // plans de coupe : Coupe, esquisse, couches d'impression
     renderer.setPixelRatio(devicePixelRatio);
     el.prepend(renderer.domElement);
     this.controls = new OrbitControls(camera, renderer.domElement);
@@ -92,113 +83,12 @@ export class Viewport {
     this.cubeRenderer.render(this.cubeScene, this.cubeCam);
   }
 
-  // ---------- Cube de vue (DOM en CSS 3D, faces cliquables) ----------
-  initCube() {
-    const box = $('viewcube');
-    this.cubeRenderer = new CSS3DRenderer();
-    this.cubeRenderer.setSize(96, 96);
-    box.append(this.cubeRenderer.domElement);
-    this.cubeScene = new THREE.Scene();
-    this.cubeCam = new THREE.PerspectiveCamera(30, 1, 1, 1000);
-    const r = 30;
-    for (const [name, v] of Object.entries(VIEWS)) {
-      const div = document.createElement('div');
-      div.className = 'cubeface'; div.textContent = name;
-      div.onclick = () => this.view(name);
-      const o = new CSS3DObject(div);
-      const n = new THREE.Vector3(...v.dir);
-      o.position.copy(n.clone().multiplyScalar(r));
-      o.up.set(...v.up);
-      o.lookAt(n.clone().multiplyScalar(2 * r));
-      this.cubeScene.add(o);
-    }
-    $('home').onclick = () => this.home();
-    // Flèches autour du cube : amène à l'écran la face voisine (vue de face comprise).
-    for (const [k, t, title] of [['up', '▲', 'Face du dessus'], ['down', '▼', 'Face du dessous'], ['left', '◀', 'Face de gauche'], ['right', '▶', 'Face de droite']]) {
-      const b = document.createElement('button');
-      b.className = `cubearrow ${k}`; b.textContent = t; b.title = title; b.onclick = () => this.roll(k);
-      box.append(b);
-    }
-  }
-
-  // Tourne la vue d'un quart de tour vers la face voisine (repère de l'écran).
-  roll(k) {
-    const q = this.camera.quaternion, d = this.camera.position.clone().sub(this.controls.target).normalize();
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), right = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
-    const snap = (v) => { const a = v.toArray().map(Math.abs), i = a.indexOf(Math.max(...a)); return a[i] > 0.97 ? new THREE.Vector3().setComponent(i, Math.sign(v.getComponent(i))) : v; };
-    const [nd, nu] = { up: [up, d.clone().negate()], down: [up.clone().negate(), d], left: [right.clone().negate(), up], right: [right, up] }[k];
-    this.orient(snap(nd), snap(nu), ...this.framing());
-  }
-  // Centre et distance qui cadrent la pièce (cube de vue, vue de départ) : sinon la cible reste
-  // l'origine de la dernière esquisse et la pièce sort de l'écran.
-  framing() {
-    const objs = this.part ? [this.part] : this.content?.() ?? []; if (!objs.length) return []; // content : pièces de l'assemblage
-    const box = new THREE.Box3(); objs.forEach((o) => box.expandByObject(o));
-    const s = box.getBoundingSphere(new THREE.Sphere()), half = THREE.MathUtils.degToRad(this.camera.fov / 2);
-    return [s.center, (1.2 * Math.max(s.radius, 5)) / Math.sin(half) / Math.min(1, this.room)];
-  }
-
   aim(e) {
     this.controls.zoomToCursor = e.deltaY < 0; // en reculant, autour du centre : la pièce revient dans la vue
     if (this.flat?.()) return; // esquisse : la cible reste dans son plan
     const hit = this.ray(e).intersectObjects(this.part ? [this.part] : this.content?.() ?? [], false)[0]; if (!hit) return;
     const dir = this.controls.target.clone().sub(this.camera.position).normalize(), depth = hit.point.clone().sub(this.camera.position).dot(dir);
     if (depth > 1) this.controls.target.copy(this.camera.position).addScaledVector(dir, depth);
-  }
-
-  // Oriente la caméra (animation courte) : direction vers la caméra et haut d'écran.
-  orient(dir, up, target = this.controls.target.clone(), dist = this.camera.position.distanceTo(this.controls.target)) {
-    const d = dir.clone().normalize();
-    // Vue exactement selon z : léger décalage pour garder OrbitControls (z en haut) stable.
-    if (Math.abs(d.z) > 0.999) d.add(up.clone().multiplyScalar(-1e-3)).normalize();
-    const p0 = this.camera.position.clone().sub(this.controls.target), t0 = this.controls.target.clone();
-    const p1 = d.multiplyScalar(dist), start = performance.now();
-    this.anim = () => {
-      const s = Math.min(1, (performance.now() - start) / 250), e = s * s * (3 - 2 * s);
-      this.controls.target.lerpVectors(t0, target, e);
-      const p = p0.clone().lerp(p1, e).setLength(dist);
-      this.camera.position.copy(this.controls.target).add(p);
-      if (s >= 1) this.anim = null;
-    };
-  }
-  view(name) { const v = VIEWS[name]; this.orient(new THREE.Vector3(...v.dir), new THREE.Vector3(...v.up), ...this.framing()); }
-  home() { this.orient(ISO.clone(), new THREE.Vector3(0, 0, 1), ...this.framing()); }
-  // Vue de trois quarts sur un plan (après une esquisse, pour voir l'extrusion) : le dessin entier,
-  // dans la partie de la vue que le dialogue (à droite) ne couvre pas ; le zoom ne change que s'il le faut.
-  threeQuarter(frame, drawing, sk) {
-    const d = ISO.clone().addScaledVector(frame.z, 0.8), b = new THREE.Box3(); // vue de départ, penchée vers la normale du plan
-    d.z = Math.sign(d.z || 1) * Math.max(Math.abs(d.z), 0.5 * Math.hypot(d.x, d.y)); d.normalize(); // jamais rasante
-    if (drawing) b.union(drawing);
-    if (b.isEmpty()) { this.orient(d, new THREE.Vector3(0, 0, 1)); return; }
-    if (this.part) { // première vue d'où le centre des profils n'est pas caché par la pièce (oreille derrière un moyeu)
-      const P = [...(sk?.loops ?? []).flat(), ...(sk?.circles ?? [])], c = P.length ? frame.origin.clone().addScaledVector(frame.x, P.reduce((a, p) => a + p.x, 0) / P.length).addScaledVector(frame.y, P.reduce((a, p) => a + p.y, 0) / P.length) : b.getCenter(new THREE.Vector3()), dist = this.camera.position.distanceTo(this.controls.target), rc = new THREE.Raycaster();
-      const seen = (v) => { rc.set(c.clone().addScaledVector(v, dist), v.clone().negate()); const h = rc.intersectObject(this.part, true)[0]; return !h || h.distance > dist - 0.5; };
-      const alt = [d, d.clone().setY(-d.y), d.clone().setX(-d.x), d.clone().setX(-d.x).setY(-d.y)].map((v) => v.normalize()).find(seen);
-      if (alt) d.copy(alt);
-    }
-    const s = b.expandByPoint(b.getCenter(new THREE.Vector3()).addScaledVector(frame.z, 15)).getBoundingSphere(new THREE.Sphere());
-    this.orient(d, new THREE.Vector3(0, 0, 1), ...this.beside(s, d, true, this.camera.position.distanceTo(this.controls.target)));
-  }
-  // Cible et distance qui montrent une sphère vue selon d, à gauche du dialogue s'il y en a un.
-  beside(s, d, dialog, min = 0) {
-    const w = this.renderer.domElement.clientWidth, side = dialog && w > 640 && !this.inset ? 320 / w : 0, // setInset recentre déjà l'image
-       t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const dist = Math.max(min, (1.2 * Math.max(s.radius, 5)) / Math.sin(Math.atan(t * Math.min(1, this.inset ? this.room : this.camera.aspect * (1 - side)))));
-    const right = this.camera.up.clone().cross(d).normalize();
-    return [s.center.clone().addScaledVector(right, side * dist * t * this.camera.aspect), dist];
-  }
-  lookAt(frame) { this.orient(frame.z.clone(), frame.y.clone(), frame.origin.clone()); }
-
-  fit(objs) {
-    const b = new THREE.Box3();
-    for (const o of objs ?? [this.part]) if (o) b.expandByObject(o);
-    if (b.isEmpty()) { b.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(60, 60, 60)); }
-    const s = b.getBoundingSphere(new THREE.Sphere());
-    const dir = this.camera.position.clone().sub(this.controls.target).normalize();
-    const [target, dist] = this.beside(s, dir, !document.getElementById('dialog').hidden);
-    this.anim = null;
-    this.controls.target.copy(target);
-    this.camera.position.copy(target).addScaledVector(dir, dist);
   }
 
   // La pièce (ou `o`) tient-elle entière à l'écran ? (vrai s'il n'y en a pas, ou vide)
@@ -215,62 +105,6 @@ export class Viewport {
   setMode(mode) {
     this.controls.mouseButtons.LEFT = mode === 'pan' ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
   }
-  // Styles : 0 ombré + arêtes, 1 ombré, 2 filaire, 3 rendu (Black Book ch. 10, In-canvas Render :
-  // éclairage d'ambiance, matière satinée, ombre portée sur le plan de travail).
-  setAppearance(a) { this.appearance = a; this.applyStyle(); }
-  cycleStyle() { this.style = (this.style + 1) % 4; this.applyStyle(); return this.style; }
-  applyStyle() {
-    const render = this.style === 3, r = this.renderer;
-    this.material.wireframe = this.style === 2;
-    if (this.edges) this.edges.visible = this.style === 0 && !this.partHidden;
-    if (render && !this.env) this.env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environment = render ? this.env : null;
-    r.toneMapping = render ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; r.toneMappingExposure = 0.8;
-    this.material.envMapIntensity = 0.6; if (render) { this.gridWas = this.grid.visible; this.grid.visible = this.axes.visible = false; } else if (this.gridWas != null) { this.grid.visible = this.axes.visible = this.gridWas; this.gridWas = null; }
-    const a = this.appearance; // apparence choisie (appearance.js), sinon le gris du style
-    Object.assign(this.material, a ? { roughness: a.roughness, metalness: a.metalness, color: new THREE.Color(a.color), opacity: a.opacity } : render ? { roughness: 0.45, metalness: 0.3, color: new THREE.Color(0x7d8fa3), opacity: 1 } : { roughness: 0.5, metalness: 0.1, color: new THREE.Color(0x8c9aa8), opacity: 1 }); this.material.needsUpdate = true;
-    r.shadowMap.enabled = render; this.sun.castShadow = render;
-    if (this.part) this.part.castShadow = render;
-    if (render && !this.ground) {
-      this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.35 })); this.ground.receiveShadow = true;
-      this.scene.add(this.ground);
-    }
-    if (this.ground) {
-      this.ground.visible = render;
-      if (render && this.part) {
-        const b = new THREE.Box3().setFromObject(this.part), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3()), k = 4 * Math.max(sz.x, sz.y, 10);
-        this.ground.scale.set(k, k, 1); this.ground.position.set(c.x, c.y, b.min.z - 0.01);
-        Object.assign(this.sun.shadow.camera, { left: -k, right: k, top: k, bottom: -k, far: 10 * k }); this.sun.position.copy(c).add(new THREE.Vector3(1, -2, 3).multiplyScalar(k)); this.sun.target.position.copy(c); this.sun.target.updateMatrixWorld();
-        this.sun.shadow.camera.updateProjectionMatrix(); this.sun.shadow.mapSize.set(2048, 2048);
-      }
-    }
-  }
-  toggleGrid() { this.grid.visible = !this.grid.visible; this.axes.visible = this.grid.visible; return this.grid.visible; }
-
-  // Analyse zébrée (Black Book ch. 8, Zebra Analysis) : bandes réfléchies sur la pièce ; des
-  // bandes qui se cassent révèlent une discontinuité de surface.
-  toggleZebra() {
-    this.zebra = !this.zebra;
-    if (!this.zebraMat) this.zebraMat = new THREE.ShaderMaterial({
-      vertexShader: 'varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'varying vec3 vN; varying vec3 vV; void main() { vec3 r = reflect(-vV, normalize(vN)); float s = step(0.5, fract(r.y * 5.0)); gl_FragColor = vec4(vec3(0.08 + 0.85 * s), 1.0); }',
-    });
-    if (this.part) { if (this.zebra) this.part.geometry.computeVertexNormals(); this.part.material = this.zebra ? this.zebraMat : this.material; }
-    return this.zebra;
-  }
-
-  // Analyse de dépouille (Black Book ch. 8, Draft Analysis) : direction de démoulage +z ; vert si
-  // la face est en dépouille (> 1°), jaune si verticale, rouge si en contre-dépouille.
-  toggleDraft() {
-    this.draftOn = !this.draftOn;
-    if (!this.draftMat) this.draftMat = new THREE.ShaderMaterial({
-      vertexShader: 'varying vec3 vN; void main() { vN = normalize(normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying vec3 vN; void main() { float s = normalize(vN).z; vec3 c = s > 0.0175 ? vec3(0.2, 0.7, 0.3) : (s > -0.0175 ? vec3(0.95, 0.8, 0.2) : vec3(0.85, 0.25, 0.2)); gl_FragColor = vec4(c, 1.0); }',
-    });
-    if (this.part) { if (this.draftOn) this.part.geometry.computeVertexNormals(); this.part.material = this.draftOn ? this.draftMat : this.material; }
-    return this.draftOn;
-  }
-
   // Capture d'image (Black Book ch. 1, Capture Image) : la vue telle qu'affichée, en PNG.
   capture() { this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL('image/png'); }
 

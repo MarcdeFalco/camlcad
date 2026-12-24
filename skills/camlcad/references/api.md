@@ -127,6 +127,9 @@ module Shape : sig
     (* profils simples, chacun dans son plan ; smooth : flancs lisses ; start, finish : départ perpendiculaire au profil *)
   val sweep : Profile.t -> V3.t list -> t                           (* profil simple, centré sur une ligne brisée *)
   val shell : t:float -> openings:Plane.t list -> t -> t            (* coque de paroi t, ouverte par des faces planes *)
+  val rib : ?extend:bool -> t:float -> on:Plane.t -> from:V2.t -> upto:V2.t -> t -> t
+    (* nervure d'épaisseur t dans le plan [on], de la ligne from-upto jusqu'à la pièce, du côté GAUCHE en allant de from
+       à upto ; suit la pièce : Shape.(corps + rib ~t:3. ~on:plan ~from ~upto corps). extend:true : ligne prolongée jusqu'aux parois *)
   val cavity : t:float -> openings:Plane.t list -> t -> t           (* le vide seul de cette coque, à retrancher *)
 end
 ```
@@ -170,21 +173,63 @@ Un repère pris sur la pièce suit les paramètres, là où une cote recopiée d
 
 ```ocaml
 module Face : sig
-  val frame : Shape.t -> int -> Frame.t               (* repère d'esquisse de la k-ième face, z sortant *)
-  val distance : Frame.t -> Shape.t -> int -> float   (* le long du z du repère, jusqu'à la face *)
-  val corner_x : Shape.t -> int -> int -> float       (* sommet i de la face k, dans le repère [frame s k] *)
-  val corner_y : Shape.t -> int -> int -> float
+  val on : Shape.t -> string -> Frame.t               (* repère d'esquisse de la face nommée, z sortant *)
+  val at : Shape.t -> string -> V3.t -> Frame.t       (* le même, son origine au point du monde donné, projeté sur la face *)
+  val upto : Frame.t -> Shape.t -> string -> float    (* distance signée, le long du z du repère, jusqu'à la face *)
+  val point_x : Shape.t -> string -> string -> float  (* sommet d'une face, par noms, dans le repère [on s face] *)
+  val point_y : Shape.t -> string -> string -> float
 end
 module Rim : sig
   val frame : Shape.t -> int -> Frame.t               (* centre du k-ième bord rond, z vers l'extérieur *)
   val ball : Shape.t -> int -> Frame.t   (* repère au centre de la k-ième sphère : port d'une rotule *)
 end
+module Edge : sig
+  val between : ?concave:bool -> Shape.t -> string -> string -> Frame.t   (* arête de deux faces nommées : z le long, x dans la première, y vers la seconde *)
+  val length : Shape.t -> string -> string -> float
+end
 ```
 
-- Origine de `Face.frame` : l'origine **du monde** projetée sur la face, pas le centre de la face.
-  Face couchée : x = X du monde. Face debout : y = verticale.
-- Faces : cube `-z +z -y +y -x +x` ; cylindre bas, haut ; extrusion bas, haut, puis un flanc par côté
-  du polygone ; union et différence : celles de gauche, puis celles de droite.
+```ocaml
+(* Bossage au centre du dessus d'une plaque, puis perçage qui traverse les deux. *)
+let bossage ~longueur ~largeur ~epaisseur =
+  let plaque = Shape.cube (V3.v longueur largeur epaisseur) in
+  let centre = V3.v (longueur /. 2.) (largeur /. 2.) 0. in
+  let pion = Shape.(cylinder ~r:6. ~h:8. () |> translate (V3.v 0. 0. (-0.01)) |> place (Face.at plaque "haut" centre)) in
+  let corps = Shape.(plaque + pion) in
+  let dessus = Face.at corps "d/haut" centre in
+  let h = Float.abs (Face.upto dessus corps "g/bas") in
+  Shape.(corps - (cylinder ~r:2. ~h:(h +. 0.2) () |> translate (V3.v 0. 0. (-.h -. 0.1)) |> place dessus))
+```
+
+```ocaml
+(* Arrondi d'une arête vive, qui suit les cotes de la pièce. *)
+let conge_arete ~r piece a b =
+  let coin = Profile.(rect ~w:(r +. 0.01) ~h:(r +. 0.01) () |> translate (V2.v (-0.01) (-0.01))) in
+  let outil = Profile.(difference coin (translate (V2.v r r) (circle ~r))) in
+  let h = Edge.length piece a b +. 0.02 in
+  Shape.(piece - (extrude ~h outil |> translate (V3.v 0. 0. (-0.01)) |> place (Edge.between piece a b)))
+
+let plaque_arrondie ~l = conge_arete ~r:3. (Shape.cube (V3.v l 20. 8.)) "haut" "droite"
+```
+
+- Noms des faces : cube `bas haut avant arriere gauche droite` (avant : -y, gauche : -x) ; cylindre et
+  extrusion `bas haut`. Flancs d'une extrusion : `c0 c1 …` pour les côtés d'un `Profile.polygon`, dans
+  l'ordre des points (`c0` joint les points 0 et 1) ; `p3-p7` pour le côté entre les points 3 et 7 d'une esquisse (numérotés depuis 0 dans
+  l'ordre de création, le plus petit d'abord). Révolution partielle et `loft` : `debut fin`.
+- Union, intersection, différence : `g/` (opérande de gauche) ou `d/` (de droite) devant le nom, à omettre
+  si un seul plan porte ce nom. `a + b + c` se lit `(a + b) + c` : les faces de `a` y sont `g/g/…`.
+- Placement, symétrie et échelle gardent les noms de la forme d'origine : `haut` désigne toujours la même
+  face, même si la pièce est retournée.
+- Un nom inconnu ou ambigu est une erreur, qui liste les noms possibles.
+- Origine de `Face.on` : l'origine **du monde** projetée sur la face, pas le centre de la face ; pour dessiner
+  au milieu, `Face.at` avec un point connu de la pièce.
+  Face couchée : x = X du monde. Face debout ou en pente : x horizontal, y vers le haut de la face.
+- Ouvrir une coque par le dessous : `Shape.shell ~t:2. ~openings:[ Face.on corps "bas" ] corps`. Prendre les
+  repères des autres détails sur `corps`, le solide plein, dont les noms sont les plus simples.
+- Sommets pour `point_x` et `point_y` : `"p3"` (point de l'esquisse) sur le dessus ou le dessous,
+  `"p3/haut"` sur un flanc, un numéro (`"2"`) pour un cube ou un `Profile.polygon`.
+- `Face.frame s k` et `Face.distance f s k`, par numéro, se lisent dans d'anciens fichiers : préférer les noms,
+  un numéro désigne une autre face dès qu'un côté s'ajoute au profil.
 - Bords ronds : cylindre bas, haut ; extrusion d'un disque bas, haut ; différence : ceux de gauche puis
   l'embouchure de chaque trou rond.
 
@@ -291,10 +336,27 @@ module Thread : sig
   val pitch : float -> float   (* pas gros, de M2 à M24 *)
   val rod : ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t
   val tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t   (* à SOUSTRAIRE ; dépasse déjà un peu *)
+  val coarse : float -> float   (* pas gros du diamètre normalisé le plus proche, M2 à M64 *)
+  val cut : ?span:int -> ?clearance:float -> ?pitch:float -> ?h:float -> ?far:bool -> Shape.t -> string -> Shape.t
+    (* outil à SOUSTRAIRE pour fileter une face ronde de la pièce, arbre ou trou : Shape.(corps - Cad_parts.Thread.cut corps "d/flanc").
+       Diamètre, longueur visible et place lus sur la pièce, donc suivis ; h : filet partiel, far:true : depuis l'autre bout.
+       Noms : cylinder "flanc" ; extrude d'un cercle "cercle0", "cercle1"… ; revolve le côté du profil, "c1" ; g/ et d/ comme pour Face *)
 end
-(* Texte à traits : A-Z avec accents, 0-9 espace - . , : / + = ? ! ( ) _ & , apostrophe et guillemet droits ; minuscules prises en capitales. *)
+(* Texte dans une vraie police (fichier .ttf). L'éditeur connaît "FiraCode-Regular.ttf" et "FiraCode-Bold.ttf" ; une autre police
+   doit y être ouverte par l'utilisateur : ne citer qu'un fichier qu'il a donné. "\n" : à la ligne. *)
+module Font : sig
+  type t
+  type align = Left | Center | Right
+  val of_file : string -> t
+  val width : size:float -> t -> string -> float
+  val height : ?line:float -> size:float -> t -> string -> float
+  val profile : ?center:bool -> ?align:align -> ?line:float -> size:float -> t -> string -> Profile.t
+    (* size : hauteur des capitales ; line : interligne, 1. par défaut ; center : en x et en y *)
+end
+(* Texte à traits : A-Z avec accents, 0-9 espace - . , : / + = ? ! ( ) _ & , apostrophe et guillemet droits ; minuscules prises en capitales ; "\n" : à la ligne. *)
 module Text : sig
   val width : size:float -> string -> float
+  val height : size:float -> string -> float
   val profile : ?center:bool -> ?stroke:float -> size:float -> string -> Profile.t
     (* size : hauteur des capitales ; un caractère avance de size, un accent monte à 1,4 size ; center : en x et en y. Gravé sous une pièce
        (face sur le plateau) : le retourner par Shape.mirror ~normal:V3.ex *)

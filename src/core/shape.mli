@@ -75,12 +75,21 @@ val sweep : Profile.t -> Geom.V3.t list -> t
 val cavity : t:float -> openings:Geom.Plane.t list -> t -> t
 (** Le vide d'une coque d'épaisseur [t] : le solide rentré de [t], débouchant par les faces
     planes [openings] (chacune donnée par un plan qui la porte, z sortant :
-    [Face.frame corps k]). Voir {!Hollow.cavity} pour le domaine de validité. *)
+    [Face.on corps "haut"]). Voir {!Hollow.cavity} pour le domaine de validité. *)
 
 val shell : t:float -> openings:Geom.Plane.t list -> t -> t
 (** Coque (Black Book ch. 6, Shell) : [shell ~t ~openings s = s - cavity ~t ~openings s].
     Pour qu'un ajout reste plein (l'anse d'une cruche) tout en étant coupé à la paroi :
     [corps + anse - cavity ~t ~openings corps]. *)
+
+val rib : ?extend:bool -> t:float -> on:Geom.Plane.t -> from:Geom.V2.t -> upto:Geom.V2.t -> t -> t
+(** Nervure jusqu'à la pièce (Black Book ch. 4, Rib) : [rib ~t ~on ~from ~upto corps] est la
+    région du plan [on] entre la ligne [from]-[upto] (coordonnées du plan) et [corps], du côté
+    {e gauche} de la ligne quand on va de [from] à [upto], épaissie de [t] / 2 de part et d'autre
+    du plan. Elle est recalculée sur [corps] : elle suit ses parois quand un paramètre les
+    déplace. À réunir : [corps + rib … corps]. [~extend:true] prolonge d'abord la ligne jusqu'à la
+    pièce si un bout ne la touche pas (voir {!Rib.region}). Solide vide si le plan ne traverse pas
+    [corps], ou si la ligne et [corps] ne ferment pas de région de ce côté. *)
 
 val of_mesh : Mesh.t -> t
 (** Solide d'un maillage fermé et orienté, par exemple un STL importé
@@ -108,6 +117,7 @@ type view =
   | Scale of Geom.V3.t * t
   | Loft of { sections : (Geom.Frame.t * Profile.t) list; smooth : bool; start : takeoff option; finish : takeoff option }
   | Cavity of { t : float; openings : Geom.Frame.t list; body : t }
+  | Rib of { t : float; on : Geom.Frame.t; from : Geom.V2.t; upto : Geom.V2.t; extend : bool; body : t }
   | Sweep of Profile.t * Geom.V3.t list
   | Mesh of Mesh.t
 
