@@ -28,7 +28,7 @@ export class SketchEditor extends SketchMarks {
     this.plane = plane; this.planeCode = planeCode; this.editing = editing; this.faceLoops = faceLoops;
     this.pts = []; this.lines = []; this.circles = []; this.arcs = []; this.ellipses = []; this.cons = []; this.loops = [];
     if (data) Object.assign(this, structuredClone(data));
-    this.tool = 'rect'; this.chain = null; this.pending = null; this.hover = null; this.sel = []; this.dof = null; this.error = null; this.asking = null; this.code = null;
+    this.tool = data ? 'select' : 'rect'; /* rouverte : on y modifie d'abord */ this.chain = null; this.pending = null; this.hover = null; this.sel = []; this.dof = null; this.error = null; this.asking = null; this.code = null;
     this.show(); this.hist = null; record(this);
     if (data) this.changed();
   }
@@ -138,6 +138,7 @@ export class SketchEditor extends SketchMarks {
     const q = this.local(e); if (!q) return;
     if (TWO_CLICK[this.tool]) {
       if (this.pending == null) { this.pending = this.pointAt(q); this.redraw(); }
+      else if (Math.hypot(q.x - this.pts[this.pending].x, q.y - this.pts[this.pending].y) < this.tol() / 4) return; // double-clic : pas de forme de taille nulle
       else { const a = this.pending; this.pending = null; if (TWO_CLICK[this.tool][0](this, a, q, this.sides())) this.changed(); else this.redraw(); }
     } else if (this.tool === 'arc' || THREE_CLICK[this.tool]) {
       if (this.pending == null) this.pending = this.pointAt(q);

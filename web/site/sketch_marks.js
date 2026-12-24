@@ -72,7 +72,8 @@ export class SketchMarks {
   }
   // Cotes (valeur, double-clic pour modifier) et symboles de contraintes posés sur l'esquisse.
   drawLabels() {
-    const box = this.labels(); box.replaceChildren();
+    const box = this.labels(); if (this.group && box.querySelector('.dim-edit')) return; // cote en cours de frappe : gardée si une résolution arrive
+    box.replaceChildren();
     if (!this.group) return;
     const seen = new Map();
     this.cons.forEach((c, i) => {
@@ -131,7 +132,8 @@ export class SketchMarks {
     const k = c.kind === 'radius' ? 2 : 1; // cercle : saisi au diamètre
     input.value = c.expr && k === 1 ? c.expr.replace(/([+*/-])\./g, '$1') : fmt(k * c.value); input.className = 'dim-edit';
     input.style.left = el.style.left; input.style.top = el.style.top;
-    const done = (ok) => { if (ok && input.value !== '') { const d = parseDim(input.value, this.ctx.params?.() ?? []); if (!d) { this.redraw(); return; } c.value = d.value / k; if (d.expr) c.expr = k === 2 ? `(${d.expr}) /. 2.` : d.expr; else delete c.expr; this.changed(); } else this.redraw(); };
+    let closed = false;
+    const done = (ok) => { if (closed) return; closed = true; input.remove(); if (!this.group) return; if (ok && input.value !== '') { const d = parseDim(input.value, this.ctx.params?.() ?? []); if (!d) { this.redraw(); return; } c.value = d.value / k; if (d.expr) c.expr = k === 2 ? `(${d.expr}) /. 2.` : d.expr; else delete c.expr; this.changed(); } else this.redraw(); };
     input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
     input.onblur = () => done(true);
     el.replaceWith(input); input.select();
