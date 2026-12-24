@@ -1,7 +1,7 @@
 // Black Book, chapitre 3 (Revolve, Symmetric) : un demi-tour (180°) symétrique de part et
 // d'autre du plan d'esquisse XZ : la pièce s'étend en y de −10 à 10 et reste en x ≥ 0.
 import { test, expect } from './fixtures.js';
-import { open, shot, clickSketch, worldPoint, clickAt, code, triangles } from './lib.js';
+import { open, shot, clickSketch, worldPoint, clickAt, code, triangles, cmd } from './lib.js';
 
 const bbox = (page) => page.evaluate(() => {
   const g = window.camlcadView.part.geometry; g.computeBoundingBox();
@@ -15,7 +15,7 @@ test('révolution symétrique', async ({ page }) => {
   await clickAt(page, await worldPoint(page, [30, 0, 30])); // plan XZ
   await page.locator('[data-tool=rect]').click();
   await clickSketch(page, 4, 0); await clickSketch(page, 10, 12);
-  await page.locator('#sketch-revolve').click();
+  await cmd(page, 'Révolution');
   await page.locator('#dialog .drow', { hasText: 'Angle' }).locator('input').fill('180');
   await page.locator('#revolve-sym').check();
   await shot(page, '193-revolution-sym');

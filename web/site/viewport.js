@@ -154,6 +154,17 @@ export class Viewport {
     this.camera.position.copy(s.center).addScaledVector(dir, dist);
   }
 
+  // La pièce tient-elle entière à l'écran ? (vrai s'il n'y en a pas, ou vide)
+  partVisible() {
+    if (!this.part) return true;
+    this.camera.updateMatrixWorld(); this.part.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(this.part);
+    return b.isEmpty() || [0, 1, 2, 3, 4, 5, 6, 7].every((i) => {
+      const p = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).project(this.camera);
+      return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z <= 1;
+    });
+  }
+
   // ---------- Navigation ----------
   setMode(mode) {
     this.controls.mouseButtons.LEFT = mode === 'pan' ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
@@ -237,6 +248,7 @@ export class Viewport {
     }
   }
   setPart(m) {
+    const whole = this.partVisible(); // vue rapprochée exprès par l'utilisateur : on n'y touche pas
     this.clearPart();
     if (!m) return;
     const g = Viewport.geometry(m);
@@ -247,7 +259,7 @@ export class Viewport {
     this.applyStyle();
     if (this.zebra || this.draftOn) { g.computeVertexNormals(); this.part.material = this.zebra ? this.zebraMat : this.draftMat; }
     if (this.clip) this.setClip(this.clip);
-    if (!this.fitted) { this.fit(); this.fitted = true; }
+    if (!this.fitted || (whole && !this.partVisible())) { this.fit(); this.fitted = true; } // la pièce qui grandit reste à l'écran
   }
   // Corps masqué (œil du navigateur) : reste masqué d'une évaluation à l'autre.
   togglePart() { this.partHidden = !this.partHidden; if (this.part) { this.part.visible = !this.partHidden; this.applyStyle(); } }

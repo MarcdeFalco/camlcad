@@ -40,6 +40,12 @@ button { font:inherit; color:inherit; }
 .group .tools button.on { background:var(--accent-soft); border-color:var(--accent); }
 .group .tools button:disabled { opacity:.4; }
 .group .tools button.finish i { color:var(--ok); }
+/* Sorties de l'esquisse : toujours visibles, même quand les outils ne tiennent pas dans la fenêtre */
+.tabpanel { flex:none; min-width:100%; }
+.group.ends { position:sticky; right:-6px; margin-left:auto; padding-right:8px; background:var(--panel); border-left:1px solid var(--line); border-right:none; z-index:1; }
+body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides { display:none; } /* nombre de côtés : avec l'outil Polygone */
+.group:has(> #sketch-constraints > .hint) { display:none; } /* rien de sélectionné : aucune contrainte à proposer */
+@media (max-width: 1400px) { [data-panel=sketch] .tools { gap:0; } [data-panel=sketch] .tools button { min-width:38px; padding:3px 1px; font-size:10px; } }
 #sketch-constraints { max-width:360px; flex-wrap:wrap; align-content:center; }
 #sketch-constraints button { min-width:0; padding:2px 7px; border-color:var(--line); }
 #sketch-constraints .hint { color:var(--muted); font-size:11px; }
