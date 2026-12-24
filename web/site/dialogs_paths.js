@@ -1,7 +1,7 @@
 // Features tirées d'une esquisse par ses lignes ouvertes (Black Book ch. 4) : nervure, tuyau.
 import * as THREE from 'three';
 import { el } from './timeline.js';
-import { num, choice, row, OPS } from './dialogs.js';
+import { num, choice, row, BODY_OPS } from './dialogs.js';
 import { sketchPlane } from './sketch_parse.js';
 import { readSketch } from './sketch_read.js';
 import { loftPreview, sweepSections, sweptPreview } from './loft_preview.js';
@@ -45,7 +45,7 @@ export function rib(d, sk, back) {
     row('Épaisseur', tIn, el('span', { className: 'unit', textContent: 'mm' })),
     hRow,
     row('Côté opposé', Object.assign(el('input', { type: 'checkbox' }), { onchange: (e) => { P.flip = e.target.checked; preview(); } })),
-    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; preview(); })),
+    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; preview(); })),
   ], {
     key: 'rib', cancel: back,
     ok: () => {
@@ -116,7 +116,7 @@ export function pipe(d, sk, back) {
     row('Chemin', el('span', { className: 'hint', textContent: `${sk.ribs.length} segment(s), ${ends.length} coude(s)` })),
     row('Rayon', num(P.r, (v) => { P.r = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
     row('Paroi (0 : plein)', num(P.wall, (v) => { P.wall = v; }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
-    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; preview(); })),
+    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; preview(); })),
   ], {
     key: 'pipe', cancel: back,
     ok: () => {
@@ -203,7 +203,7 @@ export function loft(d, sk, back) {
     others.length
       ? row('Vers l’esquisse', choice(Object.fromEntries(others.map((o) => [o.name, o.name])), P.to, (v) => { P.to = v; }))
       : el('div', { className: 'hint', textContent: 'Aucune autre esquisse : gardez celle-ci, puis dessinez la seconde sur un autre plan.' }),
-    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; })),
+    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; })),
     row('Esquisse seule', Object.assign(el('button', { textContent: 'Garder l’esquisse', id: 'loft-keep' }), {
       onclick: () => keep(d, sk),
     })),
@@ -247,7 +247,7 @@ export function sweep(d, sk, back) {
       row('Vrillage', num(P.twist, (v) => { P.twist = v; preview(); }), el('span', { className: 'unit', textContent: '°' })),
       row('Échelle à l’arrivée', num(P.scale, (v) => { P.scale = v; preview(); }, { min: 0 })),
       row('Longueur', num(Math.round(total * 100) / 100, (v) => { P.length = v < total - 0.006 ? v : null; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' }))),
-    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; preview(); })),
+    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; preview(); })),
   ], {
     key: 'sweep', cancel: back,
     ok: () => {

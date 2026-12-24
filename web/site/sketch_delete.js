@@ -1,7 +1,7 @@
 // Supprimer des éléments d'esquisse (sélection + Suppr, comme dans un modeleur) : un point
 // emporte ce qui s'appuie dessus, une ligne ou un arc ouvre les boucles qui le contiennent
-// (leurs autres lignes restent, en construction), les contraintes concernées partent, et
-// tout est renuméroté.
+// (leurs autres lignes et arcs restent du profil, ouvert : retracer le côté manquant referme le
+// contour), les contraintes concernées partent, et tout est renuméroté.
 import { SketchMarks } from './sketch_marks.js';
 import { loopPoints } from './sketch_arcs.js';
 import { traceDelete } from './face_names.js';
@@ -25,6 +25,13 @@ export function deleteSelection(ed) {
     const s = loopPoints(ed, l);
     return !s.some((p, k) => lineGone(p, s[(k + 1) % s.length]) || del.p.has(p));
   });
+  // Profil ouvert (clés « a,b » d'anciens indices) : celui d'avant, plus les côtés des boucles ouvertes.
+  const k2 = (a, b) => (a < b ? `${a},${b}` : `${b},${a}`), openKeys = new Set(ed.openProfile ?? []), openArcs = new Set(ed.openArcs ?? []);
+  for (const l of ed.loops.filter((x) => !loops.includes(x))) {
+    const s = loopPoints(ed, l), arcIn = l.filter((it) => typeof it !== 'number' && !it.s).map((it) => it.a ?? it.r);
+    arcIn.forEach((k) => openArcs.add(k));
+    s.forEach((p, k) => { const q = s[(k + 1) % s.length]; if (p !== q) openKeys.add(k2(p, q)); });
+  }
   // Points devenus orphelins (extrémités ou centres d'éléments supprimés, plus utilisés).
   const used = new Set();
   ed.lines.forEach(([a, b], i) => { if (!del.l.has(i)) { used.add(a); used.add(b); } });
@@ -45,6 +52,8 @@ export function deleteSelection(ed) {
     return c.refs.every((r, k) => M[sorts[k]]?.has(r));
   }).map((c) => ({ ...c, refs: c.refs.map((r, k) => M[SketchMarks.REFS[c.kind][k]].get(r)) }));
   ed.loops = loops.map((l) => l.map((it) => (typeof it === 'number' ? M.p.get(it) : it.a != null ? { a: M.a.get(it.a) } : { r: M.a.get(it.r) })));
+  if (ed.openProfile || openKeys.size) ed.openProfile = ed.lines.filter(([a, b], i) => !del.l.has(i) && openKeys.has(k2(a, b))).map(([a, b]) => k2(M.p.get(a), M.p.get(b)));
+  if (ed.openArcs || openArcs.size) ed.openArcs = new Set([...openArcs].filter((k) => M.a.has(k)).map((k) => M.a.get(k)));
   ed.lines = ed.lines.filter((_, i) => !del.l.has(i)).map(([a, b]) => [M.p.get(a), M.p.get(b)]);
   ed.circles = ed.circles.filter((_, i) => !del.c.has(i)).map((c) => ({ ...c, c: M.p.get(c.c) }));
   ed.arcs = ed.arcs.filter((_, i) => !del.a.has(i)).map((x) => ({ c: M.p.get(x.c), a: M.p.get(x.a), b: M.p.get(x.b), ...(x.e == null ? {} : { e: M.e.get(x.e) }) }));

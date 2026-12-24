@@ -22,8 +22,8 @@ l'utilisateur les ajuste à son imprimante sans toucher au code.
 | Glissant | 0,2 à 0,3 mm | couvercle emboîté, glissière |
 | Imprimé en place (pièces mobiles) | 0,3 à 0,5 mm | charnière, rotule |
 | Engrenages | 0,1 à 0,2 mm | `Gear.spur ~backlash:0.15` |
-| Trou de vis traversant | + 0,2 mm au rayon | vis M4 : r = 2,2 |
-| Taraudage imprimé | `Thread.tap ~clearance:0.15` | fiable à partir de M5 ; dessous, prévoir un trou à fileter ou un écrou |
+| Trou de vis traversant | `Boss.hole Clearance d` | M3 : 3,4 ; M4 : 4,5 |
+| Taraudage imprimé | `Thread.tap` | fiable à partir de M5 ; dessous, avant-trou `Boss.hole Tap`, insert ou écrou |
 | Filet imprimé dans filet imprimé | `Thread.tap ~clearance:0.3` | 0,25 au moins : à 0,2 il ne reste que quelques degrés de liberté, à 0,15 ça coince (tranché, d = 40, pas 3) |
 | Écrou prisonnier | + 0,2 mm sur plat | hexagone : `Profile.polygon` à 6 sommets |
 
@@ -35,7 +35,7 @@ Les trous horizontaux sortent légèrement ovales (le haut s'affaisse) : donner 
 - Poser la plus grande face plane sur le plateau, à **z = 0** (la boîte englobante doit
   commencer à z = 0). Plusieurs corps imprimés ensemble : tous à z = 0, séparés d'au
   moins 5 à 10 mm.
-- Surplomb ≤ 45° sans support. Un dessous à 45° (chanfrein) s'imprime, un congé horizontal
+- Surplomb ≤ 45°, compté depuis la verticale, sans support. Un dessous à 45° (chanfrein) s'imprime, un congé horizontal
   non : préférer les chanfreins sous la pièce, les arrondis dessus.
 - Pont (bord à bord, horizontal) : ≤ 10 à 20 mm.
 - Les couches sont le point faible : orienter pour que l'effort ne les sépare pas (une
@@ -53,4 +53,4 @@ Les trous horizontaux sortent légèrement ovales (le haut s'affaisse) : donner 
 - Solides réels : pas de volume nul, pas de profil vide (vérifier les paramètres extrêmes
   des `[@range]`).
 - Réseaux : `Shape.union (List.init n …)` plutôt qu'une boucle d'unions imbriquées.
-- Filetage : environ 5 000 triangles par tour ; éviter des dizaines de filetages longs.
+

@@ -54,7 +54,7 @@ export function extrudeMore(d, sk, P, changed) {
     },
     error() {
       if (P.dir === 'two' && !(M.h2 > 0) && !M.all) return 'Deux côtés : la seconde distance doit être positive.';
-      if (M.all && P.op === 'join') return 'Traversant : choisissez Couper ou Intersection.';
+      if (M.all && (P.op === 'join' || P.op === 'new')) return 'Traversant : choisissez Couper ou Intersection.';
       if (P.taper && (M.all || M.thin > 0 || P.dir === 'two')) return 'Dépouille : seulement d’un côté, à une distance donnée, sans paroi mince.';
       if (M.thin < 0) return 'Paroi mince : une épaisseur positive.';
       return null;

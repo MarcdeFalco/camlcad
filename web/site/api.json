@@ -208,7 +208,8 @@
     { "n": "tooth_half_angle", "t": "?pressure_angle:float -> ?backlash:float -> module_:float -> teeth:int -> float -> float", "d": "Demi-épaisseur angulaire (radians) d'une dent au rayon donné, entre le rayon de base et le rayon de tête." },
     { "n": "wheel", "t": "?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float * float -> module_:float -> teeth:int -> width:float -> unit -> Cad.Shape.t", "d": "Roue droite de largeur width ; hub : diamètre et longueur du moyeu, sous la denture." },
     { "n": "bevel", "t": "?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float -> ?mount:float -> module_:float -> teeth:int -> mate:int -> width:float -> unit -> Cad.Shape.t", "d": "Roue conique à denture droite, axes perpendiculaires, qui engrène avec une roue de mate dents de même module ; module_ est pris au grand bout." },
-    { "n": "bevel_mount", "t": "module_:float -> teeth:int -> mate:int -> float", "d": "Distance du dessous de la denture au sommet du cône : mount ne peut pas être plus petit." }
+    { "n": "bevel_mount", "t": "module_:float -> teeth:int -> mate:int -> float", "d": "Distance du dessous de la denture au sommet du cône : mount ne peut pas être plus petit." },
+    { "n": "bevel_ports", "t": "?mount:float -> ?mate_mount:float -> module_:float -> teeth:int -> mate:int -> unit -> Geom.Frame.t * Geom.Frame.t", "d": "(roue, conjuguée) : où poser deux bevel pour qu'elles engrènent, une dent en face d'un creux." }
   ],
   "Cad_parts.Gearing": [
     { "n": "cavity", "t": "?pressure_angle:float -> ?backlash:float -> ?flank_points:int -> module_:float -> teeth:int -> unit -> Cad.Profile.t", "d": "Vide d'une couronne à denture intérieure, à retirer d'un disque : même tracé que Gear.spur, mais creusé de 1.25 m et saillant de m vers l'axe." },
@@ -237,7 +238,7 @@
   "Cad_parts.Repeat": [
     { "n": "around", "t": "?deg:float -> ?center:bool -> ?skip:int list -> at:Geom.V3.t -> axis:Geom.V3.t -> n:int -> Cad.Shape.t -> Cad.Shape.t", "d": "Réunion de n copies autour de l'axe passant par at, de direction axis." },
     { "n": "mirror", "t": "Geom.Plane.t -> Cad.Shape.t -> Cad.Shape.t", "d": "Image de la forme par la symétrie par rapport à un plan quelconque, original non compris (Shape.mirror : plans passant par l'origine)." },
-    { "n": "outline", "t": "Cad.Profile.t -> Geom.V2.t list", "d": "Contour d'un profil simple (polygone, cercle à 360 côtés, déplacé ou tourné), chemin fermé de along." },
+    { "n": "outline", "t": "Cad.Profile.t -> Geom.V2.t list", "d": "Contour d'un profil simple (polygone, cercle à 360 côtés, contour convexe arrondi, déplacé ou tourné), chemin fermé de along." },
     { "n": "along", "t": "?align:bool -> ?closed:bool -> ?step:float -> ?skip:int list -> from:Geom.V2.t -> n:int -> Geom.Frame.t -> Geom.V2.t list -> Cad.Shape.t -> Cad.Shape.t", "d": "along ~from ~n repere chemin s : n copies de s le long de la ligne brisée chemin, tracée dans le plan xy de repere." }
   ],
   "Cad_parts.Slide": [
@@ -267,7 +268,7 @@
     { "n": "on_cylinder", "t": "?stroke:float -> ?cut:bool -> ?turn:float -> r:float -> depth:float -> size:float -> string -> Cad.Shape.t", "d": "Texte enroulé sur le flanc d'un arbre de rayon r et d'axe Z, centré au point (r, 0, 0) : il se lit de l'extérieur, en tournant dans le sens direct, le haut des lettres vers +z." }
   ],
   "Cad_parts.Thread": [
-    { "n": "pitch", "t": "float -> float", "d": "Pas gros ISO pour un diamètre nominal (M2 … M24), par exemple pitch 6." },
+    { "n": "pitch", "t": "float -> float", "d": "Pas gros ISO pour un diamètre nominal de M2 à M24, par exemple pitch 6." },
     { "n": "section", "t": "?segments:int -> d:float -> pitch:float -> unit -> Cad.Profile.t", "d": "Section à z = 0 : diamètre extérieur d, profondeur du filet 0.6134 pitch (filetage extérieur ISO), crête à 180°." },
     { "n": "rod", "t": "?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t", "d": "Tige filetée (vis) de hauteur h." },
     { "n": "tap", "t": "?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t", "d": "Outil de taraudage à retirer d'une pièce (filetage intérieur) : la tige agrandie de clearance au rayon (défaut 0.15, jeu d'impression), un peu plus haute (h + 0.02, décalée de 0.01 vers le bas) pour ne pas laisser de peau aux faces d'entrée et de sortie." }
@@ -279,7 +280,8 @@
     { "n": "wheel", "t": "?pressure_angle:float -> ?backlash:float -> module_:float -> starts:int -> d:float -> teeth:int -> h:float -> unit -> Cad.Shape.t", "d": "Roue assortie, d'axe z, de z = -h/2 à h/2 ; une dent centrée sur l'axe x à z = 0." },
     { "n": "center_distance", "t": "module_:float -> d:float -> teeth:int -> float", "d": "" },
     { "n": "wheel_phase", "t": "teeth:int -> dir:float -> float", "d": "Angle à donner à la roue quand la vis est du côté dir (degrés, vu de l'axe de la roue) et présente un filet en face d'elle." },
-    { "n": "ratio", "t": "starts:int -> teeth:int -> float", "d": "Degrés de roue par degré de vis, la vis étant sous la roue (dir = -90) avec son z vers +x : - filets / dents." }
+    { "n": "ratio", "t": "starts:int -> teeth:int -> float", "d": "Degrés de roue par degré de vis, la vis étant sous la roue (dir = -90) avec son z vers +x : - filets / dents." },
+    { "n": "ports", "t": "module_:float -> d:float -> teeth:int -> dir:float -> h:float -> unit -> Geom.Frame.t * Geom.Frame.t", "d": "(vis, roue) : où poser une shape de longueur h et sa wheel pour qu'elles engrènent, dents dans les filets." }
   ],
   "Cad_mech.Part": [
     { "n": "make", "t": "?color:int * int * int -> ?at:Geom.Frame.t -> ?ports:(string * Geom.Frame.t) list -> string -> Cad.Shape.t -> t", "d": "at : le repère du monde par défaut." },
@@ -304,6 +306,7 @@
     { "n": "coordinates", "t": "t -> string list", "d": "Noms des liaisons non encastrées de l'arbre." },
     { "n": "solve", "t": "?from:pose -> t -> (string * float) list -> (pose, string) result", "d": "solve asm pilotes : complète les pilotes en une pose qui ferme les boucles et respecte les couplages." },
     { "n": "clamp", "t": "t -> pose -> pose", "d": "Chaque coordonnée ramenée dans ses butées." },
+    { "n": "travel", "t": "t -> string -> float * float", "d": "Course à proposer pour une coordonnée : ses butées, ou à défaut ±180° (pivot), ±3 tours (vis), init ± 50 mm (glissière), réduites à ce que permettent les butées des coordonnées qu'elle entraîne par couplages et lois (un pignon s'arrête quand sa crémaillère est au bout)." },
     { "n": "pull", "t": "?from:pose -> t -> part:string -> point:Geom.V3.t -> ray:Geom.V3.t * Geom.V3.t -> pose", "d": "Tirer une pièce à la souris : la pose la plus proche de from qui amène le point point (repère de la pièce) au plus près de la droite ray (origine, direction, repère du monde), boucles et couplages fermés, butées respectées." },
     { "n": "placements", "t": "t -> pose -> (Part.t * Geom.Frame.t) list", "d": "Repère monde de chaque pièce pour une pose (coordonnées absentes : init)." },
     { "n": "shapes", "t": "t -> pose -> (Part.t * Cad.Shape.t) list", "d": "Solides placés." },

@@ -27,3 +27,9 @@ val wheel_phase : teeth:int -> dir:float -> float
 val ratio : starts:int -> teeth:int -> float
 (** Degrés de roue par degré de vis, la vis étant sous la roue (dir = -90) avec son z vers
     +x : [- filets / dents]. *)
+
+val ports : module_:float -> d:float -> teeth:int -> dir:float -> h:float -> unit -> Geom.Frame.t * Geom.Frame.t
+(** [(vis, roue)] : où poser une {!shape} de longueur [h] et sa {!wheel} pour qu'elles
+    engrènent, dents dans les filets. La roue est à l'origine, d'axe z ; la vis passe du côté
+    [dir] (degrés autour de z), son milieu au plus près de la roue, à un demi-pas près. Le
+    rapport est alors {!ratio}, quel que soit [dir]. *)

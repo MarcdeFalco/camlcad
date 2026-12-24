@@ -49,6 +49,9 @@ for (const width of [1440, 1280, 1100]) test(`esquisse : « Terminer » reste à
   await clickSketch(page, 0, 0); await clickSketch(page, 20, 10);
   for (const id of ['finish', 'extrude', 'cancel']) expect(await inWindow(page, `#sketch-${id}`)).toBe(true);
   expect(await inWindow(page, '[data-tool=dim]')).toBe(true);
+  // Le menu ▾ du bout (Révolution, Tuyau…) s'ouvre entier dans la fenêtre.
+  await page.locator('.group.ends .more-toggle').click(); await expect(page.locator('.more-menu:not([hidden])')).toHaveCount(1);
+  expect(await inWindow(page, '#sketch-revolve')).toBe(true); await page.keyboard.press('Escape');
   // Une ligne choisie : ses contraintes aussi sont à l'écran, à gauche de « Terminer ».
   await page.keyboard.press('s');
   await clickSketch(page, 10, 0);

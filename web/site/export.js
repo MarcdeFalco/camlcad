@@ -4,13 +4,19 @@
 import * as THREE from 'three';
 import { el, fmt, stlBlob } from './timeline.js';
 import { choice, row } from './dialogs.js';
+import { massProps } from './inspect.js';
 
 const size = (b) => { const s = new THREE.Box3().setFromArray(b.vertices).getSize(new THREE.Vector3()); return s.toArray().map((x) => fmt(Math.round(x * 10) / 10)).join(' × '); };
 
-// ctx : worker, viewport, dialogs, download(blob, ext, nom), name(), mesh(), notify, highlight() (remet la sélection)
+// ctx : worker, viewport, dialogs, download(blob, ext, nom), name(), mesh(), notify, highlight() (remet la sélection),
+// parts() (pièces d'un assemblage affiché en entier, à leur place ; null sinon)
 export class Exporter {
   constructor(ctx) { this.ctx = ctx; }
-  stl() { this.want = 'stl'; this.ctx.worker.postMessage({ kind: 'bodies', id: 0 }); }
+  stl() {
+    const parts = this.ctx.parts?.();
+    if (parts) { this.choose(parts.map((p) => ({ ...p, volume: massProps(p).volume }))); return; }
+    this.want = 'stl'; this.ctx.worker.postMessage({ kind: 'bodies', id: 0 });
+  }
   threemf() { this.want = '3mf'; this.ctx.worker.postMessage({ kind: 'bodies', id: 0 }); } // aucun corps pour un mécanisme
   send3mf(flat) { this.ctx.worker.postMessage({ kind: 'export3mf', id: 0, flat, overrides: [] }); }
   // Réponse du worker : rend vrai si le message était pour l'export.
@@ -21,7 +27,7 @@ export class Exporter {
     return true;
   }
   whole() { this.ctx.download(stlBlob(this.ctx.mesh()), 'stl'); }
-  one(b, i) { this.ctx.download(stlBlob(b), 'stl', `${this.ctx.name()}-corps${i + 1}`); }
+  one(b, i) { this.ctx.download(stlBlob(b), 'stl', `${this.ctx.name()}-${b.name ?? `corps${i + 1}`}`); }
   choose(bodies) {
     if (!this.ctx.mesh()) return;
     if (bodies.length < 2) { this.whole(); return; }
@@ -40,13 +46,13 @@ export class Exporter {
   dialog(format, bodies, setting, ok) {
     const d = this.ctx.dialogs, vp = this.ctx.viewport;
     const list = el('ul', { id: 'export-bodies', className: 'picklist' }, ...bodies.map((b, i) => {
-      const alone = el('button', { textContent: 'STL', title: `Exporter seulement le corps ${i + 1}` });
+      const alone = el('button', { textContent: 'STL', title: `Exporter seulement ${b.name ? `« ${b.name} »` : `le corps ${i + 1}`}` });
       alone.onclick = () => this.one(b, i);
-      const li = el('li', {}, el('span', { textContent: `Corps ${i + 1} : ${size(b)} mm, ${fmt(Math.round(b.volume / 10) / 100)} cm³ ` }), alone);
+      const li = el('li', {}, el('span', { textContent: `${b.name ?? `Corps ${i + 1}`} : ${size(b)} mm, ${fmt(Math.round(b.volume / 10) / 100)} cm³ ` }), alone);
       li.onmouseenter = () => vp.setHighlight(b); li.onmouseleave = () => vp.setHighlight(null);
       return li;
     }));
-    d.open(`EXPORT ${format}`, [el('div', { className: 'hint', textContent: `La pièce compte ${bodies.length} corps séparés.` }), setting, list], { key: `export${format.toLowerCase()}`, okLabel: 'Exporter', ok });
+    d.open(`EXPORT ${format}`, [el('div', { className: 'hint', textContent: bodies[0].name ? `L’assemblage compte ${bodies.length} pièces, chacune à imprimer à part.` : `La pièce compte ${bodies.length} corps séparés.` }), setting, list], { key: `export${format.toLowerCase()}`, okLabel: 'Exporter', ok });
     d.ctx.onCloseExtra = () => { vp.setHighlight(null); this.ctx.highlight?.(); };
   }
 }

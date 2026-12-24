@@ -64,7 +64,7 @@ val loft : ?smooth:bool -> ?start:takeoff -> ?finish:takeoff -> (Geom.Plane.t * 
     lisses d'un bout à l'autre, sans arête aux profils intermédiaires (voir {!Loft_smooth}).
     [~start:(takeoff ())] : flancs perpendiculaires au premier profil, tangents à l'extrusion
     qu'il termine ; [~finish] : de même au dernier (flancs lisses alors, même entre deux
-    profils). Profils simples seulement (polygone, cercle) ; un profil booléen, ou moins de deux profils, donne un solide vide. *)
+    profils). Profils simples seulement (polygone, cercle, rectangle arrondi par [Profile.offset] : voir {!Loft.outline}) ; un profil booléen, ou moins de deux profils, donne un solide vide. *)
 
 val sweep : Profile.t -> Geom.V3.t list -> t
 (** Balayage (Black Book ch. 3, Sweep) d'un profil simple le long d'une ligne brisée : le
