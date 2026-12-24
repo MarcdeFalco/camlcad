@@ -23,11 +23,11 @@ let model : Shape.t Doc.t =
   let%feat crantage =
     Shape.union (List.init n (fun i -> Shape.rotate ~axis:V3.ez ~deg:(360. *. float i /. float n) gorge))
   in
-  (* Taraudage ISO au pas gros (Cad_parts.Thread.pitch lève Invalid_argument hors M2–M24). *)
+  (* Taraudage ISO au pas gros. *)
   let%feat taraudage =
-    Cad_parts.Thread.tap ~d:filetage ~pitch:(Cad_parts.Thread.pitch (Float.round filetage)) ~h:hauteur ()
+    Cad_parts.Thread.tap ~d:filetage ~pitch:(Cad_parts.Thread.pitch filetage) ~h:hauteur ()
   in
-  let texte = Printf.sprintf "M%.0f" filetage in
+  let texte = Printf.sprintf "M%g" filetage in
   let%feat marquage =
     Shape.(
       extrude ~h:(gravure +. 0.01) (Cad_parts.Text.profile ~center:true ~size:4. texte)

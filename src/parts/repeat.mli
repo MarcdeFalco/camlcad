@@ -13,7 +13,7 @@ val mirror : Geom.Plane.t -> Cad.Shape.t -> Cad.Shape.t
     ([Shape.mirror] : plans passant par l'origine). Le sens de la normale est indifférent. *)
 
 val outline : Cad.Profile.t -> Geom.V2.t list
-(** Contour d'un profil simple (polygone, cercle à 360 côtés, déplacé ou tourné), chemin fermé de
+(** Contour d'un profil simple (polygone, cercle à 360 côtés, contour convexe arrondi, déplacé ou tourné), chemin fermé de
     {!along}. Lève [Invalid_argument] pour un profil composé (plusieurs contours). *)
 
 val along :
