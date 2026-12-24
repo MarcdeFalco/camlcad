@@ -98,7 +98,7 @@ const featLine = StateField.define({
   provide: (f) => EditorView.decorations.from(f),
 });
 
-let debounce = null; const core = new Compartment(); // basicSetup : retiré puis remis pour vider l'historique à l'ouverture d'un document
+let debounce = null; const core = new Compartment(); // basicSetup : retiré puis remis pour vider l'historique au premier document
 const view = new EditorView({
   parent: $('code'),
   extensions: [
@@ -386,7 +386,8 @@ async function loadDoc(name, code) {
   timeline.setMarker(null); // avant de vider : remettrait l'ancienne pièce
   overrides = new Map(); vp.fitted = false; journal = null; lastMesh = null; vp.clearPart();
   docs.setName(name);
-  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code } }); view.dispatch({ effects: core.reconfigure([]) }); view.dispatch({ effects: core.reconfigure(basicSetup) }); // annuler s'arrête au document ouvert
+  const first = !view.state.doc.length; // premier document de la session : rien avant lui à annuler (Ctrl+Z ramène sinon le document précédent)
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code } }); if (first) { view.dispatch({ effects: core.reconfigure([]) }); view.dispatch({ effects: core.reconfigure(basicSetup) }); }
 }
 const docs = initDocuments({ load: loadDoc, notify });
 if (innerWidth < 1100) toggleCode();

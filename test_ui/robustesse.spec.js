@@ -35,7 +35,7 @@ test('un paramètre hors de sa plage est refusé, le dialogue reste utilisable',
   await expect(row('diametre')).toHaveValue('8');
 });
 
-test('annuler s’arrête au document ouvert', async ({ page }) => {
+test('annuler s’arrête au premier document, sans vider l’éditeur', async ({ page }) => {
   await open(page, 'nouveau');
   const blank = await code(page);
   await page.getByRole('button', { name: 'Boîte' }).click();
@@ -44,13 +44,14 @@ test('annuler s’arrête au document ouvert', async ({ page }) => {
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '↶' }).click();
   await expect.poll(() => code(page)).toBe(blank); // pas plus loin que le document vide
   await expect(page.locator('#status')).toContainText('0 triangles');
-  // Exemple ouvert : annuler ne revient pas au document précédent.
+  // Exemple ouvert par-dessus : Ctrl+Z ramène le document précédent (rien n'est perdu), pas plus loin.
   await page.locator('#examples').selectOption('support');
   await expect(page.locator('#status')).toContainText('468 triangles');
-  const ex = await code(page);
+  await page.getByRole('button', { name: '↶' }).click();
+  await expect.poll(() => code(page)).toBe(blank);
   await page.getByRole('button', { name: '↶' }).click();
   await page.waitForTimeout(500);
-  expect(await code(page)).toBe(ex);
+  expect(await code(page)).toBe(blank);
 });
 
 test('fenêtre étroite : la vue prend toute la largeur', async ({ page }) => {
