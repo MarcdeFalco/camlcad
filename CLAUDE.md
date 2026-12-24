@@ -56,7 +56,11 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `view_camera.js` : cadrage, cube de vue.
   - `view_styles.js` : styles d'affichage, zébrures, dépouille.
   - `timeline.js` : frise, navigateur, menu.
-  - `dialogs.js` : dialogues de commande.
+  - `dialogs.js` : cadre des dialogues, modifier une étape.
+  - `dialog_controls.js` : champs, opérations et bouts de code communs aux dialogues.
+  - `dialogs_extrude.js` : extrusion.
+  - `dialogs_revolve.js` : révolution.
+  - `dialogs_primitives.js` : boîte, cylindre, sphère, tore.
   - `dialogs_features.js` : combiner, déplacer, échelle.
   - `dialogs_paths.js` : nervure, tuyau, lissage et balayage depuis l'esquisse.
   - `rib_plane.js` : nervure dans le plan, jusqu'à la pièce.
