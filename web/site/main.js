@@ -17,7 +17,7 @@ import { initFiles, saveBlob } from './files.js'; import { initDocuments } from 
 import { initAssembly } from './assembly.js'; import { cycleImages } from './exploded.js'; import { Timeline, replaceCode, clearKept, notify, fmt } from './timeline.js';
 import { Viewport } from './viewport.js'; import { showStatus } from './status.js'; import { apiHelp, explain } from './api.js'; import { codePanel } from './code_panel.js';
 import { Dialogs } from './dialogs.js'; import { gear } from './dialogs_gear.js';
-import { loftProfiles } from './dialogs_loft.js'; import { springDialog } from './dialogs_spring.js'; import { shellDialog } from './dialogs_shell.js'; import { offsetPlane, anglePlane } from './dialogs_planes.js'; import { tangentPlane, pathPlane } from './dialogs_planes_on.js';
+import { loftProfiles } from './dialogs_loft.js'; import { endSpline } from './sketch_tools.js'; import { springDialog } from './dialogs_spring.js'; import { shellDialog } from './dialogs_shell.js'; import { offsetPlane, anglePlane } from './dialogs_planes.js'; import { tangentPlane, pathPlane } from './dialogs_planes_on.js';
 import { codeEdits, locRangeIn, step } from './code_edit.js';
 import { Bodies } from './bodies.js';
 import { Inspect } from './inspect.js'; import { Measure } from './measure.js'; import { Section } from './section.js';
@@ -288,7 +288,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target.closest('input:not([type=checkbox]),select,textarea,.cm-editor')) return;
   // Annuler / rétablir : l'historique du code (toute action de l'éditeur est une réécriture).
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !sketch.active) { e.preventDefault(); (e.shiftKey ? redo : undo)(view); return; }
-  if (sketch.active) { if (document.getElementById('sketch-type')) sketch.key(e); else if (e.key === 'f') COMMANDS.fit(); else if (e.key === 'e') finish(); else if (e.key === 'Enter') $('sketch-finish').onclick(); else sketch.key(e); return; }
+  if (sketch.active) { if (document.getElementById('sketch-type')) sketch.key(e); else if (e.key === 'f') COMMANDS.fit(); else if (e.key === 'e') finish(); else if (e.key === 'Enter') { if (endSpline(sketch)) sketch.changed(); else $('sketch-finish').onclick(); } else sketch.key(e); return; }
   if (e.key === 'Escape' && (picking || fresh)) { stopPicking(); return; }
   if (e.key === 'Escape' && faces.active) { faces.cancel(); return; }
   const keys = { s: 'sketch', e: 'extrude', f: 'fit', q: 'presspull', h: 'hole', m: 'measure', j: 'joint', Delete: 'delete', Backspace: 'delete', '?': 'help' }; // Backspace : la touche « effacer » d'un Mac

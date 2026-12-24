@@ -96,7 +96,9 @@ test('ch. 6 Practical 2 : écrou papillon au clic humain', async ({ page }) => {
     await expect(page.locator('#dialog .drow', { hasText: 'Pas' }).locator('input')).toHaveValue('1.5');
     await page.getByRole('button', { name: 'OK' }).click();
     await expect.poll(() => triangles(page), { timeout: 30000 }).toBeGreaterThan(n0 + 200);
-    expect(await volume(page)).toBeLessThan(v0 - 50);
+    // Trou Ø10 lu au nominal, comme Fusion : resserré au Ø intérieur, filets compris (de la matière en plus).
+    expect(await code(page)).toMatch(/cylinder ~r:5\.01 ~h:10\. \(\) - Cad_parts\.Thread\.tap ~d:10\. ~pitch:1\.5/);
+    expect(await volume(page)).toBeGreaterThan(v0 + 50); expect(await volume(page)).toBeLessThan(v0 + 200);
     await page.waitForTimeout(500); await shot(page, 'cmp7-108-filetage');
   });
 });

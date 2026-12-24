@@ -37,6 +37,8 @@ export function deleteSelection(ed) {
   ed.circles.forEach((c, i) => { if (!del.c.has(i)) used.add(c.c); });
   ed.arcs.forEach((x, i) => { if (!del.a.has(i)) [x.c, x.a, x.b].forEach((p) => used.add(p)); });
   ovals.forEach((e, i) => { if (!del.e.has(i)) { used.add(e.c); used.add(e.a); } });
+  const curves = [...(ed.splines ?? []), ...ed.loops.flatMap((l) => l.filter((it) => it.s).map((it) => it.s))]; // courbes lisses : leurs points restent
+  curves.forEach((s) => s.forEach((p) => used.add(p)));
   const touched = new Set([...del.p]);
   ovals.forEach((e, i) => { if (del.e.has(i)) { touched.add(e.c); touched.add(e.a); } });
   ed.lines.forEach(([a, b], i) => { if (del.l.has(i)) { touched.add(a); touched.add(b); } });
@@ -50,7 +52,10 @@ export function deleteSelection(ed) {
     const sorts = SketchMarks.REFS[c.kind] ?? '';
     return c.refs.every((r, k) => M[sorts[k]]?.has(r));
   }).map((c) => ({ ...c, refs: c.refs.map((r, k) => M[SketchMarks.REFS[c.kind][k]].get(r)) }));
-  ed.loops = loops.map((l) => l.map((it) => (typeof it === 'number' ? M.p.get(it) : it.a != null ? { a: M.a.get(it.a) } : { r: M.a.get(it.r) })));
+  const gone = ed.loops.filter((x) => !loops.includes(x)).flatMap((l) => l.filter((it) => it.s && l.length > 1).map((it) => it.s)); // bords d'un contour défait : ouverts
+  ed.splines = [...(ed.splines ?? []), ...gone].filter((s) => !s.some((p) => del.p.has(p)));
+  for (const s of new Set([...ed.splines, ...loops.flatMap((l) => l.filter((it) => it.s).map((it) => it.s))])) s.splice(0, s.length, ...s.map((p) => M.p.get(p))); // en place : les listes partagées suivent
+  ed.loops = loops.map((l) => l.map((it) => (typeof it === 'number' ? M.p.get(it) : it.s ? it : it.a != null ? { a: M.a.get(it.a) } : { r: M.a.get(it.r) })));
   if (ed.openProfile || openKeys.size) ed.openProfile = ed.lines.filter(([a, b], i) => !del.l.has(i) && openKeys.has(k2(a, b))).map(([a, b]) => k2(M.p.get(a), M.p.get(b)));
   if (ed.openArcs || openArcs.size) ed.openArcs = new Set([...openArcs].filter((k) => M.a.has(k)).map((k) => M.a.get(k)));
   ed.lines = ed.lines.filter((_, i) => !del.l.has(i)).map(([a, b]) => [M.p.get(a), M.p.get(b)]);

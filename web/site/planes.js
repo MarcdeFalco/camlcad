@@ -199,6 +199,21 @@ export function faceCorners(journal, planeCode, planes, f) {
 
 // Le plan d'une esquisse est-il une face de la pièce, tournée vers side·z ? (une poche qui en part
 // doit alors dépasser un peu ; partie d'un plan intérieur, elle commence exactement au plan)
+// Vrai si le point p (sur le plan f) est sur une face de la pièce tournée vers +z de f : la matière
+// est juste derrière lui (une extrusion tirée vers -z y entre).
+export function overFace(mesh, f, p) {
+  const V = mesh?.vertices, T = mesh?.triangles; if (!V || !T) return false;
+  const n = f.z, at = (i) => ({ x: V[3 * i], y: V[3 * i + 1], z: V[3 * i + 2] }), h = (q) => (q.x - f.origin.x) * n.x + (q.y - f.origin.y) * n.y + (q.z - f.origin.z) * n.z;
+  const uv = (q) => { const d = { x: q.x - f.origin.x, y: q.y - f.origin.y, z: q.z - f.origin.z }; return [d.x * f.x.x + d.y * f.x.y + d.z * f.x.z, d.x * f.y.x + d.y * f.y.y + d.z * f.y.z]; };
+  const [px, py] = uv(p);
+  for (let t = 0; t < T.length; t += 3) {
+    const A = at(T[t]), B = at(T[t + 1]), C = at(T[t + 2]); if (Math.abs(h(A)) > 1e-4 || Math.abs(h(B)) > 1e-4 || Math.abs(h(C)) > 1e-4) continue;
+    const [a, b, c] = [uv(A), uv(B), uv(C)], cr = (o, q) => (q[0] - o[0]) * (py - o[1]) - (q[1] - o[1]) * (px - o[0]), s = Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+    if (s <= 0) continue; // tournée vers -z
+    if (cr(a, b) >= -1e-9 && cr(b, c) >= -1e-9 && cr(c, a) >= -1e-9) return true;
+  }
+  return false;
+}
 export function openAt(mesh, f, side) {
   const V = mesh?.vertices, T = mesh?.triangles; if (!V || !T) return true;
   const n = f.z, h = (i) => (V[3 * i] - f.origin.x) * n.x + (V[3 * i + 1] - f.origin.y) * n.y + (V[3 * i + 2] - f.origin.z) * n.z;

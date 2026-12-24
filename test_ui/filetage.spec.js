@@ -58,6 +58,8 @@ test('filetage de la paroi d’un trou', async ({ page }) => {
   await clickAt(page, await worldPoint(page, [15 - 10 * Math.cos(d), 15 - 10 * Math.sin(d), 8]));
   await expect(page.locator('#dialog')).toContainText('trou Ø20, long de 10 mm');
   expect(await field(page, 'Pas').inputValue()).toBe('2.5');
+  // Trou lu comme le perçage (le défaut est le nominal, comme Fusion : voir tuto_web_pot_filete).
+  await page.locator('#dialog .drow', { hasText: 'Le trou est' }).locator('select').selectOption('drill');
   await page.getByRole('button', { name: 'OK' }).click();
   await expect.poll(() => triangles(page)).toBeGreaterThan(t0 + 200);
   await shot(page, '104-filetage-trou');

@@ -3,7 +3,7 @@
 // (SketchEditor.changed), restauré puis résolu à nouveau. L'historique du code n'est pas touché.
 // L'esquisse en cours est aussi gardée dans le navigateur : un rechargement de la page la rouvre
 // (tant que le code n'a pas changé depuis, c'est-à-dire qu'elle n'a pas été terminée).
-const KEYS = ['pts', 'lines', 'circles', 'arcs', 'ellipses', 'cons', 'loops', 'openProfile', 'openArcs'];
+const KEYS = ['pts', 'lines', 'circles', 'arcs', 'ellipses', 'cons', 'loops', 'openProfile', 'openArcs', 'splines'];
 const snap = (ed) => structuredClone(Object.fromEntries(KEYS.map((k) => [k, ed[k]])));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 

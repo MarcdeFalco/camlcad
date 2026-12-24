@@ -25,7 +25,7 @@ export class SketchEditor extends SketchMarks {
   // data : esquisse relue du code (sketch_parse.js) ; editing : { name } pour la réécrire.
   start(plane, planeCode, data = null, editing = null, faceLoops = null) {
     this.plane = plane; this.planeCode = planeCode; this.editing = editing; this.faceLoops = faceLoops;
-    this.pts = []; this.lines = []; this.circles = []; this.arcs = []; this.ellipses = []; this.cons = []; this.loops = []; this.refKeys = null;
+    this.pts = []; this.lines = []; this.circles = []; this.arcs = []; this.ellipses = []; this.cons = []; this.loops = []; this.splines = []; this.refKeys = null;
     if (data) Object.assign(this, structuredClone(data));
     this.tool = data ? 'select' : 'rect'; this.chain = null; this.pending = null; this.hover = null; this.sel = []; this.dof = null; this.error = null; this.asking = null; this.code = null;
     this.show(); this.hist = null; record(this);
@@ -340,7 +340,7 @@ export class SketchEditor extends SketchMarks {
     const chain = this.chain ?? [], seqs = this.loops.map((l) => loopPoints(this, l));
     const inLoop = (a, b) => (chain.includes(a) && chain.includes(b)) || seqs.some((l) => l.some((p, k) => { const r = l[(k + 1) % l.length]; return (p === a && r === b) || (p === b && r === a); }));
     this.lines.forEach(([a, b], i) => seg([this.pts[a], this.pts[b]], col('l', i), !inLoop(a, b) && !this.openProfile?.includes(a < b ? `${a},${b}` : `${b},${a}`)));
-    for (const l of this.loops) for (const it of l) if (it.s) seg(splinePoints(this, it.s), 0x1f6feb, false);
+    for (const s of [...this.splines, ...this.loops.flatMap((l) => l.filter((it) => it.s).map((it) => it.s))]) seg(splinePoints(this, s), 0x1f6feb, false);
     for (const i of freeOvals(this)) { const l = ellipseOutline(this, this.ellipses[i]); seg([...l, l[0]], col('e', i), false); }
     if (this.spl?.length > 1) seg(splinePoints(this, this.spl), 0x1f6feb, true);
     this.arcs.forEach((_, i) => seg(arcPoints(this, i), col('a', i), !this.openArcs?.has(i) && !seqs.some((l) => l.includes(this.arcs[i].a) && l.includes(this.arcs[i].b)))); // arc tracé (profil) : plein
