@@ -209,6 +209,7 @@ export class SketchEditor extends SketchMarks {
     if (!this.active) return;
     const auto = this.autoCons, user = this.userCons, worse = !m.ok || m.redundant > (this.redundant ?? 0); this.autoCons = this.userCons = null; // H/V déduite au tracé, ou accroche qui contredit la contrainte choisie : retirée (sketch_auto.js)
     if (worse && ((auto && this.cons.includes(auto) && this.cons.splice(this.cons.indexOf(auto), 1)) || (user && dropAuto(this, user)))) { this.changed(); return; }
+    if (!m.ok && user && !this.error && this.cons.includes(user)) { this.cons.splice(this.cons.indexOf(user), 1); this.changed(); this.toolError = `${user.value === undefined ? 'Contrainte refusée' : 'Cote refusée'} : elle contredit les contraintes déjà posées. Modifiez ou supprimez d’abord celle qui fixe déjà cette grandeur.`; this.redraw(); return; } // comme Fusion ; sinon l'esquisse restait en erreur, Terminer grisé
     if (m.ok) {
       m.points.forEach(([x, y], i) => { if (this.pts[i]) { this.pts[i].x = x; this.pts[i].y = y; } });
       m.radii.forEach((r, i) => { if (this.circles[i]) this.circles[i].r = r; });
@@ -292,7 +293,6 @@ export class SketchEditor extends SketchMarks {
     this.cons.push(this.userCons = value === undefined ? { kind, refs } : { kind, refs, value: kind === 'radius' ? value / 2 : value, ...(ray ? { ray } : {}), ...(ex ? { expr: kind === 'radius' ? `(${ex}) /. 2.` : ex } : {}) });
     this.sel = []; this.changed();
   }
-
 
   panel(show) {
     if (!show) { const live = document.getElementById('sketch-live'); if (live) live.hidden = true; }

@@ -142,3 +142,20 @@ test('congé, chanfrein et décalage d’esquisse trop grands : refusés, le des
   await clickSketch(page, -20, -10); await ask('5');
   await expect.poll(count).toEqual([7, 6, 1, 1]); // arc, son centre et deux rayons de construction
 });
+
+test('cote qui contredit les autres : refusée, l’esquisse reste résolue et se termine', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.locator('#tree .row', { hasText: 'Plan XY' }).click();
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 10, 10);
+  await page.locator('[data-tool=dim]').click();
+  const dim = async (x, y, v) => { await clickSketch(page, x, y); await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type(v); await page.keyboard.press('Enter'); };
+  await dim(-5, -10, '30'); // côté bas
+  await expect(page.locator('#sketch-dims .dim')).toHaveCount(1);
+  await dim(-5, 10, '40'); // côté haut, déjà égal au bas par le rectangle
+  await expect(page.locator('#sketch-status')).toContainText('Cote refusée');
+  await expect(page.locator('#sketch-dims .dim')).toHaveCount(1);
+  await expect(page.locator('#sketch-status')).not.toContainText('incompatibles');
+  await page.locator('#sketch-extrude').click(); // l'esquisse se termine
+  await expect(page.locator('#dialog')).toContainText('EXTRUSION');
+});
