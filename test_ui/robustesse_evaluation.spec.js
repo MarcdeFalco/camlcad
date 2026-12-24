@@ -134,3 +134,25 @@ test('esquisse extrudée rouverte et ouverte : Terminer refusé, la pièce reste
   await expect.poll(() => page.evaluate(() => window.camlcadSketch.active)).toBe(false);
   await expect.poll(() => triangles(page)).toBe(12);
 });
+
+test('code en erreur : les commandes qui ajoutent une étape sont refusées', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  await page.locator('.cm-line', { hasText: 'Doc.return' }).first().click();
+  await page.keyboard.press('End'); await page.keyboard.type(' +'); // erreur de syntaxe
+  await expect(page.locator('#status')).toHaveClass(/err/);
+  const broken = await code(page);
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await expect(page.locator('#notice')).toContainText('corrigez-la');
+  await expect(page.locator('#dialog')).toBeHidden();
+  await page.getByRole('button', { name: 'Perçage' }).click(); // la face cliquée serait celle de l'ancienne pièce
+  await expect(page.locator('#hint')).toBeHidden();
+  expect(await code(page)).toBe(broken);
+  await page.getByRole('button', { name: 'Ajuster' }).click(); // regarder reste possible
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await expect(page.locator('#dialog')).toBeVisible();
+});
