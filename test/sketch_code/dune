@@ -1,0 +1,18 @@
+; Esquisses écrites à la main, modifiées comme à la souris (Sketch_patch), puis réévaluées par un
+; toplevel OCaml : le code récrit doit redonner exactement le dessin voulu.
+
+(executable
+ (name sketch_code)
+ (modes byte)
+ (libraries cad geom cad_live ppxlib ppx_cad compiler-libs.toplevel)
+ (link_flags (-linkall)))
+
+(rule
+ (with-stdout-to
+  sketch_code.output
+  (run %{exe:sketch_code.bc} %{dep:../../src/core/cad.cma} %{dep:../../src/geom/geom.cma})))
+
+(rule
+ (alias runtest)
+ (action
+  (diff sketch_code.expected sketch_code.output)))

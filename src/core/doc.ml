@@ -17,15 +17,16 @@ type feature_info = {
   f_suppressed : bool;
 }
 
-type journal = { params : param_info list; features : feature_info list }
+type sketch_info = { s_name : string; s_loc : Loc.t; s_drawn : Drawn.t }
+type journal = { params : param_info list; features : feature_info list; sketches : sketch_info list }
 type error = { message : string; loc : Loc.t; journal : journal }
 
 (* État interne : listes à l'envers pour l'ajout en O(1). *)
-type state = { params_rev : param_info list; features_rev : feature_info list }
+type state = { params_rev : param_info list; features_rev : feature_info list; sketches_rev : sketch_info list }
 type env = (string * float) list
 type 'a t = env -> state -> ('a * state, string * Loc.t * state) result
 
-let journal_of st = { params = List.rev st.params_rev; features = List.rev st.features_rev }
+let journal_of st = { params = List.rev st.params_rev; features = List.rev st.features_rev; sketches = List.rev st.sketches_rev }
 let return x _ st = Ok (x, st)
 
 (* Une exception du code du modèle entre deux liaisons (Face.frame d'une face absente…) devient
@@ -89,8 +90,10 @@ let feature ?(loc = Loc.none) ?(suppressed = false) ~name shape _ st =
     in
     Ok ((if suppressed then Shape.suppressed shape else shape), { st with features_rev = f :: st.features_rev })
 
+let sketch ?(loc = Loc.none) ~name d _ st = Ok ((), { st with sketches_rev = { s_name = name; s_loc = loc; s_drawn = d } :: st.sketches_rev })
+
 let run ?(overrides = []) m =
-  match m overrides { params_rev = []; features_rev = [] } with
+  match m overrides { params_rev = []; features_rev = []; sketches_rev = [] } with
   | Error (message, loc, st) -> Error { message; loc; journal = journal_of st }
   | Ok (x, st) -> (
       match

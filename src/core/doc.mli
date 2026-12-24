@@ -45,6 +45,9 @@ val feature : ?loc:Loc.t -> ?suppressed:bool -> name:string -> Shape.t -> Shape.
     [Shape.empty]. Une union ou une différence qui l'utilise l'ignore donc ;
     les features qui l'utilisent ne la comptent plus dans leurs dépendances. *)
 
+val sketch : ?loc:Loc.t -> name:string -> Drawn.t -> unit t
+(** Note une esquisse au journal ; [Sketch.to_doc] l'appelle. *)
+
 val fail : ?loc:Loc.t -> string -> 'a t
 
 (** {2 Journal} *)
@@ -68,8 +71,15 @@ type feature_info = {
   f_suppressed : bool;
 }
 
-type journal = { params : param_info list; features : feature_info list }
-(** Listes dans l'ordre de déclaration. *)
+type sketch_info = {
+  s_name : string;
+  s_loc : Loc.t;  (** la liaison [let%sketch x = e] *)
+  s_drawn : Drawn.t;
+}
+
+type journal = { params : param_info list; features : feature_info list; sketches : sketch_info list }
+(** Listes dans l'ordre de déclaration. Une esquisse évaluée plusieurs fois (dans une fonction)
+    y figure autant de fois. *)
 
 type error = { message : string; loc : Loc.t; journal : journal }
 (** [journal] : ce qui a été construit avant l'échec (l'arbre partiel). *)

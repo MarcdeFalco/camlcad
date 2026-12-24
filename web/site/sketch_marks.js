@@ -10,6 +10,7 @@ import { tangentRubber, tangentAt, tangentGeom } from './sketch_tangent.js';
 import { arcPoints, loopPoints, loopOutline } from './sketch_arcs.js';
 import { parseDim, dimOk } from './expr.js';
 import { digits } from './timeline.js';
+import { codeName } from './sketch_source.js';
 
 const tangentLabel = (ed, a, q) => { const t = tangentAt(ed, a), g = t && tangentGeom(ed.pts[a], t.dir, q); return t ? (g ? `R ${fmt(g.r)} mm` : 'arc tangent') : 'partir du bout d’une ligne ou d’un arc'; };
 const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
@@ -31,7 +32,7 @@ export class SketchMarks {
     tangent: 'lc', on_line: 'pl', midpoint: 'pl', on_circle: 'pc', on_ellipse: 'pe', tangent_ellipse: 'lep', arc_radius: 'a', tangent_arc: 'la', symmetric: 'ppl', point_line_distance: 'pl',
     tangent_circle_arc: 'ca', tangent_arcs: 'aa', tangent_circles: 'cc',
   };
-  refName(kind, k, i) { return ({ p: 'P', l: 'L', c: 'C', a: 'A', e: 'E' }[SketchMarks.REFS[kind]?.[k]] ?? '#') + (i + 1); }
+  refName(kind, k, i) { const n = codeName(this, SketchMarks.REFS[kind]?.[k], i); if (n) return n; return ({ p: 'P', l: 'L', c: 'C', a: 'A', e: 'E' }[SketchMarks.REFS[kind]?.[k]] ?? '#') + (i + 1); }
   consText(c) {
     const v = c.value == null ? '' : c.kind === 'radius' ? ` = Ø${fmt(2 * c.value)} mm` : ` = ${fmt(c.value)}${c.kind === 'angle' ? '°' : ' mm'}`;
     if (c.value === 0 && /^[hv]distance$/.test(c.kind)) return `${c.kind === 'hdistance' ? 'À la verticale' : 'À la même hauteur'} · ${c.refs.map((i, k) => this.refName(c.kind, k, i)).join(', ')}`; // point aligné sur un autre
@@ -87,7 +88,7 @@ export class SketchMarks {
       const el = document.createElement('div'), align = c.value === 0 && (c.kind === 'hdistance' || c.kind === 'vdistance'); // point aligné sur un centre (quadrant) : symbole, pas une cote « 0 »
       if (c.value != null && !align) {
         el.className = 'dim' + (c.expr ? ' fx' : ''); el.textContent = (c.expr ? 'ƒ ' : '') + (c.kind === 'radius' ? `Ø${fmt(2 * c.value)}` : (c.kind === 'arc_radius' ? 'R' : '') + fmt(c.value) + (c.kind === 'angle' ? '°' : ''));
-        el.title = `${this.consText(c)}\nDouble-clic : modifier la cote`;
+        el.title = `${this.consText(c)}${c.expr ? ` : ${c.expr}` : ''}\nDouble-clic : modifier la cote`;
         el.ondblclick = (e) => { e.stopPropagation(); this.editDim(i, el); };
       } else { el.className = 'glyph'; el.textContent = align ? (c.kind === 'hdistance' ? '¦' : '┄') : SketchMarks.GLYPH[c.kind] ?? '·'; el.title = this.consText(c); }
       el.dataset.x = at.x; el.dataset.y = at.y; el.dataset.n = n;

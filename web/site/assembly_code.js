@@ -3,6 +3,8 @@
 // « Assembly.assemble [ pièces ] [ liaisons ] » (ou « Assembly.make ~ground:x [ liaisons ] »).
 // Fonctions pures : (code, …) → positions, ou liste de changements { from, to, insert }.
 
+import { modelTail } from './code_tail.js';
+
 // ---------- Petit lecteur d'arguments OCaml ----------
 // Fin d'un groupe ouvert en i (parenthèse, crochet, accolade), chaînes et commentaires sautés.
 export function skipGroup(code, i) {
@@ -108,12 +110,12 @@ export const nextColor = (code) => COLORS[partDefs(code).length % COLORS.length]
 export const applyChanges = (code, changes) => [...changes].sort((a, b) => b.from - a.from || b.to - a.to).reduce((s, c) => s.slice(0, c.from) + (c.insert ?? '') + s.slice(c.to ?? c.from), code);
 
 // Document à un solide → assemblage dont la première pièce est ce solide. null si le code n'a
-// pas la forme écrite par l'éditeur (dernière ligne « Doc.return X »).
+// ne finit pas par « Doc.return X » (voir code_tail.js).
 export function toAssembly(code, id, name) {
-  const re = /^([ \t]*)Doc\.return\s+(.+?)\s*$/gm; let m, last = null; while ((m = re.exec(code))) last = m;
-  if (!last || assemblyCall(code)) return null;
-  const x = last[2].trim(), solid = /^[\w'.]+$/.test(x) || /^(Shape\.)?\(.*\)$/.test(x) ? x : `(${x})`, i = last[1];
-  let s = code.slice(0, last.index) + `${i}let ${id} = Part.make ~color:${COLORS[0]} ${JSON.stringify(name)} ${solid} in\n${i}Doc.return\n${i}  (Assembly.assemble\n${i}     [ ${id} ]\n${i}     [])` + code.slice(last.index + last[0].length);
+  const last = modelTail(code);
+  if (!last?.ret || assemblyCall(code)) return null;
+  const x = code.slice(last.value.from, last.value.to), solid = /^[\w'.]+$/.test(x) || /^(Shape\.)?\(.*\)$/.test(x) ? x : `(${x})`, i = last.indent;
+  let s = code.slice(0, last.from - (last.own ? i.length : 0)) + (last.own ? '' : '\n') + `${i}let ${id} = Part.make ~color:${COLORS[0]} ${JSON.stringify(name)} ${solid} in\n${i}Doc.return\n${i}  (Assembly.assemble\n${i}     [ ${id} ]\n${i}     [])` + code.slice(last.to);
   s = s.replace(/^(let model\s*:\s*)(?:Cad\.)?Shape\.t(\s+(?:Cad\.)?Doc\.t)/m, '$1Cad_mech.Assembly.t$2').replace(/^\(\* Commencez par [^\n]*\*\)\n/m, '');
   return /^open Cad_mech\b/m.test(s) ? s : /^open Cad\b[^\n]*$/m.test(s) ? s.replace(/^open Cad\b[^\n]*$/m, (l) => `${l}\nopen Cad_mech`) : `open Cad_mech\n${s}`;
 }

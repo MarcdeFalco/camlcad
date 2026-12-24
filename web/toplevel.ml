@@ -17,7 +17,10 @@
              (réécrit [code] pour la feature [fid] du dernier journal, voir Cad.Source_edit ;
               op : "literals" | "set_literal" | "promote" | "use_param" | "suppress" | "rename" | "delete")
            {kind:"sketch", id, sketch}         (résout une esquisse décrite comme Cad.Sketch_desc.t :
-             {points:[[x,y,fixe]], lines:[[i,j]], circles:[[c,r]], constraints:[{kind, refs, value?}], loops})
+             {points:[[x,y,fixe]], lines:[[i,j]], circles:[[c,r]], constraints:[{kind, refs, value?}], loops} ;
+              source:{name, code, p, l, c, a, e, k, ghosts, guides} : esquisse du code, à y reporter ; p…k :
+              rang d'origine de chaque élément, -1 pour un nouveau ; voir Sketch_patch.change)
+           {kind:"sketch_source", id, name, code} (où l'esquisse évaluée est écrite dans [code])
    sortie  {kind:"ready", ms}
            {kind:"result", id, ok, journal, error, empty, vertices, triangles, timings}
            {kind:"feature", id, fid, vertices, triangles}
@@ -30,6 +33,8 @@
            {kind:"export3mf", id, data}       (Uint8Array, paquet 3MF)
            {kind:"bodies", id, bodies:[{vertices, triangles, volume}]}
            {kind:"sketch", id, ok, points:[[x,y]], radii, dof, redundant, code, error}
+             (source : [code] est le document entier récrit ; ok faux et refused : le code s'y refuse)
+           {kind:"sketch_source", id, ok, error, names:{p,l,c,a,e}, args:[texte de la valeur ou null], owner, shared}
            {kind:"edit", id, op, ok, code, error, literals:[{value, int, label, before, text, after}]}
    [journal] : JSON de [Cad.Journal_json] ; [error] : null ou {message, line, col, end_line, end_col} ;
    [empty] : noms des features actives sans matière (pièce seule ou mécanisme). *)
@@ -256,12 +261,11 @@ let edit id (d : Js.Unsafe.any) =
   post (obj (("kind", str "edit") :: ("id", id) :: ("op", str op) :: kvs)) (jsarr [])
 
 (* ---------- Esquisses ---------- *)
-let sketch id (o : Js.Unsafe.any) =
+let desc_of (o : Js.Unsafe.any) : Cad.Sketch_desc.t =
   let arr k : Js.Unsafe.any array = Js.to_array (Js.Unsafe.get o k) in
   let fl (v : Js.Unsafe.any) = Js.float_of_number (Js.Unsafe.coerce v) in
   let it (v : Js.Unsafe.any) = int_of_float (fl v) in
   let get (a : Js.Unsafe.any) i : Js.Unsafe.any = Js.Unsafe.get a i in
-  let desc : Cad.Sketch_desc.t =
     { points = Array.map (fun p -> (fl (get p 0), fl (get p 1), Js.to_bool (Js.Unsafe.coerce (get p 2)))) (arr "points");
       lines = Array.map (fun l -> (it (get l 0), it (get l 1))) (arr "lines");
       circles = Array.map (fun c -> (it (get c 0), fl (get c 1))) (arr "circles");
@@ -292,7 +296,9 @@ let sketch id (o : Js.Unsafe.any) =
            else Rev (it (Js.Unsafe.get v "r"))
          in
          Array.to_list (Array.map (fun l -> Array.to_list (Array.map item (Js.to_array (Js.Unsafe.coerce l)))) (arr "loops"))) }
-  in
+
+let sketch id (o : Js.Unsafe.any) =
+  let desc = desc_of o in
   let kvs =
     match Cad.Sketch_desc.solve desc with
     | Error e -> [ ("ok", Js.Unsafe.inject Js._false); ("error", str e) ]
@@ -302,11 +308,18 @@ let sketch id (o : Js.Unsafe.any) =
             points = Array.mapi (fun i (_, _, f) -> (s.points.(i).x, s.points.(i).y, f)) desc.points;
             circles = Array.mapi (fun i (c, _) -> (c, s.radii.(i))) desc.circles }
         in
-        [ ("ok", Js.Unsafe.inject Js._true);
-          ("points", jsarr (Array.to_list (Array.map (fun (p : Geom.V2.t) -> jsarr [ num p.x; num p.y ]) s.points)));
-          ("radii", jsarr (Array.to_list (Array.map num s.radii)));
-          ("dof", num (float s.dof)); ("redundant", num (float s.redundant));
-          ("code", str (Cad.Sketch_desc.to_code ~indent:4 solved)) ]
+        let answer points radii code =
+          [ ("ok", Js.Unsafe.inject Js._true);
+            ("points", jsarr (Array.to_list (Array.map (fun (p : Geom.V2.t) -> jsarr [ num p.x; num p.y ]) points)));
+            ("radii", jsarr (Array.to_list (Array.map num radii)));
+            ("dof", num (float s.dof)); ("redundant", num (float s.redundant)); ("code", str code) ]
+        in
+        let src : Js.Unsafe.any Js.Optdef.t = Js.Unsafe.get o "source" in
+        if Js.Optdef.test src then
+          match Sketch_worker.write !last_journal solved (Js.Unsafe.inject src) with
+          | Ok (w : Sketch_patch.written) -> answer w.points w.radii w.code
+          | Error e -> [ ("ok", Js.Unsafe.inject Js._false); ("error", str e); ("refused", Js.Unsafe.inject Js._true) ]
+        else answer s.points s.radii (Cad.Sketch_desc.to_code ~indent:4 solved)
   in
   post (obj (("kind", str "sketch") :: ("id", id) :: kvs)) (jsarr [])
 
@@ -350,6 +363,7 @@ let () =
          | "text" -> Text_worker.send ~mesh:(E.mesh cache) id d
          | "bodies" -> bodies id
          | "sketch" -> sketch id (Js.Unsafe.get d "sketch")
+         | "sketch_source" -> Sketch_worker.locate id !last_journal d
          | "edit" -> edit id d
          | "pick" ->
              let ids : Js.number Js.t Js.js_array Js.t Js.Opt.t Js.Optdef.t = Js.Unsafe.get d "only" in

@@ -89,8 +89,35 @@ let feature (f : Doc.feature_info) =
       ("face_names", arr (List.map (opt escape) (Face.names f.f_shape)));
       ("corner_names", arr (List.map (fun l -> arr (List.map (fun (n, _) -> escape n) l)) corners)) ]
 
+let sketch (s : Doc.sketch_info) =
+  let d = s.s_drawn in
+  let int = string_of_int in
+  let all f a = arr (Array.to_list (Array.map f a)) in
+  let item = function
+    | Drawn.P i -> int i
+    | A i -> obj [ ("a", int i) ]
+    | Rev i -> obj [ ("r", int i) ]
+    | S l -> obj [ ("s", arr (List.map int l)) ]
+  in
+  let rec shapes = function Drawn.Union (a, b) | Diff (a, b) -> shapes a @ shapes b | s -> [ s ] in
+  let region = shapes d.region in
+  let pick f = arr (List.filter_map f region) in
+  let points = match d.solved with Some (p, _) -> Array.map (fun (p : Geom.V2.t) -> (p.x, p.y)) p | None -> Array.map (fun (x, y, _) -> (x, y)) d.points in
+  let radius i r = match d.solved with Some (_, rs) -> rs.(i) | None -> r in
+  obj
+    [ ("name", escape s.s_name); ("loc", loc s.s_loc); ("solved", string_of_bool (d.solved <> None));
+      ("points", arr (List.mapi (fun i (x, y) -> let _, _, f = d.points.(i) in arr [ num x; num y; string_of_bool f ]) (Array.to_list points)));
+      ("lines", all (fun (a, b) -> arr [ int a; int b ]) d.lines);
+      ("circles", arr (List.mapi (fun i (c, r) -> arr [ int c; num (radius i r) ]) (Array.to_list d.circles)));
+      ("arcs", all (fun (c, a, b, e) -> arr ([ int c; int a; int b ] @ Option.to_list (Option.map int e))) d.arcs);
+      ("ellipses", all (fun (c, a, r) -> arr [ int c; int a; num r ]) d.ellipses);
+      ("constraints", all (fun (c : Drawn.constr) -> arr [ escape c.kind; arr (List.map int c.refs); opt num c.value ]) d.constraints);
+      ("loops", pick (function Drawn.Path (_ :: _ as l) -> Some (arr (List.map item l)) | _ -> None));
+      ("disks", pick (function Drawn.Disk i -> Some (int i) | _ -> None)) ]
+
 let body (j : Doc.journal) =
   [ ("params", arr (List.map param j.params)); ("features", arr (List.map feature j.features)) ]
+  @ if j.sketches = [] then [] else [ ("sketches", arr (List.map sketch j.sketches)) ]
 
 let of_journal j = obj (("ok", "true") :: body j)
 

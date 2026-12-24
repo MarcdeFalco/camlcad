@@ -64,7 +64,8 @@ let param_binding (vb : value_binding) k =
 
 let sketch_binding (vb : value_binding) k =
   let loc = vb.pvb_loc in
-  [%expr Cad.Doc.bind (Cad.Sketch.to_doc ~loc:[%e loc_expr loc] [%e vb.pvb_expr]) (fun [%p vb.pvb_pat] -> [%e k])]
+  let name = Ast_builder.Default.estring ~loc (match vb.pvb_pat.ppat_desc with Ppat_any -> "_" | _ -> var_name vb) in
+  [%expr Cad.Doc.bind (Cad.Sketch.to_doc ~loc:[%e loc_expr loc] ~name:[%e name] [%e vb.pvb_expr]) (fun [%p vb.pvb_pat] -> [%e k])]
 
 let expand one ~ctxt:_ expr =
   match expr.pexp_desc with
@@ -77,8 +78,39 @@ let ext name one =
     Ast_pattern.(single_expr_payload __)
     (expand one)
 
+(* Sous « let open Sketch.Syntax in », chaque liaison note ce qu'elle crée ([Cad.Sketch.traced]) :
+   l'éditeur relie ainsi une ligne du dessin à sa ligne de code. *)
+let trace_sketches =
+  let traced (b : binding_op) =
+    let loc = b.pbop_exp.pexp_loc in
+    { b with pbop_exp = [%expr Cad.Sketch.traced [%e loc_expr loc] [%e b.pbop_exp]] }
+  in
+  let rec spine e =
+    match e.pexp_desc with
+    | Pexp_letop { let_; ands; body } ->
+        { e with pexp_desc = Pexp_letop { let_ = traced let_; ands = List.map traced ands; body = spine body } }
+    | Pexp_let (r, vbs, body) -> { e with pexp_desc = Pexp_let (r, vbs, spine body) }
+    | Pexp_open (o, body) -> { e with pexp_desc = Pexp_open (o, spine body) }
+    | Pexp_sequence (a, body) -> { e with pexp_desc = Pexp_sequence (a, spine body) }
+    | _ -> e
+  in
+  let is_syntax = function
+    | Ldot (Lident "Sketch", "Syntax") | Ldot (Ldot (Lident "Cad", "Sketch"), "Syntax") -> true
+    | _ -> false
+  in
+  object
+    inherit Ast_traverse.map as super
+
+    method! expression e =
+      let e = super#expression e in
+      match e.pexp_desc with
+      | Pexp_open (({ popen_expr = { pmod_desc = Pmod_ident { txt; _ }; _ }; _ } as o), body) when is_syntax txt ->
+          { e with pexp_desc = Pexp_open (o, spine body) }
+      | _ -> e
+  end
+
 let () =
-  Driver.register_transformation "camlcad"
+  Driver.register_transformation "camlcad" ~impl:trace_sketches#structure
     ~rules:
       [ Context_free.Rule.extension (ext "feat" feat_binding);
         Context_free.Rule.extension (ext "param" param_binding);

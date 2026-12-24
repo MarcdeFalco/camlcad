@@ -2,25 +2,38 @@
 // d'une esquisse du code.
 import { frameCode } from './sketch.js';
 import { faceLoops, modelPoints, faceSketch, faceCorners } from './planes.js'; import { section as planeSection, sectionLoops, sectionCorners } from './rib_plane.js';
-import { prepareEdit, sameCode, descOf } from './sketch_parse.js';
+import { prepareEdit, prepareSource, sameCode, descOf } from './sketch_parse.js'; import { startTrace } from './face_names.js'; import { startRanks } from './sketch_source.js';
 
 const $ = (id) => document.getElementById(id);
 
-// ctx : mesh(), journal(), selected(), face() (choisie), code() ; le reste : services de l'éditeur.
+// ctx : mesh(), journal(), selected(), face() (choisie), code(), fresh() (code évalué) ; le reste : services de l'éditeur.
 export function initSketchOpen(ctx) {
   const { showFace, selectFeature, sketch, vp, worker, dialogs, notify, allPlanes, insertPlane, here } = ctx;
   let picking = false, extrudePick = false;
   function startSketch(frame, code, data, editing, loops) { dialogs.close(true); showFace(null); if (ctx.selected() != null) selectFeature(null, false); sketch.modelPts = modelPoints(ctx.mesh(), frame); sketch.mesh = ctx.mesh(); sketch.modelPts.snaps?.unshift(...sectionCorners(planeSection(vp.part, frame))); sketch.cutLoops = loops ? null : sectionLoops(vp.part, frame); sketch.faceCorners = faceCorners(ctx.journal(), code, allPlanes(), frame); sketch.start(frame, code, data, editing, loops); }
-  // « Modifier l'esquisse » : relue du code, vérifiée (le solveur doit réécrire exactement le même texte).
-  let verify = null; // réouverture vérifiée
+  // « Modifier l'esquisse » : relue du code et vérifiée (le solveur doit réécrire le même texte) ;
+  // écrite ou retouchée à la main, elle s'ouvre telle qu'évaluée (openSource).
+  let verify = null, locate = null; // réponses attendues du worker
   function editSketch(name, reuse = false) {
     if (sketch.active) return;
     const r = prepareEdit(ctx.code(), name, allPlanes(), ctx.journal()?.params ?? []);
-    if (typeof r === 'string') { notify(r, true); return; }
+    if (!r) { openSource(name, reuse); return; }
     verify = { ...r, reuse }; worker.postMessage({ kind: 'sketch', id: 0, sketch: descOf(r.data), overrides: [] });
   }
+  function openSource(name, reuse, tries = 0) {
+    if (!ctx.fresh()) { if (tries < 100) setTimeout(openSource, 100, name, reuse, tries + 1); return; } // code en cours d'évaluation
+    if (sketch.active) return;
+    locate = { name, reuse, code: ctx.code() }; worker.postMessage({ kind: 'sketch_source', id: 0, name, code: locate.code });
+  }
+  function openLocated(v, m) {
+    const r = m.ok && prepareSource(v.code, v.name, allPlanes(), ctx.journal(), m.args);
+    if (!r) { notify(`Esquisse « ${v.name} » : ${m.error ?? 'pas encore évaluée'}.`, true); return; }
+    r.data.trace = { ...startTrace(r.data), ...startRanks(r.data) }; r.data.source = { name: v.name, code: v.code, names: m.names };
+    if (m.shared?.length) notify(`Écrite dans la fonction « ${m.owner} » : ${m.shared.map((s) => `« ${s} »`).join(', ')} change${m.shared.length > 1 ? 'nt' : ''} aussi.`);
+    openVerified({ ...r, reuse: v.reuse }, { ok: true, code: null });
+  }
   function openVerified(v, m) {
-    if (!m.ok || !sameCode(m.code, v.text)) { notify(`Esquisse « ${v.name} » modifiée à la main : modifiez-la dans le code.`, true); return; }
+    if (v.text != null && (!m.ok || !sameCode(m.code, v.text))) { openSource(v.name, v.reuse); return; }
     stopPicking(); startSketch(v.frame, v.planeCode, v.data, { name: v.name, reuse: v.reuse });
     // Extruder une esquisse existante : dès qu'elle est résolue, le dialogue d'extrusion (régions).
     // Régions comme dans le code : pas de nouvelle découpe, qui les renuméroterait.
@@ -48,6 +61,7 @@ export function initSketchOpen(ctx) {
   return {
     startSketch, editSketch, onFace, newPlane, newFrame, hint, pick: startPicking, stop: stopPicking,
     get picking() { return picking; }, get extrude() { return extrudePick; }, get fresh() { return fresh; },
+    onLocated(m) { const v = locate; locate = null; if (v) openLocated(v, m); },
     // Réponse du solveur à une réouverture ; faux si elle n'est pas pour nous.
     onSolved(m) { if (m.id !== 0 || !verify) return false; const v = verify; verify = null; openVerified(v, m); return true; },
   };

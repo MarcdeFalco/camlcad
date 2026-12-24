@@ -1,17 +1,26 @@
-type coord = Var of int | Const of float
-type point = { id : int; x : coord; y : coord }
-type line = { a : point; b : point }
-type circle = { c : point; r : coord }
+open Sketch_eq
 
-(* Une contrainte : liste de résidus évalués sur le vecteur des inconnues. *)
-type constr = float array -> float list
+type point = Sketch_eq.point
+type line = Sketch_eq.line
+type circle = Sketch_eq.circle
+
+(* Une contrainte : son nom, ses références et sa valeur (pour l'éditeur, voir [Drawn]), et la
+   liste de ses résidus évalués sur le vecteur des inconnues. *)
+type constr = { info : Drawn.constr; f : float array -> float list }
 
 type state = {
   vars_rev : float list;
   nvars : int;
   points_rev : point list;
+  lines_rev : line list;
   circles_rev : circle list;
-  constrs_rev : constr list;
+  arcs_rev : (int * int * int * int option) list;
+  ellipses_rev : (int * int * float) list;
+  constrs_rev : (float array -> float list) list;
+  infos_rev : Drawn.constr list;
+  n : Drawn.counts;
+  marks_rev : Drawn.mark list;
+  inside : bool;  (* dans une liaison déjà notée *)
   on_ovals : (int * int * int) list;  (* point, centre et bout d'une ellipse : appartenance déjà posée *)
 }
 type 'a t = state -> 'a * state
@@ -32,73 +41,51 @@ let new_var v s = (Var s.nvars, { s with vars_rev = v :: s.vars_rev; nvars = s.n
 let point ?(fixed = false) x y s =
   let x, s = if fixed then (Const x, s) else new_var x s in
   let y, s = if fixed then (Const y, s) else new_var y s in
-  let p = { id = List.length s.points_rev; x; y } in
-  (p, { s with points_rev = p :: s.points_rev })
+  let p = { id = s.n.p; x; y } in
+  (p, { s with points_rev = p :: s.points_rev; n = { s.n with p = s.n.p + 1 } })
 
-let line a b s = ({ a; b }, s)
+let line a b s =
+  let l = { li = s.n.l; a; b } in
+  (l, { s with lines_rev = l :: s.lines_rev; n = { s.n with l = s.n.l + 1 } })
+
+let info s i = { s with infos_rev = i :: s.infos_rev; n = { s.n with k = s.n.k + 1 } }
+let traced loc m s =
+  if s.inside then m s
+  else
+    let x, s' = m { s with inside = true } in
+    (x, { s' with inside = false; marks_rev = { loc; first = s.n; last = s'.n } :: s'.marks_rev })
 
 let circle ?(fixed_radius = false) c r s =
-  let r, s = if fixed_radius then (Const r, s) else new_var r s in
-  let k = { c; r } in
+  let ci = s.n.c in
+  let s = { s with n = { s.n with c = ci + 1 } } in
+  let r, s = if fixed_radius then (Const r, info s { kind = "radius"; refs = [ ci ]; value = Some r }) else new_var r s in
+  let k = { ci; c; r } in
   (k, { s with circles_rev = k :: s.circles_rev })
 
-type ellipse = { ec : point; ea : point; ery : float }
-type arc = { ac : point; as_ : point; ae : point; on : ellipse option }
+type ellipse = { ei : int; ec : point; ea : point; ery : float }
+type arc = { ai : int; ac : point; as_ : point; ae : point; on : ellipse option }
 
 let start_ l = l.a
 let end_ l = l.b
 let center c = c.c
-let constrain cs s = ((), { s with constrs_rev = List.rev_append cs s.constrs_rev })
+let constrain cs s =
+  ((), List.fold_left (fun s c -> info { s with constrs_rev = c.f :: s.constrs_rev } c.info) s cs)
 
-(* Évaluation *)
-let get v = function Var i -> v.(i) | Const x -> x
-let px v p = get v p.x
-let py v p = get v p.y
-let dx v l = px v l.b -. px v l.a
-let dy v l = py v l.b -. py v l.a
-let len v l = Float.hypot (dx v l) (dy v l)
-let safe x = if x < 1e-12 then 1e-12 else x
-let rad d = d *. Float.pi /. 180.
-
-let fix p x y v = [ px v p -. x; py v p -. y ]
-let coincident p q v = [ px v p -. px v q; py v p -. py v q ]
-let horizontal l v = [ dy v l ]
-let vertical l v = [ dx v l ]
-let distance p q d v = [ Float.hypot (px v q -. px v p) (py v q -. py v p) -. d ]
-let length l d v = [ len v l -. d ]
-let equal_length l m v = [ len v l -. len v m ]
-let cross v l m = (dx v l *. dy v m) -. (dy v l *. dx v m)
-let dot v l m = (dx v l *. dx v m) +. (dy v l *. dy v m)
-let parallel l m v = [ cross v l m /. safe (len v l *. len v m) ]
-let perpendicular l m v = [ dot v l m /. safe (len v l *. len v m) ]
-
-let angle l m deg v =
-  let d = Float.atan2 (cross v l m) (dot v l m) -. rad deg in
-  [ Float.atan2 (sin d) (cos d) ]
-
-let on_line p l v =
-  [ ((dx v l *. (py v p -. py v l.a)) -. (dy v l *. (px v p -. px v l.a))) /. safe (len v l) ]
-
-let point_line_distance p l d v = match on_line p l v with [ e ] -> [ Float.abs e -. d ] | _ -> assert false
-
-let midpoint p l v =
-  [ px v p -. ((px v l.a +. px v l.b) /. 2.); py v p -. ((py v l.a +. py v l.b) /. 2.) ]
-
-let radius c r v = [ get v c.r -. r ]
-let equal_radius c d v = [ get v c.r -. get v d.r ]
-let on_circle p c v = [ Float.hypot (px v p -. px v c.c) (py v p -. py v c.c) -. get v c.r ]
-
-let tangent l c v =
-  match on_line c.c l v with [ d ] -> [ Float.abs d -. get v c.r ] | _ -> assert false
-
-let concentric c d = coincident c.c d.c
 let arc_r v a = Float.hypot (px v a.as_ -. px v a.ac) (py v a.as_ -. py v a.ac)
+
+let new_arc c a b on s =
+  let r = { ai = s.n.a; ac = c; as_ = a; ae = b; on } in
+  (r, { s with arcs_rev = (c.id, a.id, b.id, Option.map (fun e -> e.ei) on) :: s.arcs_rev; n = { s.n with a = s.n.a + 1 } })
 
 let arc c a b s =
   let same_r v = [ Float.hypot (px v b -. px v c) (py v b -. py v c) -. Float.hypot (px v a -. px v c) (py v a -. py v c) ] in
-  ({ ac = c; as_ = a; ae = b; on = None }, { s with constrs_rev = same_r :: s.constrs_rev })
+  new_arc c a b None { s with constrs_rev = same_r :: s.constrs_rev }
 
-let ellipse c a ry s = if ry <= 0. then invalid_arg "Sketch.ellipse : demi-petit axe négatif ou nul" else ({ ec = c; ea = a; ery = ry }, s)
+let ellipse c a ry s =
+  if ry <= 0. then invalid_arg "Sketch.ellipse : demi-petit axe négatif ou nul"
+  else
+    ( { ei = s.n.e; ec = c; ea = a; ery = ry },
+      { s with ellipses_rev = (c.id, a.id, ry) :: s.ellipses_rev; n = { s.n with e = s.n.e + 1 } } )
 
 (* Repère de l'ellipse : direction du grand axe et demi-grand axe. *)
 let axes v e =
@@ -127,7 +114,7 @@ let oval_arc e a b s =
     if p.id = e.ea.id || List.mem k s.on_ovals then s
     else { s with on_ovals = k :: s.on_ovals; constrs_rev = on_ellipse p e :: s.constrs_rev }
   in
-  ({ ac = e.ec; as_ = a; ae = b; on = Some e }, List.fold_left hold s [ a; b ])
+  new_arc e.ec a b (Some e) (List.fold_left hold s [ a; b ])
 
 let arc_center a = a.ac
 let arc_start a = a.as_
@@ -168,6 +155,41 @@ let symmetric p q l v =
 
 let hdistance p q d v = [ px v q -. px v p -. d ]
 let vdistance p q d v = [ py v q -. py v p -. d ]
+
+(* Contraintes nommées : les résidus ci-dessus, avec ce que l'éditeur doit en savoir. *)
+let named ?value kind refs f = { info = { Drawn.kind; refs; value }; f }
+let on_points kind g p q = named kind [ p.id; q.id ] (g p q)
+let on_points_v kind g p q d = named ~value:d kind [ p.id; q.id ] (g p q d)
+let on_lines kind g l m = named kind [ l.li; m.li ] (g l m)
+let on_circles kind g c d = named kind [ c.ci; d.ci ] (g c d)
+let fix p x y = named "fix" [ p.id ] (fix p x y)
+let coincident = on_points "coincident" coincident
+let distance = on_points_v "distance" distance
+let hdistance = on_points_v "hdistance" hdistance
+let vdistance = on_points_v "vdistance" vdistance
+let horizontal l = named "horizontal" [ l.li ] (horizontal l)
+let vertical l = named "vertical" [ l.li ] (vertical l)
+let length l d = named ~value:d "length" [ l.li ] (length l d)
+let equal_length = on_lines "equal_length" equal_length
+let parallel = on_lines "parallel" parallel
+let perpendicular = on_lines "perpendicular" perpendicular
+let angle l m d = named ~value:d "angle" [ l.li; m.li ] (angle l m d)
+let on_line p l = named "on_line" [ p.id; l.li ] (on_line p l)
+let point_line_distance p l d = named ~value:d "point_line_distance" [ p.id; l.li ] (point_line_distance p l d)
+let midpoint p l = named "midpoint" [ p.id; l.li ] (midpoint p l)
+let radius c r = named ~value:r "radius" [ c.ci ] (radius c r)
+let equal_radius = on_circles "equal_radius" equal_radius
+let concentric = on_circles "concentric" concentric
+let tangent_circles = on_circles "tangent_circles" tangent_circles
+let on_circle p c = named "on_circle" [ p.id; c.ci ] (on_circle p c)
+let tangent l c = named "tangent" [ l.li; c.ci ] (tangent l c)
+let arc_radius a r = named ~value:r "arc_radius" [ a.ai ] (arc_radius a r)
+let tangent_arc l a = named "tangent_arc" [ l.li; a.ai ] (tangent_arc l a)
+let tangent_circle_arc c a = named "tangent_circle_arc" [ c.ci; a.ai ] (tangent_circle_arc c a)
+let tangent_arcs a b = named "tangent_arcs" [ a.ai; b.ai ] (tangent_arcs a b)
+let on_ellipse p e = named "on_ellipse" [ p.id; e.ei ] (on_ellipse p e)
+let tangent_ellipse l e p = named "tangent_ellipse" [ l.li; e.ei; p.id ] (tangent_ellipse l e p)
+let symmetric p q l = named "symmetric" [ p.id; q.id; l.li ] (symmetric p q l)
 
 (* Régions *)
 type edge = Pt of point | Along of arc | Back of arc | Spline of point list
@@ -286,8 +308,32 @@ type solved = {
 
 let pos s p = s.points.(p.id)
 
-let solve (m : region t) =
-  let region, st = m { vars_rev = []; nvars = 0; points_rev = []; circles_rev = []; constrs_rev = []; on_ovals = [] } in
+let start =
+  { vars_rev = []; nvars = 0; points_rev = []; lines_rev = []; circles_rev = []; arcs_rev = []; ellipses_rev = [];
+    constrs_rev = []; infos_rev = []; n = Drawn.zero; marks_rev = []; inside = false; on_ovals = [] }
+
+let drawn_of (region, st) solved : Drawn.t =
+  let arr l = Array.of_list (List.rev l) in
+  let v0 = arr st.vars_rev in
+  let infos = arr st.infos_rev in
+  let fixed p = match p.x with Const _ -> true | Var _ -> false in
+  let edge : edge -> Drawn.item = function
+    | Pt p -> P p.id | Along a -> A a.ai | Back a -> Rev a.ai | Spline ps -> S (List.map (fun p -> p.id) ps)
+  in
+  let rec reg : region -> Drawn.region = function
+    | Path es -> Path (List.map edge es)
+    | Disk c -> Disk c.ci
+    | Oval e -> Oval e.ei
+    | Union (a, b) -> Union (reg a, reg b)
+    | Diff (a, b) -> Diff (reg a, reg b)
+  in
+  { points = Array.map (fun p -> (px v0 p, py v0 p, fixed p)) (arr st.points_rev);
+    lines = Array.map (fun l -> (l.a.id, l.b.id)) (arr st.lines_rev);
+    circles = Array.map (fun c -> (c.c.id, get v0 c.r)) (arr st.circles_rev);
+    arcs = arr st.arcs_rev; ellipses = arr st.ellipses_rev; constraints = infos; region = reg region;
+    marks = List.rev st.marks_rev; solved }
+
+let solve_state (region, st) =
   let x0 = Array.of_list (List.rev st.vars_rev) in
   let cs = List.rev st.constrs_rev in
   let f v = Array.of_list (List.concat_map (fun c -> c v) cs) in
@@ -312,5 +358,14 @@ let solve (m : region t) =
     let radii = Array.of_list (List.rev_map (fun c -> get x c.r) st.circles_rev) in
     Ok { profile = profile x region; dof = Int.sub st.nvars rep.rank; redundant = Int.sub neq rep.rank; points; radii }
 
-let to_doc ?loc m = match solve m with Ok s -> Doc.return s.profile | Error e -> Doc.fail ?loc e
+let solve m = solve_state (m start)
+
+let drawn_with r s = drawn_of r (match s with Ok s -> Some (s.points, s.radii) | Error _ -> None)
+let drawn m = let r = m start in drawn_with r (solve_state r)
+
+let to_doc ?loc ?(name = "") m =
+  let r = m start in
+  let s = solve_state r in
+  Doc.bind (Doc.sketch ?loc ~name (drawn_with r s)) (fun () -> match s with Ok s -> Doc.return s.profile | Error e -> Doc.fail ?loc e)
+
 let points m = match solve m with Ok s -> s.points | Error e -> invalid_arg ("Sketch.points : " ^ e)

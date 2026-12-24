@@ -9,10 +9,17 @@
                      "faces":[[nx,ny,nz,px,py,pz,x1,y1,z1,…]],
                      "rounds":[["d/flanc", ox,oy,oz, dx,dy,dz, r, h, arbre]],
                      "face_names":["haut", "p3-p7", "" (facette), null (nom ambigu)],
-                     "corner_names":[["p0", "p3", …]]} ] }
+                     "corner_names":[["p0", "p3", …]]} ],
+      "sketches": [ {"name","loc","solved":bool,"points":[[x,y,fixe]],"lines":[[p,p]],
+                     "circles":[[p,r]],"arcs":[[c,a,b(,ellipse)]],"ellipses":[[c,a,r]],
+                     "constraints":[[sorte,[rangs],valeur|null]],
+                     "loops":[[p | {"a":arc} | {"r":arc} | {"s":[p…]}]],"disks":[cercles]} ] }
     { "ok": false, "error": {"message","loc"}, "params": [...], "features": [...] }
     v}
-    où ["loc"] vaut [{"file","line","start_col","end_col"}] ou [null] pour
+    ["sketches"] manque s'il n'y a pas d'esquisse. Une esquisse y figure telle qu'elle s'est
+    évaluée ({!Drawn}), positions résolues : l'éditeur la dessine et la rouvre sans relire le texte.
+    ["loops"] et ["disks"] : contours et cercles de sa région, sans leur signe.
+    ["loc"] vaut [{"file","line","start_col","end_col"}] ou [null] pour
     [Loc.none]. ["shape"] est l'identifiant hash-consé du terme : deux
     features de même forme ont le même. ["op"] est l'opération au sommet de la
     forme, placements ([Shape.place], [translate], [rotate]) traversés :
