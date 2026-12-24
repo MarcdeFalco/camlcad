@@ -5,6 +5,7 @@ import { readSvg } from './svg_read.js';
 import { readDxf } from './dxf_read.js';
 import { loopOutline } from './sketch_arcs.js';
 import { cycles } from './sketch_cycles.js';
+import { placeDrawing } from './sketch_place.js';
 
 const NEAR = 2e-3; // mm : bouts réunis
 const MAX = 300; // traits : au-delà, chaque réévaluation du code prend plusieurs secondes
@@ -47,9 +48,9 @@ export function importDrawing(ed, notify, fit, solid) {
         solid([...only.loops.map((l) => loopOutline(only, l)), ...only.circles.map(({ c, r }) => turn.map((t) => ({ x: only.pts[c].x + r * Math.cos(t), y: only.pts[c].y + r * Math.sin(t) })))]);
         return;
       }
-      const { closed } = insertDrawing(ed, g);
-      ed.setTool('select'); ed.changed(); fit();
-      notify(`Dessin inséré : ${r2(w)} × ${r2(h)} mm, ${closed ? `${closed} contour${closed > 1 ? 's' : ''} fermé${closed > 1 ? 's' : ''}` : 'aucun contour fermé'}.${skip ? ` Ignoré : ${skip}.` : ''} Échelle pour changer la taille.`);
+      ed.setTool('select');
+      const { closed } = placeDrawing(ed, w, (at) => insertDrawing(ed, g.placed(at)), fit);
+      notify(`Dessin inséré : ${r2(w)} × ${r2(h)} mm, ${closed ? `${closed} contour${closed > 1 ? 's' : ''} fermé${closed > 1 ? 's' : ''}` : 'aucun contour fermé'}.${skip ? ` Ignoré : ${skip}.` : ''} Largeur et place : sous la palette.`);
     } catch (e) { notify(`Insérer « ${f.name} » : ${e.message}`, true); }
   };
   input.click();

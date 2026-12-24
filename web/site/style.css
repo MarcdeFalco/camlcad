@@ -152,6 +152,7 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 #palette .status.err { color:var(--err); }
 #palette .ask { display:flex; flex-wrap:wrap; gap:4px; align-items:center; padding:4px; border:1px solid var(--accent); border-radius:4px; margin:4px 0; }
 #palette .ask input { flex:1; min-width:70px; }
+#sketch-place label { display:flex; width:100%; gap:6px; align-items:center; } #sketch-place label span { flex:1; } #sketch-place input { max-width:90px; }
 #sketch-list { font-size:12px; padding-left:18px; margin:2px 0 6px; }
 #sketch-list button { font-size:10px; padding:0 4px; border:1px solid var(--line); background:none; border-radius:3px; cursor:pointer; }
 

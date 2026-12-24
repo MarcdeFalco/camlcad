@@ -163,27 +163,27 @@ let vertex_names first (sides : string list) =
       common (at (-1)) (at 0) ||| (fun () -> other (at 0) (at 1)) ||| (fun () -> other (at (-1)) (at (-2)))
       |> Option.value ~default:(string_of_int (first + i)))
 
-(* Sommets nommés des polygones d'un profil, à la suite. *)
-let vertices p =
+(* Sommets nommés des polygones d'un profil, un contour par polygone ; numéros à la suite. *)
+let contours p =
   let rec go first (p : Profile.t) =
     match Profile.view p with
     | Polygon ps when List.length ps >= 3 ->
         let sides = match Profile.sides p with [] -> List.map (fun _ -> "") ps | l -> l in
-        List.combine (vertex_names first sides) ps
+        [ List.combine (vertex_names first sides) ps ]
     | Polygon _ | Circle _ | Offset _ -> []
     | Union (a, b) | Intersection (a, b) | Difference (a, b) ->
         let l = go first a in
-        l @ go (first + List.length l) b
-    | Translate (d, q) -> List.map (fun (n, v) -> (n, V2.add d v)) (go first q)
-    | Rotate (deg, q) -> List.map (fun (n, v) -> (n, V2.rotate ~deg v)) (go first q)
+        l @ go (first + List.length (List.concat l)) b
+    | Translate (d, q) -> List.map (List.map (fun (n, v) -> (n, V2.add d v))) (go first q)
+    | Rotate (deg, q) -> List.map (List.map (fun (n, v) -> (n, V2.rotate ~deg v))) (go first q)
   in
   go 0 p
 
-let numbered l = List.mapi (fun i v -> (string_of_int i, v)) l
+let numbered l = [ List.mapi (fun i v -> (string_of_int i, v)) l ]
 
-(* Sommets nommés des faces, dans l'ordre de [planes]. *)
-let rec own_corners (s : Shape.t) : (string * V3.t) list list =
-  let map f = List.map (List.map (fun (n, v) -> (n, f v))) in
+(* Contours des faces, sommets nommés, dans l'ordre de [planes]. *)
+let rec own_outlines (s : Shape.t) : (string * V3.t) list list list =
+  let map f = List.map (List.map (List.map (fun (n, v) -> (n, f v)))) in
   match Shape.view s with
   | Cube { size; center } ->
       let o = if center then V3.scale (-0.5) size else V3.zero in
@@ -195,9 +195,10 @@ let rec own_corners (s : Shape.t) : (string * V3.t) list list =
           [ c f f f; c f t f; c f t t; c f f t ]; [ c t f f; c t t f; c t t t; c t f t ] ]
   | Cylinder _ -> [ []; [] ]
   | Extrude { profile; h; twist; scale_top; taper } ->
-      let vs = vertices profile in
+      let cs = contours profile in
+      let vs = List.concat cs in
       let at z (u : V2.t) = V3.v u.x u.y z in
-      let ends = List.map (fun z -> List.map (fun (n, u) -> (n, at z u)) vs) [ 0.; h ] in
+      let ends = List.map (fun z -> List.map (List.map (fun (n, u) -> (n, at z u))) cs) [ 0.; h ] in
       if twist <> 0. || scale_top <> 1. || taper <> 0. then ends
       else
         (* Mêmes calculs que [sides] : points égaux au bit près. Le premier nom l'emporte. *)
@@ -206,25 +207,26 @@ let rec own_corners (s : Shape.t) : (string * V3.t) list list =
         let name (u : V2.t) = Hashtbl.find tbl (u.x, u.y) in
         let flank { u; w; _ } =
           let u' = name u and w' = name w in
-          [ (u' ^ "/bas", at 0. u); (w' ^ "/bas", at 0. w); (w' ^ "/haut", at h w); (u' ^ "/haut", at h u) ]
+          [ [ (u' ^ "/bas", at 0. u); (w' ^ "/bas", at 0. w); (w' ^ "/haut", at h w); (u' ^ "/haut", at h u) ] ]
         in
         ends @ List.map flank (List.filter (fun e -> e.exact) (sides 1. profile))
   | Loft { sections = (f0, p0) :: _ as l; _ } ->
       let f1, p1 = List.nth l (List.length l - 1) in
-      let pts f p = List.map (fun (n, (u : V2.t)) -> (n, Frame.apply f (V3.v u.x u.y 0.))) (vertices p) in
+      let pts f p = List.map (List.map (fun (n, (u : V2.t)) -> (n, Frame.apply f (V3.v u.x u.y 0.)))) (contours p) in
       if List.length l < 2 then [] else [ pts f0 p0; pts f1 p1 ]
-  | Union (a, b) | Intersection (a, b) | Difference (a, b) -> own_corners a @ own_corners b
-  | Place (f, c) -> map (Frame.apply f) (own_corners c)
+  | Union (a, b) | Intersection (a, b) | Difference (a, b) -> own_outlines a @ own_outlines b
+  | Place (f, c) -> map (Frame.apply f) (own_outlines c)
   | Mirror (m, c) ->
       let m = V3.normalize m in
-      map (fun v -> V3.sub v (V3.scale (2. *. V3.dot v m) m)) (own_corners c)
+      map (fun v -> V3.sub v (V3.scale (2. *. V3.dot v m) m)) (own_outlines c)
   | Scale (k, c) ->
       if k.x = 0. || k.y = 0. || k.z = 0. then []
-      else map (fun (v : V3.t) -> V3.v (k.x *. v.x) (k.y *. v.y) (k.z *. v.z)) (own_corners c)
+      else map (fun (v : V3.t) -> V3.v (k.x *. v.x) (k.y *. v.y) (k.z *. v.z)) (own_outlines c)
   | Revolve _ | Cavity _ | Rib _ -> List.map (fun _ -> []) (faces false s) (* numéros alignés sur [planes] ; sommets non calculés *)
   | Empty | Sphere _ | Loft { sections = []; _ } | Sweep _ | Mesh _ -> []
 
-let named_corners s = own_corners s @ List.map (fun _ -> []) (faces true s)
+let named_outlines s = own_outlines s @ List.map (fun _ -> []) (faces true s)
+let named_corners s = List.map List.concat (named_outlines s)
 
 let corners s k =
   match List.nth_opt (named_corners s) k with
@@ -342,5 +344,20 @@ let point fn s face corner =
 
 let point_x s face corner = if is_empty s then 0. else (point "point_x" s face corner).x
 let point_y s face corner = if is_empty s then 0. else (point "point_y" s face corner).y
+
+let outline s face corner =
+  if is_empty s then []
+  else
+    let p = locate "outline" s face in
+    let here = List.filter (fun ((n, q), _) -> (n = face || ends_with ~suffix:("/" ^ face) n) && same p q) (List.combine (named s) (named_outlines s)) in
+    let all = List.concat_map snd here in
+    match List.find_opt (List.exists (fun (n, _) -> n = corner)) all with
+    | Some c ->
+        let f = Frame.inverse (frame_of_plane p) in
+        List.map (fun (_, v) -> let q : V3.t = Frame.apply f v in V2.v q.x q.y) c
+    | None ->
+        invalid_arg
+          (Printf.sprintf "Face.outline : pas de sommet « %s » sur la face « %s » (sommets : %s)" corner face
+             (String.concat ", " (List.sort_uniq compare (List.map fst (List.concat all)))))
 
 let sides p = List.filter_map (fun { name; m; u; w; exact } -> if exact then Some (name, m, u, w) else None) (sides 1. p)
