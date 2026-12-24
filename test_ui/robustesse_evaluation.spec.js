@@ -156,3 +156,15 @@ test('code en erreur : les commandes qui ajoutent une étape sont refusées', as
   await page.getByRole('button', { name: 'Boîte' }).click();
   await expect(page.locator('#dialog')).toBeVisible();
 });
+
+test('retour arrière puis perçage : le retour est quitté, la face cliquée est percée', async ({ page }) => {
+  await open(page, 'support');
+  await page.locator('#timeline .feat', { hasText: 'trous_semelle' }).click({ button: 'right' });
+  await page.getByRole('button', { name: 'Revenir avant cette étape' }).click();
+  await expect(page.locator('#status')).toContainText('retour à l’étape 2 / 5');
+  await page.getByRole('button', { name: 'Perçage' }).click();
+  await expect(page.locator('#notice')).toContainText('Retour arrière quitté');
+  await expect(page.locator('#status')).not.toContainText('retour');
+  await clickAt(page, await worldPoint(page, [15, 12, 5])); // dessus de la semelle, sur la pièce entière
+  await expect(page.locator('#dialog')).toContainText('PERÇAGE');
+});
