@@ -150,6 +150,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `repeat.js` : aperçu des copies.
   - `dialogs_planes_on.js` : plans tangent à un cylindre, perpendiculaire à un chemin.
   - `dialogs_spring.js` : ressort.
+  - `recents.js` : documents récents.
 - `web/gen_api` : `api.json` tiré des `.mli` ; après avoir changé un `.mli` visible des modèles, `dune build @web/gen_api/runtest` puis `dune promote`.
 - `src/parts/boss` (`Cad_parts.Boss`) : bossages de vissage ; `web/site/dialogs_fasten.js` : leur dialogue ; `test/suites/parts_geom.ml` : géométrie des pièces de `Cad_parts` sur les deux noyaux (`test_js/parts.expected`).
 - `src/parts/snap` (`Cad_parts.Snap`) : clip d’assemblage, crochet et logement (retenue et passage vérifiés dans `parts_geom.ml`).
