@@ -36,3 +36,10 @@ let%expect_test "Bbox" =
   let b = Bbox.of_points [ V3.v 0. 0. 0.; V3.v 10. 20. 5. ] in
   Format.printf "%a %a %b@." V3.pp (Bbox.size b) V3.pp (Bbox.center b) (Bbox.is_empty Bbox.empty);
   [%expect {| (10, 20, 5) (5, 10, 2.5) true |}]
+
+let%expect_test "quarts de tour exacts" =
+  let p (c, s) = Printf.printf "%g,%g " c s in
+  List.iter (fun d -> p (V2.cos_sin d)) [ 0.; 90.; -90.; 180.; 270.; 450.; -720. ];
+  let f = Frame.rotate ~axis:V3.ex ~deg:(-90.) (Frame.at 0. 0. 4.) in
+  Format.printf "%b@." (Frame.origin f = V3.v 0. 4. 0.);
+  [%expect {| 1,0 0,1 0,-1 -1,0 0,-1 0,1 1,0 true |}]

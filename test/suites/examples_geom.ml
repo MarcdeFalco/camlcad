@@ -17,6 +17,13 @@ module Make (K : Cad.Kernel.S) = struct
             Printf.printf "%s : volume %.0f mm3, fermé %b, genre %d, boîte %.1f x %.1f x %.1f\n" name
               (Mesh.volume mesh) (Mesh.is_closed mesh) (K.genus solid)
               (b.max.x -. b.min.x) (b.max.y -. b.min.y) (b.max.z -. b.min.z);
+            (* Surface totale : une pellicule sans épaisseur (faces presque confondues mal retranchées)
+               ne change ni le volume ni la fermeture, mais compte ici deux fois. *)
+            let area =
+              List.init (Mesh.n_triangles mesh) (Mesh.triangle mesh)
+              |> List.fold_left (fun s (i, j, k) -> let p = Mesh.vertex mesh in Geom.V3.(s +. (norm (cross (sub (p j) (p i)) (sub (p k) (p i))) /. 2.))) 0.
+            in
+            Printf.printf "  surface %.1f mm2\n" area;
             (* Pièces imprimées en place : les features « aile_* » ne se touchent pas. *)
             let shape n = (List.find (fun (f : Doc.feature_info) -> f.f_name = n) j.features).f_shape in
             if name = "charniere" then
