@@ -54,7 +54,9 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `web/` : éditeur web (toplevel OCaml + ppx dans un worker, three.js, CodeMirror), voir `web/README.md`.
 - `web/site/` (une ligne par module, pour que deux PR n'entrent pas en conflit) :
   - `main.js` : worker, code, commandes.
-  - `viewport.js` : vue, cube de vue.
+  - `viewport.js` : vue, pièce affichée, plans d'origine.
+  - `view_camera.js` : cadrage, cube de vue.
+  - `view_styles.js` : styles d'affichage, zébrures, dépouille.
   - `timeline.js` : frise, navigateur, menu.
   - `dialogs.js` : dialogues de commande.
   - `dialogs_features.js` : combiner, déplacer, échelle.
