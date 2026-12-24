@@ -369,7 +369,7 @@ export class Dialogs {
     });
     const rows = all.filter((_, i) => !labels[i].tech), tech = all.filter((_, i) => labels[i].tech);
     this.open(`MODIFIER · ${stepKind(f).toUpperCase()}`, [
-      ...(rows.length ? rows : [el('div', { className: 'hint', textContent: 'Aucune cote littérale : cette feature dépend seulement de paramètres et d’autres étapes.' })]),
+      ...(rows.length ? rows : [el('div', { className: 'hint', textContent: 'Aucune cote littérale : cette étape dépend seulement de paramètres et d’autres étapes.' })]),
       ...(tech.length ? [el('details', {}, el('summary', { textContent: `Valeurs techniques (${tech.length})` }), ...tech)] : []),
       row('Nom', name), row('Désactivée', sup),
     ], { key: 'edit:' + f.name, okLabel: 'Fermer', cancel: false, ok: () => { document.activeElement?.blur(); } }); // Entrée : la cote en cours de frappe est prise

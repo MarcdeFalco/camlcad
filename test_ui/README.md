@@ -192,6 +192,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `ch3_texte_arbre.spec.js` | Black Book ch. 3 (Emboss) au clic humain : texte gravé autour d’un arbre, puis en relief le long de son axe (profondeur et longueur relues dans le STL) |
 | `ch3_intersection.spec.js` | Black Book ch. 3 (Intersect, extrusion en intersection) au clic humain : la coupe d’un arbre par le plan d’esquisse devient un profil, prolongé puis intersecté |
 | `ch3_lissage_regle.spec.js` | Black Book ch. 3 (Loft) au clic humain : trois carrés empilés, flancs réglés, volume des deux troncs de pyramide |
+| `debutant_porte_cles.spec.js` | Second passage d’un débutant : prénom accentué d’un porte-clés (aperçu en forme de lettres, vide entre lettres mesuré dans le STL), mode d’emploi de l’outil d’esquisse, double-clic, Réseau sans sélection |
 | `ch4_percage_types.spec.js` | Black Book ch. 4 (Hole) au clic humain : perçage borgne à fond plat, fraisure à 90° traversante (cotes et volumes du STL) |
 
 ## Longs exercices en étapes

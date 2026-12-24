@@ -247,7 +247,8 @@ const usedAsCut = (id) => journal.features.some((r) => r.op === 'difference' && 
 // Dernière esquisse terminée qu'aucune feature n'utilise encore : Extrusion la prend d'office.
 const freeSketch = () => { const c = asm.comps.text(); return [...c.matchAll(/let%sketch ([a-z_][\w']*)/g)].map((m) => m[1]).reverse().find((n) => (c.match(new RegExp(`\\b${n}\\b`, 'g')) ?? []).length === 1); };
 let waitPick = null; // clic envoyé au worker (true), et la commande lancée avant sa réponse (son nom)
-const needSel = (cmd) => { if (waitPick) { waitPick = cmd; return false; } if (selected == null) notify('Sélectionnez d’abord une feature (frise, navigateur ou pièce).', true); return selected != null; };
+const needSel = (cmd) => { if (waitPick) { waitPick = cmd; return false; } if (selected == null) notify('Sélectionnez d’abord une étape (frise, navigateur ou pièce).', true); return selected != null; };
+const lastStep = () => journal?.features.findLast((f) => !f.suppressed)?.id ?? null; // sans sélection, Réseau répète la dernière étape
 const COMMANDS = {
   sketch: startPicking,
   // Extrusion : l'esquisse en cours, la face déjà cliquée, ou une face (ou un plan) à cliquer.
@@ -255,7 +256,7 @@ const COMMANDS = {
   revolve: () => (sketch.active ? sketch.finish('revolve') || notify('Fermez un contour ou tracez un cercle avant la révolution.', true) : (notify('Esquissez d’abord le profil, puis « Révolution ».'), startPicking())),
   ...faces.commands,
   torus: () => dialogs.primitive('torus'), coil: () => springDialog(dialogs), gear: () => gear(dialogs),
-  pattern: () => needSel('pattern') && withGeo(() => pattern(dialogs, journal.features[selected], selGeo(), usedAsCut(selected))),
+  pattern: () => (waitPick || selected != null || selectFeature(lastStep()), needSel('pattern')) && withGeo(() => pattern(dialogs, journal.features[selected], selGeo(), usedAsCut(selected))),
   mirror: () => (waitPick ? needSel('mirror') : true) && (selected == null ? mirror(dialogs, null) : withGeo(() => mirror(dialogs, journal.features[selected], selGeo(), usedAsCut(selected)))), // sans sélection : toute la pièce
   measure: () => measure.start(), zebra: () => notify(vp.toggleZebra() ? 'Analyse zébrée : bandes réfléchies.' : 'Analyse zébrée retirée.'), draft: () => notify(vp.toggleDraft() ? 'Dépouille (démoulage selon +z) : vert en dépouille, jaune vertical, rouge en contre-dépouille.' : 'Analyse de dépouille retirée.'), section: () => section.open(), props: () => inspect.properties(), capture: async () => download(await (await fetch(vp.capture())).blob(), 'png', `${docName()}-vue`),
   help: () => shortcutsHelp(dialogs), shell: () => { const f = face; showFace(null); shellDialog(dialogs, { face: f, feat: f || selected == null ? null : journal.features[selected] }); }, loft: () => (sketch.active ? sketch.finish('loft') : loftProfiles(dialogs)), split: () => feats.split(dialogs, allPlanes()), combine: () => feats.combine(dialogs, here()), move: () => feats.move(dialogs), scale: () => feats.scale(dialogs),
