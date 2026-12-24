@@ -174,3 +174,28 @@ test('menu d’une esquisse du navigateur : supprimer, refusé tant qu’elle se
   await page.locator('#ctxmenu').getByRole('button', { name: 'Extruder' }).click();
   await expect(page.locator('#dialog')).toContainText('EXTRUSION');
 });
+
+test('une esquisse en cours survit à un rechargement de la page', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 0, 10);
+  await page.locator('[data-tool=circle]').click();
+  await clickSketch(page, 10, 0); await clickSketch(page, 14, 0);
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.locator('#status')).toContainText('triangles', { timeout: 90_000 });
+  await expect.poll(() => page.evaluate(() => window.camlcadSketch.active)).toBe(true);
+  expect(await page.evaluate(() => [window.camlcadSketch.lines.length, window.camlcadSketch.circles.length])).toEqual([4, 1]);
+  await expect(page.locator('#notice')).toContainText('Esquisse en cours reprise');
+  // Terminée puis rechargée : elle ne revient pas en double.
+  await page.getByRole('button', { name: 'Extruder' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBeGreaterThan(12);
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.locator('#status')).toContainText('triangles', { timeout: 90_000 });
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.camlcadSketch.active)).toBe(false);
+});
