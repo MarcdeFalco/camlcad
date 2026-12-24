@@ -6,6 +6,7 @@
 // ailes ne doivent se toucher nulle part (pas d'interférence) pour s'imprimer sans support.
 import { test, expect } from './fixtures.js';
 import { open, shot, cmd, triangles, waitEval } from './lib.js';
+import { approach, partPoint, humanClick, where } from './lib7.js';
 import { exportStl, rayHits } from './geometry.js';
 
 const field = (page, l) => page.locator('#dialog .drow', { hasText: l }).locator('input, select').first();
@@ -63,4 +64,23 @@ test('charnière à rotules imprimée en place : deux ailes, sept nœuds, jeu de
   // logements), aile 1 de 10 à 20, etc. : 0,4 de jeu entre chaque rotule et son logement.
   const xs = rayHits(m.tris, [-5, 0.013, 3.007], [1, 0, 0]).map((t) => Math.round((t - 5) * 100) / 100);
   expect(xs).toEqual([0, 8, 8.4, 9.6, 10, 20, 20.4, 21.6, 22, 32, 32.4, 33.6, 34, 42]);
+
+  // Pivot en place par le bout du dernier nœud (centre du cercle), aile 2 cliquée n'importe où ; de 0
+  // à 180° (aile 2 rabattue sur l'aile 1) : aucune interférence sur toute la course.
+  await page.getByRole('button', { name: 'MÉCANISME' }).click();
+  await page.getByRole('button', { name: 'Liaison' }).click(); await page.locator('#joint-here').check();
+  await approach(page, () => partPoint(page, 'aile 1', [42, 0, 5.5]), 14); await humanClick(page, await partPoint(page, 'aile 1', [42, 0, 5.5]));
+  await humanClick(page, await partPoint(page, 'aile 2', [20, 12, 2]));
+  await expect(page.locator('#joint-hint')).toContainText('restent là où elles sont dessinées');
+  await page.locator('#joint-lo').fill('0'); await page.locator('#joint-hi').fill('180');
+  await shot(page, 'web-rotules-4-pivot');
+  await ok(page); await expect(page.locator('#dialog')).toBeHidden();
+  expect(await page.locator('.cm-content').innerText()).toMatch(/Joint\.revolute ~name:"pivot_aile 2" ~limits:\(0\., 180\.\)/);
+  await expect.poll(() => page.evaluate(() => window.camlcadMech.state?.coords?.length ?? 0)).toBe(1);
+  const fixe = await where(page, 'aile 2');
+  await page.getByRole('button', { name: 'Interférences' }).click();
+  await page.locator('#dialog .drow', { hasText: 'Articulation' }).locator('select').selectOption({ index: 0 });
+  await page.locator('#inter-course').click();
+  await expect(page.locator('#course-list li')).toHaveText(['Aucune interférence de 0 à 180 °.'], { timeout: 90000 });
+  expect(await where(page, 'aile 2')).toEqual(fixe);
 });
