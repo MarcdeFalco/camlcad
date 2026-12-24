@@ -139,3 +139,78 @@ test('pousser / tirer une face : le bossage suit la face quand la pièce change'
   await h.fill('25'); await h.press('Tab');
   await expect.poll(top).toBe(30); // collé sur le dessus, pas resté à 10–15 mm
 });
+
+test('menu d’une esquisse du navigateur : supprimer, refusé tant qu’elle sert', async ({ page }) => {
+  await open(page, 'nouveau');
+  const draw = async (x0) => {
+    await page.getByRole('button', { name: 'Esquisse' }).click();
+    await clickAt(page, await worldPoint(page, [30, 30, 0]));
+    await page.locator('[data-tool=rect]').click();
+    await clickSketch(page, x0, -10); await clickSketch(page, x0 + 10, 0);
+  };
+  await draw(-30);
+  await page.getByRole('button', { name: 'Extruder' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  await draw(0);
+  await page.getByRole('button', { name: 'Terminer l\'esquisse' }).click(); // gardée seule
+  const row = (n) => page.locator('#tree .row', { hasText: n });
+  await expect(row('esquisse2')).toBeVisible();
+  // Utilisée par l'extrusion : refusée.
+  await row('esquisse1').click({ button: 'right' });
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(page.locator('#notice')).toContainText('sert encore');
+  // Gardée seule : supprimée, avec son plan.
+  await row('esquisse2').click({ button: 'right' });
+  await expect(page.locator('#ctxmenu')).toContainText('Modifier l’esquisse');
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(row('esquisse2')).toHaveCount(0);
+  const c = await code(page);
+  expect(c).not.toContain('esquisse2');
+  expect(c).not.toMatch(/let plan2 =/);
+  await expect(page.locator('#status')).toContainText('12 triangles');
+  // Menu → Extruder : l'esquisse 1 est reprise pour une nouvelle extrusion.
+  await row('esquisse1').click({ button: 'right' });
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Extruder' }).click();
+  await expect(page.locator('#dialog')).toContainText('EXTRUSION');
+});
+
+test('une esquisse en cours survit à un rechargement de la page', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 0, 10);
+  await page.locator('[data-tool=circle]').click();
+  await clickSketch(page, 10, 0); await clickSketch(page, 14, 0);
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.locator('#status')).toContainText('triangles', { timeout: 90_000 });
+  await expect.poll(() => page.evaluate(() => window.camlcadSketch.active)).toBe(true);
+  expect(await page.evaluate(() => [window.camlcadSketch.lines.length, window.camlcadSketch.circles.length])).toEqual([4, 1]);
+  await expect(page.locator('#notice')).toContainText('Esquisse en cours reprise');
+  // Terminée puis rechargée : elle ne revient pas en double.
+  await page.getByRole('button', { name: 'Extruder' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBeGreaterThan(12);
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.locator('#status')).toContainText('triangles', { timeout: 90_000 });
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.camlcadSketch.active)).toBe(false);
+});
+
+test('une exception dans le code du modèle s’affiche, et l’éditeur continue', async ({ page }) => {
+  await open(page, 'nouveau');
+  const typeModel = async (body) => {
+    await page.locator('.cm-content').click();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.insertText(`open Cad\nlet model : Shape.t Doc.t =\n  let%feat a = Shape.(cube (Geom.V3.v 10. 10. 10.)) in\n${body}`);
+  };
+  await typeModel('  let p = Face.frame a 42 in\n  Doc.return Shape.(a |> place p)\n');
+  await expect(page.locator('#notice')).toContainText('Face.frame : pas de face 42');
+  await expect(page.locator('#status')).toHaveClass(/err/);
+  await typeModel('  Doc.return a\n'); // corrigé : la pièce revient
+  await expect(page.locator('#status')).toContainText('12 triangles');
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+});

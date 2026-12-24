@@ -136,13 +136,14 @@ export class Timeline {
     if (this.open.has(id)) li.append(el('ul', {}, ...kids));
     return li;
   }
-  leaf(icon, label, { cls = '', title = '', onclick, ondblclick, eye, sub } = {}) {
+  leaf(icon, label, { cls = '', title = '', onclick, ondblclick, onmenu, eye, sub } = {}) {
     const row = el('div', { className: 'row ' + cls, title });
     if (eye) row.append(eye); else row.append(el('span', { className: 'eye-space' }));
     row.append(el('span', { className: 'icon', textContent: icon }), el('span', { className: 'name', textContent: label }));
     if (sub) row.append(el('span', { className: 'sub', textContent: sub }));
     if (onclick) row.onclick = onclick;
     if (ondblclick) row.ondblclick = ondblclick;
+    if (onmenu) row.oncontextmenu = (e) => { e.preventDefault(); onmenu(e.clientX, e.clientY); };
     return el('li', {}, row);
   }
   eye(on, title, act) {
@@ -165,7 +166,9 @@ export class Timeline {
         this.leaf('▱', k, { title: 'Nouvelle esquisse sur ce plan', onclick: () => this.ctx.sketchOn(k) }))));
     if (this.sketches.length)
       kids.push(this.folder('sketches', `Esquisses (${this.sketches.length})`, this.sketches.map((s) =>
-        this.leaf('✎', s.name, { title: 'Clic : aller au code (pendant Extrusion : extruder ses régions) · double-clic : modifier l’esquisse', onclick: () => this.ctx.sketchClick(s), ondblclick: () => this.ctx.editSketch(s.name) }))));
+        this.leaf('✎', s.name, { title: 'Clic : aller au code (pendant Extrusion : extruder ses régions) · double-clic : modifier l’esquisse', onclick: () => this.ctx.sketchClick(s), ondblclick: () => this.ctx.editSketch(s.name), onmenu: (x, y) => this.menuAt([
+          ['Modifier l’esquisse', () => this.ctx.editSketch(s.name)], ['Extruder', () => this.ctx.editSketch(s.name, true)],
+          ['Aller au code', () => this.ctx.gotoLine(s.line)], ['Supprimer', () => this.ctx.deleteSketch(s.name)]], x, y) }))));
     // Corps : les solides que rien n'utilise plus (le résultat). L'historique, lui, est la frise.
     if (j) {
       const used = new Set(j.features.flatMap((f) => f.deps)), bodies = j.features.filter((f) => !used.has(f.id));
@@ -197,6 +200,9 @@ export class Timeline {
       ['Aller au code', () => this.ctx.select(f.id, true)],
       ['Supprimer', () => this.remove(f.id)],
     ];
+    this.menuAt(items, x, y);
+  }
+  menuAt(items, x, y) {
     this.menu.replaceChildren(...items.map(([label, act]) => {
       const b = el('button', { textContent: label, className: label === 'Supprimer' ? 'danger' : '' });
       b.onclick = () => { this.hideMenu(); act(); };
