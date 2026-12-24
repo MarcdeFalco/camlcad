@@ -37,7 +37,7 @@ export function choice(options, value, onchange) {
 }
 export const row = (label, ...ctrl) => el('div', { className: 'drow' }, el('label', { textContent: label }), el('div', { className: 'dctrl' }, ...ctrl));
 // Position : trois cotes ; C = dims(position, aperçu).
-const xyz = (C) => el('span', { className: 'xyz' }, ...['x', 'y', 'z'].map((k) => C.input(k)));
+export const xyz = (C) => el('span', { className: 'xyz' }, ...['x', 'y', 'z'].map((k) => C.input(k)));
 
 // ---------- Cadre de dialogue ----------
 export class Dialogs {
@@ -305,12 +305,12 @@ export class Dialogs {
       key: 'revolve', cancel: back,
       ok: () => {
         if (!(P.deg > 0 && P.deg <= 360)) return false;
-        const { a, rot } = geom(), n = this.ctx.nextIndex(), plan = `plan${n}`, esq = `esquisse${n}`, name = `revolution${n}`;
+        const { a, rot } = geom(), n = this.ctx.nextIndex(), plan = `plan${n}`, esq = sk.existing ?? `esquisse${n}`, name = `revolution${n}`;
         const r = Math.round(rot * 1e4) / 1e4;
         const prof = `${esq}${a.x || a.y ? ` |> Profile.translate (Geom.V2.v ${litp(-a.x)} ${litp(-a.y)})` : ''}${r ? ` |> Profile.rotate ~deg:${litp(r)}` : ''}`;
         const back3 = `${r ? ` |> rotate ~axis:Geom.V3.ez ~deg:${litp(-r)}` : ''}${a.x || a.y ? ` |> translate ${v3(a.x, a.y, 0)}` : ''}`;
         const deg = P.deg === 360 ? '' : ` ~deg:${lit(P.deg)}`, half = P.sym && P.deg < 360 ? ` |> rotate ~axis:Geom.V3.ez ~deg:${litp(-P.deg / 2)}` : '';
-        const code = `${planDecl(plan, sk.planeCode)}  let%sketch ${esq} =\n${sk.code}  in\n  let%feat ${name} =\n    Shape.(revolve${deg} (${prof})${half} |> rotate ~axis:Geom.V3.ex ~deg:(-90.)${back3} |> place ${named(sk.planeCode) ? sk.planeCode : plan})\n  in\n`;
+        const code = `${planDecl(plan, sk.planeCode)}${sk.existing ? '' : `  let%sketch ${esq} =\n${sk.code}  in\n`}  let%feat ${name} =\n    Shape.(revolve${deg} (${prof})${half} |> rotate ~axis:Geom.V3.ex ~deg:(-90.)${back3} |> place ${named(sk.planeCode) ? sk.planeCode : plan})\n  in\n`;
         this.ctx.insert(code, name, P.op, n);
       },
     });

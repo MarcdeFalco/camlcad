@@ -6,7 +6,7 @@ import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick
 import { parseDim, dimOk } from './expr.js'; import { splitIntoFaces, closesByEnds } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo, forgetSketch } from './sketch_history.js';
 import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js'; import { snapPoint, faceCornerPoint, gridPoint } from './sketch_snap.js';
 import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc } from './sketch_arcs.js'; import { filletClick, filletApply } from './sketch_fillet.js';
-import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { rayFlip, drawnAngle } from './sketch_angle.js'; import { dropAuto } from './sketch_auto.js';
+import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { rayFlip, drawnAngle } from './sketch_angle.js'; import { dropAuto, releaseAuto } from './sketch_auto.js';
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
 import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf, profileUse } from './sketch_parse.js';
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
@@ -95,11 +95,11 @@ export class SketchEditor extends SketchMarks {
   tol() { const { camera, controls } = this.ctx; return camera.position.distanceTo(controls.target) * 0.015; }
 
   // Élément sous le curseur. Tracé : un point proche l'emporte (accroche). Sélection (pick) : le
-  // plus proche, un point n'ayant l'avantage qu'à mi-tolérance (le milieu d'une ligne courte la choisit).
+  // plus proche, un point n'ayant l'avantage qu'à mi-tolérance, et au plus au quart de la ligne qui y aboutit (le milieu d'une ligne courte la choisit).
   nearest(q, pick = false) {
-    const t = this.tol(), d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-    let best = null;
-    this.pts.forEach((p, i) => { const d0 = d2(p, q), d = pick ? Math.max(0, d0 - t / 2) : d0; if (d0 < t && (!best || d < best.d)) best = { kind: 'p', i, d }; });
+    const t = this.tol(), d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y); let best = null;
+    const edge = (i) => Math.min(t / 2, ...this.lines.filter((l) => l.includes(i)).map(([a, b]) => d2(this.pts[a], this.pts[b]) / 4));
+    this.pts.forEach((p, i) => { const d0 = d2(p, q), d = pick && d0 < t ? Math.max(0, d0 - edge(i)) : d0; if (d0 < t && (!best || d < best.d)) best = { kind: 'p', i, d }; });
     if (best && !pick) return best;
     this.lines.forEach(([a, b], i) => {
       const A = this.pts[a], B = this.pts[b], dx = B.x - A.x, dy = B.y - A.y, L2 = dx * dx + dy * dy || 1;
@@ -288,7 +288,7 @@ export class SketchEditor extends SketchMarks {
     const ex = this.asked?.expr; this.asked = null; // cote en expression (paramètres)
     const ray = kind === 'angle' && rayFlip(this.lines, refs); // angle dessiné entre demi-droites : supplément pour le solveur
     if (kind === 'angle' && value != null) refs = orientAngle(this, refs, ray ? 180 - value : value); // angle orienté : du côté où il est déjà
-    if (SketchMarks.REFS[kind] === 'pp') { const a = refs.map((i) => this.pts[i]); if (a.every((p) => p.fixed)) for (const p of a) if (p.auto) p.fixed = false; } // premier point, tenu faute de mieux : la cote à l'origine le place
+    if (value !== undefined) releaseAuto(this, kind, refs); // premier point, tenu faute de mieux : la cote à l'origine le place
     this.cons.push(this.userCons = value === undefined ? { kind, refs } : { kind, refs, value: kind === 'radius' ? value / 2 : value, ...(ray ? { ray } : {}), ...(ex ? { expr: kind === 'radius' ? `(${ex}) /. 2.` : ex } : {}) });
     this.sel = []; this.changed();
   }

@@ -8,7 +8,7 @@ import { setDiagnostics } from '@codemirror/lint';
 import { StateEffect, StateField, Compartment } from '@codemirror/state';
 import { Decoration } from '@codemirror/view';
 import * as paths from './dialogs_paths.js';
-import { SketchEditor, toggleConstruction, planarFace, basePlanes, frameCode } from './sketch.js';
+import { SketchEditor, toggleConstruction, planarFace, basePlanes, frameCode } from './sketch.js'; import { startsDim } from './sketch_input.js';
 import { faceLoops, modelPoints, faceSketch, faceCorners } from './planes.js'; import { section as planeSection, sectionLoops, sectionCorners } from './rib_plane.js'; import { useParams } from './dim_input.js';
 import { FaceCommands } from './face_commands.js';
 import { groupMenus, shortcutsHelp, foldablePalette } from './toolbar.js';
@@ -185,7 +185,7 @@ const sketch = new SketchEditor({
   mode: (on) => { if (on) vp.anim = null; showTab(on ? 'sketch' : null); if (on) docs.showEmpty(false); else if (journal) setTimeout(renderTimeline); }, // une animation en cours ne reprend pas la vue de face ; la carte « Document vide » cachait le dessin (plan pris dans le navigateur)
   finish: (data) => {
     vp.threeQuarter(data.frame, data.drawing);
-    if (data.editing?.reuse) { dialogs.extrude({ ...data, existing: data.editing.name }, () => sketch.stop()); return; } // esquisse existante : extrusion seule
+    if (data.editing?.reuse) { dialogs[data.editing.reuse]({ ...data, existing: data.editing.name }, () => sketch.stop()); return; } // esquisse existante : extrusion ou révolution seule
     if (data.editing) { const b = findSketch(view.state.doc.toString(), data.editing.name); if (b) { view.dispatch({ changes: { from: b.from, to: b.to, insert: data.code } }); clearTimeout(debounce); evalCode(); } return; } (['rib', 'pipe', 'holes', 'loft', 'sweep', 'keep'].includes(data.kind) ? (d, b) => paths[data.kind](dialogs, d, b) : (d, b) => dialogs[data.kind === 'revolve' ? 'revolve' : 'extrude'](d, b))(data, () => sketch.resume()); },
   done: () => showFace(null),
 });
@@ -204,7 +204,7 @@ function openVerified(v, m) {
   stopPicking(); startSketch(v.frame, v.planeCode, v.data, { name: v.name, reuse: v.reuse });
   // Extruder une esquisse existante : dès qu'elle est résolue, le dialogue d'extrusion (régions).
   // Régions comme dans le code : pas de nouvelle découpe, qui les renuméroterait.
-  if (v.reuse) { sketch.split = true; let n = 0; const go = () => (sketch.code ? sketch.finish() : ++n < 100 && setTimeout(go, 50)); go(); }
+  if (v.reuse) { sketch.split = true; let n = 0; const go = () => (sketch.code ? sketch.finish(v.reuse) : ++n < 100 && setTimeout(go, 50)); go(); }
 }
 // Esquisse sur une face : plan « Face.frame feature k » qui suit les paramètres, sinon repère littéral.
 const onFace = (f) => { const s = faceSketch(here(), f); startSketch(s.frame, s.code, null, null, faceLoops(lastMesh, { ...f, frame: s.frame })); };
@@ -251,8 +251,8 @@ const lastStep = () => journal?.features.findLast((f) => !f.suppressed)?.id ?? n
 const COMMANDS = {
   sketch: startPicking,
   // Extrusion : l'esquisse en cours, la face déjà cliquée, ou une face (ou un plan) à cliquer.
-  extrude: () => (sketch.active ? sketch.finish() || notify('Fermez un contour ou tracez un cercle avant d’extruder.', true) : face ? faces.extrude(face) : freeSketch() ? editSketch(freeSketch(), true) : startPicking(true)),
-  revolve: () => (sketch.active ? sketch.finish('revolve') || notify('Fermez un contour ou tracez un cercle avant la révolution.', true) : (notify('Esquissez d’abord le profil, puis « Révolution ».'), startPicking())),
+  extrude: () => (sketch.active ? sketch.finish() || notify('Fermez un contour ou tracez un cercle avant d’extruder.', true) : face ? faces.extrude(face) : freeSketch() ? editSketch(freeSketch(), 'extrude') : startPicking(true)),
+  revolve: () => (sketch.active ? sketch.finish('revolve') || notify('Fermez un contour ou tracez un cercle avant la révolution.', true) : freeSketch() ? editSketch(freeSketch(), 'revolve') : (notify('Esquissez d’abord le profil, puis « Révolution ».'), startPicking())),
   ...faces.commands,
   torus: () => dialogs.primitive('torus'), coil: () => springDialog(dialogs), gear: () => gear(dialogs),
   pattern: () => (waitPick || selected != null || selectFeature(lastStep()), needSel('pattern')) && withGeo(() => pattern(dialogs, journal.features[selected], selGeo(), usedAsCut(selected))),
@@ -288,7 +288,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target.closest('input:not([type=checkbox]),select,textarea,.cm-editor')) return;
   // Annuler / rétablir : l'historique du code (toute action de l'éditeur est une réécriture).
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !sketch.active) { e.preventDefault(); (e.shiftKey ? redo : undo)(view); return; }
-  if (sketch.active) { if (document.getElementById('sketch-type')) sketch.key(e); else if (e.key === 'f') COMMANDS.fit(); else if (e.key === 'e') finish(); else if (e.key === 'Enter') $('sketch-finish').onclick(); else sketch.key(e); return; }
+  if (sketch.active) { if (document.getElementById('sketch-type') || startsDim(sketch, e)) sketch.key(e); else if (e.key === 'f') COMMANDS.fit(); else if (e.key === 'e') finish(); else if (e.key === 'Enter') $('sketch-finish').onclick(); else sketch.key(e); return; }
   if (e.key === 'Escape' && (picking || fresh)) { stopPicking(); return; }
   if (e.key === 'Escape' && faces.active) { faces.cancel(); return; }
   const keys = { s: 'sketch', e: 'extrude', f: 'fit', q: 'presspull', h: 'hole', m: 'measure', j: 'joint', Delete: 'delete', Backspace: 'delete', '?': 'help' }; // Backspace : la touche « effacer » d'un Mac

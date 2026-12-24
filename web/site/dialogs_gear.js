@@ -1,7 +1,8 @@
 // Engrenages (Cad_parts.Gear) : roue droite, ou roue conique pour un renvoi d'angle à 90°.
 import * as THREE from 'three';
 import { el, fmt } from './timeline.js';
-import { num, choice, row, BODY_OPS } from './dialogs.js';
+import { num, choice, row, xyz, BODY_OPS } from './dialogs.js';
+import { dims } from './dim_input.js';
 import { lit } from './dialogs_features.js';
 import { placing, placed } from './dialogs_thread.js';
 
@@ -45,13 +46,13 @@ export function gear(d) {
   const n = (k, o) => num(P[k], (v) => { P[k] = v; preview(); }, o);
   const mate = row('Dents de l’autre', n('mate', { min: 4, step: 1 })), mount = row('Montage', n('mount', { min: 0 }), unit('mm (0 : au plus court)')), hubL = row('Longueur du moyeu', n('hubL', { min: 0 }), unit('mm'));
   const sync = () => { mate.hidden = mount.hidden = P.kind !== 'bevel'; hubL.hidden = P.kind === 'bevel'; preview(); };
-  const xyz = el('span', { className: 'xyz' }, ...['x', 'y', 'z'].map((k) => num(P.pos[k], (v) => { P.pos[k] = v; preview(); })));
+  const at = dims(P.pos, () => preview());
   d.open('ENGRENAGE', [
     row('Type', choice({ spur: 'Droit', bevel: 'Conique (axes à 90°)' }, P.kind, (v) => { P.kind = v; sync(); })),
     row('Module', n('m', { min: 0, step: 0.25 }), unit('mm')), row('Nombre de dents', n('z', { min: 4, step: 1 })), mate,
     row('Largeur', n('w', { min: 0 }), unit('mm')), row('Alésage', n('bore', { min: 0 }), unit('mm')), row('Diamètre du moyeu', n('hubD', { min: 0 }), unit('mm')), hubL, mount,
     row('Jeu', n('gap', { min: 0, step: 0.05 }), unit('mm')),
-    row('Axe', choice({ X: 'X', Y: 'Y', Z: 'Z' }, P.axis, (v) => { P.axis = v; preview(); })), row('Position', xyz),
+    row('Axe', choice({ X: 'X', Y: 'Y', Z: 'Z' }, P.axis, (v) => { P.axis = v; preview(); })), row('Position', xyz(at)),
     row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; preview(); })), hint,
   ], {
     key: 'gear',
@@ -60,7 +61,7 @@ export function gear(d) {
       const i = d.ctx.nextIndex(), name = `engrenage${i}`, common = `${P.gap ? ` ~backlash:${lit(P.gap)}` : ''}${P.bore ? ` ~bore:${lit(P.bore)}` : ''}`;
       const call = P.kind === 'spur' ? `wheel ~module_:${lit(P.m)} ~teeth:${P.z} ~width:${lit(P.w)}${common}${P.hubL ? ` ~hub:(${lit(P.hubD)}, ${lit(P.hubL)})` : ''}`
         : `bevel ~module_:${lit(P.m)} ~teeth:${P.z} ~mate:${P.mate} ~width:${lit(P.w)}${common}${P.hubD ? ` ~hub:${lit(P.hubD)}` : ''}${P.mount ? ` ~mount:${lit(P.mount)}` : ''}`;
-      d.ctx.insert(`  let%feat ${name} = Shape.(Cad_parts.Gear.${call} ()${placing(P)}) in\n`, name, P.op, i);
+      d.ctx.insert(`  let%feat ${name} = Shape.(Cad_parts.Gear.${call} ()${placing(P, at)}) in\n`, name, P.op, i);
     },
   });
   sync();

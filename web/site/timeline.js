@@ -196,7 +196,7 @@ export class Timeline {
     if (this.sketches.length && !this.assembly) // ouvrir un composant pour voir les siennes
       kids.push(this.folder('sketches', `Esquisses (${this.sketches.length})`, this.sketches.map((s) =>
         this.leaf('✎', s.name, { title: 'Clic : aller au code (pendant Extrusion : extruder ses régions) · double-clic : modifier l’esquisse', onclick: () => this.ctx.sketchClick(s), ondblclick: () => this.ctx.editSketch(s.name), onmenu: (x, y) => this.menuAt([
-          ['Modifier l’esquisse', () => this.ctx.editSketch(s.name)], ['Extruder', () => this.ctx.editSketch(s.name, true)],
+          ['Modifier l’esquisse', () => this.ctx.editSketch(s.name)], ['Extruder', () => this.ctx.editSketch(s.name, 'extrude')], ['Tourner (révolution)', () => this.ctx.editSketch(s.name, 'revolve')],
           ['Aller au code', () => this.ctx.gotoLine(s.line)], ['Supprimer', () => this.ctx.deleteSketch(s.name)]], x, y) }))));
     // Corps : les solides que rien n'utilise plus (le résultat). L'historique, lui, est la frise.
     if (j && !this.assembly) {
