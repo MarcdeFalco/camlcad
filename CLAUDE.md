@@ -51,6 +51,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `skills/camlcad/` : skill Claude « écrire un fichier camlcad » (SKILL.md, `references/`, `examples/` compilés en bibliothèque, testés par `test/test_skill.ml`, `test_js/skill*.ml|mjs`). Toute évolution d'API visible des modèles se reporte dans `references/api.md`.
 - `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/`.
 - `web/site/extrude_more.js` : options d'étendue de l'extrusion (départ, second côté, traversant, paroi mince).
+- `src/parts/boss` (`Cad_parts.Boss`) : bossages de vissage ; `web/site/dialogs_fasten.js` : leur dialogue ; `test/suites/parts_geom.ml` : géométrie des pièces de `Cad_parts` sur les deux noyaux (`test_js/parts.expected`).
 - `docs/couverture-ch3-ch4.md` : outils des chapitres 3 et 4 du Black Book, présents, testés, à faire ou écartés ; à tenir à jour.
 - Suivi du sprint : `SPRINT.md`.
 

@@ -16,7 +16,7 @@ n'existe pas : ne pas inventer de fonction (pas de `fillet`, `chamfer`, `hull`, 
 | `Cad.Loc` | `Loc` | | positions (`Loc.of_pos __POS__`) |
 | `Geom.V2`, `Geom.V3` | | `V2`, `V3` | vecteurs |
 | `Geom.Frame`, `Geom.Plane` | | `Frame`, `Plane` | repères, plans d'esquisse |
-| `Cad_parts.Gear`, `.Thread`, `.Text` | | | engrenages, filetages, texte |
+| `Cad_parts.Gear`, `.Thread`, `.Text`, `.Boss` | | | engrenages, filetages, texte, bossages de vissage |
 | `Cad_mech.Part`, `.Joint`, `.Assembly` | | | mécanismes (`open Cad_mech`) |
 
 ## Geom
@@ -236,6 +236,12 @@ val Thread.tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> 
 (* Text : police à traits, A-Z 0-9 espace - . : / + = ? (minuscules -> majuscules) *)
 val Text.profile : ?center:bool -> ?stroke:float -> size:float -> string -> Cad.Profile.t
 val Text.width : size:float -> string -> float
+
+(* Boss : fût de vissage d'axe Z posé sur z = 0 ; paroi d par défaut *)
+type Boss.fit = Tap | Insert | Clearance    (* vis dans le plastique, insert à chaud, passage *)
+val Boss.post : ?fit:Boss.fit -> ?wall:float -> ?depth:float -> ?ribs:int -> d:float -> h:float -> unit -> Cad.Shape.t
+val Boss.hole : Boss.fit -> float -> float  (* diamètre du trou pour une vis M d *)
+val Boss.outer : ?fit:Boss.fit -> ?wall:float -> d:float -> unit -> float
 ```
 
 ## Cad_mech

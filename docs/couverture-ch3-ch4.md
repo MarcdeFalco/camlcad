@@ -82,5 +82,6 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Forme libre, feature de base, circuit imprimé | | sans intérêt | hors du modèle paramétrique en code |
 | Règles plastiques | | sans intérêt | propres au moulage par injection |
 | Clip (Snap Fit) | crochet et logement | à faire | assembler deux pièces imprimées sans vis |
-| Bossage (Boss) | fût de vissage, trou, nervures | à faire | boîtiers |
+| Bossage (Boss) | fût de vissage (vis, insert, passage), borgne, nervures, aux quatre coins | testé | `ch4_bossage`, `parts_geom.ml` |
+| Bossage (Boss) | visserie dessinée, demi-emboîtement des deux côtés | sans intérêt | la vis ne s’imprime pas ; un lamage fait l’autre côté |
 | Appui (Rest) | méplat sur une surface | sans intérêt | une extrusion coupée le fait |
