@@ -50,8 +50,17 @@ export function roundEdge(mesh, f1, f2, mid) {
         const v = 3 * mesh.triangles[3 * t + i], z = new THREE.Vector3(...mesh.vertices.slice(v, v + 3)).sub(face.frame.origin).dot(n);
         lo = Math.min(lo, z); hi = Math.max(hi, z);
       }
-      const up = hi > -lo ? 1 : -1;
-      return { face, c: world(face, c), r: Math.round(c.r * 1e4) / 1e4, side, up, depth: Math.max(hi, -lo), room };
+      const up = hi > -lo ? 1 : -1, wallDepth = Math.max(hi, -lo);
+      // Paroi en facettes (bout d'un balayage, d'un tuyau courbé) : la facette voisine est courte,
+      // la paroi continue au-delà. On la suit par les sommets proches du rayon, de proche en proche.
+      const C = world(face, c), zs = [];
+      for (let v = 0; v < mesh.vertices.length; v += 3) {
+        const d = new THREE.Vector3(mesh.vertices[v], mesh.vertices[v + 1], mesh.vertices[v + 2]).sub(C), z = d.dot(n) * up;
+        if (z > 0 && z < 2 * c.r && Math.abs(d.addScaledVector(n, -z * up).length() - c.r) < 0.2 * c.r) zs.push(z);
+      }
+      let depth = wallDepth;
+      for (const z of zs.sort((a, b) => a - b)) { if (z - depth > Math.max(1, 0.3 * c.r)) break; depth = Math.max(depth, z); }
+      return { face, c: C, r: Math.round(c.r * 1e4) / 1e4, side, up, depth, room, bent: depth > wallDepth + 1e-6 };
     }
   }
   return null;
@@ -90,8 +99,9 @@ export function roundFinish(d, kind, edge) {
       if (P.r > max + 1e-6) { d.ctx.notify(`${fillet ? 'Rayon' : 'Distance'} trop grand : au plus ${fmt(Math.floor(max * 100) / 100)} mm sur ce bord.`, true); return false; }
       const n = d.ctx.nextIndex(), name = `${fillet ? 'conge' : 'chanfrein'}${n}`, dim = fillet ? 'rayon' : 'distance';
       // Coin de l'outil poussé au-delà des deux faces, plus que la flèche des facettes : ni faces
-      // confondues avec la pièce, ni pellicule laissée le long du bord.
-      const eps = Math.round((0.02 + 0.002 * r) * 1e3) / 1e3, out = litp(Math.round((r + side * eps) * 1e4) / 1e4), over = litp(-up * eps);
+      // confondues avec la pièce, ni pellicule laissée le long du bord ; d'un rayon de plus sur une
+      // paroi courbée (bout d'un balayage), qui s'écarte de l'axe du bord.
+      const eps = Math.round((0.02 + 0.002 * r) * 1e3) / 1e3, out = litp(Math.round((r + side * (eps + (edge.bent && convex ? P.r : 0))) * 1e4) / 1e4), over = litp(-up * eps);
       const x = `(${lit(r)} ${side > 0 ? '-.' : '+.'} ${dim})`, y = up > 0 ? dim : `(-.${dim})`, v2 = (a, b) => `Geom.V2.v ${a} ${b}`;
       const polygon = (...p) => `Profile.polygon [ ${(side * up > 0 ? p : p.reverse()).join('; ')} ]`; // sens direct
       const poly = fillet

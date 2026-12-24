@@ -151,6 +151,16 @@ let tangent_arc l a v =
             Float.hypot (rx *. ((nx *. ux) +. (ny *. uy))) (e.ery *. ((ny *. ux) -. (nx *. uy)))
       in
       ( match on_line a.ac l v with [ d ] -> [ Float.abs d -. half ] | _ -> assert false)
+(* Courbes tangentes : centre et rayon de chacune ; extérieur ou intérieur, le plus proche. *)
+let curves_tangent (c1, r1) (c2, r2) v =
+  let d = Float.hypot (px v c2 -. px v c1) (py v c2 -. py v c1) and r1 = r1 v and r2 = r2 v in
+  let e = d -. (r1 +. r2) and i = d -. Float.abs (r1 -. r2) in
+  [ (if Float.abs e <= Float.abs i then e else i) ]
+
+let tangent_circle_arc c a = curves_tangent (c.c, fun v -> get v c.r) (a.ac, fun v -> arc_r v a)
+let tangent_arcs a b = curves_tangent (a.ac, fun v -> arc_r v a) (b.ac, fun v -> arc_r v b)
+let tangent_circles c d = curves_tangent (c.c, fun v -> get v c.r) (d.c, fun v -> get v d.r)
+
 let symmetric p q l v =
   let mx = (px v p +. px v q) /. 2. and my = (py v p +. py v q) /. 2. in
   [ ((dx v l *. (my -. py v l.a)) -. (dy v l *. (mx -. px v l.a))) /. safe (len v l);

@@ -165,11 +165,17 @@ export class Viewport {
   home() { this.orient(ISO.clone(), new THREE.Vector3(0, 0, 1), ...this.framing()); }
   // Vue de trois quarts sur un plan (après une esquisse, pour voir l'extrusion) : le dessin entier,
   // dans la partie de la vue que le dialogue (à droite) ne couvre pas ; le zoom ne change que s'il le faut.
-  threeQuarter(frame, drawing) {
+  threeQuarter(frame, drawing, sk) {
     const d = ISO.clone().addScaledVector(frame.z, 0.8), b = new THREE.Box3(); // vue de départ, penchée vers la normale du plan
     d.z = Math.sign(d.z || 1) * Math.max(Math.abs(d.z), 0.5 * Math.hypot(d.x, d.y)); d.normalize(); // jamais rasante
     if (drawing) b.union(drawing);
     if (b.isEmpty()) { this.orient(d, new THREE.Vector3(0, 0, 1)); return; }
+    if (this.part) { // première vue d'où le centre des profils n'est pas caché par la pièce (oreille derrière un moyeu)
+      const P = [...(sk?.loops ?? []).flat(), ...(sk?.circles ?? [])], c = P.length ? frame.origin.clone().addScaledVector(frame.x, P.reduce((a, p) => a + p.x, 0) / P.length).addScaledVector(frame.y, P.reduce((a, p) => a + p.y, 0) / P.length) : b.getCenter(new THREE.Vector3()), dist = this.camera.position.distanceTo(this.controls.target), rc = new THREE.Raycaster();
+      const seen = (v) => { rc.set(c.clone().addScaledVector(v, dist), v.clone().negate()); const h = rc.intersectObject(this.part, true)[0]; return !h || h.distance > dist - 0.5; };
+      const alt = [d, d.clone().setY(-d.y), d.clone().setX(-d.x), d.clone().setX(-d.x).setY(-d.y)].map((v) => v.normalize()).find(seen);
+      if (alt) d.copy(alt);
+    }
     const s = b.expandByPoint(b.getCenter(new THREE.Vector3()).addScaledVector(frame.z, 15)).getBoundingSphere(new THREE.Sphere());
     this.orient(d, new THREE.Vector3(0, 0, 1), ...this.beside(s, d, true, this.camera.position.distanceTo(this.controls.target)));
   }

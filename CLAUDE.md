@@ -68,6 +68,8 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `sketch_angle.js` : angle dessiné entre demi-droites.
   - `sketch_copy.js` : symétrie, réseau d'esquisse.
   - `sketch_trim.js` : ajuster, prolonger, couper, construction.
+  - `sketch_curve_cons.js` : contraintes entre cercles et arcs (Horizontaux, Verticaux, Concentriques, Tangents), reportées à l'ajustage.
+  - `sketch_intersect.js` : Intersecter (section de la pièce par le plan d'esquisse), Coupe de la pièce ; une ligne posée sur la section la coupe.
   - `sketch_history.js` : annuler / rétablir en esquisse.
   - `sketch_input.js` : cotes tapées au tracé.
   - `sketch_faces.js` : régions du dessin : courbes coupées aux intersections, faces.
