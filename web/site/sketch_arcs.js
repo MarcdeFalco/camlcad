@@ -82,10 +82,10 @@ export function centerArc(ed, c, a, q) {
 // chamfer : chanfrein de longueur r le long de chaque ligne (segment au lieu de l'arc).
 export function fillet(ed, p, r, chamfer = false) {
   for (const l of ed.loops) {
-    const n = l.length, j = l.indexOf(p);
+    const j = l.indexOf(p);
     if (j < 0) continue;
-    const prev = l[(j - 1 + n) % n], next = l[(j + 1) % n];
-    if (typeof prev !== 'number' || typeof next !== 'number') return 'Congé : le sommet doit relier deux lignes.';
+    // Voisins le long du contour (un voisin déjà arrondi : le bout de son arc).
+    const seq = loopPoints(ed, l), m = seq.length, k0 = seq.indexOf(p), prev = seq[(k0 - 1 + m) % m], next = seq[(k0 + 1) % m];
     const li = ed.lines.findIndex(([a, b]) => (a === prev && b === p) || (a === p && b === prev));
     const lj = ed.lines.findIndex(([a, b]) => (a === p && b === next) || (a === next && b === p));
     if (li < 0 || lj < 0) return 'Congé : le sommet doit relier deux lignes.';
@@ -99,7 +99,7 @@ export function fillet(ed, p, r, chamfer = false) {
       ed.lines[li] = ed.lines[li].map((x) => (x === p ? p1 : x));
       ed.lines[lj] = ed.lines[lj].map((x) => (x === p ? p2 : x));
       ed.lines.push([p1, p2]);
-      l.splice(j, 1, ...(l[(j + 1) % n] === next ? [p1, p2] : [p2, p1]));
+      l.splice(j, 1, p1, p2); // le contour va de prev à next
       const keep = ed.lines.length;
       ed.lines.push([prev, p], [p, next]);
       for (const c of ed.cons) if (['length', 'equal_length'].includes(c.kind)) c.refs = c.refs.map((x) => (x === li ? keep : x === lj ? keep + 1 : x));

@@ -64,7 +64,8 @@ export function tangentArc(ed, a, q, R = null) {
     const onX = ax.cons[0][0] === 'vdistance', u = onX ? g.C.y : g.C.x, h = R * R - u * u;
     if (h >= 0) { const v = Math.sqrt(h), base = onX ? g.C.x : g.C.y, w = [base - v, base + v].sort((p, q) => Math.abs(p - (onX ? g.end.x : g.end.y)) - Math.abs(q - (onX ? g.end.x : g.end.y)))[0]; g.end = onX ? { x: w, y: 0 } : { x: 0, y: w }; }
   }
-  const b = b0 ?? add(ed, g.end.x, g.end.y);
+  const near = R != null && !ax && ed.nearest(g.end); // rayon tapé, fin sur un point existant (le bout d'une ligne) : ce point
+  const b = b0 ?? (near && near.kind === 'p' && near.i !== a ? near.i : add(ed, g.end.x, g.end.y));
   if (ax && b0 == null) cons(ed, ax.cons[0][0], [ax.cons[0][1], b], 0);
   const c = add(ed, g.C.x, g.C.y), k = ed.arcs.push(g.left ? { c, a, b } : { c, a: b, b: a }) - 1;
   ed.openArcs = new Set([...(ed.openArcs ?? []), k]); // arc de profil (contour à refermer)
