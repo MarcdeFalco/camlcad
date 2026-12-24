@@ -13,16 +13,28 @@ export function sendImports(worker) {
   }
 }
 
+// STL texte → STL binaire (en-tête 80 octets, nombre de triangles, 50 octets par triangle) ; null si
+// le texte n'a pas de triangle.
+export function asciiToBinary(text) {
+  const v = [...text.matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g)].map((m) => m.slice(1, 4).map(Number));
+  const n = Math.floor(v.length / 3);
+  if (!n || v.flat().some((x) => !Number.isFinite(x))) return null;
+  const buf = new ArrayBuffer(84 + 50 * n), dv = new DataView(buf);
+  dv.setUint32(80, n, true);
+  for (let t = 0; t < n; t++) for (let k = 0; k < 3; k++) for (let c = 0; c < 3; c++) dv.setFloat32(84 + 50 * t + 12 + 12 * k + 4 * c, v[3 * t + k][c], true);
+  return new Uint8Array(buf);
+}
+
 export function importStl(d, worker) {
   const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.stl', hidden: true, id: 'import-stl' });
   document.body.append(input);
   input.onchange = async () => {
     const f = input.files[0]; input.remove();
     if (!f) return;
-    const data = new Uint8Array(await f.arrayBuffer());
-    if (data.length < 84 || new TextDecoder().decode(data.subarray(0, 5)) === 'solid' && data.length !== 84 + 50 * new DataView(data.buffer).getUint32(80, true)) {
-      d.ctx.notify('Insérer : seul le STL binaire est lu.', true); return;
-    }
+    let data = new Uint8Array(await f.arrayBuffer());
+    const ascii = data.length >= 5 && new TextDecoder().decode(data.subarray(0, 5)) === 'solid' && (data.length < 84 || data.length !== 84 + 50 * new DataView(data.buffer).getUint32(80, true));
+    if (ascii) data = asciiToBinary(new TextDecoder().decode(data)); // STL texte (courant) : converti en binaire, que lit le noyau
+    if (!data || data.length < 84 + 50) { d.ctx.notify('Insérer : fichier STL illisible (ni binaire ni texte « solid … facet … »).', true); return; }
     const name = f.name.toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
     try { localStorage.setItem(PREFIX + name, b64(data)); } catch { d.ctx.notify('Fichier trop gros pour être gardé : il sera perdu au rechargement.'); }
     worker.postMessage({ kind: 'file', name, data });
