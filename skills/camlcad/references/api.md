@@ -178,6 +178,7 @@ module Face : sig
   val upto : Frame.t -> Shape.t -> string -> float    (* distance signée, le long du z du repère, jusqu'à la face *)
   val point_x : Shape.t -> string -> string -> float  (* sommet d'une face, par noms, dans le repère [on s face] *)
   val point_y : Shape.t -> string -> string -> float
+  val meet : Frame.t -> Shape.t -> string -> string -> V2.t   (* croisement de deux faces dans le plan : coin de la coupe, bout d'une [Shape.rib] *)
 end
 module Rim : sig
   val frame : Shape.t -> int -> Frame.t               (* centre du k-ième bord rond, z vers l'extérieur *)

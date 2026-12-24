@@ -103,6 +103,7 @@
     { "n": "path", "t": "edge list -> region", "d": "Contour fermé fait de sommets (pt) et d'arcs (along, parcourus de leur début à leur fin, facettes d'au plus 5°) ; les points consécutifs confondus sont fusionnés." },
     { "n": "solve", "t": "region t -> (solved, string) result", "d": "Error si le solveur ne converge pas (contraintes incompatibles ou position initiale trop lointaine)." },
     { "n": "pos", "t": "solved -> point -> Geom.V2.t", "d": "" },
+    { "n": "points", "t": "region t -> Geom.V2.t array", "d": "Positions résolues des points, dans l'ordre de création, pour ce qui s'appuie sur une ligne ouverte (Shape.rib)." },
     { "n": "to_doc", "t": "?loc:Loc.t -> region t -> Profile.t Doc.t", "d": "Résout ; un échec devient Doc.fail ~loc." }
   ],
   "Face": [
@@ -117,6 +118,7 @@
     { "n": "on", "t": "Shape.t -> string -> Geom.Frame.t", "d": "on s nom : repère d'esquisse (frame_of_plane) de la face nommée." },
     { "n": "at", "t": "Shape.t -> string -> Geom.V3.t -> Geom.Frame.t", "d": "at s nom p : le repère on s nom, mêmes axes, dont l'origine est le point p du monde projeté sur la face." },
     { "n": "upto", "t": "Geom.Frame.t -> Shape.t -> string -> float", "d": "upto f s nom : distance signée, le long de l'axe z de f, de l'origine de f à la face nommée de s." },
+    { "n": "meet", "t": "Geom.Frame.t -> Shape.t -> string -> string -> Geom.V2.t", "d": "meet f s a b : le point du plan xy de f où se croisent les faces a et b de s, en coordonnées de f." },
     { "n": "names", "t": "Shape.t -> string option list", "d": "Nom complet de chaque face de planes, dans le même ordre : Some \"\" pour une facette sans nom, None si le nom désigne plusieurs plans." },
     { "n": "point_x", "t": "Shape.t -> string -> string -> float", "d": "" },
     { "n": "point_y", "t": "Shape.t -> string -> string -> float", "d": "point_x s \"haut\" \"p3\", point_y s \"haut\" \"p3\" : corner_x et corner_y par nom, dans le repère on s \"haut\"." },

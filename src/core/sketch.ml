@@ -313,3 +313,4 @@ let solve (m : region t) =
     Ok { profile = profile x region; dof = Int.sub st.nvars rep.rank; redundant = Int.sub neq rep.rank; points; radii }
 
 let to_doc ?loc m = match solve m with Ok s -> Doc.return s.profile | Error e -> Doc.fail ?loc e
+let points m = match solve m with Ok s -> s.points | Error e -> invalid_arg ("Sketch.points : " ^ e)

@@ -129,3 +129,9 @@ export function ribSide(segs, A, B) {
   const s = (side) => hit(segs, M, { x: (-side * d.y) / L, y: (side * d.x) / L });
   return s(1) <= s(-1) ? 1 : -1;
 }
+
+// Le bout A de la ligne AB est-il dans la matière, ou contre elle (à 0,05 mm) ? Il la suivra alors.
+export function touches(segs, A, B) {
+  const L = Math.hypot(A.x - B.x, A.y - B.y) || 1, h = hits(segs, A, { x: (A.x - B.x) / L, y: (A.y - B.y) / L });
+  return h.length % 2 === 1 || h[0] < 0.05;
+}
