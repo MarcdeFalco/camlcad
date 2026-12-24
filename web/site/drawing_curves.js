@@ -1,14 +1,17 @@
 // Dessins importés (SVG, DXF) : un carnet de lignes, d'arcs et de cercles en mm. Les droites et les
 // cercles restent exacts ; les autres courbes sont suivies par des segments, à [tol] mm près.
 export const TOL = 0.05;
+// Copies et morceaux de courbe lus au plus : des copies de copies (« use », blocs) en feraient des milliards.
+const MOST = 1e6;
 // Transformations [a b c d e f] à la façon du SVG : x' = a x + c y + e, y' = b x + d y + f.
 export const ID = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
 export const apply = (m, p) => ({ x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] });
 
 export class Drawing {
-  constructor() { this.lines = []; this.arcs = []; this.circles = []; this.skipped = new Set(); }
+  constructor() { this.lines = []; this.arcs = []; this.circles = []; this.skipped = new Set(); this.steps = 0; }
   get empty() { return !this.lines.length && !this.arcs.length && !this.circles.length; }
+  step() { if (++this.steps > MOST) throw new Error('dessin démesuré, trop de copies ou de courbes. Simplifiez-le.'); }
   line(p, q) { if (Math.hypot(p.x - q.x, p.y - q.y) > 1e-4) this.lines.push([p, q]); }
 
   // Courbe t ∈ [t0, t1] → point, suivie par des segments : coupée tant qu'un de ses points s'écarte de
@@ -17,6 +20,7 @@ export class Drawing {
     const away = (P, A, B) => { const x = B.x - A.x, y = B.y - A.y, u = Math.max(0, Math.min(1, ((P.x - A.x) * x + (P.y - A.y) * y) / (x * x + y * y || 1))); return Math.hypot(A.x + u * x - P.x, A.y + u * y - P.y); };
     const straight = (a, A, b, B, n) => Array.from({ length: n }, (_, k) => f(a + ((k + 1) / (n + 1)) * (b - a))).every((P) => away(P, A, B) < TOL);
     const walk = (a, A, b, B, depth) => {
+      this.step();
       if (depth > 12 || straight(a, A, b, B, 5)) { this.line(A, B); return; }
       const m = (a + b) / 2, M = f(m); walk(a, A, m, M, depth + 1); walk(m, M, b, B, depth + 1);
     };

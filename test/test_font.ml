@@ -96,3 +96,21 @@ let%expect_test "fichiers refusés, avec la raison" =
     Font : fichier abîmé ou tronqué
     Font : fichier abîmé ou tronqué
     Font : hauteur nulle ou négative |}]
+
+(* Police fabriquée : six étages de glyphes, chacun composé de 60 fois le suivant (60^6 morceaux). *)
+let%expect_test "police piégée : refusée sans y passer des heures" =
+  let b16 l = String.concat "" (List.map (fun n -> let b = Bytes.create 2 in Bytes.set_uint16_be b 0 (n land 0xFFFF); Bytes.to_string b) l) in
+  let composite g = b16 ([ -1; 0; 0; 0; 0 ] @ List.concat (List.init 60 (fun k -> [ (if k < 59 then 0x23 else 3); g; 0; 0 ]))) in
+  let square = b16 [ 1; 0; 0; 9; 9; 3; 0; 0x0101; 0x0101; 0; 9; 0; -9; 0; 0; 9; 0 ] in
+  let glyphs = List.init 6 (fun k -> composite (k + 1)) @ [ square ] in
+  let loca = List.rev (List.fold_left (fun l g -> ((List.hd l) + (String.length g / 2)) :: l) [ 0 ] glyphs) in
+  let tables =
+    [ ("head", b16 (List.init 27 (fun i -> if i = 9 then 1000 else 0))); ("hhea", b16 (List.init 18 (fun i -> if i = 17 then 1 else 0)));
+      ("hmtx", b16 [ 500; 0 ]); ("maxp", b16 [ 0; 0; 7 ]); ("loca", b16 loca); ("glyf", String.concat "" glyphs);
+      ("cmap", b16 [ 0; 1; 3; 1; 0; 12; 4; 32; 0; 4; 0; 0; 0; 72; 0xFFFF; 0; 72; 0xFFFF; -72; 1; 0; 0 ]) ]
+  in
+  let start = 12 + (16 * List.length tables) in
+  let _, dir = List.fold_left (fun (o, l) (n, t) -> (o + String.length t, (n ^ b16 [ 0; 0; 0; o; 0; String.length t ]) :: l)) (start, []) tables in
+  let font = b16 [ 1; 0; List.length tables; 0; 0; 0 ] ^ String.concat "" (List.rev dir) ^ String.concat "" (List.map snd tables) in
+  (match F.of_string font with _ -> print_endline "acceptée" | exception Invalid_argument m -> print_endline m);
+  [%expect {| Font : glyphe composé de trop de morceaux |}]

@@ -65,10 +65,10 @@ export function extrudeMore(d, sk, P, changed) {
       return null;
     },
     // Code du solide : hc hauteur, esq profil, tp dépouille, PL plan, eps : dépasser de la face de départ.
-    code({ hc, esq, tp, PL, eps }) {
+    code({ hc, esq, tx, tp, PL, eps }) {
       // Cotes liées à des paramètres : nommées avec h dans un même « let … and … », où un
       // paramètre appelé h garde sa valeur.
-      const lets = M.all ? [] : [`h = ${hc}`], use = (k, name) => { if (!C.any(k)) return C.code(k); if (!lets.some((l) => l.startsWith(`${name} =`))) lets.push(`${name} = ${C.code(k)}`); return name; };
+      const lets = [...(M.all ? [] : [`h = ${hc}`]), ...(tx ? [`depouille = ${tx}`] : [])], use = (k, name) => { if (!C.any(k)) return C.code(k); if (!lets.some((l) => l.startsWith(`${name} =`))) lets.push(`${name} = ${C.code(k)}`); return name; };
       if (M.off || C.any('off')) esq = `(Profile.offset ${use('off', 'decalage')} ${esq})`;
       const zero = !M.from && !M.start && !C.any('start'), s = M.from ? `(${M.from(PL)})` : use('start', 'depart'), e = eps && zero ? 0.01 : 0;
       const plus = (a, b) => (zero ? b : `${a} ${b}`);

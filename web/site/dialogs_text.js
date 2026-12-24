@@ -16,7 +16,7 @@ import { lit, litp } from './code_text.js';
 const ocamlString = (s) => `"${s.replace(/[\u0000-\u0009\u000b-\u001f]/g, '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
 
 // Nom d'une incrustation d'après son texte.
-const inlayName = (t) => { const s = t.trim().split(/\s+/).join(' '); return `texte ${s.length > 16 ? `${s.slice(0, 15)}…` : s}`; };
+const inlayName = (t) => { const s = t.trim().split(/\s+/).join(' '); return `texte ${[...s].length > 16 ? `${[...s].slice(0, 15).join('')}…` : s}`; };
 const LAST = 'camlcad-texte'; // police et couleur du dernier texte écrit
 const last = () => { try { return JSON.parse(localStorage.getItem(LAST)) ?? {}; } catch { return {}; } };
 
