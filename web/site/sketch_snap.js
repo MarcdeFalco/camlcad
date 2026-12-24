@@ -54,7 +54,10 @@ export function snapPoint(ed, q) {
     }
     for (const X of xs) consider(X, 'inter', [...tag(u), ...tag(v)]);
   }
-  hits.sort((a, b) => a.d - b.d);
+  // Points confondus (deux lignes qui se croisent en leur milieu) : le croisement tient les deux
+  // courbes ; sinon l'arrondi du clic choisissait.
+  const rank = (h) => (h.kind === 'origin' ? 0 : h.kind === 'inter' ? 1 : 2);
+  hits.sort((a, b) => (Math.abs(a.d - b.d) > 1e-6 ? a.d - b.d : rank(a) - rank(b)));
   if (hits.length) return hits[0];
   const f = faceVertex(ed, q);
   if (f) return { ...f, kind: 'face', cons: [] };
