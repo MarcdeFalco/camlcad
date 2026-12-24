@@ -26,7 +26,12 @@ test('Chapitre 9, Practical 1 (avion jouet) au clic humain', async ({ page }) =>
   const dim = async (a, b, v) => { await page.keyboard.press('d'); await humanSketch(page, ...a); await humanSketch(page, ...b); const i = page.locator('#sketch-ask input'); await i.fill(String(v)); await i.press('Enter'); await expect(page.locator('#sketch-dims .dim', { hasText: String(v) }).first()).toBeVisible(); };
   const state = () => page.evaluate(() => { const s = window.camlcadSketch; return { arcs: s.arcs, loops: s.loops.length, dof: s.dof, error: s.error, tangent: s.cons.filter((c) => c.kind === 'tangent_ellipse').length }; });
   const home = async (n) => { await page.locator('#home').click(); await shot(page, n); };
-  const loft = async () => { await cmd(page, 'Lissage'); await expect(page.locator('#loft-profiles li')).toHaveCount(2); await ok(); };
+  // start : raccord du premier profil (Takeoff), [étendue, angle].
+  const loft = async (start) => {
+    await cmd(page, 'Lissage'); await expect(page.locator('#loft-profiles li')).toHaveCount(2);
+    if (start) { const r = page.locator('#loft-start'); await r.locator('select').selectOption({ label: 'Tangent' }); for (const i of [0, 1]) await r.locator('input').nth(i).fill(String(start[i])); }
+    await ok();
+  };
   // Symétrie de la feature cliquée sur la pièce, par rapport au plan XZ (commande lancée aussitôt).
   const mirror = async (p) => { await humanClick(page, await worldPoint(page, p)); await cmd(page, 'Symétrie'); await page.locator('#dialog select').first().selectOption({ label: 'Plan XZ' }); await ok(); };
 
@@ -46,7 +51,7 @@ test('Chapitre 9, Practical 1 (avion jouet) au clic humain', async ({ page }) =>
   await expect(page.locator('#timeline')).toContainText('extrusion');
   await plane(90, 'Plan YZ'); await circle(0, 0, 20); await keep(3);
   await plane(125, 'Plan YZ'); await zoom(0, 0, 4); await circle(0, 5, 4); await dim([0, 0], [0, 5], 5.3); await keep(4);
-  await loft(); await home('cmp9-avion-2-fuselage');
+  await loft([1, 0]); await home('cmp9-avion-2-fuselage'); // tangent au fuselage
 
   // Aile : ellipse 20 × 4 à 50 de l'origine, deux tangentes menées du bord de fuite, à 17.
   await on('Plan XZ'); await zoom(35, 0, 4); await ellipse(48, 0, 20, 4); await dim([0, 0], [48, 0], 50);
@@ -66,7 +71,7 @@ test('Chapitre 9, Practical 1 (avion jouet) au clic humain', async ({ page }) =>
   await mirror([117, -18, 5.1]);
   await on('Plan XY'); await zoom(90, 0, 6); await ellipse(90, 0, 20, 3); await keep(9);
   await plane(25, 'Plan XY'); await zoom(120, 0, 6); await ellipse(125.7, 0, 15, 3); await keep(10);
-  await loft(); await home('cmp9-avion-5-derive');
+  await loft([0.1, 15]); await home('cmp9-avion-5-derive');
 
   // Pare-brise : rectangle 13 × 3, coupé vers l'avant (30 tapé après Couper : vers la matière).
   await plane(-13, 'Plan YZ'); await zoom(0, 5, 14);
@@ -84,8 +89,11 @@ test('Chapitre 9, Practical 1 (avion jouet) au clic humain', async ({ page }) =>
   expect(s.min[0]).toBeCloseTo(-37.5, 1); expect(s.max[0]).toBeGreaterThan(131); expect(s.max[0]).toBeLessThan(135.5); // dérive : centre posé à l'œil, comme dans le livre
   expect(s.min[1]).toBeCloseTo(-75, 2); expect(s.max[1]).toBeCloseTo(75, 2);
   expect(s.min[2]).toBeCloseTo(-10, 1); expect(s.max[2]).toBeCloseTo(25, 2);
-  // Nez (quart d'ellipse tourné, 2/3 π 37,5 10²) + fuselage + queue + ailes : environ 46 cm³.
-  expect(s.volume).toBeGreaterThan(45000); expect(s.volume).toBeLessThan(47000);
+  // Nez (quart d'ellipse tourné, 2/3 π 37,5 10²) + fuselage + queue + ailes : environ 47,4 cm³
+  // (la queue tangente au fuselage a 1,3 cm³ de plus que réglée).
+  expect(s.volume).toBeGreaterThan(46400); expect(s.volume).toBeLessThan(48400);
+  // Queue : 2 mm après le bout du fuselage, le dessous n'a presque pas bougé (réglé : −9,24).
+  expect(-30 + rayHits(s.tris, [92, 0.13, -30], [0, 0, 1])[0]).toBeLessThan(-9.8);
   // Aile à mi-envergure : même épaisseur des deux côtés ; pare-brise : le rayon s'arrête à x = −13.
   const at = (y) => { const h = rayHits(s.tris, [62, y, -20], [0, 0, 1]); expect(h.length).toBe(2); return h[1] - h[0]; };
   expect(at(-40)).toBeGreaterThan(2); expect(at(40)).toBeCloseTo(at(-40), 1);

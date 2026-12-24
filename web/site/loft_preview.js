@@ -41,7 +41,8 @@ export function sweepSections(outline, pts) {
 }
 
 // sections : [{ frame, outline }] dans l'ordre ; rend un maillage three.js (flancs seuls).
-export function loftPreview(sections, smooth) {
+// ends : { start, finish }, raccord { weight, angle } d'un bout, ou null (Cad.Loft_smooth.takeoff).
+export function loftPreview(sections, smooth, ends = {}) {
   let z0 = sections[0].frame.z, dir = sections[0].frame.x.clone();
   const rings = sections.map(({ frame: f, outline }) => {
     let l = outline; if ((area(l) > 0) !== (f.z.dot(z0) >= 0)) l = [...l].reverse(); z0 = f.z.dot(z0) >= 0 ? f.z : f.z.clone().negate();
@@ -50,13 +51,23 @@ export function loftPreview(sections, smooth) {
     return resample(l, dx, dy).map((p) => f.origin.clone().addScaledVector(f.x, p.x).addScaledVector(f.y, p.y));
   });
   const k = rings.length, u = [0]; let out = rings;
-  if (smooth && k > 2) {
+  // Dérivées imposées aux lignes du profil i, vers le profil voisin j.
+  const mid = (i) => rings[i].reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(N);
+  const tangents = (t, i, j, leave) => {
+    if (!t) return null;
+    const c = mid(i), z = sections[i].frame.z, n = z.clone().multiplyScalar(z.dot(mid(j).sub(c)) >= 0 ? 1 : -1), a = (t.angle * Math.PI) / 180;
+    return rings[i].map((p) => n.clone().multiplyScalar(Math.cos(a)).addScaledVector(p.clone().sub(c).normalize(), Math.sin(a)).multiplyScalar(leave * t.weight));
+  };
+  const D0 = tangents(ends.start, 0, 1, 1), D1 = tangents(ends.finish, k - 1, k - 2, -1);
+  if ((smooth && k > 2) || D0 || D1) {
     for (let i = 1; i < k; i++) u.push(u[i - 1] + Math.max(1e-6, rings[i].reduce((s, p, j) => s + p.distanceTo(rings[i - 1][j]), 0) / N));
     const M = rings[0].map((_, j) => { // dérivées secondes (Thomas), par colonne
       const c = [0], d = [new THREE.Vector3()], m = Array.from({ length: k }, () => new THREE.Vector3());
-      const slope = (i) => rings[i + 1][j].clone().sub(rings[i][j]).divideScalar(u[i + 1] - u[i]);
+      const h0 = u[1] - u[0], hn = u[k - 1] - u[k - 2], slope = (i) => rings[i + 1][j].clone().sub(rings[i][j]).divideScalar(u[i + 1] - u[i]);
+      if (D0) { c[0] = 0.5; d[0] = slope(0).sub(D0[j]).multiplyScalar(3 / h0); }
       for (let i = 1; i < k - 1; i++) { const a = u[i] - u[i - 1], h = u[i + 1] - u[i], den = 2 * (a + h) - a * c[i - 1]; c.push(h / den); d.push(slope(i).sub(slope(i - 1)).multiplyScalar(6).addScaledVector(d[i - 1], -a).divideScalar(den)); }
-      for (let i = k - 2; i >= 1; i--) m[i] = d[i].clone().addScaledVector(m[i + 1], -c[i]);
+      if (D1) m[k - 1] = D1[j].clone().sub(slope(k - 2)).multiplyScalar(6).addScaledVector(d[k - 2], -hn).divideScalar(hn * (2 - c[k - 2]));
+      for (let i = k - 2; i >= 0; i--) m[i] = d[i].clone().addScaledVector(m[i + 1], -c[i]);
       return m;
     });
     out = [rings[0]];
