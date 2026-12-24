@@ -36,7 +36,7 @@ export class Dialogs extends withRevolve(withExtrude(withPrimitives(class {}))) 
     const c = this.current, fields = [...this.box.querySelectorAll('.dimfield, .numfield')].filter((i) => !i.disabled && i.offsetParent);
     const show = (i) => { i.focus(); i.select(); };
     const bad = fields.find((i) => i.classList.contains('bad') || (i.classList.contains('numfield') && i.value === ''));
-    if (bad) { show(bad); this.ctx.notify(bad.classList.contains('dimfield') ? bad.value.trim() === '' ? 'Champ vide ou illisible : tapez un nombre ou une expression de paramètres.' : 'Cote illisible : un nombre, un calcul ou une expression de paramètres.' : 'Champ vide ou illisible : tapez un nombre.', true); return; }
+    if (bad) { show(bad); this.ctx.notify(bad.dataset.low != null ? (Number(bad.dataset.low) === 0 ? 'Valeur négative : cette cote est positive ou nulle.' : `Valeur trop petite : au moins ${bad.dataset.low}.`) : bad.classList.contains('dimfield') ? bad.value.trim() === '' ? 'Champ vide ou illisible : tapez un nombre ou une expression de paramètres.' : 'Cote illisible : un nombre, un calcul ou une expression de paramètres.' : 'Champ vide ou illisible : tapez un nombre.', true); return; }
     // Refus sans message du dialogue : on dit au moins pourquoi rien ne se passe.
     const say = this.ctx.notify; let said = false, r;
     this.ctx.notify = (...a) => { said = true; say(...a); };

@@ -10,7 +10,8 @@ export const readDim = (text) => parseDim(text, params());
 
 export function dimInput(value, onchange, { min } = {}) {
   const i = Object.assign(document.createElement('input'), { type: 'text', inputMode: 'decimal', className: 'dimfield', value: String(value), spellcheck: false, autocomplete: 'off', title: 'Un nombre, un calcul (127/2) ou une expression de paramètres (0.3*d)' });
-  const read = () => { const d = readDim(i.value), ok = d && (min == null || d.value >= min); i.classList.toggle('bad', !ok); if (ok) onchange(d.value, d.expr ?? null, i.value); };
+  // data-low : lisible mais sous le minimum (le dialogue le dit, pas « illisible »).
+  const read = () => { const d = readDim(i.value), ok = d && (min == null || d.value >= min); i.classList.toggle('bad', !ok); if (d && !ok) i.dataset.low = String(min); else delete i.dataset.low; if (ok) onchange(d.value, d.expr ?? null, i.value); };
   i.oninput = read;
   // Flèches haut et bas, comme un champ numérique, tant que la saisie est un nombre.
   i.addEventListener('keydown', (e) => {
