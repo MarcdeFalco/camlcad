@@ -41,7 +41,7 @@ test('mécanisme : pièces posées sur le bâti signalées, 3MF en place ou à p
   };
   const n = (s, re) => (s.match(re) || []).length;
   const flat = await xml('3MF, pièces à plat'), placed = await xml('3MF, pièces en place');
-  expect([n(flat, /<item /g), n(flat, /<volume /g)]).toEqual([3, 0]);
+  expect([n(flat, /<item /g), n(flat, /<volume /g)]).toEqual([3, 3]); // un volume par objet : il porte le numéro du filament
   expect([n(placed, /<item /g), n(placed, /<volume /g)]).toEqual([1, 3]);
   await page.getByRole('button', { name: 'Fermer' }).click();
   expect(await page.evaluate(() => { let n = 0; window.camlcadMech.group.traverseVisible((o) => { if (o.isMesh) n++; }); return window.camlcadMech.group.parent === window.camlcadView.scene ? n : 0; })).toBeGreaterThanOrEqual(3);
