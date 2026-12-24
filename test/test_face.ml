@@ -69,3 +69,11 @@ let%expect_test "révolution : fond et dessus plats, bouts si l'angle est partie
     n (0 -1 0) z 0
     n (0 -1 0) z 0
     |}]
+
+let%expect_test "solide vide (étape supprimée temporairement) : repère du monde, distance nulle" =
+  pp_frame (Face.frame Shape.empty 1);
+  Printf.printf "%g\n" (Face.distance (Geom.Frame.at 0. 0. 5.) Shape.empty 3);
+  [%expect {|
+    origine (0 0 0) x (1 0 0) z (0 0 1)
+    0
+    |}]

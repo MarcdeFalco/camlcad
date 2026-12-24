@@ -126,7 +126,8 @@ des parenthèses) ; l'arithmétique flottante `+.` `-.` `*.` `/.` reste disponib
 - `Face.frame s k : Geom.Frame.t` : repère d'esquisse de la face plane `k` de `s` (z = normale sortante,
   origine = projection de l'origine du monde ; face debout : y = verticale). Il suit les paramètres :
   `let plan = Face.frame plaque 1 in … |> place plan` pose une esquisse sur le dessus de `plaque`,
-  quelle que soit sa hauteur. Lève `Invalid_argument` si la face n'existe pas.
+  quelle que soit sa hauteur. Lève `Invalid_argument` si la face n'existe pas (solide vide, étape
+  supprimée temporairement : repère du monde).
 - Ordre des faces : cube −z, +z, −y, +y, −x, +x ; cylindre bas, haut ; extrusion bas, haut, puis un flanc
   par côté des polygones du profil ; union / différence : gauche puis droite (droite retournée) ;
   placements traversés. `Face.planes s` les liste, `Face.find s plan` retrouve un numéro.
