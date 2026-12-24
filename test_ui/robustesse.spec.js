@@ -382,3 +382,12 @@ test('une esquisse posée sur une face renumérotée est signalée', async ({ pa
   await type(model('Geom.V2.v 0. 0.; Geom.V2.v 10. (-5.); Geom.V2.v 20. 0.; Geom.V2.v 20. 20.; Geom.V2.v 0. 20.'));
   await expect(page.locator('#notice')).toContainText('la face e 2 n\'est plus la même');
 });
+
+test('rechargement juste après une modification : elle est gardée', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await page.reload(); // aussitôt, sans attendre la sauvegarde différée
+  await expect(page.locator('#status')).toContainText('triangles', { timeout: 90_000 });
+  await expect.poll(() => code(page)).toContain('let%feat boite1');
+});

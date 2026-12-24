@@ -24,11 +24,15 @@ export function initFiles(ctx) {
     ctx.download(new Blob([ctx.view.state.doc.toString()], { type: 'text/plain' }), 'ml', ctx.name());
   // Sauvegarde continue (à chaque modification, un peu différée).
   let t = null;
+  const save = () => { clearTimeout(t); t = null; try { localStorage.setItem(KEY, JSON.stringify({ name: ctx.name(), code: ctx.view.state.doc.toString() })); } catch { /* stockage plein ou interdit */ } };
   ctx.view.dispatch({ effects: StateEffect.appendConfig.of(EditorView.updateListener.of((u) => {
     if (!u.docChanged) return;
     clearTimeout(t);
-    t = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ name: ctx.name(), code: u.state.doc.toString() })); } catch { /* stockage plein ou interdit */ } }, 400);
+    t = setTimeout(save, 400);
   })) });
+  // Page fermée ou rechargée avant la sauvegarde différée : on écrit tout de suite.
+  addEventListener('pagehide', () => { if (t) save(); });
+  document.getElementById('docname')?.addEventListener('change', () => setTimeout(save)); // nom changé seul : gardé aussi
   // Reprise : rend vrai si un document a été rouvert.
   return function restore() {
     try {
