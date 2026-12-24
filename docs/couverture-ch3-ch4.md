@@ -60,7 +60,7 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Relief (Emboss) | sur une face cylindrique | testé | `ch3_texte_arbre`, `parts_geom.ml` |
 | Perçage | simple, lamage, traversant | testé | `features` |
 | Perçage | taraudé | testé | `filetage` |
-| Perçage | fraisure, borgne | non testé | |
+| Perçage | fraisure, borgne | testé | `ch4_percage_types` |
 | Perçage | plusieurs, aux points d'une esquisse | testé | `percages_points` |
 | Perçage | cotes depuis les bords | en cours | PR 70 |
 | Filetage | tige ISO | testé | `filetage` |
