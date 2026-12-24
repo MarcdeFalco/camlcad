@@ -63,13 +63,18 @@ export function edgeFinish(d, kind, fa, la, fb, lb, mesh) {
       const n = d.ctx.nextIndex(), name = `${fillet ? 'conge' : 'chanfrein'}${n}`, eps = 0.01;
       const t = cutOf();
       if (t > wmax + 1e-6) { d.ctx.notify(`${fillet ? 'Rayon' : 'Distance'} trop grand : au plus ${fmt(Math.round(rmax * 100) / 100)} mm sur cette arête.`, true); return false; }
-      const v2 = (x, y) => `Geom.V2.v ${litp(Math.round(x * 1e4) / 1e4 + 0)} ${litp(Math.round(y * 1e4) / 1e4 + 0)}`;
-      // Coin et côtés un peu poussés hors de la matière (pas de faces confondues avec la pièce).
-      const B = [t * Math.cos(theta) - eps * Math.sin(theta), t * Math.sin(theta) + eps * Math.cos(theta)];
-      const O = [-2 * eps * Math.cos(theta / 2), -2 * eps * Math.sin(theta / 2)];
+      // Le rayon (ou la distance) n'est écrit qu'une fois, sous son nom : « Modifier » le change.
+      // t : matière prise sur chaque face ; coin et côtés un peu poussés hors de la matière (pas de
+      // faces confondues avec la pièce).
+      const num4 = (x) => litp(Math.round(x * 1e4) / 1e4 + 0), v2 = (x, y) => `Geom.V2.v ${num4(x)} ${num4(y)}`;
+      const dim = fillet ? 'rayon' : 'distance', k = fillet ? 1 / Math.tan(theta / 2) : 1, c = Math.cos(theta), sn = Math.sin(theta);
+      const right = Math.abs(theta - Math.PI / 2) < 1e-6, k6 = (x) => litp(Math.round(x * 1e7) / 1e7 + 0);
+      const lets = `    let ${dim} = ${lit(P.r)} in\n    let t = ${Math.abs(k - 1) < 1e-6 ? dim : `${dim} *. ${k6(k)}`} in\n`;
+      const B = right ? `Geom.V2.v ${num4(-eps)} t` : `Geom.V2.v (t *. ${k6(c)} +. ${num4(-eps * sn)}) (t *. ${k6(sn)} +. ${num4(eps * c)})`;
+      const O = v2(-2 * eps * Math.cos(theta / 2), -2 * eps * Math.sin(theta / 2)), A = `Geom.V2.v t ${num4(-eps)}`;
       const prof = fillet
-        ? `Profile.difference (Profile.polygon [ ${v2(...O)}; ${v2(t, -eps)}; ${v2(t, P.r)}; ${v2(...B)} ]) (Profile.translate (${v2(t, P.r)}) (Profile.circle ~r:${lit(P.r)}))`
-        : `Profile.polygon [ ${v2(...O)}; ${v2(t, -eps)}; ${v2(...B)} ]`;
+        ? `Profile.difference (Profile.polygon [ ${O}; ${A}; Geom.V2.v t rayon; ${B} ]) (Profile.translate (Geom.V2.v t rayon) (Profile.circle ~r:rayon))`
+        : `Profile.polygon [ ${O}; ${A}; ${B} ]`;
       // Arête vive : l'outil est prolongé jusqu'au bout de la pièce le long de l'arête (il
       // traverse un congé voisin au lieu de s'arrêter à la face raccourcie).
       let z0 = -eps, h = edge.len + 2 * eps;
@@ -78,7 +83,7 @@ export function edgeFinish(d, kind, fa, la, fb, lb, mesh) {
         for (let i = 0; i < V.length; i += 3) { const s = (V[i] - p0.x) * e.x + (V[i + 1] - p0.y) * e.y + (V[i + 2] - p0.z) * e.z; lo = Math.min(lo, s); hi = Math.max(hi, s); }
         z0 = Math.min(z0, lo - 1); h = Math.max(edge.len, hi) + 1 - z0;
       }
-      const code = `  let%feat ${name} =\n    let repere = Geom.Frame.make ~origin:${v3(p0)} ~x:${v3n(d1)} ~z:${v3n(e)} in\n    Shape.(extrude ~h:${lit(Math.round(h * 100) / 100)} (${prof}) |> translate (Geom.V3.v 0. 0. ${litp(Math.round(z0 * 100) / 100)}) |> place repere)\n  in\n`;
+      const code = `  let%feat ${name} =\n${lets}    let repere = Geom.Frame.make ~origin:${v3(p0)} ~x:${v3n(d1)} ~z:${v3n(e)} in\n    Shape.(extrude ~h:${lit(Math.round(h * 100) / 100)} (${prof}) |> translate (Geom.V3.v 0. 0. ${litp(Math.round(z0 * 100) / 100)}) |> place repere)\n  in\n`;
       d.ctx.insert(code, name, convex ? 'cut' : 'join', n);
     },
   });

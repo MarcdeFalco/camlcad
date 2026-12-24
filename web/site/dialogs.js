@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { el, fmt, KIND } from './timeline.js';
 import { faceSketch } from './planes.js';
 import { distanceHandle } from './gizmo.js';
-import { paramName } from './params.js';
+import { paramName } from './params.js'; import { coteLabels, stepKind } from './cote_labels.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(12)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
@@ -56,7 +56,7 @@ export class Dialogs {
     this.box.replaceChildren(head, el('div', { className: 'dbody' }, ...rows), el('div', { className: 'dfoot' }, ...(cancel === false ? [] : [ca]), okB));
     this.box.hidden = false;
     const first = this.box.querySelector('input,select');
-    first?.focus(); if (first?.type === 'number') first.select(); // la frappe remplace la valeur proposée
+    first?.focus(); first?.select?.(); // la frappe remplace la valeur proposée
   }
   get key() { return this.box.hidden ? null : this.current?.key; }
   ok() { const c = this.current; if (c?.ok && c.ok() === false) return; this.close(); }
@@ -330,11 +330,12 @@ export class Dialogs {
     name.onkeydown = (e) => { if (e.key === 'Enter') rename(); }; name.onchange = rename;
     const sup = el('input', { type: 'checkbox', checked: f.suppressed });
     sup.onchange = () => this.ctx.run({ op: 'suppress', fid, on: sup.checked });
-    const rows = r.literals.map((l, i) => {
+    const labels = coteLabels(r.literals, KIND[f.op] ?? f.op);
+    const all = r.literals.map((l, i) => {
       const input = num(l.value, () => {}, { step: l.int ? 1 : 'any' });
       input.oninput = null;
       input.onchange = () => { const v = Number(input.value); if (input.value !== '' && Number.isFinite(v) && v !== l.value) this.ctx.run({ op: 'set_literal', fid, index: i, value: v }); };
-      const label = l.label ? l.label.slice(1) + (l.label === '~deg' ? ' (°)' : '') : `cote ${i + 1}`;
+      const { name: label, tech } = labels[i];
       const ctx = el('code', { className: 'ctx', title: l.before + l.text + l.after });
       ctx.append('…' + l.before, el('b', { textContent: l.text }), l.after + '…');
       const promote = el('button', { textContent: 'ƒx', title: 'Remplacer cette cote par un paramètre (let%param)' });
@@ -353,12 +354,14 @@ export class Dialogs {
         const ok = el('button', { textContent: 'créer' }); ok.onclick = go;
         promote.replaceWith(el('span', { className: 'promote' }, pn, list, ok)); pn.select();
       };
-      return el('div', { className: 'lit' }, row(label, input, promote), ctx);
+      return el('div', { className: tech ? 'lit tech' : 'lit' }, row(label, input, promote), ctx);
     });
-    this.open(`MODIFIER · ${(KIND[f.op] ?? f.op).toUpperCase()}`, [
-      row('Nom', name), row('Supprimée temp.', sup),
-      ...(rows.length ? rows : [el('div', { className: 'hint', textContent: 'Aucune cote littérale : cette feature dépend seulement de paramètres et d’autres features.' })]),
-    ], { key: 'edit:' + f.name, okLabel: 'Fermer', cancel: false });
+    const rows = all.filter((_, i) => !labels[i].tech), tech = all.filter((_, i) => labels[i].tech);
+    this.open(`MODIFIER · ${stepKind(f).toUpperCase()}`, [
+      ...(rows.length ? rows : [el('div', { className: 'hint', textContent: 'Aucune cote littérale : cette feature dépend seulement de paramètres et d’autres étapes.' })]),
+      ...(tech.length ? [el('details', {}, el('summary', { textContent: `Valeurs techniques (${tech.length})` }), ...tech)] : []),
+      row('Nom', name), row('Désactivée', sup),
+    ], { key: 'edit:' + f.name, okLabel: 'Fermer', cancel: false, ok: () => { document.activeElement?.blur(); } }); // Entrée : la cote en cours de frappe est prise
     if (focusName) name.select();
   }
 

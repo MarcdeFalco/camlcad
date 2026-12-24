@@ -86,6 +86,7 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
   color:#39424e; background:rgba(245,247,250,.92); border:1px solid #9aa3ae; cursor:pointer; user-select:none; backface-visibility:hidden; }
 .cubeface:hover { background:#cfe0fb; color:#123; }
 #home { position:absolute; top:8px; right:112px; z-index:3; border:1px solid var(--line); background:var(--panel2); border-radius:4px; cursor:pointer; padding:0 5px; }
+#scale { position:absolute; left:12px; bottom:14px; z-index:3; color:var(--muted); font-size:11.5px; pointer-events:none; }
 #navbar { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); display:flex; gap:2px; padding:3px; z-index:3;
   background:var(--panel2); border:1px solid var(--line); border-radius:6px; box-shadow:var(--shadow); }
 #navbar button { width:30px; height:26px; border:1px solid transparent; border-radius:4px; background:none; cursor:pointer; font-size:15px; }
@@ -121,6 +122,9 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 .lit { border-top:1px solid var(--line); padding:3px 0; }
 .lit .ctx { display:block; font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .lit .ctx b { color:var(--text); }
+.lit:not(.tech) .ctx { display:none; } /* le code de la cote : à l'infobulle, sauf pour les valeurs techniques */
+#dialog details { border-top:1px solid var(--line); padding:4px 0; }
+#dialog summary { color:var(--muted); font-size:11.5px; cursor:pointer; }
 .promote { display:flex; gap:3px; flex:1; }
 .promote input { flex:1; min-width:0; font-size:11px; }
 .prow { display:grid; grid-template-columns:1fr 70px 28px 1fr; gap:6px; align-items:center; padding:2px 0; }

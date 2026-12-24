@@ -9,6 +9,7 @@ import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from 
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
 import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf } from './sketch_parse.js';
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
+import { SketchGrid } from './sketch_grid.js';
 import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc, fillet } from './sketch_arcs.js';
 
 const $ = (id) => document.getElementById(id); const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
@@ -60,7 +61,8 @@ export class SketchEditor extends SketchMarks {
     camera.position.copy(target).addScaledVector(f.z, dist);
     controls.enableRotate = false;
     controls.update();
-    this.onCam = () => this.placeLabels();
+    this.grid = new SketchGrid(this.ctx, f);
+    this.onCam = () => { this.placeLabels(); this.grid?.update(); };
     controls.addEventListener('change', this.onCam);
     this.panel(true);
     this.redraw();
@@ -70,6 +72,7 @@ export class SketchEditor extends SketchMarks {
   suspend() {
     const { scene, camera, controls } = this.ctx; this.pendingFinish = this.waitFinish = null; this.split = false; // fin en attente : pas pour l'esquisse suivante
     if (this.group) { scene.remove(this.group); this.group = null; }
+    this.grid?.dispose(); this.grid = null;
     if (this.onCam) controls.removeEventListener('change', this.onCam);
     this.labels().replaceChildren();
     camera.up.set(0, 0, 1); controls.enableRotate = true; controls.update();

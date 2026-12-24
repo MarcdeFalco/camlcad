@@ -56,7 +56,7 @@ export class Timeline {
     const future = this.marker != null && f.id >= this.marker;
     const e = el('button', { className: 'feat' + (f.suppressed ? ' off' : '') + (f.id === this.selected ? ' sel' : '') + (future ? ' future' : '') });
     const deps = f.deps.map((d) => this.journal.features[d].name).join(', ');
-    e.title = `${f.name} · ${KIND[f.op] ?? f.op}${deps ? '\nutilise : ' + deps : ''}${f.suppressed ? '\n(supprimée temporairement)' : ''}\nDouble-clic : modifier · clic droit : actions`;
+    e.title = `${f.name} · ${KIND[f.op] ?? f.op}${deps ? '\nutilise : ' + deps : ''}${f.suppressed ? '\n(désactivée)' : ''}\nDouble-clic : modifier · clic droit : actions`;
     e.append(el('span', { className: 'icon', textContent: ICONS[f.op] ?? '◇' }), el('span', { className: 'name', textContent: f.name }));
     if (comb) {
       const op = { union: ['+', 'Joindre'], difference: ['−', 'Couper'], intersection: ['∩', 'Intersection'] }[comb.op];
@@ -194,7 +194,7 @@ export class Timeline {
     const items = [
       ['Modifier la feature…', () => this.ctx.openEdit(f.id)],
       ['Renommer…', () => this.ctx.openEdit(f.id, true)],
-      [f.suppressed ? 'Réactiver' : 'Supprimer temporairement', () => this.run({ op: 'suppress', fid: f.id, on: !f.suppressed })],
+      [f.suppressed ? 'Réactiver' : 'Désactiver', () => this.run({ op: 'suppress', fid: f.id, on: !f.suppressed })],
       ['Revenir avant cette étape', () => this.setMarker(f.id)],
       ...(this.ctx.sketchOf(f) ? [[`Modifier l’esquisse (${this.ctx.sketchOf(f)})`, () => this.ctx.editSketch(this.ctx.sketchOf(f))]] : []),
       ['Aller au code', () => this.ctx.select(f.id, true)],
