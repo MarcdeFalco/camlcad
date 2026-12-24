@@ -1,7 +1,8 @@
 // Ligne d'état : ce que la pièce mesure d'abord (c'est ce qu'on vérifie avant d'imprimer),
 // puis les triangles ; les temps de calcul restent dans l'infobulle.
 // Un cylindre de rayon 10, en facettes, mesure 19,99 : on lit 20.
-const mm = (x) => { const d = Math.round(x * 10) / 10; return String(Math.abs(x - d) < 0.015 ? d : Math.round(x * 100) / 100).replace('.', ','); };
+export const facets = (x) => { const d = Math.round(x * 10) / 10; return Math.abs(x - d) < 0.015 ? d : Math.round(x * 100) / 100; };
+const mm = (x) => String(facets(x)).replace('.', ',');
 
 // Encombrement x × y × z. Une pièce ronde mesure un peu moins dans une direction (facettes) :
 // 22 × 21,98 se lit 22 × 22.

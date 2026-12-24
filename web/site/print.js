@@ -3,6 +3,7 @@
 // surplombs à supporter (> 45°), exporter le STL dans cette orientation.
 import * as THREE from 'three';
 import { el, fmt, stlBlob } from './timeline.js';
+import { facets } from './status.js'; // 19.99 (facettes) se lit 20, comme la ligne d'état
 import { choice, row } from './dialogs.js';
 import { planarFace } from './planes.js';
 import { Layers } from './print_layers.js';
@@ -27,8 +28,8 @@ export class Print3D extends PrintBeds {
       row('Imprimante', choice(Object.fromEntries(Object.entries(PRINTERS).map(([k, p]) => [k, `${p[0]} (${p[1]} × ${p[2]} × ${p[3]})`])), this.printer, (v) => { this.printer = v; this.update(); })),
       el('div', { className: 'hint', textContent: 'Cliquez la face à poser sur le plateau, elle devient bleue. Rouge : surplombs de plus de 45° (supports).' }),
       ...this.bedRows(),
-      Object.assign(row('Exemplaires', Object.assign(el('input', { type: 'number', min: 1, max: 64, step: 1, value: this.copies, id: 'print-copies' }), { oninput: (e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 64) { this.copies = n; this.update(); } } }),
-        el('span', { className: 'unit', textContent: 'écart' }), Object.assign(el('input', { type: 'number', min: 0, step: 'any', value: this.gap, id: 'print-gap' }), { oninput: (e) => { const g = Number(e.target.value); if (g >= 0) { this.gap = g; this.update(); } } }), el('span', { className: 'unit', textContent: 'mm' })), { id: 'print-copies-row' }),
+      Object.assign(row('Exemplaires', Object.assign(el('input', { type: 'number', min: 1, max: 64, step: 1, value: this.copies, id: 'print-copies' }), { oninput: (e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 64) { this.copies = n; this.update(); } else if (e.target.value !== '') this.ctx.notify('Exemplaires : de 1 à 64 ; le plateau garde le nombre d’avant.', true); } }),
+        el('span', { className: 'unit', textContent: 'écart' }), Object.assign(el('input', { type: 'number', min: 0, step: 'any', value: this.gap, id: 'print-gap' }), { oninput: (e) => { const g = Number(e.target.value); if (g >= 0) { this.gap = g; this.update(); } else if (e.target.value !== '') this.ctx.notify('Écart : positif ou nul ; le plateau garde l’écart d’avant.', true); } }), el('span', { className: 'unit', textContent: 'mm' })), { id: 'print-copies-row' }),
       info,
       ...this.layers.rows(),
       Object.assign(el('button', { textContent: 'Exporter le STL orienté' }), { onclick: () => this.export() }),
@@ -96,7 +97,7 @@ export class Print3D extends PrintBeds {
     const fits = o.size[0] <= P[1] && o.size[1] <= P[2] && o.size[2] <= P[3];
     const info = document.getElementById('print-info');
     if (info) info.replaceChildren(
-      el('div', { id: 'print-size', textContent: `Encombrement : ${o.size.map((x) => fmt(Math.round(x * 100) / 100)).join(' × ')} mm ${fits ? '✓ tient dans le volume' : '✗ dépasse le volume'}` }),
+      el('div', { id: 'print-size', textContent: `Encombrement : ${o.size.map((x) => fmt(facets(x))).join(' × ')} mm ${fits ? '✓ tient dans le volume' : '✗ dépasse le volume'}` }),
       el('div', { id: 'print-bed', textContent: `Appui sur le plateau : ${fmt(Math.round(bed))} mm²` }),
       el('div', { id: 'print-over', textContent: `Surplombs : ${fmt(Math.round(over))} mm² (${fmt(Math.round((100 * over) / total))} % de la surface)` }));
     this.fits = fits; this.overhang = over;
