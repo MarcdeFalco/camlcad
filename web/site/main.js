@@ -23,7 +23,7 @@ import { Mech } from './mech.js';
 import { loftProfiles } from './dialogs_loft.js'; import { shellDialog } from './dialogs_shell.js'; import { offsetPlane, anglePlane } from './dialogs_planes.js';
 import { codeEdits, locRangeIn } from './code_edit.js';
 import { Bodies } from './bodies.js';
-import { Inspect } from './inspect.js';
+import { Inspect } from './inspect.js'; import { Measure } from './measure.js';
 import { Print3D, drawingDialog } from './print.js';
 import { prepareEdit, sameCode, sketchOf, findSketch, descOf } from './sketch_parse.js';
 import * as feats from './dialogs_features.js';
@@ -148,13 +148,15 @@ const dialogs = new Dialogs({
 const inspect = new Inspect({ viewport: vp, dialogs, notify, mesh: () => (rollbackAt == null ? lastMesh : null) });
 const print = new Print3D({ viewport: vp, dialogs, notify, mesh: () => lastMesh, name: () => docName(), download: (b, ext, name) => download(b, ext, name) });
 const mech = new Mech({ viewport: vp, dialogs, pose: (d) => worker.postMessage({ kind: 'pose', id: 0, overrides: [...d] }) });
+const measure = new Measure({ viewport: vp, dialogs, notify, targets: () => (mech.active ? mech.targets() : rollbackAt == null && lastMesh?.triangles.length && vp.part ? [{ object: vp.part, mesh: lastMesh }] : []) });
 // Clic (sans glisser) : plan d'esquisse, face plane, ou feature sous la souris.
 let down = null, face = null, faceMesh = null, picking = false, extrudePick = false;
 const canvas = vp.renderer.domElement;
 canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; }); canvas.addEventListener('mousedown', (e) => { if (e.shiftKey) e.preventDefault(); }); // Maj-clic : sélection d'esquisse, pas du texte de la page
-canvas.addEventListener('pointermove', (e) => { if (picking) vp.hoverPlane(vp.pickPlane(e)); if (sketch.active) sketch.move(e); });
+canvas.addEventListener('pointermove', (e) => { if (picking) vp.hoverPlane(vp.pickPlane(e)); if (sketch.active) sketch.move(e); else if (measure.active && !e.buttons) measure.hover(e); });
 canvas.addEventListener('pointerup', (e) => {
   const d = down; down = null; if (!d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 4 || e.button !== 0) return;
+  if (measure.active) { measure.click(e); return; }
   if (dialogs.canvasClick?.(e)) return; // région cliquée pendant l'extrusion
   if (sketch.active) { sketch.click(e); return; }
   if (print.active) { const h = vp.ray(e).intersectObject(print.preview)[0]; if (h) print.pickFace(planarFace(lastMesh, h.faceIndex)); return; }
@@ -163,7 +165,6 @@ canvas.addEventListener('pointerup', (e) => {
   if (plane) { const P = allPlanes()[plane]; stopPicking(); startSketch(P.frame, P.code); return; }
   const hit = vp.part && !mech.active ? vp.ray(e).intersectObject(vp.part)[0] : null;
   if (hit && rollbackAt == null) {
-    if (inspect.measuring) { inspect.pick(hit); return; }
     const f = planarFace(lastMesh, hit.faceIndex);
     if (faces.active) { if (f) faces.onFace(hit, f); return; }
     if (picking) { if (f) { const ex = extrudePick; stopPicking(); if (ex) faces.extrude(f); else onFace(f); } return; }
@@ -254,7 +255,7 @@ const COMMANDS = {
   torus: () => dialogs.primitive('torus'), coil: () => dialogs.primitive('coil'), thread: () => feats.threadRod(dialogs),
   pattern: () => needSel('pattern') && feats.pattern(dialogs, journal.features[selected], selGeo(), usedAsCut(selected)),
   mirror: () => needSel('mirror') && feats.mirror(dialogs, journal.features[selected], selGeo(), usedAsCut(selected)),
-  measure: () => inspect.startMeasure(), zebra: () => notify(vp.toggleZebra() ? 'Analyse zébrée : bandes réfléchies.' : 'Analyse zébrée retirée.'), draft: () => notify(vp.toggleDraft() ? 'Dépouille (démoulage selon +z) : vert en dépouille, jaune vertical, rouge en contre-dépouille.' : 'Analyse de dépouille retirée.'), section: () => inspect.section(), props: () => inspect.properties(),
+  measure: () => measure.start(), zebra: () => notify(vp.toggleZebra() ? 'Analyse zébrée : bandes réfléchies.' : 'Analyse zébrée retirée.'), draft: () => notify(vp.toggleDraft() ? 'Dépouille (démoulage selon +z) : vert en dépouille, jaune vertical, rouge en contre-dépouille.' : 'Analyse de dépouille retirée.'), section: () => inspect.section(), props: () => inspect.properties(),
   help: () => shortcutsHelp(dialogs), shell: () => { const f = face; showFace(null); shellDialog(dialogs, { face: f, feat: f || selected == null ? null : journal.features[selected] }); }, loft: () => (sketch.active ? sketch.finish('loft') : loftProfiles(dialogs)), split: () => feats.split(dialogs, allPlanes()), combine: () => feats.combine(dialogs, journal), move: () => feats.move(dialogs), scale: () => feats.scale(dialogs),
   offsetplane: () => { const f = face; showFace(null); offsetPlane(dialogs, newPlane, f); }, angleplane: () => anglePlane(dialogs, (f) => newPlane(`(* construction *) ${frameCode(f)}`)),
   box: () => dialogs.primitive('box'), cylinder: () => dialogs.primitive('cylinder'), sphere: () => dialogs.primitive('sphere'),
