@@ -181,7 +181,7 @@ function showFace(f) {
 // ---------- Esquisse ----------
 vp.flat = () => sketch.active; // la molette garde la cible dans le plan de l'esquisse
 const sketch = new SketchEditor({
-  scene: vp.scene, camera: vp.camera, controls: vp.controls, renderer: vp.renderer, clip: (p) => vp.setClip(p),
+  scene: vp.scene, camera: vp.camera, controls: vp.controls, renderer: vp.renderer, clip: (p) => vp.setClip(p ?? (section.active ? section.plane : null)), // sans coupe d'esquisse : celle de l'outil Coupe, si elle est gardée
   params: () => journal?.params ?? [], code: () => view.state.doc.toString(), solve: (desc, id = 0) => worker.postMessage({ kind: 'sketch', id, sketch: desc, overrides: [] }),
   mode: (on) => { if (on) vp.anim = null; showTab(on ? 'sketch' : null); if (on) docs.showEmpty(false); else if (journal) setTimeout(renderTimeline); }, // une animation en cours ne reprend pas la vue de face ; la carte « Document vide » cachait le dessin (plan pris dans le navigateur)
   finish: (data) => {

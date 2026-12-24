@@ -54,6 +54,7 @@ export function deleteSelection(ed) {
   ed.loops = loops.map((l) => l.map((it) => (typeof it === 'number' ? M.p.get(it) : it.a != null ? { a: M.a.get(it.a) } : { r: M.a.get(it.r) })));
   if (ed.openProfile || openKeys.size) ed.openProfile = ed.lines.filter(([a, b], i) => !del.l.has(i) && openKeys.has(k2(a, b))).map(([a, b]) => k2(M.p.get(a), M.p.get(b)));
   if (ed.openArcs || openArcs.size) ed.openArcs = new Set([...openArcs].filter((k) => M.a.has(k)).map((k) => M.a.get(k)));
+  if (ed.refKeys) ed.refKeys = new Set(ed.lines.filter(([a, b], i) => !del.l.has(i) && ed.refKeys.has(k2(a, b))).map(([a, b]) => k2(M.p.get(a), M.p.get(b)))); // lignes de la section (Intersecter)
   ed.lines = ed.lines.filter((_, i) => !del.l.has(i)).map(([a, b]) => [M.p.get(a), M.p.get(b)]);
   ed.circles = ed.circles.filter((_, i) => !del.c.has(i)).map((c) => ({ ...c, c: M.p.get(c.c) }));
   ed.arcs = ed.arcs.filter((_, i) => !del.a.has(i)).map((x) => ({ c: M.p.get(x.c), a: M.p.get(x.a), b: M.p.get(x.b), ...(x.e == null ? {} : { e: M.e.get(x.e) }) }));

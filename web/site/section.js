@@ -88,7 +88,7 @@ export class Section {
     d.ctx.onCloseExtra = () => { if (!measuring && !P.keep) this.stop(); };
     this.handle(input); this.apply();
     const follow = () => { if (!this.active) return; if (this.stamp() !== this.seen) this.apply(); this.loop = requestAnimationFrame(follow); };
-    cancelAnimationFrame(this.loop); follow(); vp.renderer.localClippingEnabled = true;
+    cancelAnimationFrame(this.loop); follow();
   }
 
   box() { const b = new THREE.Box3(); for (const t of this.ctx.targets()) { t.object.updateMatrixWorld(true); b.expandByObject(t.object); } return b; }
