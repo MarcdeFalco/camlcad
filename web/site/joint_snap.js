@@ -12,14 +12,16 @@ const vec = (a) => new THREE.Vector3(...a);
 export const flipCode = (c) => (/^Geom\.Frame\.flip \(([\s\S]*)\)$/.exec(c)?.[1] ?? `Geom.Frame.flip (${c})`);
 export const flipMatrix = (m) => m.clone().multiply(new THREE.Matrix4().makeRotationX(Math.PI));
 
-// Facette d'une surface courbe : un voisin fait avec elle un petit angle.
+// Facette d'une surface courbe : un voisin de taille comparable fait avec elle un petit angle. (Une
+// plaque prolongée par un arrondi touche aussi une facette presque parallèle, mais bien plus petite.)
 function curved(mesh, f) {
   const V = mesh.vertices, T = mesh.triangles, p = (i) => new THREE.Vector3(V[3 * i], V[3 * i + 1], V[3 * i + 2]), own = new Set(f.tris);
+  const area = (tris) => tris.reduce((w, t) => { const a = p(T[3 * t]); return w + p(T[3 * t + 1]).sub(a).cross(p(T[3 * t + 2]).sub(a)).length(); }, 0), size = area(f.tris);
   for (const t of f.tris) for (let k = 0; k < 3; k++) {
     const i = T[3 * t + k], j = T[3 * t + ((k + 1) % 3)];
     for (const u of mesh.edges.get(i < j ? `${i},${j}` : `${j},${i}`)) if (!own.has(u)) {
       const a = p(T[3 * u]), n = p(T[3 * u + 1]).sub(a).cross(p(T[3 * u + 2]).sub(a)).normalize(), c = n.dot(f.plane.n);
-      if (c > Math.cos((25 * Math.PI) / 180) && c < 1 - 1e-6) return true;
+      if (c > Math.cos((25 * Math.PI) / 180) && c < 1 - 1e-6 && area(planarFace(mesh, u).tris) > 0.2 * size) return true;
     }
   }
   return false;
@@ -33,7 +35,7 @@ export class JointSnap {
   // qui ne peut pas être la seconde (l'alésage autour du piston qu'on vise).
   start(onPick, skip = null) { this.onPick = onPick; this.skip = skip; if (!this.rims) this.ctx.requestRims(); }
   pause() { this.onPick = null; this.show(null); }
-  stop() { this.pause(); this.clearMarks(); }
+  stop() { this.whole = null; this.pause(); this.clearMarks(); }
   reset() { this.rims = null; if (this.active) this.ctx.requestRims(); }
   onRims(m) { this.rims = m.parts.map((l) => l.map((c) => ({ ...c, center: vec(c.center), normal: vec(c.normal) }))); this.kept = new Map(); }
 
@@ -138,7 +140,12 @@ export class JointSnap {
   }
 
   move(e) { if (this.active) this.show(this.find(e)); }
-  click(e) { const p = this.find(e); if (!p) return false; this.show(null); this.onPick(p); return true; }
+  // whole() vrai : un clic qui n'accroche rien désigne quand même la pièce, où qu'on la touche.
+  touched(e) {
+    const s = this.ctx.mech.state, i = s && this.ctx.viewport.ray(e).intersectObjects(s.meshes.filter((o) => o.visible), false)[0]?.object.userData.part;
+    return i == null || i === this.skip ? null : { part: i };
+  }
+  click(e) { const p = this.find(e) ?? (this.whole?.() ? this.touched(e) : null); if (!p) return false; this.show(null); this.onPick(p); return true; }
 
   // Repère dessiné : cercle, flèche z, trait x ; de taille constante à l'écran.
   draw(p, color) {

@@ -1,8 +1,8 @@
 # Référence de l'API camlcad
 
 Signatures réelles, vérifiées contre le code à chaque modification du dépôt. Unités : **mm et
-degrés**. Ce qui n'est pas ici n'existe pas : pas de congé ni de chanfrein 3D (`fillet`,
-`chamfer`), ni de `hull`, `minkowski`, `hole`.
+degrés**. Ce qui n'est pas ici n'existe pas : pas de congé ni de chanfrein d'une arête
+seule (le tour entier d'une face : `Edges`), ni de `hull`, `minkowski`, `hole`.
 
 En tête de fichier, ouvrir ce qui sert : `open Cad` (Doc, Shape, Profile, Sketch, Face, Rim),
 `open Geom` (V2, V3, Frame, Plane), `open Cad_parts` (pièces toutes faites), `open Cad_mech`
@@ -178,6 +178,7 @@ module Face : sig
   val upto : Frame.t -> Shape.t -> string -> float    (* distance signée, le long du z du repère, jusqu'à la face *)
   val point_x : Shape.t -> string -> string -> float  (* sommet d'une face, par noms, dans le repère [on s face] *)
   val point_y : Shape.t -> string -> string -> float
+  val outline : Shape.t -> string -> string -> V2.t list  (* contour de la face passant par ce sommet, dans [on s face] *)
 end
 module Rim : sig
   val frame : Shape.t -> int -> Frame.t               (* centre du k-ième bord rond, z vers l'extérieur *)
@@ -387,6 +388,12 @@ module Repeat : sig
   val mirror : Plane.t -> Shape.t -> Shape.t            (* image par un plan quelconque, original NON compris *)
   val outline : Profile.t -> V2.t list                  (* contour d'un profil simple, comme chemin fermé *)
 end
+(* Congé, chanfrein de tout le tour d'une face plane : la matière à retirer. Coins vifs ou arrondis ;
+   r plus petit que l'arrondi des coins. ~hole:true : la face est autour du contour (bord d'une poche). *)
+module Edges : sig
+  val fillet : ?hole:bool -> r:float -> Frame.t -> V2.t list -> Shape.t
+  val chamfer : ?hole:bool -> d:float -> Frame.t -> V2.t list -> Shape.t
+end
 (* Balayages. Profils simples. *)
 module Swept : sig
   val sweep : ?twist:float -> ?scale_end:float -> ?length:float -> Profile.t -> V3.t list -> Shape.t
@@ -400,6 +407,8 @@ end
 - **Filets** : à droite ; `tap` évide aussi l'âme ; profondeur 0,61 × pas. `rod` et `tap` de même pas,
   tracés depuis le même z = 0, s'emboîtent. Décalés de `dz` le long de l'axe, il faut les tourner de
   `360. *. dz /. pas` : `port_filet` dans `mecanismes.md`. `clearance` de `tap` s'ajoute au rayon.
+- **Dessus arrondi d'une boîte** : `Shape.(boite - Edges.fillet ~r:3. (Face.on boite "haut") (Face.outline boite "haut" "0"))` ;
+  le sommet, `"0"` pour un cube ou un `Profile.polygon`, `"p3"` pour une esquisse, dit quel contour suivre.
 - **Tête de vis fraisée** : diamètre 2 × celui de la vis (M3 : 6, M4 : 8), cône à 90°.
 - **Clip de couvercle** : `Snap`, dans `mecanismes.md`, avec un exemple.
 

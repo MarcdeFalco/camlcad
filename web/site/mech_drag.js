@@ -2,7 +2,7 @@
 // résout), une pièce libre glisse dans le plan de l'écran et garde sa place dans le code (~at).
 // Ailleurs (pièce fixe, vide), la souris tourne la vue comme d'habitude.
 import * as THREE from 'three';
-import { applyChanges, setArg } from './assembly_code.js';
+import { applyChanges, setArg, seated } from './assembly_code.js';
 import { atCode } from './components.js';
 
 // ctx : mech, viewport, comps, code(), write(code), pull(message), busy() (dialogue de liaison ouvert)
@@ -34,7 +34,10 @@ export function mechDrag(ctx) {
     if (pull) { mech.send(new Map(), true); return; }
     const def = d && ctx.comps.byName(mech.state.parts[root].name); if (!def) { mech.shiftParts(null); return; }
     const m = mech.state.base[root].clone().premultiply(d); for (const k of [12, 13, 14]) m.elements[k] = Math.round(m.elements[k] * 10) / 10;
-    ctx.write(applyChanges(ctx.code(), [setArg(def, def.atArg, 'at', atCode(m))]));
+    // Tenues par une liaison « en place », les autres pièces du groupe gardent leur place par rapport à celle-ci.
+    const drawn = (k) => new THREE.Matrix4().fromArray(mech.state.parts[k].at), move = m.clone().multiply(drawn(root).invert()), seats = seated(ctx.code());
+    const rest = [...mech.cluster(root)].filter((k) => k !== root).map((k) => ({ k, def: ctx.comps.byName(mech.state.parts[k].name) })).filter((x) => x.def && seats.has(x.def.id));
+    ctx.write(applyChanges(ctx.code(), [setArg(def, def.atArg, 'at', atCode(m)), ...rest.map((x) => setArg(x.def, x.def.atArg, 'at', atCode(move.clone().multiply(drawn(x.k)))))]));
   };
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
 }

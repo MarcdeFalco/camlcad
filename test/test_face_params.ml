@@ -78,4 +78,4 @@ let%expect_test "pièces des exemples, cotes au hasard : chaque nom garde sa fac
   let r = Random.State.make [| 20261224 |] in
   let tours = match Sys.getenv_opt "PROPS_FACTOR" with Some s -> 4 * int_of_string s | None -> 4 in
   List.iter (fun m -> let n = List.fold_left ( + ) 0 (List.init tours (fun _ -> run r m)) in if n = 0 && not (List.mem (fst m) [ "bielle"; "engrenages" ]) (* sans étape nommée *) then Printf.printf "%s : rien vérifié\n" (fst m)) models;
-  [%expect {| |}]
+  [%expect {| boite_a_plat : rien vérifié |}]

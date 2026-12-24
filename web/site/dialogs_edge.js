@@ -8,6 +8,7 @@ import { lit, litp, v3, v3n } from './dialogs_features.js';
 import { planarFace, faceLoops } from './planes.js';
 import { designation } from './face_names.js';
 import { RayBvh } from './ray_bvh.js';
+import { extent } from './dialogs_edge_loop.js';
 
 // ---------- Congé et chanfrein d'arête (ch. 6, Fillet / Chamfer) ----------
 // Arête droite commune à deux faces planes cliquées (fa, fb : planarFace ; la, lb : leurs
@@ -57,7 +58,8 @@ export function overrun(bvh, q, dir, b1, b2, t) {
   return !exit || exit > Math.max(10, 4 * t) ? 0 : Math.min(exit + 1, Math.max(0, next - 0.05));
 }
 
-export function edgeFinish(d, kind, fa, la, fb, lb, mesh) {
+// whole : passer au tour entier de la face (dialogs_edge_loop.js), ou null.
+export function edgeFinish(d, kind, fa, la, fb, lb, mesh, whole = null) {
   const edge = sharedEdge(fa, la, fb);
   if (!edge) { d.ctx.notify('Ces deux faces n’ont pas d’arête droite commune.', true); return; }
   const d1 = edge.inward(fa, la), d2 = edge.inward(fb, lb);
@@ -84,6 +86,7 @@ export function edgeFinish(d, kind, fa, la, fb, lb, mesh) {
   d.open(fillet ? 'CONGÉ D’ARÊTE' : 'CHANFREIN', [
     row('Arête', el('span', { className: 'hint', textContent: `${fmt(Math.round(edge.len * 100) / 100)} mm, ${fmt(Math.round((theta * 180) / Math.PI))}°, ${convex ? 'vive' : 'rentrante'}` })),
     row(fillet ? 'Rayon' : 'Distance', C.input('r', { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
+    ...(whole ? [extent('one', whole)] : []),
   ], {
     key: kind,
     ok: () => {
@@ -169,7 +172,7 @@ function curved(sides, s) {
   });
 }
 
-// Arête sous la souris : { f1, f2, a, b, curved } ou null. Le clic peut tomber juste à côté de la
+// Arête sous la souris : { f1, f2, a, b, mid, curved } ou null ; mid : milieu du côté de facette visé. Le clic peut tomber juste à côté de la
 // pièce (arête de silhouette) : on cherche aussi autour.
 export function edgeUnder(vp, mesh, ev, cache = {}) {
   if (!vp.part || !mesh?.triangles.length) return null;
@@ -191,7 +194,7 @@ export function edgeUnder(vp, mesh, ev, cache = {}) {
   if (!best) return null;
   const f2 = planarFace(mesh, best.u), shared = sharedEdge(cache.f, faceLoops(mesh, cache.f), f2);
   const other = border(mesh, f2), b = shared && shared.p0.clone().addScaledVector(shared.e, shared.len);
-  return { f1: cache.f, f2, a: shared?.p0 ?? best.a, b: b ?? best.b, curved: !shared || curved(cache.sides, best) || other.some((s) => s.i === best.j && s.j === best.i && curved(other, s)) };
+  return { f1: cache.f, f2, mid: best.a.clone().lerp(best.b, 0.5), a: shared?.p0 ?? best.a, b: b ?? best.b, curved: !shared || curved(cache.sides, best) || other.some((s) => s.i === best.j && s.j === best.i && curved(other, s)) };
 }
 
 // Trait épais (quelques pixels à l'écran), visible à travers la pièce.

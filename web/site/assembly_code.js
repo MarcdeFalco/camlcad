@@ -79,23 +79,26 @@ export function assemblyCall(code) {
   const parts = m[1] === 'assemble' ? lists[0] : null, joints = m[1] === 'assemble' ? lists[1] : lists[0];
   if (!joints || (m[1] === 'assemble' && !parts)) return null;
   const line = code.lastIndexOf('\n', code.lastIndexOf('Doc.return', m.index)) + 1;
-  return { kind: m[1], head: m.index + m[0].length, end, parts, joints, ground: lab('ground'), couplings: lab('couplings'), line,
+  return { kind: m[1], head: m.index + m[0].length, end, parts, joints, ground: lab('ground'), couplings: lab('couplings'), stages: lab('stages'), line,
     partIds: parts ? listItems(code, parts.from, parts.to) : null, jointItems: listItems(code, joints.from, joints.to) };
 }
 
 // Liaison écrite « Joint.genre ~name:… Part.(a @: "p") Part.(b @: "q") » → champs ; null si autrement.
+// Pièces gardées en place : la seconde est « (Part.in_place b Part.(a @: "p")) », et here est vrai.
 export function parseJoint(text) {
   const m = /^Joint\.(fixed|revolute|prismatic|screw|cylindrical|pin_slot|planar|ball)\b/.exec(text); if (!m) return null;
   const { args } = readArgs(text, m[0].length), t = (a) => text.slice(a.from, a.to), lab = (l) => { const a = args.find((x) => x.label === l); return a ? t(a) : null; };
-  const ends = args.filter((a) => !a.label).map((a) => /^Part\.\(\s*([a-z_][\w']*)\s*@:\s*"([^"]+)"\s*\)$/.exec(t(a)));
+  const end = (x) => /^Part\.\(\s*([a-z_][\w']*)\s*@:\s*"([^"]+)"\s*\)$/.exec(x), ends = args.filter((a) => !a.label).map((a) => end(t(a)));
+  const seat = args.filter((a) => !a.label)[1], w = seat && /^\(\s*Part\.in_place\s+([a-z_][\w']*)\s+(Part\.\([^)]*\))\s*\)$/.exec(t(seat)), from = w && end(w[2]), here = !!(from && ends[0] && from[1] === ends[0][1] && from[2] === ends[0][2]);
+  if (here) ends[1] = [null, w[1], null];
   if (ends.length !== 2 || ends.some((e) => !e)) return null;
   const n = (s) => (s == null ? null : Number(s.replace(/[()\s]/g, ''))), range = (l) => lab(l)?.replace(/^\(|\)$/g, '').split(',').map(n) ?? null;
-  return { kind: m[1], name: lab('name') ? unquote(lab('name')) : null, limits: range('limits'), travel: range('travel'), tilt: n(lab('tilt')), init: n(lab('init')), pitch: n(lab('pitch')), a: ends[0][1], pa: ends[0][2], b: ends[1][1], pb: ends[1][2] };
+  return { kind: m[1], name: lab('name') ? unquote(lab('name')) : null, limits: range('limits'), travel: range('travel'), tilt: n(lab('tilt')), init: n(lab('init')), pitch: n(lab('pitch')), a: ends[0][1], pa: ends[0][2], b: ends[1][1], pb: ends[1][2], here };
 }
 
 const flo = (x) => { const s = String(Number(Number(x).toFixed(4))); return /[.e]/.test(s) ? s : s + '.'; };
 export const num = (x) => (Number(x) < 0 ? `(${flo(x)})` : flo(x));
-export const jointCode = (j) => `Joint.${j.kind} ~name:${JSON.stringify(j.name)}${j.pitch != null ? ` ~pitch:${num(j.pitch)}` : ''}${j.limits ? ` ~limits:(${j.limits.map(num).join(', ')})` : ''}${j.travel ? ` ~travel:(${j.travel.map(num).join(', ')})` : ''}${j.tilt != null ? ` ~tilt:${num(j.tilt)}` : ''}${j.init != null ? ` ~init:${num(j.init)}` : ''} Part.(${j.a} @: ${JSON.stringify(j.pa)}) Part.(${j.b} @: ${JSON.stringify(j.pb)})`;
+export const jointCode = (j) => `Joint.${j.kind} ~name:${JSON.stringify(j.name)}${j.pitch != null ? ` ~pitch:${num(j.pitch)}` : ''}${j.limits ? ` ~limits:(${j.limits.map(num).join(', ')})` : ''}${j.travel ? ` ~travel:(${j.travel.map(num).join(', ')})` : ''}${j.tilt != null ? ` ~tilt:${num(j.tilt)}` : ''}${j.init != null ? ` ~init:${num(j.init)}` : ''} Part.(${j.a} @: ${JSON.stringify(j.pa)}) ${j.here ? `(Part.in_place ${j.b} Part.(${j.a} @: ${JSON.stringify(j.pa)}))` : `Part.(${j.b} @: ${JSON.stringify(j.pb)})`}`;
 
 // ---------- Réécritures ----------
 const COLORS = ['(140, 154, 168)', '(220, 120, 40)', '(60, 130, 210)', '(80, 170, 90)', '(200, 70, 70)', '(150, 100, 190)', '(210, 170, 50)', '(70, 170, 170)'];
@@ -131,9 +134,35 @@ export function removeItem(code, items, k) { // élément k d'une liste, avec so
   const it = items[k];
   return items.length === 1 ? { from: it.from, to: it.to, insert: '' } : k + 1 < items.length ? { from: it.from, to: items[k + 1].from, insert: '' } : { from: items[k - 1].to, to: it.to, insert: '' };
 }
-// Liens de mouvement après un changement de liaisons : to(coordonnée) donne son nouveau nom, ou
+// Pièces d'une liaison « en place » : leur position dessinée (~at) fait partie de la liaison.
+export const seated = (code) => new Set((assemblyCall(code)?.jointItems ?? []).map((it) => parseJoint(it.text)).filter((j) => j?.here).flatMap((j) => [j.a, j.b]));
+// Argument ~stages de l'assemblage, quelle que soit l'écriture des pièces et des liaisons (« Part.[ … ] »).
+function stagesArg(code) {
+  const m = /\bAssembly\.(assemble|make)\b/.exec(code); if (!m) return null; const head = m.index + m[0].length;
+  return { head, stages: readArgs(code, head).args.find((a) => a.label === 'stages') ?? null };
+}
+// Étapes d'un pliage, écrites « ~stages:[ [ ("pli", 90.); … ]; … ] » ; null si elles sont écrites autrement.
+export function readStages(code) {
+  const g = stagesArg(code)?.stages; if (!g) return []; if (code[g.from] !== '[') return null;
+  const out = listItems(code, g.from, g.to).map((l) => (l.text[0] === '[' ? listItems(code, l.from, l.to).map((x) => { const m = /^\(\s*("(?:[^"\\]|\\.)*")\s*,\s*\(?\s*(-?[\d.]+)\s*\)?\s*\)$/.exec(x.text); return m && [unquote(m[1]), Number(m[2])]; }) : [null]));
+  return out.flat().includes(null) ? null : out;
+}
+// Écrit les étapes (aucune : l'argument s'en va) → changements ; null sans assemblage.
+export function setStages(code, stages) {
+  const c = stagesArg(code); if (!c) return null; const g = c.stages, kept = stages.filter((l) => l.length);
+  if (JSON.stringify(readStages(code)) === JSON.stringify(kept)) return [];
+  const text = `[ ${kept.map((l) => `[ ${l.map(([n, q]) => `(${JSON.stringify(n)}, ${num(q)})`).join('; ')} ]`).join('; ')} ]`;
+  if (!g) return kept.length ? [{ from: c.head, to: c.head, insert: ` ~stages:${text}` }] : [];
+  const from = code.lastIndexOf('~stages', g.from);
+  return kept.length ? [{ from: g.from, to: g.to, insert: text }] : [{ from: from - (code[from - 1] === ' ' ? 1 : 0), to: g.to, insert: '' }];
+}
+// Liens de mouvement et étapes après un changement de liaisons : to(coordonnée) donne son nouveau nom, ou
 // null si elle n'existe plus ; un lien qui perd une de ses coordonnées s'en va avec elle.
 export function relink(code, to) {
+  const st = readStages(code), moved = st?.map((l) => l.map(([n, q]) => [to(n), q]).filter(([n]) => n != null));
+  return [...relinkCouplings(code, to), ...(st?.length ? setStages(code, moved) : [])];
+}
+function relinkCouplings(code, to) {
   const c = assemblyCall(code), g = c?.couplings; if (!g || code[g.from] !== '[') return [];
   const items = listItems(code, g.from, g.to), out = [], gone = [];
   items.forEach((it, k) => {

@@ -5,8 +5,8 @@ import { polyClick, TWO_CLICK, THREE_CLICK, inferPoint, ellipseClick, ellipseOut
 import { parseDim, dimOk } from './expr.js'; import { splitIntoFaces, closesByEnds } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo, forgetSketch } from './sketch_history.js';
 import { projectFace } from './sketch_copy.js'; import { snapPoint, faceCornerPoint, gridPoint } from './sketch_snap.js';
 import { arcPoints, loopPoints, loopOutline, splinePoints, centerArc } from './sketch_arcs.js'; import { filletClick } from './sketch_fillet.js'; import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { dropAuto } from './sketch_auto.js'; import { startTrace, renameSides } from './face_names.js';
-import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction }; import { splineClick, endSpline, splines, splineDistance, usesPoint } from './sketch_splines.js'; import { SketchGrid, drawingBox } from './sketch_grid.js'; import { toolHelp } from './toolbar.js';
-import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf, profileUse } from './sketch_parse.js'; import { intersectPart, slice, splitFixed, modelSnap } from './sketch_intersect.js';
+import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction }; import { splineClick, endSpline, splines, splineDistance, usesPoint, looseSplines } from './sketch_splines.js'; import { SketchGrid, drawingBox } from './sketch_grid.js'; import { toolHelp } from './toolbar.js';
+import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf, profileUse, withOpenCurves } from './sketch_parse.js'; import { intersectPart, slice, splitFixed, modelSnap } from './sketch_intersect.js';
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
 
 const $ = (id) => document.getElementById(id), fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
@@ -236,7 +236,7 @@ export class SketchEditor extends withConstraints(SketchMarks) {
     const user = this.editing && !rib && !(this.loops.length || this.circles.length || this.ellipses.length) && profileUse(this.ctx.code?.() ?? '', this.editing.name);
     if (user) { this.split = false; this.toolError = `Plus de contour fermé : « ${user} » prend cette esquisse comme profil et deviendrait vide. Refermez le contour, ou Abandonner.`; this.redraw(); return true; }
     const data = {
-      frame: this.plane, planeCode: this.planeCode, code: this.code,
+      frame: this.plane, planeCode: this.planeCode, code: withOpenCurves(this.code, looseSplines(this)),
       kind, editing: this.editing, desc: descOf(this), rename: (code) => renameSides(code, this.editing.name, this.trace, this.lines), loops: this.loops.map((l) => loopOutline(this, l)),
       // Lignes (axes possibles d'une révolution), nommées comme dans la palette.
       lines: this.lines.map(([a, b], i) => ({ name: `L${i + 1}`, a: { ...this.pts[a] }, b: { ...this.pts[b] } })),

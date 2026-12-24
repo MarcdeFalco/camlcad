@@ -45,6 +45,11 @@ export class Drawing {
     })], X = P.map((p) => p.x), Y = P.map((p) => p.y), min = (l) => l.reduce((a, b) => Math.min(a, b), Infinity), max = (l) => l.reduce((a, b) => Math.max(a, b), -Infinity);
     return { x0: min(X), x1: max(X), y0: min(Y), y1: max(Y) };
   }
+  // Copie agrandie de k, tournée de a degrés autour de l'origine, puis déplacée.
+  placed({ k, a, x, y }) {
+    const c = k * Math.cos((a * Math.PI) / 180), n = k * Math.sin((a * Math.PI) / 180), s = (p) => ({ ...p, x: c * p.x - n * p.y + x, y: n * p.x + c * p.y + y });
+    return { lines: this.lines.map((l) => l.map(s)), circles: this.circles.map((p) => ({ ...s(p), r: p.r * k })), arcs: this.arcs.map((e) => ({ c: s(e.c), a: s(e.a), b: s(e.b) })) };
+  }
   shift(dx, dy) {
     const s = (p) => ({ ...p, x: p.x + dx, y: p.y + dy });
     this.lines = this.lines.map((l) => l.map(s)); this.circles = this.circles.map(s); this.arcs = this.arcs.map((a) => ({ c: s(a.c), a: s(a.a), b: s(a.b) }));
