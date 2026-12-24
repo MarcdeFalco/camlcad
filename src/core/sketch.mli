@@ -125,6 +125,17 @@ val ellipse : point -> point -> float -> ellipse t
 val oval : ellipse -> region
 (** Région intérieure à l'ellipse (polygone de 64 côtés). *)
 
+val oval_arc : ellipse -> point -> point -> arc t
+(** [oval_arc e a b] : arc de l'ellipse [e] de [a] à [b], dans le sens trigonométrique ; les
+    deux points sont tenus sur l'ellipse. S'emploie comme un arc de cercle ([along], [back],
+    [tangent_arc]), sauf [arc_radius] qui n'a pas de sens. L'ellipse n'est alors qu'un
+    support : ne pas en prendre aussi l'[oval]. *)
+
+val on_ellipse : point -> ellipse -> constr
+val tangent_ellipse : line -> ellipse -> point -> constr
+(** [tangent_ellipse l e p] : la ligne [l], qui passe par le point [p] de l'ellipse, lui est
+    tangente en ce point (à combiner avec {!on_ellipse}). *)
+
 type edge
 
 val pt : point -> edge

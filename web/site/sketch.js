@@ -7,8 +7,11 @@ import { snapPoint } from './sketch_snap.js';
 import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick, ellipseClick, ellipseOutline } from './sketch_tools.js';
 import { parseDim } from './expr.js'; import { splitIntoFaces } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo } from './sketch_history.js';
 import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js';
-import { deleteSelection } from './sketch_delete.js'; import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js';
-export { toggleConstruction }; const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
+import { deleteSelection } from './sketch_delete.js';
+import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js';
+import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf } from './sketch_parse.js';
+export { toggleConstruction };
+const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
 import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc, fillet } from './sketch_arcs.js';
 
 const $ = (id) => document.getElementById(id);
@@ -110,6 +113,7 @@ export class SketchEditor extends SketchMarks {
       const C = this.pts[c.c], d = Math.abs(Math.hypot(q.x - C.x, q.y - C.y) - c.r);
       if (d < t && (!best || d < best.d)) best = { kind: 'c', i, d };
     });
+    for (const i of freeOvals(this)) { const d = Math.abs(offCurve(ellipseGeo(this, i), q)); if (d < t && (!best || d < best.d)) best = { kind: 'e', i, d }; }
     this.arcs.forEach((_, i) => {
       const d = Math.min(...arcPoints(this, i).map((p) => d2(p, q)));
       if (d < t && (!best || d < best.d)) best = { kind: 'a', i, d };
@@ -121,7 +125,7 @@ export class SketchEditor extends SketchMarks {
     const n = this.nearest(q);
     if (n && n.kind === 'p') return n.i;
     const v = snapPoint(this, q); // origine, intersection de courbes, sommet de la face ou de la pièce
-    if (v) { const i = this.pts.push({ x: v.x, y: v.y, fixed: v.kind === 'origin' || v.kind === 'face' }) - 1; for (const [k, r, val] of v.cons) this.cons.push({ kind: k, refs: [i, r], ...(val === undefined ? {} : { value: val }) }); return i; }
+    if (v) { const i = this.pts.push({ x: v.x, y: v.y, fixed: v.kind === 'origin' || v.kind === 'face' || !this.pts.length, ...(v.kind === 'axis' && !this.pts.length ? { auto: true } : {}) }) - 1; for (const [k, r, val] of v.cons) this.cons.push({ kind: k, refs: [i, r], ...(val === undefined ? {} : { value: val }) }); return i; }
     return inferPoint(this, q, n); // accroche sur une ligne (milieu) ou un cercle : contrainte implicite
   }
 
@@ -191,7 +195,7 @@ export class SketchEditor extends SketchMarks {
   dropPending() {
     const i = this.pending; this.pending = null; this.pending2 = null;
     if (i == null || i !== this.pts.length - 1 || i === 0) return;
-    const used = this.lines.some((l) => l.includes(i)) || this.circles.some((c) => c.c === i) || this.arcs.some((a) => [a.c, a.a, a.b].includes(i)) || this.cons.some((c) => c.refs.includes(i));
+    const used = this.lines.some((l) => l.includes(i)) || this.circles.some((c) => c.c === i) || this.arcs.some((a) => [a.c, a.a, a.b].includes(i)) || this.ellipses.some((e) => e.c === i || e.a === i) || this.cons.some((c) => c.refs.includes(i));
     if (!used) this.pts.pop();
   }
 
@@ -232,7 +236,7 @@ export class SketchEditor extends SketchMarks {
     if (kinds === 'p') out.push(['fix', this.pts[L('p')[0]].fixed ? 'Libérer' : 'Fixer', L('p')]);
     // Cercle : coté au diamètre, comme dans un modeleur (la contrainte reste un rayon).
     if (kinds === 'c') out.push(['radius', 'Diamètre', L('c'), 2 * this.circles[L('c')[0]].r]);
-    if (kinds === 'a') out.push(['arc_radius', 'Rayon', L('a'), arcRadius(this, L('a')[0])]);
+    if (kinds === 'a' && this.arcs[L('a')[0]].e == null) out.push(['arc_radius', 'Rayon', L('a'), arcRadius(this, L('a')[0])]);
     if (kinds === 'la' || kinds === 'al') out.push(['tangent_arc', 'Tangente', [L('l')[0], L('a')[0]]]);
     if (kinds === 'cc') out.push(['equal_radius', 'Même rayon', L('c')], ['concentric', 'Concentriques', L('c')]);
     if (kinds === 'lc' || kinds === 'cl') out.push(['tangent', 'Tangente', [L('l')[0], L('c')[0]]]);
@@ -281,6 +285,7 @@ export class SketchEditor extends SketchMarks {
     if (dflt !== undefined && !Number.isFinite(value)) { this.redraw(); return; }
     const ex = this.asked?.expr; this.asked = null; // cote en expression (paramètres)
     if (kind === 'angle' && value != null) refs = orientAngle(this, refs, value); // angle orienté : du côté où il est déjà
+    if (SketchMarks.REFS[kind] === 'pp') { const a = refs.map((i) => this.pts[i]); if (a.every((p) => p.fixed)) for (const p of a) if (p.auto) p.fixed = false; } // premier point, tenu faute de mieux : la cote à l'origine le place
     this.cons.push(value === undefined ? { kind, refs } : { kind, refs, value: kind === 'radius' ? value / 2 : value, ...(ex ? { expr: kind === 'radius' ? `(${ex}) /. 2.` : ex } : {}) });
     this.sel = []; this.changed();
   }
@@ -304,7 +309,7 @@ export class SketchEditor extends SketchMarks {
       kind, editing: this.editing, desc: descOf(this), loops: this.loops.map((l) => loopOutline(this, l)),
       // Lignes (axes possibles d'une révolution), nommées comme dans la palette.
       lines: this.lines.map(([a, b], i) => ({ name: `L${i + 1}`, a: { ...this.pts[a] }, b: { ...this.pts[b] } })),
-      circles: this.circles.map((c) => ({ x: this.pts[c.c].x, y: this.pts[c.c].y, r: c.r })), ellipses: this.ellipses.map((e) => ellipseOutline(this, e)),
+      circles: this.circles.map((c) => ({ x: this.pts[c.c].x, y: this.pts[c.c].y, r: c.r })), ellipses: freeOvals(this).map((i) => ellipseOutline(this, this.ellipses[i])),
       ribs: ['pipe', 'sweep'].includes(kind) ? this.pipeSegments() : this.openLines().map(([a, b]) => [{ ...this.pts[a] }, { ...this.pts[b] }]), points: this.freePoints().map((i) => ({ ...this.pts[i] })),
     };
     this.suspend();
@@ -331,7 +336,7 @@ export class SketchEditor extends SketchMarks {
     const inLoop = (a, b) => (chain.includes(a) && chain.includes(b)) || seqs.some((l) => l.some((p, k) => { const r = l[(k + 1) % l.length]; return (p === a && r === b) || (p === b && r === a); }));
     this.lines.forEach(([a, b], i) => seg([this.pts[a], this.pts[b]], col('l', i), !inLoop(a, b) && !this.openProfile?.includes(a < b ? `${a},${b}` : `${b},${a}`)));
     for (const l of this.loops) for (const it of l) if (it.s) seg(splinePoints(this, it.s), 0x1f6feb, false);
-    for (const e of this.ellipses) seg([...ellipseOutline(this, e), ellipseOutline(this, e)[0]], 0x1f6feb, false);
+    for (const i of freeOvals(this)) { const l = ellipseOutline(this, this.ellipses[i]); seg([...l, l[0]], col('e', i), false); }
     if (this.spl?.length > 1) seg(splinePoints(this, this.spl), 0x1f6feb, true);
     this.arcs.forEach((_, i) => seg(arcPoints(this, i), col('a', i), !this.openArcs?.has(i) && !seqs.some((l) => l.includes(this.arcs[i].a) && l.includes(this.arcs[i].b)))); // arc tracé (profil) : plein
     this.circles.forEach((c, i) => {
@@ -386,14 +391,4 @@ export class SketchEditor extends SketchMarks {
     $('sketch-revolve').disabled = $('sketch-loft').disabled = $('sketch-extrude').disabled = !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length));
     this.rubber = null; this.drawRubber(); this.drawLabels();
   }
-}
-
-// Description pour le solveur (Cad.Sketch_desc) des structures de l'éditeur.
-export function descOf(ed) {
-  return {
-    points: ed.pts.map((p) => [p.x, p.y, p.fixed]),
-    lines: ed.lines, circles: ed.circles.map((c) => [c.c, c.r]), arcs: ed.arcs.map((a) => [a.c, a.a, a.b]), ellipses: (ed.ellipses ?? []).map((e) => [e.c, e.a, e.ry]),
-    constraints: ed.cons.map((c) => (c.value == null ? { kind: c.kind, refs: c.refs } : c)),
-    loops: ed.loops,
-  };
 }

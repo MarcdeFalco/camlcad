@@ -27,10 +27,11 @@ export function parseSketch(text, params = []) {
   for (const m of text.matchAll(/\b(c\d+) = Sketch\.circle (p\d+) (\(?-?[\d.]+\)?)/g)) circles[idx(m[1])] = { c: idx(m[2]), r: num(m[3]) };
   for (const m of text.matchAll(/\b(e\d+) = Sketch\.ellipse (p\d+) (p\d+) (\(?-?[\d.]+\)?)/g)) ellipses[idx(m[1])] = { c: idx(m[2]), a: idx(m[3]), ry: num(m[4]) };
   for (const m of text.matchAll(/\b(a\d+) = Sketch\.arc (p\d+) (p\d+) (p\d+)/g)) arcs[idx(m[1])] = { c: idx(m[2]), a: idx(m[3]), b: idx(m[4]) };
+  for (const m of text.matchAll(/\b(a\d+) = Sketch\.oval_arc (e\d+) (p\d+) (p\d+)/g)) arcs[idx(m[1])] = { c: ellipses[idx(m[2])]?.c, a: idx(m[3]), b: idx(m[4]), e: idx(m[2]) };
   // Contraintes : une liste « Sketch.[ … ] », ou plusieurs (paquets de 30, voir Sketch_desc.to_code).
   for (const cl of text.matchAll(/Sketch\.\[([\s\S]*?)\]/g)) for (const item of cl[1].split(';').map((s) => s.trim()).filter(Boolean)) {
     const w = item.split(/\s+/), kind = w[0], refs = [];
-    let k = 1; while (k < w.length && /^[plca]\d+$/.test(w[k])) refs.push(idx(w[k++]));
+    let k = 1; while (k < w.length && /^[plcae]\d+$/.test(w[k])) refs.push(idx(w[k++]));
     const rest = w.slice(k).join(' ');
     if (!rest) cons.push({ kind, refs });
     else if (/^\(?-?[\d.]+\)?$/.test(rest)) cons.push({ kind, refs, value: num(rest) });
@@ -47,6 +48,7 @@ export function parseSketch(text, params = []) {
     let d = 0, cur = '';
     for (const ch of body) { if (ch === '[') d++; if (ch === ']') d--; if (ch === ';' && d === 0) { items.push(cur.trim()); cur = ''; } else cur += ch; }
     if (cur.trim()) items.push(cur.trim());
+    if (!items.length) { re.lastIndex = i; continue; } // « loop [] » : une esquisse de lignes ouvertes, sans contour
     loops.push(m[1] === 'loop' ? items.map(idx) : items.map((it) => {
       const sp = /^spline \[(.*)\]$/.exec(it);
       if (sp) return { s: sp[1].split(';').map((x) => idx(x.trim())) };
@@ -97,4 +99,13 @@ export function sketchOf(code, feat) {
   const m = new RegExp(`let%feat ${feat} =([\\s\\S]{0,600}?)\\n  in\\n|let%feat ${feat} =([^\\n]*) in\\n`).exec(code);
   const body = m && (m[1] ?? m[2]); const s = body && /\b(esquisse\d+)\b/.exec(body);
   return s ? s[1] : null;
+}
+// Description pour le solveur (Cad.Sketch_desc) des structures de l'éditeur.
+export function descOf(ed) {
+  return {
+    points: ed.pts.map((p) => [p.x, p.y, p.fixed]),
+    lines: ed.lines, circles: ed.circles.map((c) => [c.c, c.r]), arcs: ed.arcs.map((a) => (a.e == null ? [a.c, a.a, a.b] : [a.c, a.a, a.b, a.e])), ellipses: (ed.ellipses ?? []).map((e) => [e.c, e.a, e.ry]),
+    constraints: ed.cons.map((c) => (c.value == null ? { kind: c.kind, refs: c.refs } : c)),
+    loops: ed.loops,
+  };
 }

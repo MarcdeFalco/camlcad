@@ -16,16 +16,16 @@ export class SketchMarks {
     horizontal: 'Horizontale', vertical: 'Verticale', length: 'Longueur', parallel: 'Parallèles', perpendicular: 'Perpendiculaires',
     equal_length: 'Même longueur', angle: 'Angle', coincident: 'Confondus', distance: 'Distance', hdistance: 'Écart x', vdistance: 'Écart y',
     radius: 'Rayon', equal_radius: 'Même rayon', concentric: 'Concentriques', tangent: 'Tangente', on_line: 'Sur la droite',
-    midpoint: 'Milieu', on_circle: 'Sur le cercle', arc_radius: 'Rayon', tangent_arc: 'Tangente', symmetric: 'Symétrie', point_line_distance: 'Distance au côté',
+    midpoint: 'Milieu', on_circle: 'Sur le cercle', on_ellipse: 'Sur l’ellipse', tangent_ellipse: 'Tangente', arc_radius: 'Rayon', tangent_arc: 'Tangente', symmetric: 'Symétrie', point_line_distance: 'Distance au côté',
   };
-  static GLYPH = { horizontal: 'H', vertical: 'V', parallel: '∥', perpendicular: '⊥', equal_length: '=', equal_radius: '=', concentric: '◎', tangent: 'T', coincident: '•', on_line: '⋯', midpoint: 'M', on_circle: '○', tangent_arc: 'T', symmetric: '⇋' };
-  // Types des références de chaque contrainte : p point, l ligne, c cercle.
+  static GLYPH = { horizontal: 'H', vertical: 'V', parallel: '∥', perpendicular: '⊥', equal_length: '=', equal_radius: '=', concentric: '◎', tangent: 'T', coincident: '•', on_line: '⋯', midpoint: 'M', on_circle: '○', on_ellipse: '○', tangent_ellipse: 'T', tangent_arc: 'T', symmetric: '⇋' };
+  // Types des références de chaque contrainte : p point, l ligne, c cercle, a arc, e ellipse.
   static REFS = {
     horizontal: 'l', vertical: 'l', length: 'l', parallel: 'll', perpendicular: 'll', equal_length: 'll', angle: 'll',
     coincident: 'pp', distance: 'pp', hdistance: 'pp', vdistance: 'pp', radius: 'c', equal_radius: 'cc', concentric: 'cc',
-    tangent: 'lc', on_line: 'pl', midpoint: 'pl', on_circle: 'pc', arc_radius: 'a', tangent_arc: 'la', symmetric: 'ppl', point_line_distance: 'pl',
+    tangent: 'lc', on_line: 'pl', midpoint: 'pl', on_circle: 'pc', on_ellipse: 'pe', tangent_ellipse: 'lep', arc_radius: 'a', tangent_arc: 'la', symmetric: 'ppl', point_line_distance: 'pl',
   };
-  refName(kind, k, i) { return ({ p: 'P', l: 'L', c: 'C', a: 'A' }[SketchMarks.REFS[kind]?.[k]] ?? '#') + (i + 1); }
+  refName(kind, k, i) { return ({ p: 'P', l: 'L', c: 'C', a: 'A', e: 'E' }[SketchMarks.REFS[kind]?.[k]] ?? '#') + (i + 1); }
   consText(c) {
     const v = c.value == null ? '' : c.kind === 'radius' ? ` = Ø${fmt(2 * c.value)} mm` : ` = ${fmt(c.value)}${c.kind === 'angle' ? '°' : ' mm'}`;
     return `${SketchMarks.NAMES[c.kind] ?? c.kind} · ${c.refs.map((i, k) => this.refName(c.kind, k, i)).join(', ')}${v}`;
@@ -177,7 +177,9 @@ export class SketchMarks {
 
   // Outil Cote (D) : ligne → longueur, cercle → rayon, deux points → distance, deux lignes → angle.
   dimClick(q) {
-    const n = this.nearest(q, true);
+    let n = this.nearest(q, true);
+    // L'origine du plan se cote comme un point, même si rien n'y est posé.
+    if (n?.kind !== 'p' && Math.hypot(q.x, q.y) < this.tol()) n = { kind: 'p', i: this.pts.push({ x: 0, y: 0, fixed: true }) - 1 };
     if (!n) { this.sel = []; this.redraw(); return; }
     this.sel = [...this.sel.filter((x) => !(x.kind === n.kind && x.i === n.i)), { kind: n.kind, i: n.i }].slice(-2);
     const kinds = this.sel.map((x) => x.kind).join('');

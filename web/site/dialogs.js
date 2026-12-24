@@ -185,7 +185,7 @@ export class Dialogs {
     const opSel = choice(OPS, P.op, (v) => {
       P.op = v;
       // Couper part en général d'une face, vers l'intérieur de la matière.
-      if (v === 'cut' && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; }
+      if (v === 'cut' && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; P.inward = true; }
       preview();
     });
     dirSel = choice(DIRS, P.dir, (v) => { P.dir = v; preview(); });
@@ -243,7 +243,7 @@ export class Dialogs {
         if (v < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (v > 0 && P.dir === 'flip') { P.dir = 'one'; dirSel.value = 'one'; }
         P.h = Math.abs(v); hIn.value = String(P.h); preview();
       }, onType: (x) => {
-        if (x < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (x > 0 && P.dir === 'flip') { P.dir = 'one'; dirSel.value = 'one'; } // négatif : de l'autre côté
+        if (x < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (x > 0 && P.dir === 'flip' && !P.inward) { P.dir = 'one'; dirSel.value = 'one'; } // négatif : de l'autre côté ; « 30 » tapé après Couper reste vers la matière
         P.h = Math.abs(x); hIn.value = String(P.h); this.gizmo?.set(P.dir === 'flip' ? -P.h : P.h); preview(); } });
       window.camlcadGizmo = this.gizmo; // inspection (tests)
     }

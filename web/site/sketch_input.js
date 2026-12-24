@@ -5,10 +5,10 @@
 // de diamètre) : plus besoin de Sélection, élément, cote, valeur. Ligne (Contour) : longueur et
 // angle, mesuré depuis la ligne qui part du point de départ (la plus proche du curseur), sinon
 // depuis l'horizontale.
-import { TWO_CLICK, polyClick } from './sketch_tools.js';
+import { TWO_CLICK, polyClick, typedEllipse } from './sketch_tools.js';
 import { parseDim } from './expr.js';
 
-export const TYPED = { rect: ['Largeur', 'Hauteur'], crect: ['Largeur', 'Hauteur'], circle: ['Ø'], slot: ['Entraxe', 'Largeur'], cslot: ['Entraxe', 'Largeur'], polygon: ['Ø'], cpolygon: ['Sur plats'], poly: ['Longueur', 'Angle'] };
+export const TYPED = { rect: ['Largeur', 'Hauteur'], crect: ['Largeur', 'Hauteur'], circle: ['Ø'], slot: ['Entraxe', 'Largeur'], cslot: ['Entraxe', 'Largeur'], ellipse: ['Grand axe', 'Petit axe'], polygon: ['Ø'], cpolygon: ['Sur plats'], poly: ['Longueur', 'Angle'] };
 
 const deg = (r) => (r * 180) / Math.PI, norm = (a) => ((a % 360) + 540) % 360 - 180; // ]-180, 180]
 // Ligne de référence de l'angle au départ s : celle des lignes qui en partent dont la demi-droite
@@ -46,6 +46,7 @@ export function typedDims(ed, e) {
     const dims = ins.map((x) => parseDim(x.value, params)), val = dims.map((d) => d?.value ?? null);
     if (poly) { if (val[0] > 0) { box.remove(); typedLine(ed, a, val[0], val[1], dims.map((d) => d?.expr ?? null)); } else ins[0].select(); return; }
     if (!(val[0] > 0) || (ins[1]?.value.trim() && !(val[1] > 0))) { ins[val[0] > 0 ? 1 : 0].select(); return; }
+    if (ed.tool === 'ellipse') { if (!(val[1] > 0)) { ins[1].select(); return; } box.remove(); typedEllipse(ed, val[0], val[1], ed.hover ?? { x: A.x + 1, y: A.y }, dims[0]?.expr); ed.changed(); return; }
     const q = ed.hover ?? { x: A.x + 1, y: A.y + 1 }, sx = Math.sign(q.x - A.x) || 1, sy = Math.sign(q.y - A.y) || 1;
     const h = val[1] ?? (Math.abs(q.y - A.y) * (ed.tool === 'crect' ? 2 : 1) || val[0]);
     const exprs = dims.map((d) => d?.expr ?? null);

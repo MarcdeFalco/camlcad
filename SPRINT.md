@@ -243,6 +243,17 @@ du cache Playwright).
   chaînés, balayage le long d'un arc avec aperçu, Ajuster entre deux cercles, distance tapée
   sans attendre. Écart assumé : le livre assemble des surfaces d'épaisseur nulle, ici un solide
   creusé de 1 mm, imprimable. Scénario `tuto_humain_ch9_cruche.spec.js`.
+- **Black Book ch. 9, Practical 1 (avion jouet)** au clic humain, d'un document vide au STL fermé.
+  Outils : arcs d'ellipse (`Sketch.oval_arc`, `on_ellipse`, `tangent_ellipse`), Ajuster et
+  régions avec des ellipses, ellipse aux deux axes tapés, ligne accrochée au point de tangence,
+  bouts des axes, points posés sur les axes du plan, cote depuis l'origine, molette vers le
+  curseur, commande lancée juste après un clic sur la pièce. Corrigés : clic sur une pièce fusionnée
+  qui choisissait tout le corps (triangle nul, distance `nan`), triangles nuls retirés du STL,
+  accroches sur les sommets de découpage des surfaces courbes, distance tapée après « Couper »
+  qui repartait hors de la matière. Écarts assumés : solides joints au lieu de surfaces cousues
+  (Patch, Reverse Normal et Trim n'ont pas d'objet) ; raccord tangent de la queue et de la dérive
+  (Takeoff) absent, flancs réglés ; profil de queue redessiné au lieu de prendre l'arête du
+  fuselage. Scénario `tuto_humain_ch9_avion.spec.js`.
 
 ## En cours
 - Fin du sprint (27/11, 6 h) : les lots 44 à 65 partent en PR groupées de 2 à 6 lots (la CI

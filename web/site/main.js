@@ -9,7 +9,7 @@ import { oCaml } from '@codemirror/legacy-modes/mode/mllike';
 import { setDiagnostics } from '@codemirror/lint';
 import { StateEffect, StateField, Compartment } from '@codemirror/state';
 import { Decoration } from '@codemirror/view';
-import { SketchEditor, toggleConstruction, planarFace, basePlanes, frameCode, descOf } from './sketch.js';
+import { SketchEditor, toggleConstruction, planarFace, basePlanes, frameCode } from './sketch.js';
 import { faceLoops, modelPoints, faceSketch } from './planes.js';
 import { FaceCommands } from './face_commands.js';
 import { groupMenus, shortcutsHelp, foldablePalette } from './toolbar.js';
@@ -25,7 +25,7 @@ import { codeEdits, locRangeIn } from './code_edit.js';
 import { Bodies } from './bodies.js';
 import { Inspect } from './inspect.js';
 import { Print3D, drawingDialog } from './print.js';
-import { prepareEdit, sameCode, sketchOf, findSketch } from './sketch_parse.js';
+import { prepareEdit, sameCode, sketchOf, findSketch, descOf } from './sketch_parse.js';
 import * as feats from './dialogs_features.js';
 import * as paths from './dialogs_paths.js';
 
@@ -74,7 +74,7 @@ worker.onmessage = ({ data: m }) => {
   if (m.kind === 'sketch') { if (waiter) { const w = waiter; waiter = null; w(m); } else if (verify) { const v = verify; verify = null; openVerified(v, m); } else sketch.onSolved(m); return; }
   if (m.kind === 'edit') { edits.get(m.id)?.(m); edits.delete(m.id); return; }
   if (m.kind === 'export3mf') { download(new Blob([m.data], { type: 'model/3mf' }), '3mf'); return; }
-  if (m.kind === 'pick') { if (m.fid >= 0) selectFeature(m.fid, true); return; }
+  if (m.kind === 'pick') { const k = waitPick; waitPick = null; if (m.fid >= 0) selectFeature(m.fid, true); if (typeof k === 'string') COMMANDS[k](); return; }
   if (m.kind === 'pose') { mech.onPose(m); return; }
   inflight = false;
   const fromEval = sentCode != null;
@@ -169,7 +169,7 @@ canvas.addEventListener('pointerup', (e) => {
     const f = planarFace(lastMesh, hit.faceIndex);
     if (faces.active) { if (f) faces.onFace(hit, f); return; }
     if (picking) { if (f) { const ex = extrudePick; stopPicking(); if (ex) faces.extrude(f); else onFace(f); } return; }
-    worker.postMessage({ kind: 'pick', id: 0, point: hit.point.toArray(), overrides: [] });
+    waitPick = true; worker.postMessage({ kind: 'pick', id: 0, point: hit.point.toArray(), overrides: [] });
     showFace(f);
   } else if (!picking) { selectFeature(null, false); showFace(null); }
 });
@@ -246,7 +246,8 @@ for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { if 
 const usedAsCut = (id) => journal.features.some((r) => r.op === 'difference' && r.deps.includes(id) && r.deps[0] !== id);
 // Dernière esquisse terminée qu'aucune feature n'utilise encore : Extrusion la prend d'office.
 const freeSketch = () => { const c = view.state.doc.toString(); return [...c.matchAll(/let%sketch ([a-z_][\w']*)/g)].map((m) => m[1]).reverse().find((n) => (c.match(new RegExp(`\\b${n}\\b`, 'g')) ?? []).length === 1); };
-const needSel = () => { if (selected == null) notify('Sélectionnez d’abord une feature (frise, navigateur ou pièce).', true); return selected != null; };
+let waitPick = null; // clic envoyé au worker (true), et la commande lancée avant sa réponse (son nom)
+const needSel = (cmd) => { if (waitPick) { waitPick = cmd; return false; } if (selected == null) notify('Sélectionnez d’abord une feature (frise, navigateur ou pièce).', true); return selected != null; };
 const COMMANDS = {
   sketch: startPicking,
   // Extrusion : l'esquisse en cours, la face déjà cliquée, ou une face (ou un plan) à cliquer.
@@ -254,16 +255,16 @@ const COMMANDS = {
   revolve: () => (sketch.active ? sketch.finish('revolve') || notify('Fermez un contour ou tracez un cercle avant la révolution.', true) : (notify('Esquissez d’abord le profil, puis « Révolution ».'), startPicking())),
   ...faces.commands,
   torus: () => dialogs.primitive('torus'), coil: () => dialogs.primitive('coil'), thread: () => feats.threadRod(dialogs),
-  pattern: () => needSel() && feats.pattern(dialogs, journal.features[selected], selGeo(), usedAsCut(selected)),
-  mirror: () => needSel() && feats.mirror(dialogs, journal.features[selected], selGeo(), usedAsCut(selected)),
+  pattern: () => needSel('pattern') && feats.pattern(dialogs, journal.features[selected], selGeo(), usedAsCut(selected)),
+  mirror: () => needSel('mirror') && feats.mirror(dialogs, journal.features[selected], selGeo(), usedAsCut(selected)),
   measure: () => inspect.startMeasure(), zebra: () => notify(vp.toggleZebra() ? 'Analyse zébrée : bandes réfléchies.' : 'Analyse zébrée retirée.'), draft: () => notify(vp.toggleDraft() ? 'Dépouille (démoulage selon +z) : vert en dépouille, jaune vertical, rouge en contre-dépouille.' : 'Analyse de dépouille retirée.'), section: () => inspect.section(), props: () => inspect.properties(),
   help: () => shortcutsHelp(dialogs), shell: () => { const f = face; showFace(null); shellDialog(dialogs, { face: f, feat: f || selected == null ? null : journal.features[selected] }); }, loft: () => (sketch.active ? sketch.finish('loft') : loftProfiles(dialogs)), split: () => feats.split(dialogs, allPlanes()), combine: () => feats.combine(dialogs, journal), move: () => feats.move(dialogs), scale: () => feats.scale(dialogs),
   offsetplane: () => { const f = face; showFace(null); offsetPlane(dialogs, newPlane, f); }, angleplane: () => anglePlane(dialogs, (f) => newPlane(`(* construction *) ${frameCode(f)}`)),
   box: () => dialogs.primitive('box'), cylinder: () => dialogs.primitive('cylinder'), sphere: () => dialogs.primitive('sphere'),
-  edit: () => needSel() && dialogs.feature(selected),
+  edit: () => needSel('edit') && dialogs.feature(selected),
   params: openParams,
-  suppress: () => needSel() && timeline.run({ op: 'suppress', fid: selected, on: !journal.features[selected].suppressed }),
-  delete: () => needSel() && timeline.remove(selected),
+  suppress: () => needSel('suppress') && timeline.run({ op: 'suppress', fid: selected, on: !journal.features[selected].suppressed }),
+  delete: () => needSel('delete') && timeline.remove(selected),
   look: () => (face ? vp.lookAt(face.frame) : notify('Cliquez d’abord une face plane de la pièce.', true)),
   fit: () => vp.fit(sketch.active ? [sketch.group] : mech.active ? mech.state.meshes : undefined), // en esquisse : le dessin
   motion: () => mech.panel(), study: () => motionStudy(mech, dialogs), importstl: () => importStl(dialogs, worker), appearance: () => appearanceDialog(dialogs, vp), thickness: () => thicknessDialog(dialogs, vp), video: () => mech.record((b) => download(b, 'webm')) && notify('Enregistrement d’un cycle (4 s)…'), explode: () => mech.explodePanel(), interference: () => mech.interPanel(),
@@ -310,7 +311,6 @@ const timeline = new Timeline({
   },
 });
 window.camlcadTimeline = timeline; // inspection (tests)
-
 
 function selectFeature(fid, moveCursor) {
   selected = fid;

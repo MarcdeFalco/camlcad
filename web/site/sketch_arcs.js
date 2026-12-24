@@ -1,18 +1,17 @@
 // Arcs d'esquisse (Black Book ch. 2 : arc par le centre, oblong, congé d'esquisse).
 // Un arc est { c, a, b } (indices de points) parcouru de a vers b dans le sens
 // trigonométrique ; dans une boucle, {a:k} le suit de son début à sa fin, {r:k} à l'envers
-// (format de Cad.Sketch_desc, voir web/toplevel.ml).
+// (format de Cad.Sketch_desc, voir web/toplevel.ml). Un arc d'ellipse porte en plus e, l'indice
+// de l'ellipse (sketch_curves.js).
+import { arcGeo, pointOn } from './sketch_curves.js';
 
 const add = (ed, x, y) => (ed.pts.push({ x, y, fixed: false }), ed.pts.length - 1);
 const cons = (ed, kind, refs, value) => ed.cons.push(value === undefined ? { kind, refs } : { kind, refs, value });
 
 // Points d'un arc (de a vers b, sens trigonométrique), pour le dessin et l'aperçu.
 export function arcPoints(ed, k, rev = false) {
-  const { c, a, b } = ed.arcs[k], C = ed.pts[c], A = ed.pts[a], B = ed.pts[b];
-  const r = Math.hypot(A.x - C.x, A.y - C.y), t0 = Math.atan2(A.y - C.y, A.x - C.x);
-  let sw = Math.atan2(B.y - C.y, B.x - C.x) - t0; if (sw <= 1e-9) sw += 2 * Math.PI;
-  const n = Math.max(2, Math.ceil(sw / (Math.PI / 36)));
-  const ps = Array.from({ length: n + 1 }, (_, i) => ({ x: C.x + r * Math.cos(t0 + (sw * i) / n), y: C.y + r * Math.sin(t0 + (sw * i) / n) }));
+  const g = arcGeo(ed, k), n = Math.max(2, Math.ceil(g.span / (Math.PI / 36)));
+  const ps = Array.from({ length: n + 1 }, (_, i) => pointOn(g, g.ta + (g.span * i) / n));
   return rev ? ps.reverse() : ps;
 }
 export const arcRadius = (ed, k) => { const { c, a } = ed.arcs[k]; return Math.hypot(ed.pts[a].x - ed.pts[c].x, ed.pts[a].y - ed.pts[c].y); };
@@ -135,7 +134,7 @@ export function fillet(ed, p, r, chamfer = false) {
 // points de tangence ; la ligne d'origine reste en construction (sa cote de longueur aussi).
 // Rend null si fait, undefined si p ne relie pas une ligne et un arc, sinon un message.
 function filletLineArc(ed, p, r) {
-  const li = ed.lines.findIndex(([a, b]) => a === p || b === p), k = ed.arcs.findIndex((a) => a.a === p || a.b === p);
+  const li = ed.lines.findIndex(([a, b]) => a === p || b === p), k = ed.arcs.findIndex((a) => a.e == null && (a.a === p || a.b === p));
   if (li < 0 || k < 0) return undefined;
   const U = ed.pts[ed.lines[li][0] === p ? ed.lines[li][1] : ed.lines[li][0]], P = ed.pts[p], A = ed.arcs[k], C = ed.pts[A.c];
   const R = Math.hypot(P.x - C.x, P.y - C.y), L = Math.hypot(U.x - P.x, U.y - P.y), u = norm(U.x - P.x, U.y - P.y), nr = { x: -u.y, y: u.x };

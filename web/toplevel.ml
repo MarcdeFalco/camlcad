@@ -309,7 +309,7 @@ let sketch id (o : Js.Unsafe.any) =
       lines = Array.map (fun l -> (it (get l 0), it (get l 1))) (arr "lines");
       circles = Array.map (fun c -> (it (get c 0), fl (get c 1))) (arr "circles");
       arcs =
-        (if Js.Optdef.test (Js.Unsafe.get o "arcs") then Array.map (fun a -> (it (get a 0), it (get a 1), it (get a 2))) (arr "arcs")
+        (if Js.Optdef.test (Js.Unsafe.get o "arcs") then Array.map (fun a -> (it (get a 0), it (get a 1), it (get a 2), if Js.to_string (Js.typeof (get a 3)) = "number" then Some (it (get a 3)) else None)) (arr "arcs")
          else [||]);
       ellipses =
         (if Js.Optdef.test (Js.Unsafe.get o "ellipses") then Array.map (fun e -> (it (get e 0), it (get e 1), fl (get e 2))) (arr "ellipses")
@@ -354,8 +354,8 @@ let sketch id (o : Js.Unsafe.any) =
   post (obj (("kind", str "sketch") :: ("id", id) :: kvs)) (jsarr [])
 
 (* Sélection : la feature dont la surface passe le plus près du point (à moins
-   de 0,5 mm) ; à
-   égalité (surface commune), la plus élémentaire (moins de dépendances). *)
+   de 0,5 mm) ; à égalité (surface commune, au dixième de millimètre : un booléen retriangule
+   les flancs gauches d'un lissage), la plus élémentaire (moins de dépendances). *)
 let pick id (p : Geom.V3.t) =
   let fid =
     match !last_journal with
@@ -363,14 +363,14 @@ let pick id (p : Geom.V3.t) =
     | Some j ->
         let key (f : Cad.Doc.feature_info) =
           let d = Cad.Mesh.distance (E.mesh cache f.f_shape) p in
-          (Float.round (d *. 100.), List.length f.f_deps, f.f_id)
+          (Float.round (d *. 10.), List.length f.f_deps, f.f_id)
         in
         List.fold_left
           (fun best (f : Cad.Doc.feature_info) ->
             if f.f_suppressed then best
             else match best with Some (k, _) when k <= key f -> best | _ -> Some (key f, f.f_id))
           None j.features
-        |> Option.fold ~none:(-1) ~some:(fun ((d, _, _), fid) -> if d > 50. then -1 else fid)
+        |> Option.fold ~none:(-1) ~some:(fun ((d, _, _), fid) -> if d > 5. then -1 else fid)
   in
   post (obj [ ("kind", str "pick"); ("id", id); ("fid", num (float fid)) ]) (jsarr [])
 

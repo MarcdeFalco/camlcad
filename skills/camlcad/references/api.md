@@ -163,7 +163,8 @@ val point : ?fixed:bool -> float -> float -> point t     (* valeurs INITIALES *)
 val line : point -> point -> line t
 val circle : ?fixed_radius:bool -> point -> float -> circle t
 val arc : point -> point -> point -> arc t   (* arc c a b : centre c, de a vers b, sens trigo *)
-val ellipse : point -> point -> float -> ellipse t
+val ellipse : point -> point -> float -> ellipse t   (* centre, bout du grand axe, demi-petit axe *)
+val oval_arc : ellipse -> point -> point -> arc t    (* arc de l'ellipse, sens trigo ; s'emploie avec along / back *)
 val start_ / end_ : line -> point     val center : circle -> point
 val arc_center / arc_start / arc_end : arc -> point
 
@@ -173,6 +174,7 @@ fix p x y  coincident p q  horizontal l  vertical l  distance p q d  length l d
 equal_length l1 l2  parallel l1 l2  perpendicular l1 l2  angle l1 l2 deg
 on_line p l  point_line_distance p l d  midpoint p l  radius c r  equal_radius c1 c2
 on_circle p c  tangent l c  concentric c1 c2  arc_radius a r  tangent_arc l a
+on_ellipse p e  tangent_ellipse l e p (* p : point de contact *)
 symmetric p q l  hdistance p q dx (* x q - x p, signé *)  vdistance p q dy
 
 (* régions (résultat de l'esquisse) *)

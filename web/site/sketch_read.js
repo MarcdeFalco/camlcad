@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { prepareEdit } from './sketch_parse.js';
 import { loopOutline } from './sketch_arcs.js';
 import { ellipseOutline } from './sketch_tools.js';
+import { freeOvals } from './sketch_curves.js';
 
 const circle = (x, y, r) => Array.from({ length: 72 }, (_, i) => ({ x: x + r * Math.cos((i / 36) * Math.PI), y: y + r * Math.sin((i / 36) * Math.PI) }));
 
@@ -12,7 +13,7 @@ export function readSketch(ctx, name) {
   const r = prepareEdit(ctx.codeText(), name, ctx.allPlanes(), ctx.journal()?.params ?? []);
   if (typeof r === 'string') return null;
   const s = r.data;
-  const outlines = [...s.loops.map((l) => loopOutline(s, l)), ...s.circles.map((c) => circle(s.pts[c.c].x, s.pts[c.c].y, c.r)), ...s.ellipses.map((e) => ellipseOutline(s, e))];
+  const outlines = [...s.loops.map((l) => loopOutline(s, l)), ...s.circles.map((c) => circle(s.pts[c.c].x, s.pts[c.c].y, c.r)), ...freeOvals(s).map((i) => ellipseOutline(s, s.ellipses[i]))];
   return { name, frame: r.frame, plane: r.planeCode, outlines, sk: { frame: r.frame, loops: outlines, circles: [], lines: [] } };
 }
 
