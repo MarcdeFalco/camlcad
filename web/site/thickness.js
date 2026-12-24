@@ -61,13 +61,11 @@ export function thicknessDialog(d, vp) {
   const part = vp.part;
   if (!part) { d.ctx.notify('Pas de pièce à analyser.', true); return; }
   const P = { min: 1.2 }, info = el('div', { id: 'thickness-info', className: 'hint' });
-  const { pos, th, area, min } = thicknesses(part.geometry.attributes.position.array);
-  const g = new THREE.BufferGeometry(), col = new Float32Array(pos.length);
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  const map = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.6 }));
-  part.visible = false; vp.scene.add(map);
+  const g = new THREE.BufferGeometry(), map = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.6 }));
+  let found = null, col, closed = false;
   const paint = () => {
+    if (!found) return;
+    const { th, area, min } = found;
     let thin = 0, total = 0;
     th.forEach((v, t) => {
       total += area[t]; if (v < P.min) thin += area[t];
@@ -84,6 +82,16 @@ export function thicknessDialog(d, vp) {
     el('div', { className: 'hint', textContent: 'Rouge : plus fin que le seuil (1,2 mm : trois traits d’une buse de 0,4) ; jaune : moins du double.' }),
     info,
   ], { key: 'thickness', okLabel: 'Fermer', cancel: false });
-  d.ctx.onCloseExtra = () => { vp.scene.remove(map); g.dispose(); map.material.dispose(); part.visible = true; };
-  paint();
+  d.ctx.onCloseExtra = () => { closed = true; vp.scene.remove(map); g.dispose(); map.material.dispose(); part.visible = true; };
+  // Une grosse pièce prend plusieurs secondes : le dialogue s'affiche d'abord, le calcul suit.
+  info.textContent = 'Analyse en cours…';
+  requestAnimationFrame(() => setTimeout(() => {
+    if (closed) return;
+    found = thicknesses(part.geometry.attributes.position.array);
+    col = new Float32Array(found.pos.length);
+    g.setAttribute('position', new THREE.BufferAttribute(found.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    part.visible = false; vp.scene.add(map);
+    paint();
+  }));
 }

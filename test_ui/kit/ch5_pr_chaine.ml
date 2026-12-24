@@ -1,0 +1,15 @@
+(* Black Book ch. 5, Practice (maillon) : pièce telle que la construit le scénario tuto_chaine.spec.js au clic. *)
+open Cad
+
+(* Commencez par « Esquisse » ou « Boîte » dans la barre d'outils. *)
+let model : Shape.t Doc.t =
+  let%feat tuyau1 =
+    Shape.((union [ sweep (Profile.circle ~r:2.5) [ Geom.V3.v 14.99 (-12.5) 0.; Geom.V3.v 30. (-12.5) 0.; Geom.V3.v 31.09 (-12.45) 0.; Geom.V3.v 32.17 (-12.31) 0.; Geom.V3.v 33.24 (-12.07) 0.; Geom.V3.v 34.28 (-11.75) 0.; Geom.V3.v 35.28 (-11.33) 0.; Geom.V3.v 36.25 (-10.83) 0.; Geom.V3.v 37.17 (-10.24) 0.; Geom.V3.v 38.03 (-9.58) 0.; Geom.V3.v 38.84 (-8.84) 0.; Geom.V3.v 39.58 (-8.03) 0.; Geom.V3.v 40.24 (-7.17) 0.; Geom.V3.v 40.83 (-6.25) 0.; Geom.V3.v 41.33 (-5.28) 0.; Geom.V3.v 41.75 (-4.28) 0.; Geom.V3.v 42.07 (-3.24) 0.; Geom.V3.v 42.31 (-2.17) 0.; Geom.V3.v 42.45 (-1.09) 0.; Geom.V3.v 42.5 0. 0.; Geom.V3.v 42.45 1.09 0.; Geom.V3.v 42.31 2.17 0.; Geom.V3.v 42.07 3.24 0.; Geom.V3.v 41.75 4.28 0.; Geom.V3.v 41.33 5.28 0.; Geom.V3.v 40.83 6.25 0.; Geom.V3.v 40.24 7.17 0.; Geom.V3.v 39.58 8.03 0.; Geom.V3.v 38.84 8.84 0.; Geom.V3.v 38.03 9.58 0.; Geom.V3.v 37.17 10.24 0.; Geom.V3.v 36.25 10.83 0.; Geom.V3.v 35.28 11.33 0.; Geom.V3.v 34.28 11.75 0.; Geom.V3.v 33.24 12.07 0.; Geom.V3.v 32.17 12.31 0.; Geom.V3.v 31.09 12.45 0.; Geom.V3.v 30. 12.5 0.; Geom.V3.v 14.99 12.5 0. ]; sweep (Profile.circle ~r:2.5) [ Geom.V3.v 15.01 12.5 0.; Geom.V3.v 0. 12.5 0.; Geom.V3.v (-1.06) 12.45 0.; Geom.V3.v (-2.11) 12.32 0.; Geom.V3.v (-3.15) 12.1 0.; Geom.V3.v (-4.16) 11.79 0.; Geom.V3.v (-5.15) 11.39 0.; Geom.V3.v (-6.1) 10.91 0.; Geom.V3.v (-7.) 10.36 0.; Geom.V3.v (-7.85) 9.73 0.; Geom.V3.v (-8.65) 9.02 0.; Geom.V3.v (-9.38) 8.26 0.; Geom.V3.v (-10.05) 7.43 0.; Geom.V3.v (-10.64) 6.55 0.; Geom.V3.v (-11.16) 5.63 0.; Geom.V3.v (-11.6) 4.66 0.; Geom.V3.v (-11.95) 3.66 0.; Geom.V3.v (-12.22) 2.63 0.; Geom.V3.v (-12.4) 1.59 0.; Geom.V3.v (-12.49) 0.53 0.; Geom.V3.v (-12.49) (-0.53) 0.; Geom.V3.v (-12.4) (-1.59) 0.; Geom.V3.v (-12.22) (-2.63) 0.; Geom.V3.v (-11.95) (-3.66) 0.; Geom.V3.v (-11.6) (-4.66) 0.; Geom.V3.v (-11.16) (-5.63) 0.; Geom.V3.v (-10.64) (-6.55) 0.; Geom.V3.v (-10.05) (-7.43) 0.; Geom.V3.v (-9.38) (-8.26) 0.; Geom.V3.v (-8.65) (-9.02) 0.; Geom.V3.v (-7.85) (-9.73) 0.; Geom.V3.v (-7.) (-10.36) 0.; Geom.V3.v (-6.1) (-10.91) 0.; Geom.V3.v (-5.15) (-11.39) 0.; Geom.V3.v (-4.16) (-11.79) 0.; Geom.V3.v (-3.15) (-12.1) 0.; Geom.V3.v (-2.11) (-12.32) 0.; Geom.V3.v (-1.06) (-12.45) 0.; Geom.V3.v 0. (-12.5) 0.; Geom.V3.v 15.01 (-12.5) 0. ] ]) |> place (Geom.Plane.xy))
+  in
+  let%feat copie2 = Shape.(tuyau1 + (tuyau1 |> rotate ~axis:Geom.V3.ex ~deg:90. |> translate (Geom.V3.v 45. 0. 0.))) in
+  let%feat reseau3 =
+    Shape.(union (List.concat (List.init 2 (fun i -> List.init 1 (fun j ->
+      tuyau1 |> translate (Geom.V3.v (float i *. 90.) (float j *. 10.) (0.)))))))
+  in
+  let%feat resultat3 = Shape.(copie2 + reseau3) in
+  Doc.return resultat3

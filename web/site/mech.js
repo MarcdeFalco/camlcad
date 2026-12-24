@@ -85,6 +85,8 @@ export class Mech {
     return { vertices: Float32Array.from(vertices), triangles: Uint32Array.from(triangles), bodies: { count: s.parts.length, body, names: s.parts.map((p) => p.name) } };
   }
   visible(on) { for (const o of this.state?.meshes ?? []) o.visible = on; }
+  // L'assemblage en un maillage pour la mise en plan : triangle → pièce, noms des pièces.
+  assemblyMesh() { const m = this.mesh(); return m && { ...m, partOf: Int32Array.from(m.bodies.body), names: m.bodies.names }; }
 
   onPose(m) {
     this.inflight = false; const posed = this.posed; this.posed = null; if (posed) setTimeout(posed); // pièces placées

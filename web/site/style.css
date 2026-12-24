@@ -252,6 +252,26 @@ ol.picklist li:not(.hint) span::before { counter-increment:p; content:counter(p)
 /* Sélection par fenêtre en esquisse : trait plein (entièrement dedans), pointillé (touché). */
 #sketch-box { position:absolute; z-index:3; pointer-events:none; border:1px solid #1f6feb; background:rgba(31,111,235,.08); }
 #sketch-box.cross { border-style:dashed; background:rgba(46,204,113,.08); }
+
+/* Atelier de mise en plan */
+#drawing-ws { position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex; flex-direction:column; background:var(--panel, #f3f4f6); }
+#drawing-ws[hidden] { display:none; }
+.dws-bar { display:flex; gap:4px; align-items:center; padding:4px 8px; border-bottom:1px solid #d0d4da; background:#fff; }
+.dws-bar .spacer { flex:1; }
+.dws-tool { display:flex; flex-direction:column; align-items:center; font-size:11px; min-width:64px; }
+.dws-tool i { font-style:normal; font-size:16px; }
+.dws-tool.on { background:#dbe7fb; border-color:#1f6feb; }
+.dws-body { flex:1; display:flex; min-height:0; }
+.dws-panel { width:220px; padding:8px; overflow:auto; border-right:1px solid #d0d4da; background:#fafbfc; font-size:12px; }
+.dws-panel h4 { margin:12px 0 4px; font-size:11px; color:#555; }
+.dws-row { display:flex; flex-direction:column; gap:2px; margin:4px 0; }
+.dws-row span { color:#555; }
+.dws-hint { background:#eef3fb; padding:6px; border-radius:4px; line-height:1.35; }
+.dws-sheet { flex:1; position:relative; padding:12px; background:#8a929c; }
+.dws-sheet svg { position:absolute; inset:12px; width:calc(100% - 24px); height:calc(100% - 24px); }
+.dws-main { filter:drop-shadow(0 2px 6px rgba(0,0,0,.3)); }
+.dws-over { pointer-events:none; }
+.dws-main .dim.sel, .dws-main .dim.sel text { stroke:#1f6feb; fill:#1f6feb; }
 .pdrop { margin-left:4px; border:none; background:none; color:var(--muted); cursor:pointer; padding:0 4px; }
 .pdrop:hover { color:var(--err); }
 
