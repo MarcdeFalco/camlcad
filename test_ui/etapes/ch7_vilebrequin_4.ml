@@ -216,8 +216,7 @@ let model : Cad_mech.Assembly.t Doc.t =
   let%feat resultat39 = Shape.(resultat38 - boite39) in
   let bielle = Part.make ~at:(Geom.Frame.at 229. 0. 0.) ~color:(200, 70, 70) "bielle" resultat39
       ~ports:[ ("pivot_axe", Rim.frame resultat36 13 |> Geom.Frame.shift ~z:5.);
-        ("pivot_bielle", Geom.Frame.flip (Rim.frame resultat35 4));
-        ("pivot_bielle_4", Geom.Frame.flip (Rim.frame cylindre33 0)) ] in
+        ("pivot_bielle", Geom.Frame.flip (Rim.frame resultat35 4)) ] in
   let plan40 = Geom.Plane.xz in
   let%sketch esquisse40 =
     let open Sketch.Syntax in
@@ -320,4 +319,4 @@ let model : Cad_mech.Assembly.t Doc.t =
          Joint.revolute ~name:"pivot_bielle" Part.(vilebrequin @: "pivot_bielle") Part.(bielle @: "pivot_bielle");
          Joint.revolute ~name:"pivot_bielle 2" Part.(vilebrequin @: "pivot_bielle_2") Part.(bielle_2 @: "pivot_bielle");
          Joint.revolute ~name:"pivot_bielle 3" Part.(vilebrequin @: "pivot_bielle_3") Part.(bielle_3 @: "pivot_bielle");
-         Joint.revolute ~name:"pivot_bielle 4" Part.(vilebrequin @: "pivot_bielle_4") Part.(bielle_4 @: "pivot_bielle_4") ])
+         Joint.revolute ~name:"pivot_bielle 4" Part.(vilebrequin @: "pivot_bielle_4") Part.(bielle_4 @: "pivot_bielle") ])

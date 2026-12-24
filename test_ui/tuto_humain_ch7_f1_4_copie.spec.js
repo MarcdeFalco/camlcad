@@ -1,4 +1,4 @@
-// Black Book ch. 7, Practical 2 (répartiteur de freinage), suite de tuto_humain_ch7_f1_3_liaisons : copie du second côté, vis et liens.
+// Black Book ch. 7, Practical 2 (répartiteur de freinage), suite de tuto_humain_ch7_f1_3b_verin : copie du second côté, vis et liens.
 import { test, expect } from './fixtures.js';
 import { open, shot, view, where, inter, step, ok, joint, turn, etape, reprendre } from './lib7.js';
 

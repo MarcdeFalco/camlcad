@@ -31,6 +31,7 @@ let pose_fields cache ~check a pose =
 
 let kind_name : Cad_mech.Joint.kind -> string = function
   | Fixed -> "fixed" | Revolute -> "revolute" | Prismatic -> "prismatic" | Screw _ -> "screw"
+  | Cylindrical -> "cylindrical" | Pin_slot -> "pin_slot" | Planar -> "planar" | Ball -> "ball"
 
 (* Résultat d'évaluation : pièces (dans leur repère), liaisons, pose de repos. *)
 let reply cache ~fail id json timings (a : A.t) =
@@ -62,12 +63,13 @@ let reply cache ~fail id json timings (a : A.t) =
         jsobj [ ("name", str j.name); ("kind", str (kind_name j.kind)); ("a", index j.parent); ("b", index j.child); ("loop", bool loop) ]
       in
       let coords =
-        List.filter_map
+        List.concat_map
           (fun (j : Cad_mech.Joint.t) ->
-            if j.kind = Fixed then None
-            else
-              let lo, hi = A.travel a j.name in
-              Some (jsobj [ ("name", str j.name); ("lo", num lo); ("hi", num hi); ("unit", str (if j.kind = Prismatic then "mm" else "°")) ]))
+            List.map
+              (fun (c : Cad_mech.Joint.coord) ->
+                let lo, hi = A.travel a c.coord in
+                jsobj [ ("name", str c.coord); ("lo", num lo); ("hi", num hi); ("unit", str (if c.linear then "mm" else "°")) ])
+              j.coords)
           (A.joints a)
       in
       cost := 0.;
@@ -105,7 +107,7 @@ let pull cache id d =
       send_pose id (("ok", bool true) :: pose_fields cache ~check:false a p)
 
 (* Cercles de chaque pièce, nommés par la première feature du journal qui les porte :
-   {center, normal, r, feature, index, flip}, dans le repère de la pièce. [flip] : la feature est un
+   {center, normal, r, feature, index, flip} (une sphère : [ball] à la place de [flip]), dans le repère de la pièce. [flip] : la feature est un
    outil retranché, son cercle regarde la matière ; retourné, il en sort. *)
 let rims id (journal : Cad.Doc.journal option) =
   match (!last_asm, journal) with
@@ -120,6 +122,15 @@ let rims id (journal : Cad.Doc.journal option) =
         let final = Hashtbl.create 64 in
         List.iter (fun c -> Hashtbl.replace final (key c) ()) (Cad.Rim.all p.shape);
         let back (c : Cad.Rim.t) = { c with normal = Geom.V3.neg c.normal } in
+        let balls (f : Cad.Doc.feature_info) =
+          List.mapi (fun k c -> (k, c)) (Cad.Rim.balls f.f_shape)
+          |> List.filter_map (fun (k, (c : Cad.Rim.t)) ->
+                 if Hashtbl.mem seen (`Ball (key c)) then None
+                 else begin
+                   Hashtbl.replace seen (`Ball (key c)) ();
+                   Some (jsobj [ ("center", vec c.center); ("normal", vec c.normal); ("r", num c.r); ("feature", str f.f_name); ("index", num (float k)); ("ball", bool true) ])
+                 end)
+        in
         List.concat_map
           (fun (f : Cad.Doc.feature_info) ->
             if f.f_suppressed || not (Hashtbl.mem terms (Cad.Shape.id f.f_shape)) then []
@@ -128,12 +139,13 @@ let rims id (journal : Cad.Doc.journal option) =
               |> List.filter_map (fun (k, (c : Cad.Rim.t)) ->
                      let flip = (not (Hashtbl.mem final (key c))) && Hashtbl.mem final (key (back c)) in
                      let true_c = if flip then back c else c in
-                     if Hashtbl.mem seen (key true_c) then None
+                     if Hashtbl.mem seen (`Rim (key true_c)) then None
                      else begin
-                       Hashtbl.replace seen (key true_c) ();
+                       Hashtbl.replace seen (`Rim (key true_c)) ();
                        Some
                          (jsobj [ ("center", vec c.center); ("normal", vec c.normal); ("r", num c.r); ("feature", str f.f_name); ("index", num (float k)); ("flip", bool flip) ])
-                     end))
+                     end)
+              |> fun l -> l @ balls f)
           j.features
       in
       post (obj [ ("kind", str "rims"); ("id", id); ("parts", jsarr (List.map (fun p -> jsarr (of_part p)) (A.parts a))) ]) (jsarr [])

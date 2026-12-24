@@ -1,7 +1,7 @@
 // Black Book ch. 7, Practice 2 (vilebrequin quatre cylindres), suite de tuto_humain_ch7_vilebrequin_1_bati :
 // l'arbre (axe z de la pièce) : tourillons, manetons, flasques à contrepoids, plateau à huit trous.
 import { test, expect } from './fixtures.js';
-import { cmd, open, shot, box, sel, ok, step, feats, sketchOn, circle, contour, extrude, offsetPlane, component, finishComponent, turn, etape, reprendre } from './lib7.js';
+import { cmd, open, shot, box, sel, ok, step, feats, sketchOn, circle, contour, extrude, offsetPlane, component, finishComponent, turn, etape, reprendre, featCount } from './lib7.js';
 import { prim, pattern, volume } from './vilebrequin7.js';
 
 test('ch. 7 Practice 2 : vilebrequin (2) arbre', async ({ page }) => {
@@ -15,7 +15,7 @@ test('ch. 7 Practice 2 : vilebrequin (2) arbre', async ({ page }) => {
   });
   await step('flasques à contrepoids, dans un sens puis dans l’autre', async () => {
     const web = async (z, s) => { // contour : tête autour du maneton, contrepoids élargi en face
-      const n = await page.locator('#timeline .feat').count(), p = await offsetPlane(page, 'Plan XY', z); await sketchOn(page, p, [-20, -20, 20, 20]);
+      const n = await featCount(page), p = await offsetPlane(page, 'Plan XY', z); await sketchOn(page, p, [-20, -20, 20, 20]);
       await contour(page, [[-7, 16], [-4, 18], [4, 18], [7, 16], [9, 0], [14, -4], [12, -11], [6, -16], [-6, -16], [-12, -11], [-14, -4], [-9, 0], [-7, 16]].map(([x, y]) => [x, s * y]));
       await extrude(page, 5, { op: 'Joindre', dir: 'Un côté' }); await feats(page, n + 1);
     };
