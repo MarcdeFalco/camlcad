@@ -41,7 +41,7 @@ export function distanceHandle(vp, { origin, dir, value, onChange, onType }) {
   let field = null, raf = 0;
   if (onType) {
     field = Object.assign(dimInput(v, onType), { id: 'gizmo-field', title: 'Distance (négative : de l’autre côté ; Entrée pour valider le dialogue)' });
-    field.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter' && !field.classList.contains('bad')) document.querySelector('#dialog button.primary')?.click(); };
+    field.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter' && !field.classList.contains('bad')) document.querySelector('#dialog button.primary')?.click(); if (e.key === 'Escape') document.querySelector('#dialog .dfoot button:not(.primary)')?.click(); };
     canvas.parentElement.append(field); setTimeout(() => { field.focus(); field.select(); }); // on tape la distance tout de suite
     const follow = () => { // à gauche de la pointe : le dialogue est à droite
       group.updateMatrixWorld(true);

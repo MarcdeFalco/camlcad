@@ -237,6 +237,14 @@ du cache Playwright).
   (angle réparti de part et d'autre de l'original). Scénario `reseau_circ_sym.spec.js`.
 - Correctif (vu en CI, PR 46) : une esquisse terminée avant sa première résolution reprenait le
   code de l'esquisse précédente ; Lissage et Garder attendent la résolution comme Terminer.
+- Practice 6 à 10 du chapitre 5 et Practice 2 du chapitre 6 (24/12), chacun au clic humain depuis
+  un document vide (`tuto_humain_practice*.spec.js`, `tuto_humain_ch6_practice2.spec.js`). Outils
+  corrigés ou ajoutés en route : perçage à distance de deux bords, ou au centre d'un bord rond même
+  entamé ; symétrie de toute la pièce ; filetage d'une face cylindrique, filet hélicoïdal au profil
+  ISO ; plan d'origine caché par la pièce qui ne prend plus la place de la face visée ; région
+  cliquée d'une esquisse reprise (numérotée comme dans le code) ; nervure menée jusqu'aux parois ;
+  accroche aux coins de la coupe ; calculs et expressions de paramètres dans les champs de cote
+  (extrusion, plan décalé, primitives, perçage).
 
 ## En cours
 - Fin du sprint (27/11, 6 h) : les lots 44 à 65 partent en PR groupées de 2 à 6 lots (la CI
