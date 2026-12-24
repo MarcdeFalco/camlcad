@@ -16,9 +16,9 @@ test('ch. 6 Practice 1 : bielle, au clic humain', async ({ page }) => {
   await page.locator('#tree .row', { hasText: 'Plan XY' }).click(); await expect(page.locator('#palette')).toBeVisible(); await page.waitForTimeout(400);
   await line(0, 0, 20, 1, 250, 0); await fit();
   const pick = async (...pts) => { await page.keyboard.press('Escape'); await page.locator('[data-tool=select]').click(); await S(...pts[0]); await page.keyboard.down('Shift'); for (const p of pts.slice(1)) await S(...p); await page.keyboard.up('Shift'); };
-  const button = async (name) => { await page.getByRole('button', { name, exact: name !== 'Construction' }).click(); await page.waitForTimeout(300); };
   // Le solveur a répondu : les points lus ensuite sont à leur place définitive (CI lente).
   const solved = () => expect.poll(() => page.evaluate(() => window.camlcadSketch.solving ?? 0)).toBe(0);
+  const button = async (name) => { await page.getByRole('button', { name, exact: name !== 'Construction' }).click(); await page.waitForTimeout(300); await solved(); };
   const val = async (v) => { await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type(String(v)); await page.keyboard.press('Enter'); await page.waitForTimeout(400); await solved(); };
   const gap = async (axis, a, b, v) => { await pick(a, b); await button(`Écart ${axis}`); await val(v); };
   const fillet = async (a, b, r) => { await page.locator('[data-tool=fillet]').click(); await S(...a); await S(...b); await val(r); };
@@ -70,14 +70,17 @@ test('ch. 6 Practice 1 : bielle, au clic humain', async ({ page }) => {
   await shot(page, 'p61-14-cote');
   const P3 = await at(() => { const k = window.camlcadSketch; return k.lines[1].map((i) => [k.pts[i].x, k.pts[i].y]); });
   await gap('y', [0, 0], P3[0], 12); P3[0] = await at(() => { const k = window.camlcadSketch, p = k.pts[k.lines[1][0]]; return [p.x, p.y]; });
-  // Posé à 30 puis coté à 21 : à 21, un coin de la pièce l'accrocherait et le fixerait.
-  await page.keyboard.press('l'); await S(88, 60); await S(88, 30); await page.keyboard.press('Escape'); await gap('x', [0, 0], [88, 30], 88);
-  await gap('y', [0, 0], await at(() => { const k = window.camlcadSketch, p = k.pts[k.lines[2][1]]; return [p.x, p.y]; }), 21);
+  // Trait posé de travers et haut, puis mis à la verticale et coté : à (88, 21), un coin de la pièce l'accrocherait.
+  const foot = () => at(() => { const k = window.camlcadSketch, p = k.pts[k.lines[2][1]]; return [p.x, p.y]; });
+  await page.keyboard.press('l'); await S(88, 60); await S(96, 32); await page.keyboard.press('Escape'); await pick([92, 46]); await button('Verticale'); await solved();
+  await gap('x', [0, 0], await foot(), 88);
+  await gap('y', [0, 0], await foot(), 21);
   await cmd(page, 'Arc 3 points'); await S(88, 21); await S(...P3[0]); await S(104.5, 15); await page.waitForTimeout(300);
   const mid = () => at(() => { const k = window.camlcadSketch, a = k.arcs[0], C = k.pts[a.c], P = k.pts[a.a], Q = k.pts[a.b], r = Math.hypot(P.x - C.x, P.y - C.y), m = [P.x + Q.x - 2 * C.x, P.y + Q.y - 2 * C.y], n = Math.hypot(...m); return [C.x + r * m[0] / n, C.y + r * m[1] / n]; });
   await pick([180, 11.3], await mid()); await button('Tangente'); await pick(await mid()); await button('Rayon'); await val(78); await st('1 degré');
   const E = await at(() => { const k = window.camlcadSketch, p = k.pts[k.lines[1][1]]; return [p.x, p.y]; });
-  await page.keyboard.press('l'); await S(...E); await S(E[0], 60); await S(88, 60); await page.keyboard.press('Escape'); await st('2 degrés'); await shot(page, 'p61-15-profil');
+  // Reste libre : la hauteur du haut du profil, hors de la pièce.
+  await page.keyboard.press('l'); await S(...E); await S(E[0], 60); await S(...await at(() => { const k = window.camlcadSketch, p = k.pts[k.lines[2][0]]; return [p.x, p.y]; })); await page.keyboard.press('Escape'); await st('1 degré'); await shot(page, 'p61-15-profil');
   await pick([88, 45], await mid(), [180, 11.3], [E[0], 35], [180, 60], [200, 0]); await button('Symétrie / L1'); await st('1 degré');
   await finish(); await shot(page, 'p61-16-regions'); await sym(100, 'Couper', 4); await home(); await shot(page, 'p61-17-bras'); await vol(347.3, 1.2);
   await again('esquisse4'); await humanClick(page, await worldPoint(page, [255, 5, 0])); await shot(page, 'p61-18-petit'); await sym(42, 'Joindre', 5);
@@ -88,7 +91,7 @@ test('ch. 6 Practice 1 : bielle, au clic humain', async ({ page }) => {
   await dblclickDim(page.locator('#sketch-dims .dim', { hasText: /^R/ })); await val(6); await shot(page, 'p61-21-oblong');
   await finish(); await sym(60, 'Couper', 7); await vol(406.7, 1.2);
   await again('esquisse' + (await at(() => [...document.querySelectorAll('#tree .row')].map((r) => r.textContent.match(/esquisse(\d+)/)?.[1]).filter(Boolean).at(-1)))); await sym(5, 'Joindre', 8); await home(); await shot(page, 'p61-22-ame'); await vol(416, 1.2);
-  for (const [p, d, n] of [[[3, 4, 35], 52, 9], [[252, 3, 21], 24, 10]]) {
+  for (const [p, d, n] of [[[1.5, 1.5, 35], 52, 9], [[250.5, 0.5, 21], 24, 10]]) {
     await page.getByRole('button', { name: 'Perçage' }).click(); await humanClick(page, await worldPoint(page, p)); await shot(page, `p61-23-percage-${d}`); await expect(page.locator('#dialog')).toContainText('centre du bord rond');
     await row(page, 'Diamètre').locator('input').fill(String(d)); await page.getByRole('button', { name: 'OK' }).click(); await feats(n);
   }
