@@ -1,6 +1,7 @@
 open Geom
 
 type coupling = { driver : string; driven : string; ratio : float }
+type law = { input : string; output : string; f : float -> float }
 type pose = (string * float) list
 
 (* Liaison de l'arbre ; [rev] : parcourue de l'enfant vers le parent. *)
@@ -11,7 +12,7 @@ type t = {
   roots : Part.t list;  (* la pièce fixe d'abord *)
   tree : edge list;  (* ordre BFS depuis les racines *)
   loops : Joint.t list;
-  couplings : coupling list;
+  laws : law list;  (* les couplages d'abord, comme lois linéaires *)
 }
 
 let pname ((p : Part.t), _) = p.name
@@ -24,15 +25,18 @@ let rec bfs placed acc todo =
   let ready, rest = List.partition (fun e -> List.mem (pname (above e)) placed) todo in
   if ready = [] then (List.rev acc, rest) else bfs (List.map (fun e -> pname (below e)) ready @ placed) (List.rev_append ready acc) rest
 
-let check_couplings who tree couplings =
+let linear (c : coupling) = { input = c.driver; output = c.driven; f = (fun q -> c.ratio *. q) }
+
+let check_laws who tree laws =
   let coords = List.filter_map (fun e -> if moving e.j then Some e.j.Joint.name else None) tree in
   List.iter
     (fun c ->
-      if not (List.mem c.driver coords && List.mem c.driven coords) then
-        invalid_arg (who ^ " : couplage sur une coordonnée inconnue : " ^ c.driver ^ "/" ^ c.driven))
-    couplings
+      if not (List.mem c.input coords && List.mem c.output coords) then
+        invalid_arg (who ^ " : couplage sur une coordonnée inconnue : " ^ c.input ^ "/" ^ c.output))
+    laws
 
-let make ?(loops = []) ?(couplings = []) ~(ground : Part.t) joints =
+let make ?(loops = []) ?(couplings = []) ?(laws = []) ~(ground : Part.t) joints =
+  let laws = List.map linear couplings @ laws in
   List.iter
     (fun (j : Joint.t) ->
       match j.kind with
@@ -52,10 +56,11 @@ let make ?(loops = []) ?(couplings = []) ~(ground : Part.t) joints =
       if not (List.mem (pname j.parent) known && List.mem (pname j.child) known) then
         invalid_arg ("Assembly.make : boucle vers une pièce inconnue : " ^ j.name))
     loops;
-  check_couplings "Assembly.make" tree couplings;
-  { parts = ground :: List.map (fun e -> fst (below e)) tree; roots = [ ground ]; tree; loops; couplings }
+  check_laws "Assembly.make" tree laws;
+  { parts = ground :: List.map (fun e -> fst (below e)) tree; roots = [ ground ]; tree; loops; laws }
 
-let assemble ?(couplings = []) ?ground (parts : Part.t list) (joints : Joint.t list) =
+let assemble ?(couplings = []) ?(laws = []) ?ground (parts : Part.t list) (joints : Joint.t list) =
+  let laws = List.map linear couplings @ laws in
   let fail fmt = Printf.ksprintf (fun s -> invalid_arg ("Assembly.assemble : " ^ s)) fmt in
   let rec dup what = function [] -> () | x :: r -> if List.mem x r then fail "deux %s « %s »" what x else dup what r in
   let names = List.map (fun (p : Part.t) -> p.name) parts in
@@ -73,7 +78,7 @@ let assemble ?(couplings = []) ?ground (parts : Part.t list) (joints : Joint.t l
     | None, (p : Part.t) :: _ -> Some p.name
     | None, [] -> None
   in
-  let coupled n = List.exists (fun c -> c.driver = n || c.driven = n) couplings in
+  let coupled n = List.exists (fun c -> c.input = n || c.output = n) laws in
   (* Pièces encastrées à la pièce fixe, de proche en proche : un coussinet dans son palier est le bâti. *)
   let rec weld held =
     let more = List.concat_map (fun (j : Joint.t) -> match (j.kind, List.mem (pname j.parent) held, List.mem (pname j.child) held) with Fixed, true, false -> [ pname j.child ] | Fixed, false, true -> [ pname j.parent ] | _ -> []) joints in
@@ -117,9 +122,9 @@ let assemble ?(couplings = []) ?ground (parts : Part.t list) (joints : Joint.t l
       orient (List.map (fun e -> pname (below e)) es @ placed) (List.rev_append es acc) rest
   in
   let tree = orient roots [] (in_order kept) in
-  check_couplings "Assembly.assemble" tree couplings;
+  check_laws "Assembly.assemble" tree laws;
   let part n = List.find (fun (p : Part.t) -> p.name = n) parts in
-  { parts; roots = List.map part roots; tree; loops = in_order loops; couplings }
+  { parts; roots = List.map part roots; tree; loops = in_order loops; laws }
 
 let parts a = a.parts
 let joints a = List.map (fun e -> e.j) a.tree
@@ -163,13 +168,30 @@ let loop_residual w (j : Joint.t) =
   | Prismatic -> v3 (V3.sub d (V3.scale (V3.dot d (Frame.z_axis fp)) (Frame.z_axis fp))) @ same_axes
   | Screw _ -> assert false (* refusée à la construction *)
 
-let coupling_residuals a pose =
+let law_residuals a pose =
   let get n = List.assoc n pose in
-  List.map (fun c -> get c.driven -. (c.ratio *. get c.driver)) a.couplings
+  List.map (fun c -> get c.output -. c.f (get c.input)) a.laws
+
+(* Départ du solveur : ce que les lois tirent directement des pilotes, puis des valeurs de
+   départ. Une loi à paliers ou à sauts est ainsi suivie exactement, là où des pas de Newton
+   pourraient s'arrêter. *)
+let propagate a drivers init =
+  let rec go known = function
+    | [] -> known @ init
+    | todo -> (
+        let has n = List.mem_assoc n known in
+        let todo = List.filter (fun c -> not (has c.output)) todo in
+        let ready c = has c.input in
+        let free c = not (List.exists (fun d -> d.output = c.input) todo) in
+        match (List.find_opt ready todo, List.find_opt free todo) with
+        | Some c, _ | None, Some c -> go ((c.output, c.f (List.assoc c.input (known @ init))) :: known) todo
+        | None, None -> known @ init)
+  in
+  go drivers a.laws
 
 let residuals a pose =
   let w = if a.loops = [] then [] else world_frames a pose in
-  List.concat_map (loop_residual w) a.loops @ coupling_residuals a pose
+  List.concat_map (loop_residual w) a.loops @ law_residuals a pose
 
 let start a from =
   List.filter_map
@@ -179,7 +201,7 @@ let start a from =
 let solve ?(from = []) a drivers =
   let coords = coordinates a in
   List.iter (fun (n, _) -> if not (List.mem n coords) then invalid_arg ("Assembly.solve : coordonnée inconnue " ^ n)) drivers;
-  let init = start a from in
+  let init = propagate a drivers (start a from) in
   let unknowns = List.filter (fun n -> not (List.mem_assoc n drivers)) coords in
   let pose_of x = drivers @ List.mapi (fun i n -> (n, x.(i))) unknowns in
   let f x = Array.of_list (residuals a (pose_of x)) in

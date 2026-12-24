@@ -85,3 +85,11 @@ let%expect_test "sommets d'une face, dans son repère : ils suivent la largeur" 
     (0 0) (20 0) (20 20) (0 20)
     Face.corner : pas de sommet 9 sur la face 1
     |}]
+
+let%expect_test "solide vide (étape supprimée temporairement) : repère du monde, distance nulle" =
+  pp_frame (Face.frame Shape.empty 1);
+  Printf.printf "%g\n" (Face.distance (Geom.Frame.at 0. 0. 5.) Shape.empty 3);
+  [%expect {|
+    origine (0 0 0) x (1 0 0) z (0 0 1)
+    0
+    |}]

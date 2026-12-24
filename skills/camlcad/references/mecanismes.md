@@ -27,8 +27,9 @@ val Joint.screw : ?name:string -> ?limits:float * float -> ?init:float -> pitch:
 
 (* Assembly *)
 type Assembly.coupling = { driver : string; driven : string; ratio : float }  (* q driven = ratio × q driver *)
-val Assembly.make : ?loops:Joint.t list -> ?couplings:Assembly.coupling list -> ground:Part.t -> Joint.t list -> Assembly.t
-val Assembly.assemble : ?couplings:Assembly.coupling list -> ?ground:Part.t -> Part.t list -> Joint.t list -> Assembly.t
+type Assembly.law = { input : string; output : string; f : float -> float }                  (* q output = f (q input) *)
+val Assembly.make : ?loops:Joint.t list -> ?couplings:Assembly.coupling list -> ?laws:Assembly.law list -> ground:Part.t -> Joint.t list -> Assembly.t
+val Assembly.assemble : ?couplings:Assembly.coupling list -> ?laws:Assembly.law list -> ?ground:Part.t -> Part.t list -> Joint.t list -> Assembly.t
   (* liaisons dans n'importe quel ordre et sens : arbre et boucles trouvés tout seuls ; forme écrite par l'éditeur *)
 val Assembly.solve : ?from:pose -> Assembly.t -> (string * float) list -> (pose, string) result
 val Assembly.sweep : ?steps:int -> Assembly.t -> driver:string -> float * float -> (float * pose, string) result list
@@ -64,6 +65,8 @@ val Geom.Frame.between : Geom.Frame.t -> Geom.Frame.t -> Geom.Frame.t   (* plan 
   en donner un.
 - **Couplages** : engrenages `ratio = -. float z1 /. float z2` ; pignon (degrés) →
   crémaillère (mm) : `ratio = rp *. Float.pi /. 180.` avec `rp` le rayon primitif.
+- **Lois** (`~laws`) : quand le rapport n'est pas constant (came et suiveur, croix de Malte,
+  cliquet), donner la fonction ; elle peut avoir des paliers et des sauts.
 - Curseurs de l'éditeur : `~limits` s'il y en a, sinon ±180° (pivot) ou `init ± 50` mm.
 - Pièces qui se touchent par une face : volume d'interférence nul, accepté. Pour une
   impression en place, laisser un **jeu** (0.3 à 0.5 mm) entre pièces qui bougent.
@@ -129,6 +132,20 @@ val Worm.wheel : ?pressure_angle:float -> ?backlash:float -> module_:float -> st
 val Worm.center_distance : module_:float -> d:float -> teeth:int -> float
 val Worm.wheel_phase : teeth:int -> dir:float -> float
 val Worm.ratio : starts:int -> teeth:int -> float
+
+(* Came : loi (degrés → mm) à donner aussi à ~laws ; galet du côté +y *)
+val Cam.rest_to_rest : lift:float -> rise:float -> high:float -> fall:float -> float -> float
+val Cam.profile : ?steps:int -> base:float -> offset:float -> (float -> float) -> Profile.t  (* offset < 0 : came ; > 0 : bord extérieur d'une rainure *)
+val Cam.min_curvature : ?steps:int -> base:float -> (float -> float) -> float                (* le galet doit être plus petit *)
+val Cam.max_pressure_angle : ?steps:int -> base:float -> (float -> float) -> float           (* < 30 à 35° *)
+(* Queue d'aronde le long de x, centrée en y = 0 *)
+val Slide.rail : ?w:float -> ?h:float -> float -> Shape.t
+val Slide.groove : ?clearance:float -> ?w:float -> ?h:float -> float -> Shape.t              (* à retirer *)
+val Slide.width : ?clearance:float -> ?w:float -> ?h:float -> unit -> float
+(* Languette à crochet le long de x, encastrée en x = 0 *)
+val Snap.arm : ?lead:float -> ?release:float -> l:float -> t:float -> w:float -> hook:float -> unit -> Shape.t
+val Snap.reach : ?lead:float -> ?release:float -> l:float -> hook:float -> unit -> float
+val Snap.strain : l:float -> t:float -> hook:float -> float                                  (* < 0.04 en PLA *)
 ```
 
 Deux solides réunis qui ne se touchent que par une face oblique peuvent rester en deux

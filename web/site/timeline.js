@@ -1,6 +1,7 @@
 // Frise (bas de l'écran, avec lecteur et marqueur de retour arrière), navigateur
 // (arbre à gauche) et menu contextuel. Toute action devient une réécriture du
 // code par le worker (Cad.Source_edit) : le code reste la seule source de vérité.
+import { reorder } from './frise_order.js';
 
 export const ICONS = {
   cube: '▣', cylinder: '◎', sphere: '●', extrude: '⬆', revolve: '↻', union: '∪',
@@ -66,13 +67,38 @@ export class Timeline {
       e.classList.add('comb');
     }
     e.dataset.id = f.id;
-    this.bindFeature(e, f);
+    this.bindFeature(e, f, true);
     return e;
   }
-  bindFeature(e, f) {
-    e.onclick = () => this.ctx.select(f.id === this.selected ? null : f.id, true);
+  bindFeature(e, f, drag = false) {
+    e.onclick = () => { if (e.dataset.dragged) { delete e.dataset.dragged; return; } this.ctx.select(f.id === this.selected ? null : f.id, true); };
+    if (drag) e.onpointerdown = (ev) => this.dragChip(e, f, ev);
     e.ondblclick = (ev) => { ev.preventDefault(); this.ctx.select(f.id, true); this.ctx.openEdit(f.id); };
     e.oncontextmenu = (ev) => { ev.preventDefault(); this.ctx.select(f.id, true); this.showMenu(f, ev.clientX, ev.clientY); };
+  }
+
+  // Glisser une étape dans la frise : son bloc de code est déplacé (frise_order.js).
+  dragChip(e, f, ev) {
+    if (ev.button !== 0) return;
+    let on = false, target = null;
+    const chips = () => [...this.bar.querySelectorAll('.feat')].filter((c) => c !== e);
+    const move = (m) => {
+      if (!on && Math.abs(m.clientX - ev.clientX) < 8) return;
+      on = true; e.classList.add('dragging');
+      target = chips().find((c) => { const r = c.getBoundingClientRect(); return m.clientX < r.left + r.width / 2; }) ?? null;
+      for (const c of chips()) c.classList.toggle('drop-before', c === target);
+      this.bar.classList.toggle('drop-end', !target);
+    };
+    const up = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up);
+      if (!on) return;
+      e.classList.remove('dragging'); this.bar.classList.remove('drop-end'); for (const c of chips()) c.classList.remove('drop-before');
+      e.dataset.dragged = 1; setTimeout(() => delete e.dataset.dragged, 0);
+      const code = this.ctx.code(), r = reorder(code, f.name, target ? this.journal.features[Number(target.dataset.id)].name : null);
+      if (r.error) this.ctx.notify(r.error, true);
+      else if (r.code !== code) { this.ctx.apply(r.code); this.ctx.notify(`« ${f.name} » déplacée dans l’historique (Ctrl+Z pour annuler).`); }
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
   }
 
   renderBar() {
@@ -164,7 +190,7 @@ export class Timeline {
       this.eye(originOn, 'Afficher la grille et les axes', () => { this.ctx.toggleOrigin(); this.renderTree(); })));
     if (this.planes?.length && !this.assembly)
       kids.push(this.folder('planes', `Construction (${this.planes.length})`, this.planes.map((k) =>
-        this.leaf('▱', k, { title: 'Nouvelle esquisse sur ce plan', onclick: () => this.ctx.sketchOn(k) }))));
+        this.leaf('▱', k, { title: 'Nouvelle esquisse sur ce plan · clic droit : supprimer', onclick: () => this.ctx.sketchOn(k), onmenu: (x, y) => this.menuAt([['Esquisse sur ce plan', () => this.ctx.sketchOn(k)], ['Supprimer', () => this.ctx.deletePlane(k)]], x, y) }))));
     if (this.sketches.length && !this.assembly) // ouvrir un composant pour voir les siennes
       kids.push(this.folder('sketches', `Esquisses (${this.sketches.length})`, this.sketches.map((s) =>
         this.leaf('✎', s.name, { title: 'Clic : aller au code (pendant Extrusion : extruder ses régions) · double-clic : modifier l’esquisse', onclick: () => this.ctx.sketchClick(s), ondblclick: () => this.ctx.editSketch(s.name), onmenu: (x, y) => this.menuAt([

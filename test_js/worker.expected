@@ -11,6 +11,7 @@ erreur de typage : erreur {"message":"float","line":3,"col":30,"end_line":3,"end
 exception : erreur {"message":"Exception: Failure \"boum\".","line":0,"col":0,"end_line":0,"end_col":0}
 sans model : erreur {"message":"Hint: Did you mean mod or modf?","line":0,"col":0,"end_line":0,"end_col":0}
 ppx : true ; params r=5 ; features boule@4
+grosse fonction : true ; params  ; features 
 bielle : true mech bati,manivelle,coulisseau,bielle manivelle[-180,180]° coulisseau[15,115]mm bielle[-180,180]° 64 0
 pose manivelle=0 : coulisseau=65.000 interférences=0
 pose manivelle=90 : coulisseau=47.697 interférences=0
@@ -34,3 +35,5 @@ supprimer support : refus (« support » est le résultat du modèle (ligne 24))
 angle de trou_aile à 0 : true ; params 5 ; semelle aile trous_semelle trou_aile support
 hauteur de trou_aile en paramètre : true ; params 6 ; semelle aile trous_semelle trou_aile support
 renommer trous_semelle : true ; params 5 ; semelle aile percages trou_aile support
+exception après une cote : erreur {"message":"Exception: Failure \"trop\".","line":0,"col":0,"end_line":0,"end_col":0}
+retour : true ; params  ; features 
