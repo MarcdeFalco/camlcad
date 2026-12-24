@@ -1,12 +1,21 @@
-type t = { name : string; shape : Cad.Shape.t; ports : (string * Geom.Frame.t) list; color : (int * int * int) option }
+type t = {
+  name : string;
+  shape : Cad.Shape.t;
+  ports : (string * Geom.Frame.t) list;
+  color : (int * int * int) option;
+  at : Geom.Frame.t;
+}
 
-let make ?color ?(ports = []) name shape =
+let make ?color ?(at = Geom.Frame.world) ?(ports = []) name shape =
   let rec dup = function
     | [] -> ()
     | (n, _) :: rest -> if List.mem_assoc n rest then invalid_arg ("Part.make : port en double " ^ n) else dup rest
   in
   dup ports;
-  { name; shape; ports; color }
+  { name; shape; ports; color; at }
+
+let copy ?color ?at name p =
+  { p with name; color = (match color with None -> p.color | c -> c); at = Option.value at ~default:p.at }
 
 let port p n =
   match List.assoc_opt n p.ports with

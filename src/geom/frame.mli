@@ -38,6 +38,18 @@ val apply : t -> V3.t -> V3.t
 val apply_dir : t -> V3.t -> V3.t
 (** Direction locale vers direction monde (sans translation). *)
 
+val flip : t -> t
+(** Demi-tour autour de son propre x : même origine, z retourné. Deux faces qui se
+    touchent : le port de l'une est le [flip] du port de l'autre. *)
+
+val shift : ?x:float -> ?y:float -> ?z:float -> ?deg:float -> t -> t
+(** Déplacé de [x], [y], [z] le long de ses propres axes, puis tourné de [deg] autour de
+    son z : décalage et angle d'une liaison ([Rim.frame axe 1 |> Frame.shift ~z:0.3]). *)
+
+val between : t -> t -> t
+(** [between a b] : [a] avancé le long de son z jusqu'à mi-chemin de l'origine de [b]
+    (plan milieu de deux faces parallèles). *)
+
 val to_matrix : t -> float array
 (** Matrice 4x4 homogène, ordre colonne majeur (convention three.js / Manifold). *)
 

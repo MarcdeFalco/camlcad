@@ -25,3 +25,28 @@ let%expect_test "segments : tolérance de corde" =
   (* n = ceil (angle_rad / (2 acos (1 - tol / r))), borné par min/max au prorata de l'angle.
      r = 0.5 : 15.7 -> 16 ; r = 10 : 70.2 -> 71 ; r = 10, 90° : 17.6 -> 18 *)
   [%expect {| 16 71 18 |}]
+
+let%expect_test "sweep : seuls les termes inutiles sont rendus au noyau" =
+  let c = E.create () in
+  let a = Shape.cube (Geom.V3.v 1. 2. 3.) and p = Profile.circle ~r:4. in
+  let vieux = Shape.(a + extrude ~h:7. p) and neuf = Shape.(a - extrude ~h:8. p) in
+  ignore (E.solid c vieux);
+  ignore (E.solid c neuf);
+  Fake_kernel.freed := [];
+  let n = E.sweep c ~keep:[ neuf ] in
+  List.iter print_endline (List.sort compare !Fake_kernel.freed);
+  Printf.printf "%d oubliés\n" n;
+  Fake_kernel.calls := 0;
+  ignore (E.solid c neuf);
+  Printf.printf "gardé : %d appel ; " !Fake_kernel.calls;
+  ignore (E.solid c vieux);
+  Printf.printf "refait : %d appels ; " !Fake_kernel.calls;
+  Fake_kernel.freed := [];
+  ignore (E.sweep c ~keep:[]);
+  Printf.printf "rien à garder : %d rendus\n" (List.length !Fake_kernel.freed);
+  [%expect {|
+    U(cube,ext(contours(1)))
+    ext(contours(1))
+    2 oubliés
+    gardé : 0 appel ; refait : 2 appels ; rien à garder : 6 rendus
+    |}]
