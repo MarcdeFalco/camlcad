@@ -10,7 +10,8 @@
     - [Cylinder] : bas, haut ;
     - [Extrude] : bas, haut ; puis, sans torsion, ni dépouille, ni échelle du haut, un flanc
       par côté des polygones du profil (dans l'ordre de [Profile.view], unions et
-      différences parcourues) ;
+      différences parcourues) ; ceux d'un profil décalé ([Profile.offset]) viennent après
+      toutes les autres faces du solide, déplacés du décalage, et sans sommet connu ;
     - [Revolve] : un disque ou une couronne par côté du profil perpendiculaire à l'axe (dans
       l'ordre de [Profile.view]) ; puis, si l'angle est inférieur à 360°, les deux bouts ;
     - [Loft] : le premier profil (vers l'arrière), le dernier (vers l'avant) ;
@@ -75,7 +76,8 @@ val find : ?eps:float -> Shape.t -> plane -> int option
     - [Cube] : ["bas"], ["haut"], ["avant"] (−y), ["arriere"] (+y), ["gauche"] (−x), ["droite"] (+x) ;
     - [Cylinder], [Extrude] : ["bas"], ["haut"] ; flanc : le nom du côté du profil, ["p3-p7"]
       entre les points 3 et 7 d'une esquisse (numéros de création, le plus petit d'abord),
-      ["c0"], ["c1"]… pour un [Profile.polygon] ; une facette d'arc n'a pas de nom ;
+      ["c0"], ["c1"]… pour un [Profile.polygon] ; une facette d'arc n'a pas de nom ; côté d'un
+      profil décalé ([Profile.offset]) : ["decale:p3-p7"] ;
     - [Revolve] : le nom du côté du profil ; ["debut"] et ["fin"] si l'angle est partiel ;
     - [Loft] : ["debut"], ["fin"] ; [Rib] : ["bas"], ["haut"] (les joues), ["ligne"] ;
     - [Union], [Intersection], [Difference] : ["g/"] ou ["d/"] (opérande gauche ou droite) devant
@@ -119,4 +121,4 @@ val named_corners : Shape.t -> (string * Geom.V3.t) list list
 
 val sides : Profile.t -> (string * Geom.V2.t * Geom.V2.t * Geom.V2.t) list
 (** Côtés des polygones d'un profil : nom (vide pour une facette), normale sortante (non
-    unitaire), départ, arrivée. Pour les faces qu'un côté engendre ({!Barrel}). *)
+    unitaire), départ, arrivée ; sans ceux d'un contour décalé ([Profile.offset]). Pour les faces qu'un côté engendre ({!Barrel}). *)

@@ -3,7 +3,7 @@
 // (SketchEditor.changed), restauré puis résolu à nouveau. L'historique du code n'est pas touché.
 // L'esquisse en cours est aussi gardée dans le navigateur : un rechargement de la page la rouvre
 // (tant que le code n'a pas changé depuis, c'est-à-dire qu'elle n'a pas été terminée).
-const KEYS = ['pts', 'lines', 'circles', 'arcs', 'ellipses', 'cons', 'loops', 'openProfile', 'openArcs', 'trace', 'refKeys']; // trace : noms d'origine des côtés (face_names.js) ; refKeys : lignes de la section (sketch_intersect.js)
+const KEYS = ['pts', 'lines', 'circles', 'arcs', 'ellipses', 'cons', 'loops', 'openProfile', 'openArcs', 'splines', 'trace', 'refKeys']; // trace : noms d'origine des côtés (face_names.js) ; refKeys : lignes de la section (sketch_intersect.js)
 const snap = (ed) => structuredClone(Object.fromEntries(KEYS.map((k) => [k, ed[k]])));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -39,7 +39,7 @@ export function savedSketch(code) {
 
 function restore(ed, s) {
   Object.assign(ed, structuredClone(s));
-  ed.sel = []; ed.chain = null; ed.pending = null; ed.pending2 = null; ed.asking = null; ed.split = false; ed.solving = 1; ed.seq = (ed.seq ?? 0) + 1;
+  ed.sel = []; ed.spl = null; ed.chain = null; ed.pending = null; ed.pending2 = null; ed.asking = null; ed.split = false; ed.solving = 1; ed.seq = (ed.seq ?? 0) + 1;
   ed.ctx.solve(ed.desc(), ed.seq); ed.redraw();
 }
 export function sketchUndo(ed) {

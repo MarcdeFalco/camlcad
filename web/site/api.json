@@ -121,7 +121,7 @@
     { "n": "point_x", "t": "Shape.t -> string -> string -> float", "d": "" },
     { "n": "point_y", "t": "Shape.t -> string -> string -> float", "d": "point_x s \"haut\" \"p3\", point_y s \"haut\" \"p3\" : corner_x et corner_y par nom, dans le repère on s \"haut\"." },
     { "n": "named_corners", "t": "Shape.t -> (string * Geom.V3.t) list list", "d": "Sommets de toutes les faces de planes, dans l'ordre de corners, avec leur nom." },
-    { "n": "sides", "t": "Profile.t -> (string * Geom.V2.t * Geom.V2.t * Geom.V2.t) list", "d": "Côtés des polygones d'un profil : nom (vide pour une facette), normale sortante (non unitaire), départ, arrivée." }
+    { "n": "sides", "t": "Profile.t -> (string * Geom.V2.t * Geom.V2.t * Geom.V2.t) list", "d": "Côtés des polygones d'un profil : nom (vide pour une facette), normale sortante (non unitaire), départ, arrivée ; sans ceux d'un contour décalé (Profile.offset)." }
   ],
   "Rim": [
     { "n": "all", "t": "Shape.t -> t list", "d": "" },
