@@ -139,3 +139,179 @@ test('pousser / tirer une face : le bossage suit la face quand la pièce change'
   await h.fill('25'); await h.press('Tab');
   await expect.poll(top).toBe(30); // collé sur le dessus, pas resté à 10–15 mm
 });
+
+test('menu d’une esquisse du navigateur : supprimer, refusé tant qu’elle sert', async ({ page }) => {
+  await open(page, 'nouveau');
+  const draw = async (x0) => {
+    await page.getByRole('button', { name: 'Esquisse' }).click();
+    await clickAt(page, await worldPoint(page, [30, 30, 0]));
+    await page.locator('[data-tool=rect]').click();
+    await clickSketch(page, x0, -10); await clickSketch(page, x0 + 10, 0);
+  };
+  await draw(-30);
+  await page.getByRole('button', { name: 'Extruder' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  await draw(0);
+  await page.getByRole('button', { name: 'Terminer l\'esquisse' }).click(); // gardée seule
+  const row = (n) => page.locator('#tree .row', { hasText: n });
+  await expect(row('esquisse2')).toBeVisible();
+  // Utilisée par l'extrusion : refusée.
+  await row('esquisse1').click({ button: 'right' });
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(page.locator('#notice')).toContainText('sert encore');
+  // Gardée seule : supprimée, avec son plan.
+  await row('esquisse2').click({ button: 'right' });
+  await expect(page.locator('#ctxmenu')).toContainText('Modifier l’esquisse');
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(row('esquisse2')).toHaveCount(0);
+  const c = await code(page);
+  expect(c).not.toContain('esquisse2');
+  expect(c).not.toMatch(/let plan2 =/);
+  await expect(page.locator('#status')).toContainText('12 triangles');
+  // Menu → Extruder : l'esquisse 1 est reprise pour une nouvelle extrusion.
+  await row('esquisse1').click({ button: 'right' });
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Extruder' }).click();
+  await expect(page.locator('#dialog')).toContainText('EXTRUSION');
+});
+
+test('une esquisse en cours survit à un rechargement de la page', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 0, 10);
+  await page.locator('[data-tool=circle]').click();
+  await clickSketch(page, 10, 0); await clickSketch(page, 14, 0);
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.locator('#status')).toContainText('triangles', { timeout: 90_000 });
+  await expect.poll(() => page.evaluate(() => window.camlcadSketch.active)).toBe(true);
+  expect(await page.evaluate(() => [window.camlcadSketch.lines.length, window.camlcadSketch.circles.length])).toEqual([4, 1]);
+  await expect(page.locator('#notice')).toContainText('Esquisse en cours reprise');
+  // Terminée puis rechargée : elle ne revient pas en double.
+  await page.getByRole('button', { name: 'Extruder' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBeGreaterThan(12);
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.locator('#status')).toContainText('triangles', { timeout: 90_000 });
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.camlcadSketch.active)).toBe(false);
+});
+
+test('une exception dans le code du modèle s’affiche, et l’éditeur continue', async ({ page }) => {
+  await open(page, 'nouveau');
+  const typeModel = async (body) => {
+    await page.locator('.cm-content').click();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.insertText(`open Cad\nlet model : Shape.t Doc.t =\n  let%feat a = Shape.(cube (Geom.V3.v 10. 10. 10.)) in\n${body}`);
+  };
+  await typeModel('  let p = Face.frame a 42 in\n  Doc.return Shape.(a |> place p)\n');
+  await expect(page.locator('#notice')).toContainText('Face.frame : pas de face 42');
+  await expect(page.locator('#status')).toHaveClass(/err/);
+  await typeModel('  Doc.return a\n'); // corrigé : la pièce revient
+  await expect(page.locator('#status')).toContainText('12 triangles');
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+});
+
+test('deux modifications enchaînées vite : la seconde attend la réévaluation au lieu d’échouer', async ({ page }) => {
+  await open(page, 'support');
+  await page.locator('#timeline .feat').filter({ hasText: /^\W*trous_semelle$/ }).dblclick();
+  const cote = page.locator('#dialog .lit input[type=number]').first();
+  await cote.fill('18'); await cote.press('Tab'); // réécriture du code, puis réévaluation
+  await page.locator('#dialog .drow', { hasText: 'Supprimée temp.' }).locator('input[type=checkbox]').check(); // tout de suite
+  await expect.poll(() => code(page)).toContain('trou_vertical 18.');
+  await expect.poll(() => code(page)).toContain('[@@suppress]');
+  await expect(page.locator('#notice')).not.toContainText('réessayez');
+});
+
+test('valeurs impossibles refusées : boîte plate, congé plus large que la face', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.locator('#dialog .drow', { hasText: 'Longueur' }).locator('input').fill('0');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('strictement positives');
+  await expect(page.locator('#dialog')).toContainText('BOÎTE'); // le dialogue reste ouvert
+  await page.locator('#dialog .drow', { hasText: 'Longueur' }).locator('input').fill('20');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  // Congé de 50 mm sur une arête de boîte 20 × 20 × 10 : refusé (la pièce disparaissait).
+  await cmd(page, 'Congé');
+  await clickAt(page, await worldPoint(page, [10, 10, 10]));
+  await clickAt(page, await worldPoint(page, [10, 0, 5]));
+  await page.locator('#dialog .drow', { hasText: 'Rayon' }).locator('input').fill('50');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('Rayon trop grand : au plus 10 mm');
+  await page.locator('#dialog .drow', { hasText: 'Rayon' }).locator('input').fill('4');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBeGreaterThan(12);
+});
+
+test('une étape qui vide la pièce est signalée', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click(); await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  await page.getByRole('button', { name: 'Perçage' }).click();
+  await clickAt(page, await worldPoint(page, [5, 5, 10]));
+  await page.locator('#dialog .drow', { hasText: 'Diamètre' }).locator('input').fill('80');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('La pièce est devenue vide (dernière étape : « percage2 »)');
+});
+
+test('ajouter une étape pendant un retour arrière : on revient à la fin, elle se voit', async ({ page }) => {
+  await open(page, 'support');
+  await page.locator('#timeline .feat').filter({ hasText: /^\W*trou_aile$/ }).click({ button: 'right' });
+  await page.getByRole('button', { name: 'Revenir avant cette étape' }).click();
+  await expect(page.locator('#status')).toContainText('retour à l’étape 3 / 5');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('Retour arrière quitté');
+  await expect(page.locator('#status')).toContainText(/^\d+ triangles/);
+  await expect(page.locator('#timeline .feat.future')).toHaveCount(0);
+});
+
+test('touche effacer d’un Mac (Backspace) : supprime l’étape sélectionnée', async ({ page }) => {
+  await open(page, 'support');
+  await page.locator('#timeline .feat').filter({ hasText: /^\W*trou_aile$/ }).click();
+  await page.keyboard.press('Backspace');
+  await expect.poll(() => code(page)).not.toContain('let%feat trou_aile');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => code(page)).toContain('let%feat trou_aile');
+});
+
+test('commande de pièce dans un mécanisme : refusée, le code reste juste', async ({ page }) => {
+  await open(page, 'bielle');
+  const before = await code(page);
+  await page.getByRole('button', { name: 'SOLIDE' }).click();
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('Document de mécanisme');
+  expect(await code(page)).toBe(before);
+  await expect(page.locator('#status')).toContainText('pièces');
+});
+
+test('code en erreur : pas d’export de l’ancienne pièce', async ({ page }) => {
+  await open(page, 'support');
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type(' let x = ');
+  await expect(page.locator('#status')).toHaveClass(/err/);
+  for (const b of ['#export-stl', '#export-3mf', '#print3d', '#drawing']) await expect(page.locator(b)).toBeDisabled();
+  await page.keyboard.press('ControlOrMeta+z'); // dans l'éditeur : le code redevient juste
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+  await expect(page.locator('#export-stl')).toBeEnabled();
+});
+
+test('Abandonner une esquisse dessinée demande un second clic', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 0, 10);
+  await page.locator('#sketch-cancel').click();
+  await expect(page.locator('#notice')).toContainText('Cliquez encore pour abandonner');
+  expect(await page.evaluate(() => window.camlcadSketch.active)).toBe(true); // rien de perdu
+  await page.locator('#sketch-cancel').click();
+  await expect.poll(() => page.evaluate(() => window.camlcadSketch.active)).toBe(false);
+});
