@@ -8,7 +8,7 @@ import { interPanel, gapsPanel } from './mech_check.js';
 import { motionStudy } from './mech_study.js';
 import { explodePanel } from './exploded.js';
 import { el } from './timeline.js';
-import { applyChanges, bedChanges, bedFollowers, original, partDefs } from './assembly_code.js';
+import { applyChanges, bedChanges, bedFollowers, original, partDefs, stepsOf } from './assembly_code.js';
 import { faceSketch, frameCode } from './planes.js';
 
 // ctx : viewport, dialogs, notify, worker, code(), write(code), docName(), download(blob, ext, nom), journal(),
@@ -61,7 +61,9 @@ export function initAssembly(ctx) {
     // Face f (planarFace) de la pièce nommée, en code : par son nom si une étape écrite avant la pièce
     // la porte (elle suit alors les paramètres), sinon son repère.
     bedCode(name, f) {
-      const s = faceSketch({ features: features(name) }, f, true), code = ctx.code(), d = partDefs(code).find((x) => x.name === name);
+      const code = ctx.code(), d = partDefs(code).find((x) => x.name === name), all = ctx.journal()?.features ?? [];
+      let s = faceSketch({ features: features(name) }, f, true);
+      if (!s.ref && d) { const used = stepsOf(code, d, all.map((x) => x.name)); s = faceSketch({ features: all.filter((x) => used.has(x.name)) }, f, true); }
       return s.ref && d && new RegExp(`let%feat ${s.ref[0]}\\b`).test(code.slice(0, d.start)) ? s.code : frameCode(f.frame);
     },
     // Écrit les faces d'impression choisies (nom → code ou null).

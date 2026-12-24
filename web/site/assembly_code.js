@@ -152,6 +152,15 @@ export const coordNames = (j) => (SUFFIXES[j.kind] ?? ['']).map((s) => j.name + 
 export const follow = (old, now) => (n) => { const k = coordNames(old).indexOf(n); if (k < 0) return n; const x = now && now.name + n.slice(old.name.length); return x != null && coordNames(now).includes(x) ? x : null; };
 // Argument étiqueté d'une définition : remplacé, ou ajouté juste après Part.make / Part.copy.
 export const setArg = (d, arg, label, text) => (arg ? { from: arg.from, to: arg.to, insert: arg.punned ? `${label}:${text}` : text } : { from: d.head, to: d.head, insert: ` ~${label}:${text}` });
+// Étapes (parmi names) dont dépend le solide de la pièce d, où qu'elles soient écrites avant elle.
+export function stepsOf(code, d, names) {
+  const own = original(partDefs(code), d), before = code.slice(0, own.start), seen = new Set(), todo = [own.valueText];
+  while (todo.length) for (const w of todo.pop().match(/[a-z_][\w']*/g) ?? []) if (names.includes(w) && !seen.has(w)) {
+    seen.add(w); const at = before.lastIndexOf(`let%feat ${w} =`); if (at < 0) continue;
+    const text = before.slice(at + 9 + w.length), end = text.search(/\n[ \t]*let\b/); todo.push(end < 0 ? text : text.slice(0, end));
+  }
+  return seen;
+}
 // Face d'impression de chaque pièce (Part.make ~bed) : beds, nom → code du repère, ou null pour la
 // retirer ; les définitions de part (« let x = Part.make ») absentes sont rendues dans lost.
 export function bedChanges(code, beds) {
