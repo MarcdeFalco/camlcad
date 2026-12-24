@@ -16,7 +16,7 @@ test('annuler s’arrête au premier document, sans vider l’éditeur', async (
   await expect(page.locator('#status')).toContainText('0 triangles');
   // Exemple ouvert par-dessus : Ctrl+Z ramène le document précédent (rien n'est perdu), pas plus loin.
   await page.locator('#examples').selectOption('support');
-  await expect(page.locator('#status')).toContainText('468 triangles');
+  await expect(page.locator('#status')).toContainText('60 × 25 × 30 mm'); // l’encombrement : le découpage en triangles dépend du noyau
   await page.getByRole('button', { name: '↶' }).click();
   await expect.poll(() => code(page)).toBe(blank);
   await page.getByRole('button', { name: '↶' }).click();
@@ -146,7 +146,7 @@ test('document remplacé par un exemple puis page rechargée : retrouvé dans le
   await page.locator('#docname').fill('cale'); await page.locator('#docname').press('Enter');
   const mine = await code(page);
   await page.locator('#examples').selectOption('support'); // regarder un exemple…
-  await expect(page.locator('#status')).toContainText('468 triangles');
+  await expect(page.locator('#status')).toContainText('60 × 25 × 30 mm'); // l’encombrement : le découpage en triangles dépend du noyau
   await page.locator('#examples').selectOption('engrenage'); // …puis un autre : l'exemple intact n'est pas gardé
   await expect(page.locator('#docname')).toHaveValue('engrenage');
   await page.waitForTimeout(600);

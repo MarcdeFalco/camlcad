@@ -1,5 +1,5 @@
 {
   "name": "camlcad-test-js",
   "private": true,
-  "dependencies": { "manifold-3d": "3.2.1" }
+  "dependencies": { "manifold-3d": "3.5.5" }
 }

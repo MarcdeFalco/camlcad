@@ -66,7 +66,7 @@ module Make (K : Cad.Kernel.S) (M : Mode) = struct
         in
         let steps = if M.full then c.steps else min c.steps 6 in
         let range =
-          match (c.range, List.find_opt (fun (j : Joint.t) -> j.name = c.driver) (Assembly.joints a)) with
+          match (c.range, List.find_opt (fun (k : Joint.coord) -> k.coord = c.driver) (Assembly.coords a)) with
           | Some r, _ -> r
           | None, Some { limits = Some r; _ } -> r
           | None, _ -> failwith (c.name ^ " : ni course ni butées")

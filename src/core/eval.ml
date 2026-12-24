@@ -52,12 +52,13 @@ module Make (K : Kernel.S) = struct
     quality : quality;
     solids : (int, K.solid) Hashtbl.t;
     sections : (int, K.section) Hashtbl.t;
+    frames : Common_frame.t;
     mutable calls : int;
     mutable hits : int;
   }
 
   let create ?(quality = default_quality) () =
-    { quality; solids = Hashtbl.create 64; sections = Hashtbl.create 64; calls = 0; hits = 0 }
+    { quality; solids = Hashtbl.create 64; sections = Hashtbl.create 64; frames = Common_frame.create (); calls = 0; hits = 0 }
 
   let rec section_m c m p =
     let compute () =
@@ -106,6 +107,11 @@ module Make (K : Kernel.S) = struct
     let l = leaves s [] in
     if List.compare_length_with l 8 > 0 then up l else s
 
+  (* Forme sous laquelle un booléen est évalué ; [s] lui-même s'il n'y a rien à réécrire. *)
+  let prepared c s =
+    let t = match Shape.view s with Shape.Union _ -> balanced s | _ -> s in
+    if t == s then Common_frame.rewrite c.frames s else t
+
   let rec solid c s =
     match Hashtbl.find_opt c.solids (Shape.id s) with
     | Some k -> c.hits <- c.hits + 1; k
@@ -146,11 +152,13 @@ module Make (K : Kernel.S) = struct
               let a = Float.min 360. (Float.abs deg) in
               let k = K.revolve (section c profile) ~deg:a ~segments:(segments q ~r:(radius profile) ~deg:a) in
               if deg < 0. && a < 360. then K.transform (Geom.Frame.rotate ~axis:Geom.V3.ez ~deg Geom.Frame.world) k else k
-          | Union (a, b) ->
-              let t = balanced s in
-              if t == s then K.union (solid c a) (solid c b) else solid c t
-          | Difference (a, b) -> K.difference (solid c a) (solid c b)
-          | Intersection (a, b) -> K.intersection (solid c a) (solid c b)
+          | (Union (a, b) | Difference (a, b) | Intersection (a, b)) as op ->
+              let t = prepared c s in
+              if t != s then solid c t
+              else
+                let f = match op with Union _ -> K.union | Difference _ -> K.difference | _ -> K.intersection in
+                let ka = solid c a in
+                f ka (solid c b)
           | Place (f, a) -> K.transform f (solid c a)
           | Mirror (n, a) -> K.mirror ~normal:n (solid c a)
           | Scale (f, a) -> K.scale f (solid c a)
@@ -192,12 +200,12 @@ module Make (K : Kernel.S) = struct
           | Empty | Cube _ | Cylinder _ | Sphere _ | Mesh _ -> ()
           | Extrude { profile = p; _ } | Revolve { profile = p; _ } | Sweep (p, _) -> profile p
           | Loft { sections; _ } -> List.iter (fun (_, p) -> profile p) sections
-          | Union (a, b) ->
-              let t = balanced s in
+          | Union (a, b) | Difference (a, b) | Intersection (a, b) ->
+              let t = prepared c s in
               if t == s then (shape a; shape b) else shape t
-          | Difference (a, b) | Intersection (a, b) -> shape a; shape b
           | Place (_, a) | Mirror (_, a) | Scale (_, a) | Cavity { body = a; _ } -> shape a)
     in
+    Common_frame.clear c.frames;
     List.iter shape keep;
     (* Un même solide peut être rangé sous deux termes (a + vide = a) : on ne le rend que si
        aucun terme gardé ne l'a, et une seule fois. *)
@@ -215,6 +223,7 @@ module Make (K : Kernel.S) = struct
   let clear c =
     Hashtbl.reset c.solids;
     Hashtbl.reset c.sections;
+    Common_frame.clear c.frames;
     c.calls <- 0;
     c.hits <- 0
 end

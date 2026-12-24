@@ -65,6 +65,8 @@ import { expect } from '@playwright/test';
 import { code, cmd, humanClick, shot } from './lib.js';
 export const ok = async (page) => { await page.getByRole('button', { name: 'OK' }).click(); };
 export const feats = (page, n) => expect(page.locator('#timeline .feat')).toHaveCount(n);
+// Nombre d'étapes de la frise une fois le dernier geste évalué : compter plus tôt décale tout ce qui suit.
+export async function featCount(page) { await expect.poll(() => page.evaluate(() => window.camlcadView.upToDate()), { timeout: 60000 }).toBe(true); return page.locator('#timeline .feat').count(); }
 // Ouvre une esquisse sur un plan du navigateur (« Plan XZ », « plan5 »), grille d'accroche au millimètre.
 export async function sketchOn(page, plane, zone) {
   await page.locator('#tree .row', { hasText: plane }).last().click(); await expect(page.locator('#sketch-extrude')).toBeVisible(); await page.waitForTimeout(400);
@@ -117,7 +119,7 @@ export async function cylinder(page, r, h, [x, y, z] = [0, 0, 0], op) {
 
 // Liaison au clic : type, accroche de chaque pièce. e : { part, at: [x, y, z] (repère de la pièce),
 // between: [x, y, z] (seconde face), from: face du cube de vue à montrer d'abord, zoom }.
-export async function joint(page, type, a, b, { flip, offset, angle, limits, init, pitch, name, look } = {}) {
+export async function joint(page, type, a, b, { flip, offset, angle, limits, init, pitch, travel, tilt, name, look } = {}) {
   await page.getByRole('button', { name: 'Liaison' }).click(); await sel(page, 'Type').selectOption({ label: type });
   for (const e of [a, b]) {
     if (e.between) await page.locator('#joint-between').check();
@@ -127,7 +129,7 @@ export async function joint(page, type, a, b, { flip, offset, angle, limits, ini
     }
   }
   if (flip) await page.locator('#joint-flip').click();
-  for (const [id, v] of [['offset', offset], ['angle', angle], ['lo', limits?.[0]], ['hi', limits?.[1]], ['init', init], ['pitch', pitch]]) if (v != null) await page.locator(`#joint-${id}`).fill(String(v));
+  for (const [id, v] of [['offset', offset], ['angle', angle], ['lo', limits?.[0]], ['hi', limits?.[1]], ['init', init], ['pitch', pitch], ['from', travel?.[0]], ['upto', travel?.[1]], ['tilt', tilt]]) if (v != null) await page.locator(`#joint-${id}`).fill(String(v));
   if (name) await sel(page, 'Nom').fill(name); if (look) await shot(page, look);
   await ok(page); await expect(page.locator('#dialog')).toBeHidden();
 }

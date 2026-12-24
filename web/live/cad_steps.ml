@@ -83,7 +83,12 @@ let split code =
             match (pvb_pat.ppat_desc, pvb_expr.pexp_desc) with
             | _, Pexp_constraint (e, t) -> (ty t, e)
             | Ppat_constraint (_, { ptyp_desc = Ptyp_poly ([], t); _ }), _ | Ppat_constraint (_, t), _ -> (ty t, pvb_expr)
-            | _ -> (None, pvb_expr)
+            | _ -> (
+                (* ppxlib récent range l'annotation hors du motif, dans un champ absent des versions
+                   d'avant : on la lit dans le texte, entre le nom et le « = ». *)
+                let gap = String.trim (slice code (upto pvb_pat.ppat_loc) (from pvb_expr.pexp_loc)) in
+                let n = String.length gap in
+                if n > 2 && gap.[0] = ':' && gap.[n - 1] = '=' then (Some (String.trim (String.sub gap 1 (n - 2))), pvb_expr) else (None, pvb_expr))
           in
           let is_model = match pvb_pat.ppat_desc with Ppat_constraint (p, _) -> named p | _ -> named pvb_pat in
           match steps code ty before e with

@@ -141,3 +141,27 @@ test('valeur impossible refusée sans message propre au dialogue : dite quand m�
   await page.locator('#dialog .primary').click(); // déplacement nul
   await expect(page.locator('body')).toContainText('Rien à créer avec ces valeurs');
 });
+
+test('congé, chanfrein et décalage d’esquisse trop grands : refusés, le dessin ne se croise pas', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.locator('#tree .row', { hasText: 'Plan XY' }).click();
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 10, 10); // 30 × 20
+  const count = () => page.evaluate(() => { const s = window.camlcadSketch; return [s.pts.length, s.lines.length, s.arcs.length, s.loops.length]; });
+  await expect.poll(count).toEqual([4, 4, 0, 1]);
+  const ask = async (v) => { const i = page.locator('#sketch-ask input'); await expect(i).toBeFocused(); await i.fill(v); await i.press('Enter'); };
+  await page.locator('[data-tool=fillet]').click();
+  await clickSketch(page, -20, -10); await ask('50');
+  await expect(page.locator('#sketch-status')).toContainText('rayon trop grand, au plus 20 mm');
+  await page.locator('[data-tool=chamfer]').click();
+  await clickSketch(page, 10, 10); await ask('25');
+  await expect(page.locator('#sketch-status')).toContainText('longueur trop grand, au plus 20 mm');
+  await page.locator('[data-tool=offset]').click();
+  await clickSketch(page, -5, -10); await ask('15'); // vers l'intérieur : la demi-hauteur n'est que de 10
+  await expect(page.locator('#sketch-status')).toContainText('Décalage trop grand');
+  expect(await count()).toEqual([4, 4, 0, 1]);
+  // Valeurs possibles : acceptées.
+  await page.locator('[data-tool=fillet]').click();
+  await clickSketch(page, -20, -10); await ask('5');
+  await expect.poll(count).toEqual([7, 6, 1, 1]); // arc, son centre et deux rayons de construction
+});

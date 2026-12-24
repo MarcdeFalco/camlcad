@@ -1,5 +1,5 @@
 // Accroches d'une liaison dans la vue (Black Book ch. 7, Joint Origin) : sous le curseur, le
-// centre d'un cercle (Cad.Rim), d'une face plane, un sommet ou un milieu d'arête. Chaque accroche
+// centre d'un cercle ou d'une sphère (Cad.Rim), d'une face plane, un sommet ou un milieu d'arête. Chaque accroche
 // est un repère (z : axe de la liaison) et le code qui le retrouve quand les paramètres changent.
 import * as THREE from 'three';
 import { planarFace, faceLoops, frameOfPlane, faceRef, loopCircle } from './planes.js';
@@ -43,7 +43,7 @@ export class JointSnap {
     if (!this.rims?.[i]) return [];
     if (!this.kept.has(i)) {
       const { vertices: V, triangles: T } = this.ctx.mech.state.parts[i], d = new THREE.Vector3();
-      this.kept.set(i, this.rims[i].filter((c) => {
+      this.kept.set(i, this.rims[i].filter((c) => !c.ball).filter((c) => {
         let n = 0, sum = 0;
         for (let k = 0; k < V.length && n < 3; k += 3) { d.set(V[k], V[k + 1], V[k + 2]).sub(c.center); const h = d.dot(c.normal); if (Math.abs(h) < 0.015 && Math.abs(Math.sqrt(Math.max(0, d.lengthSq() - h * h)) - c.r) < 0.02) { n++; sum += h; } }
         c.dz = Math.round((sum / n) * 1e3) / 1e3; if (n >= 3 && c.dz) c.center.addScaledVector(c.normal, c.dz);
@@ -118,6 +118,9 @@ export class JointSnap {
       else if (wall) offer(1e3 + Math.abs(hz), rim(c)); // flanc d'un cylindre : son bord le plus proche
       else if (d.length() * pxmm < NEAR && Math.abs(hz) < 0.02) offer(d.length() * pxmm, rim(c));
     }
+    // Sphère : la facette visée est sur elle et lui tourne sa normale ; son centre fait la rotule.
+    const orb = (this.rims?.[i] ?? []).find((c) => { const d = P.clone().sub(c.center), l = d.length(); return c.ball && Math.abs(l - c.r) < 0.02 + 0.01 * c.r && Math.abs(d.dot(n)) > 0.97 * l; });
+    if (orb && (!best || best.score >= 1e3)) return { part: i, object: o, code: `Rim.ball ${orb.feature} ${orb.index}`, matrix: toMatrix(frameOfPlane(orb.normal, orb.center), orb.center), r: orb.r, ball: true, label: `centre de sphère ⌀${num(2 * orb.r).replace(/\.$/, '')} de ${orb.feature}` };
     if (!best || best.score < 1e3) {
       const flat = !curved(mesh, f);
       if (flat) {

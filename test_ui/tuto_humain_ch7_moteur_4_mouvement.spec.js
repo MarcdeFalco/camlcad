@@ -1,4 +1,4 @@
-// Black Book ch. 7, Practice 1 (moteur), suite de tuto_humain_ch7_moteur_3_liaisons : second côté, engrènement, collisions, jeux, export.
+// Black Book ch. 7, Practice 1 (moteur), suite de tuto_humain_ch7_moteur_3c_renvoi : second côté, engrènement, collisions, jeux, export.
 import { test, expect } from './fixtures.js';
 import { open, shot, where, inter, sel, step, ok, joint, turn, reprendre } from './lib7.js';
 
