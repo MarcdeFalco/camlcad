@@ -37,13 +37,15 @@ export class JointSnap {
   onRims(m) { this.rims = m.parts.map((l) => l.map((c) => ({ ...c, center: vec(c.center), normal: vec(c.normal) }))); this.kept = new Map(); }
 
   // Cercles vraiment présents sur la pièce finie : au moins trois sommets du maillage dessus.
+  // dz : écart du bord fini au cercle de l'outil (une poche dépasse de 0,01 de sa face).
   circles(i) {
     if (!this.rims?.[i]) return [];
     if (!this.kept.has(i)) {
       const V = this.ctx.mech.state.parts[i].vertices, d = new THREE.Vector3();
       this.kept.set(i, this.rims[i].filter((c) => {
-        let n = 0;
-        for (let k = 0; k < V.length && n < 3; k += 3) { d.set(V[k], V[k + 1], V[k + 2]).sub(c.center); const h = d.dot(c.normal); if (Math.abs(h) < 0.004 && Math.abs(Math.sqrt(Math.max(0, d.lengthSq() - h * h)) - c.r) < 0.02) n++; }
+        let n = 0, sum = 0;
+        for (let k = 0; k < V.length && n < 3; k += 3) { d.set(V[k], V[k + 1], V[k + 2]).sub(c.center); const h = d.dot(c.normal); if (Math.abs(h) < 0.015 && Math.abs(Math.sqrt(Math.max(0, d.lengthSq() - h * h)) - c.r) < 0.02) { n++; sum += h; } }
+        c.dz = Math.round((sum / n) * 1e3) / 1e3; if (n >= 3 && c.dz) c.center.addScaledVector(c.normal, c.dz);
         return n >= 3;
       }));
     }
@@ -63,7 +65,7 @@ export class JointSnap {
     const f = planarFace(mesh, hit.faceIndex), n = f.plane.n;
     let best = null; const offer = (score, make) => { if (!best || score < best.score) best = { score, make }; };
     const rim = (c) => () => {
-      const m = toMatrix(frameOfPlane(c.normal, c.center), c.center), code = `Rim.frame ${c.feature} ${c.index}`, back = Math.abs(c.normal.dot(n)) > 0.9 ? c.normal.dot(n) < 0 : c.flip;
+      const m = toMatrix(frameOfPlane(c.normal, c.center), c.center), code = `Rim.frame ${c.feature} ${c.index}${c.dz ? ` |> Geom.Frame.shift ~z:${num(c.dz)}` : ''}`, back = Math.abs(c.normal.dot(n)) > 0.9 ? c.normal.dot(n) < 0 : c.flip;
       return { code: back ? flipCode(code) : code, matrix: back ? flipMatrix(m) : m, r: c.r, label: `cercle ⌀${num(2 * c.r).replace(/\.$/, '')} de ${c.feature}` };
     };
     const at = (X, label) => () => {
@@ -79,7 +81,7 @@ export class JointSnap {
       const dist = Math.hypot(rad - c.r, hz), wall = Math.abs(rad - c.r) < 0.05 + 0.02 * c.r && Math.abs(n.dot(c.normal)) < 0.2;
       if (rad > 1e-6) {
         const X = o.localToWorld(c.center.clone().addScaledVector(q, c.r / rad)), s = px(X);
-        if (s < NEAR && X.distanceTo(eye) < hit.distance - 0.01 && dist * pxmm > 3) offer(s * 0.4, rim(c));
+        if (s < NEAR && X.distanceTo(eye) < hit.distance - 0.01 && dist * pxmm > 3) offer(s * 0.4 - 3, rim(c));
       }
       if (dist * pxmm < NEAR / 0.7) offer(dist * pxmm * 0.7, rim(c));
       else if (wall) offer(1e3 + Math.abs(hz), rim(c)); // flanc d'un cylindre : son bord le plus proche

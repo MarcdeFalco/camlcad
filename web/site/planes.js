@@ -139,7 +139,11 @@ export function faceLoops(mesh, face) {
 // Contour fermé rond ? → { c, r } dans le plan de la face.
 export function loopCircle(l) {
   if (l.length < 12) return null;
-  const c = { x: l.reduce((s, p) => s + p.x, 0) / l.length, y: l.reduce((s, p) => s + p.y, 0) / l.length }, d = l.map((p) => Math.hypot(p.x - c.x, p.y - c.y)), r = Math.max(...d);
+  // Centre aux moindres carrés : exact même si les sommets sont mal répartis sur le cercle.
+  const n = l.length, mx = l.reduce((s, p) => s + p.x, 0) / n, my = l.reduce((s, p) => s + p.y, 0) / n; let uu = 0, vv = 0, uv = 0, a = 0, b = 0;
+  for (const p of l) { const u = p.x - mx, v = p.y - my, w = u * u + v * v; uu += u * u; vv += v * v; uv += u * v; a += (u * w) / 2; b += (v * w) / 2; }
+  const det = uu * vv - uv * uv; if (det < 1e-12) return null;
+  const c = { x: mx + (a * vv - b * uv) / det, y: my + (b * uu - a * uv) / det }, d = l.map((p) => Math.hypot(p.x - c.x, p.y - c.y)), r = Math.max(...d);
   return r - Math.min(...d) < 0.01 * r ? { c, r } : null;
 }
 

@@ -20,7 +20,7 @@ export function initAssembly(ctx) {
   const snap = new JointSnap({ mech, viewport: vp, requestRims: () => post({ kind: 'rims' }), features: (name) => {
     const defs = partDefs(ctx.code()), o = original(defs, defs.find((d) => d.name === name)), was = comps.active; comps.active = o?.id ?? null;
     const f = o ? comps.scope(ctx.journal())?.features ?? [] : []; comps.active = was; return f;
-  } });
+  } }); window.camlcadSnap = snap; // inspection (tests)
   mechDrag({ mech, viewport: vp, comps, code: ctx.code, write: ctx.write, pull: (m) => post({ kind: 'pull', ...m }), busy: () => dialogs.key === 'joint' });
   const shared = { dialogs, notify, code: ctx.code, write: ctx.write, mech, snap };
   const joint = (k) => { if (comps.active) comps.finish(); jointDialog(shared, k); };
