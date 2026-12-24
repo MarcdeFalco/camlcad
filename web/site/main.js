@@ -186,7 +186,7 @@ const sketch = new SketchEditor({
   params: () => journal?.params ?? [], code: () => view.state.doc.toString(), solve: (desc) => worker.postMessage({ kind: 'sketch', id: 0, sketch: desc, overrides: [] }),
   mode: (on) => { if (on) vp.anim = null; showTab(on ? 'sketch' : null); }, // une animation en cours ne reprend pas la vue de face
   finish: (data) => {
-    vp.threeQuarter(data.frame);
+    vp.threeQuarter(data.frame, data.drawing);
     if (data.editing?.reuse) { dialogs.extrude({ ...data, existing: data.editing.name }, () => sketch.stop()); return; } // esquisse existante : extrusion seule
     if (data.editing) { const b = findSketch(view.state.doc.toString(), data.editing.name); if (b) { view.dispatch({ changes: { from: b.from, to: b.to, insert: data.code } }); clearTimeout(debounce); evalCode(); } return; } (['rib', 'pipe', 'holes', 'loft', 'sweep', 'keep'].includes(data.kind) ? (d, b) => paths[data.kind](dialogs, d, b) : (d, b) => dialogs[data.kind === 'revolve' ? 'revolve' : 'extrude'](d, b))(data, () => sketch.resume()); },
   done: () => showFace(null),
@@ -220,7 +220,7 @@ function startPicking(extrude = false) {
   const empty = !lastMesh || !lastMesh.triangles.length;
   picking = true; extrudePick = extrude && !empty; vp.showPlanes(allPlanes());
   if (!lastMesh || !lastMesh.triangles.length) { vp.planes.updateMatrixWorld(true); vp.fit([vp.planes]); } // document vide : les trois plans entiers à l'écran
-  hint(extrudePick ? 'Cliquez la face plane à extruder, une esquisse du navigateur, ou un plan pour y esquisser le profil (Échap pour annuler).' : `Choisissez un plan d’origine${empty ? '' : ' ou une face plane de la pièce'}${extrude ? ' pour esquisser le profil à extruder' : ''} (Échap pour annuler).`);
+  hint(extrudePick ? 'Cliquez la face plane à extruder, une esquisse du navigateur, ou un plan pour y esquisser le profil (Échap pour annuler).' : `Choisissez un plan d’origine : XY à plat, XZ de face, YZ de côté${empty ? '' : ' ou une face plane de la pièce'}${extrude ? ' pour esquisser le profil à extruder' : ''} (Échap pour annuler).`);
 }
 // Perçage : un clic sur une face plane donne la position et la direction (Black Book ch. 4).
 const faces = new FaceCommands({ viewport: vp, showFace: (f) => showFace(f), mesh: () => lastMesh, hint, notify, dialogs, insertPlane: (c) => newPlane(c), clearFace: () => showFace(null) });

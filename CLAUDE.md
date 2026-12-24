@@ -99,6 +99,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `mech.js`, `mech_joint.js` : liaisons au dialogue.
   - `mech_study.js` : étude de mouvement.
   - `dialogs_edge.js` : congé et chanfrein, arête cliquée, aperçu.
+  - `dialog_drag.js` : dialogue déplacé par son titre.
   - `cote_labels.js` : noms des cotes du dialogue « Modifier », valeurs techniques repliées.
   - `sketch_grid.js` : quadrillage du plan d'esquisse et son pas.
   - `status.js` : ligne d'état (encombrement, triangles).

@@ -48,3 +48,12 @@ export class SketchGrid {
   }
   dispose() { this.clear(); document.querySelector('[data-nav=grid]').removeEventListener('click', this.toggle); setScale(10); } // 10 mm : la grille du sol
 }
+
+// Encombrement (monde) du dessin d'une esquisse : ses points, et les cercles et ellipses entiers.
+export function drawingBox({ plane: f, pts, circles, ellipses }) {
+  const b = new THREE.Box3(), at = (x, y) => b.expandByPoint(f.origin.clone().addScaledVector(f.x, x).addScaledVector(f.y, y));
+  pts.forEach((p) => at(p.x, p.y));
+  const round = [...circles, ...ellipses.map((e) => ({ c: e.c, r: Math.max(e.ry, Math.hypot(pts[e.a].x - pts[e.c].x, pts[e.a].y - pts[e.c].y)) }))];
+  for (const { c, r } of round) for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) at(pts[c].x + i * r, pts[c].y + j * r);
+  return b;
+}

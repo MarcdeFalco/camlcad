@@ -133,10 +133,19 @@ export class Viewport {
   }
   view(name) { const v = VIEWS[name]; this.orient(new THREE.Vector3(...v.dir), new THREE.Vector3(...v.up), ...this.framing()); }
   home() { this.orient(ISO.clone(), new THREE.Vector3(0, 0, 1), ...this.framing()); }
-  // Vue de trois quarts sur un plan (après une esquisse, pour voir l'extrusion).
-  threeQuarter(frame) {
-    const d = ISO.clone().addScaledVector(frame.z, 0.8); // vue de départ, penchée vers la normale du plan
-    this.orient(d, new THREE.Vector3(0, 0, 1));
+  // Vue de trois quarts sur un plan (après une esquisse, pour voir l'extrusion) : la pièce et le
+  // dessin entiers, dans la partie de la vue que le dialogue (à droite) ne couvre pas.
+  threeQuarter(frame, drawing) {
+    const d = ISO.clone().addScaledVector(frame.z, 0.8), b = new THREE.Box3(); // vue de départ, penchée vers la normale du plan
+    d.z = Math.sign(d.z || 1) * Math.max(Math.abs(d.z), 0.5 * Math.hypot(d.x, d.y)); d.normalize(); // jamais rasante
+    if (this.part) b.expandByObject(this.part);
+    if (drawing) b.union(drawing);
+    if (b.isEmpty()) { this.orient(d, new THREE.Vector3(0, 0, 1)); return; }
+    const w = this.renderer.domElement.clientWidth, side = w > 640 ? 320 / w : 0, t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const s = b.expandByPoint(b.getCenter(new THREE.Vector3()).addScaledVector(frame.z, 15)).getBoundingSphere(new THREE.Sphere());
+    const dist = (1.2 * Math.max(s.radius, 5)) / Math.sin(Math.atan(t * Math.min(1, this.camera.aspect * (1 - side))));
+    const right = new THREE.Vector3(0, 0, 1).cross(d).normalize();
+    this.orient(d, new THREE.Vector3(0, 0, 1), s.center.clone().addScaledVector(right, side * dist * t * this.camera.aspect), dist);
   }
   lookAt(frame) { this.orient(frame.z.clone(), frame.y.clone(), frame.origin.clone()); }
 

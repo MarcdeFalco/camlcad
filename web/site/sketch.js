@@ -9,7 +9,7 @@ import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from 
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
 import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf } from './sketch_parse.js';
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
-import { SketchGrid } from './sketch_grid.js';
+import { SketchGrid, drawingBox } from './sketch_grid.js';
 import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc, fillet } from './sketch_arcs.js';
 
 const $ = (id) => document.getElementById(id); const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
@@ -315,7 +315,7 @@ export class SketchEditor extends SketchMarks {
       circles: this.circles.map((c) => ({ x: this.pts[c.c].x, y: this.pts[c.c].y, r: c.r })), ellipses: freeOvals(this).map((i) => ellipseOutline(this, this.ellipses[i])),
       ribs: ['pipe', 'sweep'].includes(kind) ? this.pipeSegments() : this.openLines().map(([a, b]) => [{ ...this.pts[a] }, { ...this.pts[b] }]), points: this.freePoints().map((i) => ({ ...this.pts[i] })),
     };
-    this.suspend();
+    data.drawing = drawingBox(this); this.suspend();
     this.ctx.finish(data);
     return true;
   }

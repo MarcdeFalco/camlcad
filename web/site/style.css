@@ -108,6 +108,7 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 #palette { top:116px; }
 #dialog:not([hidden]) ~ #palette { top:auto; bottom:52px; max-height:35%; }
 .dhead { padding:6px 10px; font-size:11px; font-weight:700; letter-spacing:.06em; border-bottom:1px solid var(--line); background:var(--panel); border-radius:6px 6px 0 0; }
+#dialog .dhead { cursor:move; user-select:none; touch-action:none; }
 .dbody { padding:6px 10px; overflow:auto; }
 .dfoot { display:flex; justify-content:flex-end; gap:6px; padding:6px 10px; border-top:1px solid var(--line); }
 .dfoot button { padding:3px 14px; border:1px solid var(--line); border-radius:4px; background:var(--panel); cursor:pointer; }

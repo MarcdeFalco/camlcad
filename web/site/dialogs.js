@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { el, fmt, KIND } from './timeline.js';
 import { faceSketch } from './planes.js';
-import { distanceHandle } from './gizmo.js';
+import { distanceHandle } from './gizmo.js'; import { draggable } from './dialog_drag.js';
 import { paramName } from './params.js'; import { coteLabels, stepKind } from './cote_labels.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(12)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
@@ -40,7 +40,7 @@ const xyz = (p, on) => el('span', { className: 'xyz' }, ...['x', 'y', 'z'].map((
 export class Dialogs {
   // ctx : scene, insert(code, feat, op), nextIndex(), run(msg, done), edit(msg), journal(), onClose()
   constructor(ctx) {
-    this.ctx = ctx; this.box = document.getElementById('dialog'); this.preview = null; this.current = null;
+    this.ctx = ctx; this.box = document.getElementById('dialog'); this.place = draggable(this.box); this.preview = null; this.current = null;
     document.addEventListener('keydown', (e) => {
       if (this.box.hidden || e.target.closest('.cm-editor')) return;
       if (e.key === 'Escape') this.cancel();
@@ -52,9 +52,9 @@ export class Dialogs {
     this.current = { ok, cancel, key };
     const okB = el('button', { className: 'primary', textContent: okLabel }); okB.onclick = () => this.ok();
     const ca = el('button', { textContent: cancelLabel }); ca.onclick = () => this.cancel();
-    const head = el('div', { className: 'dhead' }, el('span', { textContent: title }));
+    const head = el('div', { className: 'dhead', title: 'Glisser pour déplacer, double-clic pour remettre à sa place' }, el('span', { textContent: title }));
     this.box.replaceChildren(head, el('div', { className: 'dbody' }, ...rows), el('div', { className: 'dfoot' }, ...(cancel === false ? [] : [ca]), okB));
-    this.box.hidden = false;
+    this.box.hidden = false; this.place();
     const first = this.box.querySelector('input,select');
     first?.focus(); first?.select?.(); // la frappe remplace la valeur proposée
   }

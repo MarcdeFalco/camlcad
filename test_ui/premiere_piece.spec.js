@@ -75,3 +75,25 @@ test('Échap ferme un menu ▾ sans quitter l’esquisse', async ({ page }) => {
   await clickSketch(page, 20, 10); // le rectangle commencé est toujours là
   await expect(page.locator('#sketch-list li')).toHaveCount(4);
 });
+
+test('support de téléphone sur un plan vertical : dessin et aperçu entiers, hors du dialogue', async ({ page }) => {
+  await open(page, 'nouveau');
+  await cmd(page, 'Esquisse');
+  await expect(page.locator('#hint')).toContainText('YZ de côté');
+  await page.getByText('Plan YZ').click();
+  await cmd(page, 'Contour');
+  const profil = [[0, 0], [40, 0], [40, 2.5], [35, 2.5], [20, 40], [17, 39], [31, 2.5], [6, 2.5], [6, 7.5], [0, 7.5]];
+  for (const [x, y] of [...profil, profil[0]]) await clickSketch(page, x, y);
+  await cmd(page, 'Extruder');
+  await expect(page.locator('#dialog')).toBeVisible();
+  await page.waitForTimeout(400); // animation de caméra
+  await shot(page, 'support-telephone-apercu');
+  const view = await page.locator('#view').boundingBox(), dialog = await page.locator('#dialog').boundingBox();
+  for (const [y, z] of profil) for (const x of [0, 10]) {
+    const [px, py] = await worldPoint(page, [x, y, z]);
+    expect(px).toBeGreaterThan(view.x); expect(px).toBeLessThan(dialog.x);
+    expect(py).toBeGreaterThan(view.y); expect(py).toBeLessThan(view.y + view.height);
+  }
+  await page.keyboard.type('40'); await page.keyboard.press('Enter');
+  await expect(page.locator('#status')).toContainText('40 × 40 × 40 mm');
+});
