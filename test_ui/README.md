@@ -18,6 +18,15 @@ manifold-3d viennent des CDN. `CAMLCAD_CHROMIUM` choisit un autre exécutable Ch
 (sur le Mac : celui du cache Playwright déjà présent). Sous le bac à sable de Claude Code
 sur macOS, Chromium ne démarre pas : lancer hors bac à sable.
 
+## En CI
+
+Le job `site` construit l'éditeur une fois ; `plan` répartit les fichiers `*.spec.js` entre
+les jobs `ui (1)` à `ui (6)`, équilibrés par les durées des exécutions précédentes
+(`ci_plan.mjs`) ; `bilan` (`ci_bilan.mjs`) échoue si un scénario n'a pas tourné, a été sauté ou
+a échoué. **`bilan` vert = tout est vert.** Un nouveau fichier `*.spec.js` est pris en compte
+sans rien déclarer. Les scénarios ne sont pas lancés quand une PR ne modifie que des `.md`.
+Un échec se relance seul (« Re-run failed jobs »), sans refaire le reste.
+
 | Scénario | Parcours |
 |---|---|
 | `esquisse.spec.js` | Esquisse sur le plan XY, rectangle et cercle (élastique), longueur et rayon, cote modifiée par double-clic sur le dessin, extrusion Joindre ; esquisse sur la face du dessus, cercle, extrusion Couper |
