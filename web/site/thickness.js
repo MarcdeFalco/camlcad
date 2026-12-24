@@ -61,8 +61,8 @@ export function slicerVerdict(t) {
 }
 
 // Déroule le générateur par tranches : la page répond pendant le calcul. Entre deux tranches elle
-// redessine ; si ce dessin est lent (gros maillage, pas de carte graphique), les tranches s'allongent
-// au triple, jusqu'à une seconde, pour que l'essentiel du temps reste au calcul.
+// redessine ; si ce dessin est lent (gros maillage, pas de carte graphique), les tranches durent
+// autant que lui, 0,4 s au plus : le calcul garde la moitié du temps, et un clic répond.
 async function inSlices(steps, progress, alive) {
   for (let t0 = performance.now(), slice = 30; ;) {
     const { done, value } = steps.next();
@@ -70,7 +70,7 @@ async function inSlices(steps, progress, alive) {
     const t1 = performance.now();
     if (t1 - t0 < slice) continue;
     progress(value); await new Promise((ok) => setTimeout(ok)); t0 = performance.now();
-    slice = Math.min(1000, Math.max(30, slice / 2, 3 * (t0 - t1)));
+    slice = Math.min(400, Math.max(30, t0 - t1));
     if (!alive()) return null;
   }
 }
@@ -79,6 +79,7 @@ export async function thicknessDialog(d, vp) {
   const part = vp.part;
   if (!part) { d.ctx.notify('Pas de pièce à analyser.', true); return; }
   const P = { min: 1.2 }, info = el('div', { id: 'thickness-info', className: 'hint' });
+  info.textContent = 'Analyse…';
   let open = true, paint = () => {}, clean = () => {};
   d.open('ÉPAISSEUR', [
     row('Seuil', num(P.min, (v) => { if (v > 0) { P.min = v; paint(); } }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
