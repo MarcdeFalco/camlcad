@@ -12,11 +12,13 @@ const SMALL = 0.05;
 const FACING = 0.95; // cosinus : au-delà de 18° entre les deux faces, c'est le bord d'une arête vive, pas une paroi
 
 // Points P (9 par triangle) → { pos, th, area } : triangles découpés, épaisseur et aire de chacun ;
-// th = Infinity sans paroi en face. min : la plus petite, coins compris, sur au moins SMALL mm² (pas un pli).
-export function thicknesses(P) {
+// th = Infinity sans paroi en face. Par tranches ([yield] rend la main à la page, le résultat vient
+// à la fin) : une grosse pièce prend plusieurs secondes. min : la plus petite, coins compris, sur au moins SMALL mm² (pas un pli).
+export function* thicknesses(P) {
   const bvh = new RayBvh(P), n = P.length / 9, N = new Float32Array(3 * n), pos = [], th = [], area = [];
   const at = (t, u, v) => [0, 1, 2].map((c) => P[9 * t + c] * (1 - u - v) + P[9 * t + 3 + c] * u + P[9 * t + 6 + c] * v);
   const A = new Float32Array(n);
+  yield;
   for (let t = 0; t < n; t++) {
     const [a, b, c] = [at(t, 0, 0), at(t, 1, 0), at(t, 0, 1)], u = b.map((x, k) => x - a[k]), v = c.map((x, k) => x - a[k]);
     const w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...w);
@@ -30,6 +32,7 @@ export function thicknesses(P) {
   };
   const corners = [];
   for (let t = 0; t < n; t++) {
+    if (t % 256 === 255) yield;
     if (A[t] < 1e-9) continue;
     const c = [at(t, 0, 0), at(t, 1, 0), at(t, 0, 1)], long = Math.max(...[0, 1, 2].map((k) => Math.hypot(...c[k].map((x, i) => x - c[(k + 1) % 3][i]))));
     const m = Math.min(24, Math.max(1, Math.ceil(long / STEP)));
@@ -85,13 +88,20 @@ export function thicknessDialog(d, vp) {
   d.ctx.onCloseExtra = () => { closed = true; vp.scene.remove(map); g.dispose(); map.material.dispose(); part.visible = true; };
   // Une grosse pièce prend plusieurs secondes : le dialogue s'affiche d'abord, le calcul suit.
   info.textContent = 'Analyse en cours…';
-  requestAnimationFrame(() => setTimeout(() => {
+  const work = thicknesses(part.geometry.attributes.position.array);
+  let left = Infinity;
+  const step = () => {
     if (closed) return;
-    found = thicknesses(part.geometry.attributes.position.array);
-    col = new Float32Array(found.pos.length);
+    // Tranche d'au moins 30 ms, et aussi longue que ce que la page a pris entre deux (dessin de la
+    // vue, lent sans carte graphique) : le calcul garde la moitié du temps.
+    const now = performance.now(), end = now + Math.min(400, Math.max(30, now - left));
+    let s; do s = work.next(); while (!s.done && performance.now() < end);
+    if (!s.done) { left = performance.now(); setTimeout(step); return; }
+    found = s.value; col = new Float32Array(found.pos.length);
     g.setAttribute('position', new THREE.BufferAttribute(found.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.computeVertexNormals();
     part.visible = false; vp.scene.add(map);
     paint();
-  }));
+  };
+  requestAnimationFrame(() => setTimeout(step));
 }
