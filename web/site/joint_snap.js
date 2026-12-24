@@ -27,10 +27,11 @@ function curved(mesh, f) {
 
 export class JointSnap {
   // ctx : mech, viewport, requestRims(), features(nom de pièce) (étapes du journal de cette pièce)
-  constructor(ctx) { this.ctx = ctx; this.rims = null; this.onPick = null; this.glyph = null; this.marks = []; }
+  constructor(ctx) { this.ctx = ctx; this.rims = null; this.onPick = null; this.glyph = null; this.marks = []; this.skip = null; }
   get active() { return this.onPick != null; }
-  // Attend un clic ; onPick({ part, code, matrix, label }).
-  start(onPick) { this.onPick = onPick; if (!this.rims) this.ctx.requestRims(); }
+  // Attend un clic ; onPick({ part, code, matrix, label }). skip : rang de la pièce déjà choisie,
+  // qui ne peut pas être la seconde (l'alésage autour du piston qu'on vise).
+  start(onPick, skip = null) { this.onPick = onPick; this.skip = skip; if (!this.rims) this.ctx.requestRims(); }
   pause() { this.onPick = null; this.show(null); }
   stop() { this.pause(); this.clearMarks(); }
   reset() { this.rims = null; if (this.active) this.ctx.requestRims(); }
@@ -71,7 +72,7 @@ export class JointSnap {
     const ray = vp.ray(e), seen = s.meshes.filter((o) => o.visible), hit = ray.intersectObjects(seen, false)[0]; if (!hit) return null;
     const eye = vp.camera.position, box = vp.renderer.domElement.getBoundingClientRect(), dir = ray.ray.direction; let best = null;
     const screen = (X) => { const v = X.clone().project(vp.camera); return { clientX: box.left + ((v.x + 1) / 2) * box.width, clientY: box.top + ((1 - v.y) / 2) * box.height }; };
-    for (const o of seen) if (o !== hit.object) for (const c of this.circles(o.userData.part)) {
+    for (const o of seen) if (o !== hit.object && o.userData.part !== this.skip) for (const c of this.circles(o.userData.part)) {
       const C = o.localToWorld(c.center.clone()), n = c.normal.clone().transformDirection(o.matrixWorld), slope = dir.dot(n); if (Math.abs(slope) < 0.05) continue;
       const w = eye.clone().addScaledVector(dir, C.clone().sub(eye).dot(n) / slope).sub(C), r = w.length(); if (r < 1e-6) continue;
       const X = C.clone().addScaledVector(w, c.r / r), far = X.distanceTo(eye); if (far > hit.distance - 0.5) continue;
@@ -88,7 +89,7 @@ export class JointSnap {
   under(e) {
     const { mech, viewport: vp } = this.ctx, s = mech.state; if (!s) return null;
     const hit = vp.ray(e).intersectObjects(s.meshes.filter((o) => o.visible), false)[0]; if (!hit) return null;
-    const o = hit.object, i = o.userData.part, mesh = s.parts[i], P = o.worldToLocal(hit.point.clone());
+    const o = hit.object, i = o.userData.part, mesh = s.parts[i]; if (i === this.skip) return null; const P = o.worldToLocal(hit.point.clone());
     const h = vp.renderer.domElement.clientHeight, pxmm = h / (2 * Math.tan(THREE.MathUtils.degToRad(vp.camera.fov / 2)) * hit.distance);
     const f = planarFace(mesh, hit.faceIndex), n = f.plane.n;
     let best = null; const offer = (score, make) => { if (!best || score < best.score) best = { score, make }; };
