@@ -359,9 +359,10 @@ export class Viewport {
     this.planes.updateMatrixWorld(true);
     // Plans qui se recouvrent à l'écran : celui dont on vise le plus le milieu (on vise le centre
     // du carré du plan voulu, pas le bord d'un autre qui passe devant).
-    // Un plan caché derrière la pièce ne se prend pas : on vise la face qui est devant.
+    // Un plan caché derrière la pièce ne se prend pas : on vise la face qui est devant. De même s'il
+    // est confondu avec elle (dessous d'une pièce posée sur XY) : la face, on la voit, et l'esquisse la suit.
     const r = this.ray(e), front = (this.part && r.intersectObject(this.part)[0]?.distance) ?? Infinity;
-    const hits = r.intersectObjects(this.planes.children).filter((h) => h.distance <= front + 0.01);
+    const hits = r.intersectObjects(this.planes.children).filter((h) => h.distance < front - 0.01);
     const inner = (h) => { const u = h.uv ?? { x: 0.5, y: 0.5 }; return Math.min(u.x, 1 - u.x, u.y, 1 - u.y); };
     hits.sort((a, b) => inner(b) - inner(a));
     return hits.length ? hits[0].object.userData.plane : null;
