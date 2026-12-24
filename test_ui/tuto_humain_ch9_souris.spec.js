@@ -56,10 +56,12 @@ test('Chapitre 9, Practice 1 (souris) au clic humain', async ({ page }) => {
   expect(s.closed).toBe(true);
   expect(s.max[0] - s.min[0]).toBeGreaterThan(113); expect(s.max[0] - s.min[0]).toBeLessThan(118);
   expect(s.min[1]).toBeCloseTo(-30, 3); expect(s.max[1]).toBeCloseTo(30, 3); expect(s.min[2]).toBeCloseTo(0, 3);
-  expect(s.volume).toBeGreaterThan(146000); expect(s.volume).toBeLessThan(156000);
+  expect(Math.abs(s.volume / 152000 - 1)).toBeLessThan(0.05); // dos et nez tracés à l'œil : ±5 %
   // Les deux creux ont 8 mm de fond ; il reste 44 mm au milieu.
   const [a, b] = rayHits(s.tris, [55.3, -50, 10.7], [0, 1, 0]); expect(a).toBeCloseTo(28, 2); expect(b - a).toBeCloseTo(44, 2);
-  // Molette : sommet à 15 + 9 + 1,8 ; à côté d'elle, la fente descend de 5 mm sous la face.
+  // Molette : sommet à 15 + 9 + 1,8 ; à côté d'elle, la fente descend de 5 mm sous la face, mesurés
+  // perpendiculairement à elle (sa pente, tracée à l'œil, varie d'une main à l'autre).
   expect(40 - rayHits(s.tris, [18, 0.01, 40], [0, 0, -1])[0]).toBeCloseTo(25.8, 1);
-  const floor = 40 - rayHits(s.tris, [18, 2.4, 40], [0, 0, -1])[0]; expect(floor).toBeGreaterThan(14); expect(floor).toBeLessThan(15.5);
+  const top = (x, y) => 40 - rayHits(s.tris, [x, y, 40], [0, 0, -1])[0], slope = (top(20, 9) - top(16, 9)) / 4;
+  expect((top(18, 9) - top(18, 2.4)) / Math.hypot(1, slope)).toBeCloseTo(5, 1);
 });
