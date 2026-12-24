@@ -96,3 +96,10 @@ export async function component(page, name, current) {
   await expect(page.locator('#compbar')).toContainText(name);
 }
 export async function finishComponent(page) { await page.getByRole('button', { name: 'Terminer le composant' }).click(); await expect(page.locator('#compbar')).toBeHidden(); await page.waitForTimeout(1200); }
+// Hexagone inscrit : centre, puis un sommet (à droite).
+export async function hexagon(page, x, y, r) { await page.locator('#poly-sides').fill('6'); await humanSketch(page, x, y); await humanSketch(page, x + r, y); }
+export async function cylinder(page, r, h, [x, y, z] = [0, 0, 0], op) {
+  await cmd(page, 'Cylindre'); await sel(page, 'Rayon').fill(String(r)); await sel(page, 'Hauteur').fill(String(h));
+  const at = page.locator('#dialog .xyz input'); await at.nth(0).fill(String(x)); await at.nth(1).fill(String(y)); await at.nth(2).fill(String(z));
+  if (op) await sel(page, 'Opération').selectOption({ label: op }); await ok(page);
+}

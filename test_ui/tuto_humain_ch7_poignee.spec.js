@@ -37,7 +37,7 @@ test('ch. 7 Practical 1 : poignée assemblée au clic humain', async ({ page }) 
     };
     await hole([0, 0, 16], 16); await feats(7);
     await hole([0, 80, 8], 8.4, 14); await feats(8); await hole([0, -80, 8], 8.4, 14); await feats(9);
-    await expect.poll(async () => (await code(page)).match(/percage\d+ =\s+let repere = Geom.Frame.make ~origin:(\(Geom.V3.v [^)]*\)? ?[^)]*\))/g)?.length).toBe(3);
+    await expect.poll(async () => (await code(page)).match(/percage\d+ =\s+let repere = Face\.frame \w+ \d+ in/g)?.length).toBe(3); // perçages liés à leur face
     await shot(page, 'ch7-p1-moyeu');
   });
   await step('composant « poignée » : profil tourné', async () => {

@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import * as feats from './dialogs_features.js';
 import { faceLoops, frameCode, faceSketch, loopCircle } from './planes.js';
-import { threadRod } from './dialogs_thread.js';
 import { textDialog } from './dialogs_text.js';
 
 // Centre de gravité d'un contour (coordonnées de la face), au centième.
@@ -32,7 +31,6 @@ export class FaceCommands {
       hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => { const p = centred(hit, f); feats.hole(dialogs, p, f.frame, through(p, f.frame.z), faceSketch(dialogs.ctx.journal(), f)); }),
       presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => feats.pressPull(dialogs, f, faceLoops(mesh(), f), false, faceSketch(dialogs.ctx.journal(), f))),
       fillet: () => edge('fillet'), chamfer: () => edge('chamfer'),
-      thread: () => threadRod(dialogs),
       text: () => this.start('Cliquez la face plane où écrire (centre du texte)', (hit, f) => textDialog(dialogs, hit.point.clone(), f.frame, faceSketch(dialogs.ctx.journal(), f))),
       // Plan milieu (ch. 3, Midplane) : entre deux faces planes parallèles.
       midplane: () => this.start('Cliquez la première face', (h1, f1) => setTimeout(() => this.start('Cliquez la seconde face (parallèle)', (h2, f2) => {
