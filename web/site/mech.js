@@ -78,7 +78,7 @@ export class Mech {
     s.pose = new Map(m.pose);
     // Contrôle trop long pour suivre le geste : redemandé quand le mouvement s'arrête.
     clearTimeout(this.idle);
-    if (m.interferences) s.inter = m.interferences; else this.idle = setTimeout(() => this.send(new Map(), true), 200);
+    if (m.interferences) s.inter = m.interferences; else this.idle = setTimeout(() => { if (!this.inflight) this.send(new Map(), true); }, 200); // jamais à la place d'une pose qui attend
     this.refresh(); this.paint(); this.onMove?.();
   }
 

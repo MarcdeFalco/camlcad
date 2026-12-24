@@ -41,13 +41,19 @@ export class JointSnap {
   circles(i) {
     if (!this.rims?.[i]) return [];
     if (!this.kept.has(i)) {
-      const V = this.ctx.mech.state.parts[i].vertices, d = new THREE.Vector3();
+      const { vertices: V, triangles: T } = this.ctx.mech.state.parts[i], d = new THREE.Vector3();
       this.kept.set(i, this.rims[i].filter((c) => {
         let n = 0, sum = 0;
         for (let k = 0; k < V.length && n < 3; k += 3) { d.set(V[k], V[k + 1], V[k + 2]).sub(c.center); const h = d.dot(c.normal); if (Math.abs(h) < 0.015 && Math.abs(Math.sqrt(Math.max(0, d.lengthSq() - h * h)) - c.r) < 0.02) { n++; sum += h; } }
         c.dz = Math.round((sum / n) * 1e3) / 1e3; if (n >= 3 && c.dz) c.center.addScaledVector(c.normal, c.dz);
         return n >= 3;
       }));
+      // Sens « hors de la matière » : celui de la face plane qui borde le cercle, s'il y en a une.
+      const at = (k) => new THREE.Vector3(V[3 * k], V[3 * k + 1], V[3 * k + 2]);
+      for (const c of this.kept.get(i)) for (let t = 0; t < T.length; t += 3) {
+        const [a, b, e] = [at(T[t]), at(T[t + 1]), at(T[t + 2])]; if ([a, b, e].some((p) => Math.abs(d.copy(p).sub(c.center).dot(c.normal)) > 0.002) || ![a, b, e].some((p) => Math.abs(p.distanceTo(c.center) - c.r) < 0.02)) continue;
+        const w = b.sub(a).cross(e.sub(a)).dot(c.normal); if (Math.abs(w) > 1e-9) { c.flip = w < 0; break; }
+      }
     }
     return this.kept.get(i);
   }
@@ -65,7 +71,7 @@ export class JointSnap {
     const f = planarFace(mesh, hit.faceIndex), n = f.plane.n;
     let best = null; const offer = (score, make) => { if (!best || score < best.score) best = { score, make }; };
     const rim = (c) => () => {
-      const m = toMatrix(frameOfPlane(c.normal, c.center), c.center), code = `Rim.frame ${c.feature} ${c.index}${c.dz ? ` |> Geom.Frame.shift ~z:${num(c.dz)}` : ''}`, back = Math.abs(c.normal.dot(n)) > 0.9 ? c.normal.dot(n) < 0 : c.flip;
+      const m = toMatrix(frameOfPlane(c.normal, c.center), c.center), code = `Rim.frame ${c.feature} ${c.index}${c.dz ? ` |> Geom.Frame.shift ~z:${num(c.dz)}` : ''}`, back = Math.abs(c.normal.dot(n)) > 0.9 && Math.abs(P.clone().sub(c.center).dot(c.normal)) < 0.02 ? c.normal.dot(n) < 0 : c.flip;
       return { code: back ? flipCode(code) : code, matrix: back ? flipMatrix(m) : m, r: c.r, label: `cercle ⌀${num(2 * c.r).replace(/\.$/, '')} de ${c.feature}` };
     };
     const at = (X, label) => () => {
@@ -75,12 +81,14 @@ export class JointSnap {
     };
     // Bord rond plus près de la caméra que le point visé (bouche d'un alésage vu en enfilade) :
     // c'est lui qu'on montre, à l'écran, même si le rayon finit au fond du trou.
-    const eye = vp.camera.position, px = (X) => { const r = vp.renderer.domElement.getBoundingClientRect(), v = X.clone().project(vp.camera); return Math.hypot(r.left + ((v.x + 1) / 2) * r.width - e.clientX, r.top + ((1 - v.y) / 2) * r.height - e.clientY); };
+    const eye = vp.camera.position, L = o.worldToLocal(eye.clone()), dir = P.clone().sub(L).normalize(), px = (X) => { const r = vp.renderer.domElement.getBoundingClientRect(), v = X.clone().project(vp.camera); return Math.hypot(r.left + ((v.x + 1) / 2) * r.width - e.clientX, r.top + ((1 - v.y) / 2) * r.height - e.clientY); };
     for (const c of this.circles(i)) {
       const d = P.clone().sub(c.center), hz = d.dot(c.normal), q = d.clone().addScaledVector(c.normal, -hz), rad = q.length();
       const dist = Math.hypot(rad - c.r, hz), wall = Math.abs(rad - c.r) < 0.05 + 0.02 * c.r && Math.abs(n.dot(c.normal)) < 0.2;
-      if (rad > 1e-6) {
-        const X = o.localToWorld(c.center.clone().addScaledVector(q, c.r / rad)), s = px(X);
+      const slope = dir.dot(c.normal);
+      if (Math.abs(slope) > 0.05) { // là où le rayon traverse le plan du cercle
+        const w = L.clone().addScaledVector(dir, c.center.clone().sub(L).dot(c.normal) / slope).sub(c.center); if (w.lengthSq() < 1e-12) w.set(1, 0, 0);
+        const X = o.localToWorld(c.center.clone().addScaledVector(w, c.r / w.length())), s = px(X);
         if (s < NEAR && X.distanceTo(eye) < hit.distance - 0.01 && dist * pxmm > 3) offer(s * 0.4 - 3, rim(c));
       }
       if (dist * pxmm < NEAR / 0.7) offer(dist * pxmm * 0.7, rim(c));
@@ -95,7 +103,7 @@ export class JointSnap {
         if (best && best.score > NEAR) best = null;
         // Ailleurs sur la face : son centre (celui du cercle si elle est ronde).
         if (!best && loops.length) {
-          const c0 = round[0], C = c0 ? W(c0.c) : centroid(loops[0], W), same = c0 && this.circles(i).find((c) => c.center.distanceTo(C) < 0.02 && Math.abs(Math.abs(c.normal.dot(n)) - 1) < 1e-4);
+          const c0 = round[0], C = tidy(c0 ? W(c0.c) : centroid(loops[0], W)), same = c0 && this.circles(i).find((c) => c.center.distanceTo(C) < 0.02 && Math.abs(Math.abs(c.normal.dot(n)) - 1) < 1e-4);
           offer(NEAR, same ? rim(same) : at(C, 'centre de la face'));
         }
       }
@@ -120,6 +128,8 @@ export class JointSnap {
   clearMarks() { this.marks.forEach((g) => this.drop(g)); this.marks = []; }
   mark(ps) { this.clearMarks(); this.marks = ps.filter(Boolean).map((p) => this.draw(p, 0x1f6feb)); }
 }
+// Centre calculé sur des facettes : au centième, sans poussière dans le code.
+const tidy = (p) => p.set(...p.toArray().map((x) => Math.round(x * 100) / 100 + 0));
 function centroid(l, W) {
   let A = 0, x = 0, y = 0;
   l.forEach((p, i) => { const q = l[(i + 1) % l.length], c = p.x * q.y - q.x * p.y; A += c; x += (p.x + q.x) * c; y += (p.y + q.y) * c; });
