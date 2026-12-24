@@ -262,7 +262,7 @@ du cache Playwright).
 - Le dialogue Paramètres lit le dernier journal : ouvert pendant une réévaluation, il montre
   l'état précédent (le rouvrir suffit).
 - Lissage, balayage, dépouille : profils simples (sans trou) ; « Jusqu'à » et texte écrivent des
-  littéraux (pas liés à la face si elle bouge).
+  littéraux (pas liés à la face si elle bouge) ; « Jusqu’à » et le texte sur une face suivent la face (Face.distance, Face.frame).
 - Choix des profils par cases, pas encore par clic sur la région dans la vue.
 - Plans de face, nervures, tuyaux et perçages aux points : géométrie écrite en littéral
   (pas liée à la pièce si elle change).

@@ -29,7 +29,7 @@ test('perçage, réseau, symétrie', async ({ page }) => {
   await shot(page, '60-percage-apercu');
   await page.getByRole('button', { name: 'OK' }).click();
   await expect(page.locator('#timeline .feat')).toHaveCount(2); // boîte, perçage (Couper)
-  expect(await code(page)).toContain('~h:11.01'); // traversant : épaisseur 10 + 1 mm (+ 0,01 au-dessus)
+  expect(await code(page)).toContain('~h:1000.01'); // traversant, posé sur la face (Face.frame) : assez long pour que la pièce grandisse
   const t1 = await triangles(page);
   expect(t1).toBeGreaterThan(12);
 

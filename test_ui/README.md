@@ -116,4 +116,4 @@ sur macOS, Chromium ne démarre pas : lancer hors bac à sable.
 | `tuto_humain_ch6_ecrou.spec.js` | Black Book ch. 6, Practical 2 (écrou papillon) au clic humain : paramètre D, trapèze accroché à l'axe x et coté en expressions de D, révolution, aile symétrique de 2, symétrie ; D = 14 fait suivre la base |
 | `tuto_humain_ch2_practical1.spec.js` | Black Book ch. 2, Practical 1 au clic humain : contour de huit lignes à longueurs tapées, calées sur l'horizontale ou la verticale quand le curseur en est proche ; esquisse entièrement contrainte |
 | `tuto_regions_clic.spec.js` | Comme dans Fusion : pendant l'extrusion, régions choisies d'un clic dans la vue (anneau seul, puis la couronne ajoutée) |
-| `robustesse.spec.js` | Chasse aux bugs : Échap dans le champ de distance, paramètre hors plage refusé, annuler arrêté au document ouvert, fenêtre étroite, annuler / rétablir en esquisse |
+| `robustesse.spec.js` | Chasse aux bugs : Échap dans le champ de distance, paramètre hors plage refusé, annuler arrêté au document ouvert, fenêtre étroite, annuler / rétablir en esquisse, renommer avec un nom libre, perçage et pousser/tirer qui suivent leur face |
