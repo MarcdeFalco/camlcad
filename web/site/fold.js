@@ -8,7 +8,7 @@ import { applyChanges, setStages } from './assembly_code.js';
 
 const PER_STAGE = 18, SPEED = 1100; // positions contrôlées, et durée (ms), par étape
 const RED = 0x990000, AMBER = 0x8a5a00;
-export const tolerance = { grip: 0.3, gap: 0.2 }; // mm ; gardées d'une ouverture à l'autre
+export const tolerance = { grip: 0.15, gap: 0.2 }; // mm ; gardées d'une ouverture à l'autre. Un emmanchement serre de 0,1 mm ; 0,3 mm bloque une charnière.
 
 // a : { dialogs, notify, code(), write(code), mech } ; post(message) : vers le worker
 export function foldDialog(a, post) {

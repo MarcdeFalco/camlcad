@@ -54,8 +54,8 @@ test('cinq charnières en place au clic, boîte repliée et contrôlée', async 
     await page.locator('#fold-check').click(); const list = page.locator('#fold-list');
     await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.', { timeout: 60000 });
     await expect(list.locator('li')).toHaveCount(3); await expect(list).toContainText(/Serré : sud et couvercle, 0\.1 mm d’épaisseur \([\d.]+ mm³\), étape 3, pli_couvercle à 90 °/); await expect(list).toContainText('Ailleurs, au moins 0.2 mm de jeu.');
-    await page.locator('#fold-grip').fill('0.05'); await expect(page.locator('#fold-verdict')).toHaveText('1 collision en route.'); await expect(list).toContainText('Collision : sud et couvercle'); await shot(page, 'pliage-controle');
-    await page.locator('#fold-grip').fill('0.3'); await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.');
+    await expect(page.locator('#fold-grip')).toHaveValue('0.15'); await page.locator('#fold-grip').fill('0.05'); await expect(page.locator('#fold-verdict')).toHaveText('1 collision en route.'); await expect(list).toContainText('Collision : sud et couvercle'); await shot(page, 'pliage-controle');
+    await page.locator('#fold-grip').fill('0.15'); await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.');
   });
   await step('OK garde les étapes dans le code ; elles reviennent', async () => {
     await ok(page); await expect(page.locator('#dialog')).toBeHidden();
