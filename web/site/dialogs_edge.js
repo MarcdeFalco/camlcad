@@ -93,7 +93,7 @@ export function edgeFinish(d, kind, fa, la, fb, lb, mesh, whole = null) {
       if (!(P.r > 0) || theta < 1e-3 || theta > Math.PI - 1e-3) return false;
       const n = d.ctx.nextIndex(), name = `${fillet ? 'conge' : 'chanfrein'}${n}`, eps = 0.01;
       const t = cutOf();
-      if (t > wmax + 1e-6) { d.ctx.notify(`${fillet ? 'Rayon' : 'Distance'} trop grand : au plus ${fmt(Math.round(rmax * 100) / 100)} mm sur cette arête.`, true); return false; }
+      if (t > wmax + 1e-6) { d.ctx.notify(`${fillet ? 'Rayon trop grand' : 'Distance trop grande'} : au plus ${fmt(Math.round(rmax * 100) / 100)} mm sur cette arête.`, true); return false; }
       // Le rayon (ou la distance) n'est écrit qu'une fois, sous son nom : « Modifier » le change.
       // t : matière prise sur chaque face ; coin et côtés un peu poussés hors de la matière (pas de
       // faces confondues avec la pièce).

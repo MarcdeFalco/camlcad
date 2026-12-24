@@ -164,7 +164,7 @@ function section(T, cut, cam) {
 }
 
 // Géométrie d'une vue : { vis, hid : segments [x1, y1, x2, y2, P, Q] (P, Q en 3D) ; circles :
-// cercles et arcs vus de face { c, r, c3, closed, a0, a1 } ; loops : section ; box }.
+// cercles et arcs vus de face { c, r, c3, closed, a0, a1 } ; loops : section ; box ; rims : cercles et arcs { c3, n3, r, closed, pts } }.
 export function viewGeom(mesh, eye, up, { hidden = true, cut = null } = {}) {
   const T = topo(mesh), cam = camera(eye, up), loops = cut ? section(T, cut, cam) : [];
   const behind = (p) => !cut || dot(sub(p, cut.p0), cut.n) <= 1e-6;
@@ -200,7 +200,7 @@ export function viewGeom(mesh, eye, up, { hidden = true, cut = null } = {}) {
   for (const s of [...vis, ...hid]) xs.push(s[0], s[2]), ys.push(s[1], s[3]);
   for (const l of loops) for (const [x, y] of l) xs.push(x), ys.push(y);
   const box = xs.length ? [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] : [0, 0, 0, 0];
-  return { cam, vis, hid, circles: circ, loops, box };
+  return { cam, vis, hid, circles: circ, loops, box, rims: T.circles }; // rims : cercles et arcs, vus sous tout angle (cotes d'encombrement)
 }
 
 // Centre de la boîte englobante du maillage (ancre commune des vues alignées).
