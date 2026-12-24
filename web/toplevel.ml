@@ -69,7 +69,7 @@ let reply id ?(timings = []) ~ok ~journal ~error mesh =
   let kvs =
     [ ("kind", str "result"); ("id", id); ("ok", Js.Unsafe.inject (Js.bool ok)); ("journal", str journal);
       ("error", error);
-      ("timings", Js.Unsafe.inject (obj (List.map (fun (k, v) -> (k, num v)) (Live_compile.timing () :: timings)))) ]
+      ("timings", Js.Unsafe.inject (obj (List.map (fun (k, v) -> (k, num v)) (Live_compile.timing () :: Step_compile.timing () :: timings)))) ]
   in
   let o, transfer = mesh_msg mesh kvs in
   post o transfer
@@ -93,7 +93,7 @@ let run_model id overrides t_compile =
           last_shape := None;
           let fail e = reply id ~ok:false ~journal:json ~error:(Js.Unsafe.inject (error_obj e no_loc)) Cad.Mesh.empty in
           try
-            (Mech_worker.reply cache ~fail id json [ ("compile", t_compile); ("run", now () -. t1); ("mesh", 0.); Live_compile.timing () ] a : unit);
+            (Mech_worker.reply cache ~fail id json [ ("compile", t_compile); ("run", now () -. t1); ("mesh", 0.); Live_compile.timing (); Step_compile.timing () ] a : unit);
             sweep_kernel j (List.map (fun (p : Cad_mech.Part.t) -> p.shape) (Cad_mech.Assembly.parts a))
           with Invalid_argument e | Failure e -> fail e | exn -> fail ("mécanisme : " ^ Printexc.to_string exn)))
   | Some (Solid model) -> (
@@ -145,7 +145,8 @@ let eval id code overrides =
     Top.Direct.reset_toplevel_env ();
     Cad_web_hook.clear ()
   in
-  if Live_compile.patched code || (reset (); Live_compile.compile code) then run id overrides (now () -. t1)
+  let steps = if Live_compile.patched code then Step_compile.Ready else (Live_compile.reset (); Step_compile.compile code) in
+  if steps = Ready || (steps = Unfit && (reset (); Live_compile.compile code)) then run id overrides (now () -. t1)
   else begin
     reset ();
     let buf = Buffer.create 256 in
@@ -153,7 +154,9 @@ let eval id code overrides =
     let fail msg loc = reply id ~ok:false ~journal:"null" ~error:(Js.Unsafe.inject (error_obj msg loc)) Cad.Mesh.empty in
     let use ~filename code k =
       match Top.Wrapped.use () ~filename ~ppf_answer:ppf code with
-      | Top.Wrapped.Success (true, _) -> k ()
+      | Top.Wrapped.Success (true, _) ->
+          if steps = Failed then Step_compile.refuse ();
+          k ()
       | Top.Wrapped.Success (false, _) ->
           Format.pp_print_flush ppf ();
           fail (Buffer.contents buf) no_loc

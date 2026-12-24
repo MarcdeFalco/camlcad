@@ -1,6 +1,6 @@
-// Changer des nombres sans recompiler ne donne jamais une pièce périmée : un worker reçoit une
-// suite de modifications de nombres quelconques (cotes, paramètres, entiers), un second worker,
-// neuf, ne reçoit que le texte final. Réponses comparées : journal, positions, erreurs,
+// Changer des nombres sans recompiler, ou ne recompiler que les étapes modifiées, ne donne jamais
+// une pièce périmée : un worker reçoit une suite de modifications, un second worker, neuf, ne
+// reçoit que le texte final, qu'il compile d'un bloc. Réponses comparées : journal, positions, erreurs,
 // poses, mesures des maillages. Tirage déterministe.
 import Module from 'manifold-3d';
 import { createRequire } from 'node:module';
@@ -67,16 +67,29 @@ function difference(a, b, at = '') {
   return null;
 }
 
+// Une définition de plus : le code n'est plus une suite d'étapes, il est compilé d'un bloc.
+const whole = (code) => code + '\nlet _ = 0\n';
+// Modifications de structure : étape insérée, forme redéfinie sous le même nom, étape renommée.
+function restructure(code, random, kind) {
+  const steps = [...code.matchAll(/^  let%(?:feat|param|sketch) (\w+)/gm)], feats = steps.slice(0, -1).filter((m) => m[0].includes('feat'));
+  const insert = (at, text) => code.slice(0, at) + text + code.slice(at);
+  if (kind === 'insérée') return insert(steps[random(steps.length)].index, '  let%feat ajout = Shape.(cylinder ~r:2.5 ~h:3. ()) in\n');
+  if (!feats.length) return null;
+  const f = feats[random(feats.length)], after = steps.filter((m) => m.index > f.index), name = f[1];
+  if (kind === 'redéfinie') return insert(after[0].index, `  let%feat ${name} = Shape.(translate (Geom.V3.v 0.5 0. 0.) ${name}) in\n`);
+  return code.replace(new RegExp(`(?<![\\w.~'"])${name}(?![\\w'"])`, 'g'), `${name}_bis`);
+}
+
 async function check(top, name, original) {
   const live = await worker(top), random = generator(7);
   const first = await live.ask(original);
   let code = original, last = first, recompiled = 0, good = original;
-  // Comparée au même code recompilé dans ce worker (une ligne vide de plus), puis dans un neuf. La
+  // Comparée au même code recompilé d'un bloc dans ce worker, puis dans un neuf. La
   // pose est gardée d'une évaluation à l'autre, voulu : un quatre-barres se monte de deux façons.
   // Elle ne se compare donc qu'au premier.
   const compare = async (code, m) => {
     const w = await worker(top);
-    const [same, fresh] = (await Promise.all([live.ask(code + '\n'), w.ask(code)])).map(reduce);
+    const [same, fresh] = (await Promise.all([live.ask(whole(code)), w.ask(whole(code))])).map(reduce);
     w.stop();
     const still = ({ matrices, pose, interferences, ...r }) => r;
     return difference(reduce(m), same) ?? difference(still(reduce(m)), still(fresh));
@@ -91,8 +104,18 @@ async function check(top, name, original) {
   }
   const end = await live.ask(good);
   const d = (await compare(good, end)) ?? (errors.length ? await compare(...errors[0]) : null);
+  // Puis la structure, chaque modification partant du même modèle ; le retour ne compile rien.
+  const notes = [];
+  for (const kind of ['insérée', 'redéfinie', 'renommée']) {
+    const base = await live.ask(good), next = restructure(good, random, kind);
+    if (!next) continue;
+    const m = await live.ask(next), d = m.ok ? await compare(next, m) : m.error.message;
+    await live.ask(good);
+    const back = await live.ask(next);
+    notes.push(`${kind} ${m.timings.steps - base.timings.steps}${back.timings.steps === m.timings.steps ? '' : ' (retour recompilé)'}${d ? ` DIFFÉRENT : ${d}` : ''}`);
+  }
   live.stop();
-  return `${name} : ${first.ok}, 12 nombres changés dont ${errors.length} refusés, ${recompiled} recompilations, ${d ? `DIFFÉRENT d'une évaluation neuve :${d}` : 'comme une évaluation neuve'}`;
+  return `${name} : ${first.ok}, 12 nombres changés dont ${errors.length} refusés, ${recompiled} recompilations, ${d ? `DIFFÉRENT d'une évaluation neuve :${d}` : 'comme une évaluation neuve'} ; étapes compilées sur ${first.timings.steps} : ${notes.join(', ')}`;
 }
 
 async function main() {
