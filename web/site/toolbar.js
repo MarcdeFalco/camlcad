@@ -42,7 +42,7 @@ function scrollingPanels() {
 
 // Aide des raccourcis (touche ?), comme la liste des raccourcis d'un modeleur.
 export const SHORTCUTS = [
-  ['S', 'Esquisse'], ['E', 'Extrusion'], ['Q', 'Pousser / tirer'], ['H', 'Perçage'], ['M', 'Mesurer'], ['J', 'Liaison'],
+  ['/', 'Rechercher une commande (noms de Fusion compris)'], ['S', 'Esquisse'], ['E', 'Extrusion'], ['Q', 'Pousser / tirer'], ['H', 'Perçage'], ['M', 'Mesurer'], ['J', 'Liaison'],
   ['F', 'Ajuster la vue'], ['Suppr', 'Supprimer l’étape (ou les éléments d’esquisse)'], ['Ctrl+Z / Ctrl+Maj+Z', 'Annuler / rétablir'],
   ['Ctrl+E', 'Afficher le code'], ['Ctrl+S / Ctrl+O', 'Enregistrer / ouvrir le .ml'], ['Clic droit (vue)', 'Menu circulaire'], ['Échap', 'Annuler la commande'],
   ['Esquisse : R L C A P D S', 'Rectangle, contour, cercle, arc, polygone, cote, sélection'],

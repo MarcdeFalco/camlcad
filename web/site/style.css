@@ -34,6 +34,16 @@ button { font:inherit; color:inherit; }
 #toolbar .tabs button { border:none; background:none; padding:3px 12px; font-size:11px; font-weight:600; letter-spacing:.06em; color:var(--muted); border-bottom:2px solid transparent; cursor:pointer; }
 #toolbar .tabs button.on { color:var(--accent); border-bottom-color:var(--accent); }
 #toolbar .tabs button[data-tab=sketch] { color:var(--ok); }
+#toolbar .tabs #cmd-search-btn { margin-left:auto; font-weight:500; letter-spacing:0; }
+#toolbar .tabs #cmd-search-btn kbd { font:inherit; border:1px solid var(--muted); border-radius:3px; padding:0 4px; margin-left:4px; }
+#cmd-search { position:fixed; top:70px; left:50%; transform:translateX(-50%); width:min(520px, 90vw); z-index:50; background:var(--panel, #222); border:1px solid var(--accent); border-radius:6px; box-shadow:0 8px 30px rgba(0,0,0,.4); }
+#cmd-search input { width:100%; box-sizing:border-box; padding:8px 10px; font-size:14px; border:none; border-bottom:1px solid var(--muted); background:transparent; color:inherit; outline:none; }
+#cmd-search ul { list-style:none; margin:0; padding:4px 0; max-height:60vh; overflow:auto; }
+#cmd-search li { padding:5px 10px; cursor:pointer; }
+#cmd-search li.on { background:var(--accent); color:#fff; }
+#cmd-search li .via { font-size:11px; opacity:.75; }
+#cmd-search li .hint { font-size:11px; opacity:.7; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#cmd-search li.none { opacity:.6; cursor:default; }
 #toolbar .panels { display:flex; height:66px; padding:2px 6px; overflow-x:auto; }
 .tabpanel { display:flex; }
 .group { display:flex; flex-direction:column; align-items:center; padding:0 4px; border-right:1px solid var(--line); }

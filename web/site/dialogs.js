@@ -61,7 +61,10 @@ export class Dialogs extends withRevolve(withExtrude(withPrimitives(class {}))) 
     if (!obj) return;
     obj.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, flatShading: true }); });
     // Matière retirée : visible à travers la pièce (un perçage était caché dedans jusqu'à OK).
-    if (color === OP_COLOR.cut) obj.traverse((o) => { if (o.isMesh) { o.material.depthTest = false; o.renderOrder = 2; } });
+    // Elle s'arrête aussi à 1 mm de la pièce : un perçage traversant (outil de 1000 mm, qui suit la face) ne pointe pas au loin.
+    const part = this.ctx.viewport?.part?.geometry, box = part && (part.boundingBox ?? (part.computeBoundingBox(), part.boundingBox));
+    const clip = box && !box.isEmpty() ? [[1, 0, 0, -box.min.x], [-1, 0, 0, box.max.x], [0, 1, 0, -box.min.y], [0, -1, 0, box.max.y], [0, 0, 1, -box.min.z], [0, 0, -1, box.max.z]].map(([x, y, z, c]) => new THREE.Plane(new THREE.Vector3(x, y, z), c + 1)) : null;
+    if (color === OP_COLOR.cut) obj.traverse((o) => { if (o.isMesh) { o.material.depthTest = false; o.renderOrder = 2; if (clip) o.material.clippingPlanes = clip; } });
     this.ctx.scene.add(obj);
   }
 
