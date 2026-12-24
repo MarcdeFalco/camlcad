@@ -15,6 +15,24 @@ let%expect_test "développante : épaisseur au primitif et rayons" =
     dent plus fine en tête : true
     |}]
 
+let%expect_test "roue conique : distance de montage et cotes impossibles" =
+  Printf.printf "16/16 : %.4f ; 12/24 : %.4f\n"
+    (Gear.bevel_mount ~module_:1.25 ~teeth:16 ~mate:16) (Gear.bevel_mount ~module_:2. ~teeth:12 ~mate:24);
+  let refus f = match f () with (_ : Cad.Shape.t) -> print_endline "accepté" | exception Invalid_argument m -> print_endline m in
+  refus (Gear.bevel ~module_:1.25 ~teeth:16 ~mate:16 ~width:5. ~mount:13.);
+  refus (Gear.bevel ~module_:1.25 ~teeth:16 ~mate:16 ~width:5. ~mount:10.);
+  refus (Gear.bevel ~module_:1.25 ~teeth:16 ~mate:16 ~width:20.);
+  refus (Gear.bevel ~module_:1.25 ~teeth:16 ~mate:16 ~width:5. ~bore:14.);
+  refus (Gear.wheel ~module_:2. ~teeth:20 ~width:6. ~bore:5. ~hub:(4., 3.));
+  [%expect {|
+    16/16 : 11.1049 ; 12/24 : 25.1180
+    accepté
+    Gear : distance de montage d'au moins 11.10 mm
+    Gear : largeur trop grande : les dents atteindraient le sommet du cône
+    Gear : alésage entre 0 et le pied des dents
+    Gear : alésage plus petit que le moyeu
+    |}]
+
 let%expect_test "paramètres impossibles : refusés, pas de contour à coordonnées indéfinies" =
   let refused f = match f () with _ -> print_endline "accepté" | exception Invalid_argument m -> print_endline m in
   refused (fun () -> Gear.spur ~flank_points:0 ~module_:1. ~teeth:20 ());

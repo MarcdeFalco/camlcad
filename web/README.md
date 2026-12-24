@@ -28,7 +28,11 @@ menu circulaire au clic droit dans la vue, frise en bas, annuler / rétablir (�
   combine au résultat.
 - **Navigateur** : dossiers Paramètres, Origine (œil : grille et axes ; un plan
   cliqué ouvre une esquisse dessus), Esquisses (`let%sketch` du code), Features
-  (œil : suppression temporaire), Pièces d'un mécanisme.
+  (œil : suppression temporaire) ; en assemblage, Composants (double-clic : ouvrir pour modéliser
+  dedans ; Ctrl-clic : plusieurs ; clic droit : copier, renommer, couleur, fixer) et Liaisons
+  (double-clic : modifier).
+- **Mécanisme** : Composant, Copier, Liaison (accroches cliquées sur les bords ronds, faces et
+  sommets), pièces tirées à la souris, Interférences (pose ou toute la course), Jeux.
 - **Frise** : une icône par opération (un outil et sa combinaison au résultat, écrite par l'éditeur, font une seule étape marquée + / − / ∩) ; clic : sélection (ligne du code, pièce
   en surbrillance) ; double-clic : dialogue « Modifier » (nom, cotes littérales,
   ƒx pour en faire un `let%param`) ; clic droit : modifier, renommer, supprimer

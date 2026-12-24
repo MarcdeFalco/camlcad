@@ -44,7 +44,7 @@ test('mécanisme : pièces posées sur le bâti signalées, 3MF en place ou à p
   expect([n(flat, /<item /g), n(flat, /<volume /g)]).toEqual([3, 0]);
   expect([n(placed, /<item /g), n(placed, /<volume /g)]).toEqual([1, 3]);
   await page.getByRole('button', { name: 'Fermer' }).click();
-  expect(await page.evaluate(() => window.camlcadView.scene.children.filter((o) => o.isMesh && o.visible).length)).toBeGreaterThanOrEqual(3);
+  expect(await page.evaluate(() => { let n = 0; window.camlcadMech.group.traverseVisible((o) => { if (o.isMesh) n++; }); return window.camlcadMech.group.parent === window.camlcadView.scene ? n : 0; })).toBeGreaterThanOrEqual(3);
 });
 
 test('aperçu : contour complet quand des sommets tombent pile à la hauteur de la couche', async ({ page }) => {

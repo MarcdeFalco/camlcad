@@ -34,3 +34,16 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  # L'éditeur en ligne charge ses modules des CDN, que les scénarios de la CI remplacent.
+  cdn:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          grep -ohE "https://(cdn\.jsdelivr\.net|esm\.sh)/[^'\"]+" web/site/index.html web/site/worker.js | sort -u | while read -r u; do
+            case $u in
+              */examples/jsm/) grep -ohE "three/addons/[^'\"]+" web/site/*.js | sort -u | sed "s#^three/addons/#$u#" ;;
+              */@codemirror/) grep -ohE "@codemirror/[^'\"]+" web/site/*.js | sort -u | sed "s#^@codemirror/#$u#" ;;
+              *) echo "$u" ;;
+            esac
+          done | while read -r u; do echo "$u"; curl -fsSL --retry 5 --retry-all-errors --max-time 30 -o /dev/null "$u" || exit 1; done

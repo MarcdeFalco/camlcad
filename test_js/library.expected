@@ -2,10 +2,16 @@ cremaillere : jeu de cremaillere +0.2 / -0.2
 reducteur : jeu de sortie +0.4 / -0.4
 planetaire : jeu de satellite2 +1.2 / -1.2
 vis_sans_fin : jeu de roue +0.7 / -0.7
-cremaillere : 3 pièces, défauts aucun ; 7 poses, contacts aucun
-reducteur : 4 pièces, défauts aucun ; 7 poses, contacts aucun
-planetaire : 6 pièces, défauts aucun ; 7 poses, contacts aucun
-vis_sans_fin : 3 pièces, défauts aucun ; 7 poses, contacts aucun
-quatre_barres : 4 pièces, défauts aucun ; 7 poses, contacts aucun
-cardan : 6 pièces, défauts aucun ; 7 poses, contacts aucun
-coffret : 2 pièces, défauts aucun ; 7 poses, contacts aucun
+clip : contact en place false, en tirant de 1 mm true, à mi-course true, à l'entrée false
+cremaillere : 3 pièces, défauts aucun ; 7 poses, contacts aucun ; jeu 0.24 (pignon/cremaillere)
+reducteur : 4 pièces, défauts aucun ; 7 poses, contacts aucun ; jeu 0.19 (roue1/roue_double)
+planetaire : 6 pièces, défauts aucun ; 7 poses, contacts aucun ; jeu 0.19 (couronne/satellite3)
+vis_sans_fin : 3 pièces, défauts aucun ; 7 poses, contacts aucun ; jeu 0.28 (vis/roue)
+quatre_barres : 4 pièces, défauts aucun ; 7 poses, contacts aucun ; jeu 0.29 (balancier/bielle)
+cardan : 6 pièces, défauts aucun ; 7 poses, contacts aucun ; jeu 0.24 (socle/arbre2)
+coffret : 2 pièces, défauts aucun ; 7 poses, contacts aucun ; jeu 0.29 (boite/couvercle)
+came : 3 pièces, défauts aucun ; 7 poses, contacts aucun ; jeu 0.30 (socle/came)
+croix_de_malte : 3 pièces, défauts aucun ; 7 poses, contacts aucun ; jeu 0.24 (plateau/croix)
+cliquet : 3 pièces, défauts aucun ; 7 poses, contacts aucun ; jeu 0.29 (roue/cliquet)
+boite_vissee : 2 pièces, défauts aucun ; 7 poses, contacts aucun ; jeu 0.10 (boite/couvercle)
+clip : 2 pièces, défauts aucun ; 2 poses, contacts aucun ; jeu 0.25 (prise/fiche)
