@@ -111,7 +111,7 @@ test('un perçage posé sur une face la suit quand la pièce change', async ({ p
   await expect(page.locator('#dialog')).toContainText('PERÇAGE');
   await page.getByRole('button', { name: 'OK' }).click(); // Ø 5, traversant
   await expect.poll(() => triangles(page)).toBeGreaterThan(12);
-  expect(await code(page)).toMatch(/Face\.frame boite1 1/);
+  expect(await code(page)).toMatch(/Face\.on boite1 "haut"/);
   const vol = async () => { await cmd(page, 'Propriétés'); const v = Number((await page.locator('#props-volume').textContent()).match(/([\d.]+) cm³/)[1]); await page.getByRole('button', { name: 'Fermer' }).click(); return v; };
   // La boîte monte à 25 mm : le trou reste débouchant, de haut en bas.
   await page.locator('#timeline .feat', { hasText: 'boite1' }).dblclick();
@@ -131,7 +131,7 @@ test('pousser / tirer une face : le bossage suit la face quand la pièce change'
   await clickAt(page, await worldPoint(page, [10, 10, 10]));
   await expect(page.locator('#dialog')).toContainText('POUSSER');
   await page.getByRole('button', { name: 'OK' }).click(); // tirer de 5 mm
-  await expect.poll(() => code(page)).toMatch(/let repere = Face\.frame boite1 1 in/);
+  await expect.poll(() => code(page)).toMatch(/let repere = Face\.on boite1 "haut" in/);
   const top = () => page.evaluate(() => { const g = window.camlcadView.part.geometry; g.computeBoundingBox(); return Math.round(g.boundingBox.max.z); });
   await expect.poll(top).toBe(15);
   await page.locator('#timeline .feat', { hasText: 'boite1' }).dblclick();
@@ -429,7 +429,7 @@ test('supprimer temporairement une étape qui porte un perçage : le modèle s�
   await page.getByRole('button', { name: 'Perçage' }).click();
   await clickAt(page, await worldPoint(page, [10, 10, 10])); // sur boite1
   await page.getByRole('button', { name: 'OK' }).click();
-  await expect.poll(() => code(page)).toContain('Face.frame boite1 1');
+  await expect.poll(() => code(page)).toContain('Face.on boite1 "haut"');
   await page.locator('#timeline .feat', { hasText: 'boite1' }).click({ button: 'right' });
   await page.locator('#ctxmenu').getByRole('button', { name: 'Supprimer temporairement' }).click();
   await expect.poll(() => code(page)).toContain('[@@suppress]');

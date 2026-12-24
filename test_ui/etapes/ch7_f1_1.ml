@@ -196,7 +196,7 @@ let model : Cad_mech.Assembly.t Doc.t =
   in
   let%feat resultat15 = Shape.(sphere14 * extrusion15) in
   let%feat percage16 =
-    let repere = Face.frame extrusion15 1 in
+    let repere = Face.on extrusion15 "haut" in
     Shape.((cylinder ~r:3.2 ~h:1000.01 () |> translate (Geom.V3.v 0. 0. (-1000.))) |> translate (Geom.V3.v 0. 0. 0.) |> place repere)
   in
   let%feat resultat16 = Shape.(resultat15 - percage16) in

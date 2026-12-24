@@ -34,7 +34,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `test/suites` (`Kernel_suites`) : lois, géométrie des exemples, mécanismes, en foncteurs sur le noyau.
 - `src/kernel_manifold_js` : noyau manifold-3d (WASM) via js_of_ocaml ; `test_js/` : lois du noyau + géométrie des exemples.
 - `src/core/sketch`, `nlsolve` : esquisses contraintes (monade, poignées typées), Gauss-Newton à pas de norme minimale.
-- `src/core/face` : faces planes d'un solide calculées sur l'arbre ; `Face.frame feature k` = plan d'esquisse sur une face, qui suit les paramètres (l'éditeur l'écrit pour une esquisse sur une face).
+- `src/core/face` : faces planes d'un solide calculées sur l'arbre ; `Face.on feature "haut"` (`Face.upto` pour une hauteur) = plan d'esquisse sur une face désignée par son nom, qui suit les paramètres et résiste à la renumérotation (l'éditeur l'écrit pour une esquisse sur une face) ; `Face.frame feature k`, par numéro, reste lu.
 - `src/core/rim` : bords ronds d'un solide calculés sur l'arbre ; `Rim.frame feature k` = repère de liaison au centre d'un cercle.
 - `src/core/sketch_desc` : esquisse décrite par l'éditeur (indices, contraintes nommées) → résolution et code `let%sketch`.
 - `src/core/loft` : lissage et balayage (contours → maillage fermé), passé au noyau par `of_mesh` ; `loft_smooth` : flancs lisses par plusieurs profils ; `hollow` : vide intérieur d'une coque (faces planes ouvertes).
@@ -54,6 +54,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `skills/camlcad/` : skill Claude « écrire un fichier camlcad » (SKILL.md, `references/`, `examples/` compilés en bibliothèque, testés par `test/test_skill.ml`, `test_js/skill*.ml|mjs`). Toute évolution d'API visible des modèles se reporte dans `references/api.md`.
 - `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/`.
 - `web/site/export.js` : export STL et 3MF, corps séparés compris.
+- `web/site/face_names.js` : références aux faces par leur nom, suivies quand l'esquisse change.
 - `web/site/extrude_more.js` : options d'étendue de l'extrusion (départ, second côté, traversant, paroi mince).
 - `docs/couverture-ch3-ch4.md` : outils des chapitres 3 et 4 du Black Book, présents, testés, à faire ou écartés ; à tenir à jour.
 - Suivi du sprint : `SPRINT.md`.

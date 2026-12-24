@@ -34,6 +34,7 @@ let bind m f env st =
   | Ok (x, st) -> (
       try f x env st with
       | (Stack_overflow | Out_of_memory) as e -> raise e
+      | Invalid_argument m -> Error (m, Loc.none, st) (* message déjà lisible : « pas de face … » *)
       | e -> Error ("exception : " ^ Printexc.to_string e, Loc.none, st))
   | Error _ as e -> e
 

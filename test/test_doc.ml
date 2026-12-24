@@ -57,6 +57,6 @@ let%expect_test "exception du code du modèle : rendue comme une erreur, journal
         Doc.return b));
   show (Doc.run (let* _ = Doc.param "n" 0. in let _ = 1 / 0 in Doc.return ()));
   [%expect {|
-    erreur : exception : Invalid_argument("Face.frame : pas de face 42") (après 1 features)
+    erreur : Face.frame : pas de face 42 (après 1 features)
     erreur : exception : Division_by_zero (après 0 features)
     |}]

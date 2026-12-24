@@ -43,7 +43,7 @@ test('texte en relief et gravé', async ({ page }) => {
   await page.getByRole('button', { name: 'Ajuster' }).click();
   await shot(page, '178-texte-solide');
   // Posé sur la face du dessus : il la suit quand l'extrusion monte à 12 mm.
-  expect(await code(page)).toMatch(/let plan\d+ = Face\.frame extrusion1 1 in/);
+  expect(await code(page)).toMatch(/let plan\d+ = Face\.on extrusion1 "haut" in/);
   const top = () => page.evaluate(() => { const g = window.camlcadView.part.geometry; g.computeBoundingBox(); return Math.round(g.boundingBox.max.z); });
   expect(await top()).toBe(6);
   await page.locator('#timeline .feat', { hasText: 'extrusion1' }).dblclick();

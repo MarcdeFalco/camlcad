@@ -171,12 +171,18 @@ let path es = Path es
 let oval e = Oval e
 let loop ps = Path (List.map pt ps)
 
-(* Sommets d'un contour : un arc devient des points de son début à sa fin (sens trigonométrique). *)
+(* Sommets d'un contour : un arc devient des points de son début à sa fin (sens trigonométrique).
+   Chaque sommet porte les points de l'esquisse qui s'y trouvent, dans l'ordre du parcours ([] : facette). *)
 let vertices v es =
   let p2 p = Geom.V2.v (px v p) (py v p) in
+  let ends a b l = let n = List.length l in List.mapi (fun i q -> (q, if i = 0 then [ a.id ] else if i = Int.pred n then [ b.id ] else [])) l in
   let rec expand = function
-    | Pt p -> [ p2 p ]
+    | Pt p -> [ (p2 p, [ p.id ]) ]
     | Back a -> List.rev (expand (Along a))
+    | Spline ps as e -> ends (List.hd ps) (List.nth ps (Int.pred (List.length ps))) (facets e)
+    | Along a as e -> ends a.as_ a.ae (facets e)
+  and facets = function
+    | Pt _ | Back _ -> []
     | Spline ps ->
         let a = Array.of_list (List.map p2 ps) in
         let n = Array.length a in
@@ -211,17 +217,27 @@ let vertices v es =
             Geom.V2.v (cx +. (r *. cos t)) (cy +. (r *. sin t)))
   in
   let close (a : Geom.V2.t) (b : Geom.V2.t) = Float.abs (a.x -. b.x) < 1e-9 && Float.abs (a.y -. b.y) < 1e-9 in
-  let rec dedup = function a :: (b :: _ as r) when close a b -> dedup r | a :: r -> a :: dedup r | [] -> [] in
+  let rec dedup = function
+    | (a, i) :: (b, j) :: r when close a b -> dedup ((b, i @ j) :: r)
+    | a :: r -> a :: dedup r
+    | [] -> []
+  in
   match dedup (List.concat_map expand es) with
-  | first :: _ as l when List.length l > 1 && close first (List.nth l (List.length l - 1)) -> List.rev (List.tl (List.rev l))
+  | (first, i) :: (_ :: _ as r) as l -> (
+      match List.rev r with (last, j) :: m when close first last -> (first, j @ i) :: List.rev m | _ -> l)
   | l -> l
+
+(* Nom du côté entre deux sommets : ses deux points, dans l'ordre des numéros ; "" pour une facette. *)
+let side_name (_, i) (_, j) =
+  match (List.rev i, j) with a :: _, b :: _ when a <> b -> Printf.sprintf "p%d-p%d" (min a b) (max a b) | _ -> ""
 let disk c = Disk c
 let ( + ) a b = Union (a, b)
 let ( - ) a b = Diff (a, b)
 
 let rec profile v = function
   | Path es ->
-      let pts = vertices v es in
+      let vs = vertices v es in
+      let pts = List.map fst vs in
       let area =
         match pts with
         | [] -> 0.
@@ -233,7 +249,9 @@ let rec profile v = function
             in
             go 0. pts
       in
-      Profile.polygon (if area < 0. then List.rev pts else pts)
+      let vs = if area < 0. then List.rev_map (fun (p, i) -> (p, List.rev i)) vs else vs in
+      let next = match vs with [] -> [] | a :: r -> r @ [ a ] in
+      Profile.named_polygon ~sides:(List.map2 side_name vs next) (List.map fst vs)
   | Disk c -> Profile.translate (Geom.V2.v (px v c.c) (py v c.c)) (Profile.circle ~r:(get v c.r))
   | Oval e ->
       let cx = px v e.ec and cy = py v e.ec in

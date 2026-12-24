@@ -113,7 +113,7 @@ val loft : ?smooth:bool -> ?start:takeoff -> ?finish:takeoff -> (Geom.Plane.t * 
      termine ; ~finish : de même au dernier *)
 val takeoff : ?weight:float -> ?angle:float -> unit -> takeoff  (* étendue du raccord (1.), évasement en degrés (0.) *)
 val sweep : Profile.t -> Geom.V3.t list -> t        (* profil simple le long d'une ligne brisée *)
-val shell : t:float -> openings:Geom.Frame.t list -> t -> t   (* coque : paroi t, faces planes ouvertes (Face.frame feature k) *)
+val shell : t:float -> openings:Geom.Frame.t list -> t -> t   (* coque : paroi t, faces planes ouvertes (Face.on f "haut") *)
 val cavity : t:float -> openings:Geom.Frame.t list -> t -> t  (* le vide seul, à retrancher : Shape.(corps + anse - cavity ~t:1. ~openings corps) *)
 val of_mesh : Mesh.t -> t                            (* ex. Shape.of_mesh (Cad_export.Stl.of_file "x.stl") *)
 ```
@@ -127,6 +127,13 @@ des parenthèses) ; l'arithmétique flottante `+.` `-.` `*.` `/.` reste disponib
 
 ## Face (faces planes, calculées sur l'arbre)
 
+- `Face.on s "haut" : Geom.Frame.t` : repère d'esquisse d'une face désignée par son nom. **À préférer au
+  numéro** : le nom résiste à une encoche, à un congé, au découpage d'un arc ; une face disparue est une
+  erreur, jamais une autre face. Noms : cube `bas haut avant arriere gauche droite` ; cylindre et extrusion
+  `bas haut`, puis les flancs `p3-p7` (côté entre les points 3 et 7 de l'esquisse, comptés depuis 0 dans
+  l'ordre de création, le plus petit d'abord) ou `c0 c1 …` (côtés d'un `Profile.polygon`) ; union et
+  différence : `g/…` ou `d/…` (opérande), facultatif si le nom est unique. `Face.upto f s "haut"` : hauteur
+  du plan depuis le repère `f` (comme `Face.distance`).
 - `Face.frame s k : Geom.Frame.t` : repère d'esquisse de la face plane `k` de `s` (z = normale sortante,
   origine = projection de l'origine du monde ; face debout : y = verticale). Il suit les paramètres :
   `let plan = Face.frame plaque 1 in … |> place plan` pose une esquisse sur le dessus de `plaque`,
@@ -135,6 +142,8 @@ des parenthèses) ; l'arithmétique flottante `+.` `-.` `*.` `/.` reste disponib
 - Ordre des faces : cube −z, +z, −y, +y, −x, +x ; cylindre bas, haut ; extrusion bas, haut, puis un flanc
   par côté des polygones du profil ; union / différence : gauche puis droite (droite retournée) ;
   placements traversés. `Face.planes s` les liste, `Face.find s plan` retrouve un numéro.
+- `Face.point_x s "haut" "p3"`, `Face.point_y s "haut" "p3"` : sommet d'une face par nom, dans le repère `Face.on s "haut"` :
+  point de l'esquisse pour un bout, `"p3/haut"` sur un flanc, numéro (`"2"`) pour un cube ou un `Profile.polygon`.
 - `Face.corners s k` : sommets de la face (monde) ; `Face.corner_x s k i`, `Face.corner_y s k i` : sommet `i` dans le
   repère `Face.frame s k`. Une esquisse sur une face y cale un point (cotes `hdistance`/`vdistance` depuis l'origine) :
   il suit la face quand un paramètre l'allonge.

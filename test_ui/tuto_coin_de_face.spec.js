@@ -1,6 +1,6 @@
 // Point accroché à un coin de la face d'appui : il suit la face. Boîte de largeur « largeur »,
 // esquisse sur le dessus, rectangle partant du coin opposé à l'origine (accroché), extrudé ;
-// la largeur passe de 20 à 40 : le bossage reste dans le coin (écrit « Face.corner_x boite1 1 i »).
+// la largeur passe de 20 à 40 : le bossage reste dans le coin (écrit « Face.point_x boite1 "haut" "2" »).
 import { test, expect } from './fixtures.js';
 import { open, shot, worldPoint, clickAt, clickSketch, sketchPoint, code } from './lib.js';
 
@@ -28,7 +28,7 @@ test('coin de face qui suit la largeur', async ({ page }) => {
   await page.locator('[data-tool=rect]').click(); await clickSketch(page, 19.7, 19.8);
   await page.mouse.move(...await sketchPoint(page, 15, 16), { steps: 3 });
   await page.keyboard.type('8'); await page.keyboard.press('Tab'); await page.keyboard.type('6'); await page.keyboard.press('Enter');
-  const c = await page.evaluate(() => window.camlcadSketch.cons.filter((x) => x.expr?.startsWith('Face.corner')).map((x) => x.expr));
+  const c = await page.evaluate(() => window.camlcadSketch.cons.filter((x) => x.expr?.startsWith('Face.point')).map((x) => x.expr));
   expect(c).toHaveLength(2); // le coin, par la face
   await expect(page.locator('#sketch-status')).toContainText('Entièrement contrainte');
   await page.getByRole('button', { name: "Terminer l'esquisse" }).click(); await page.keyboard.press('e');
@@ -36,7 +36,7 @@ test('coin de face qui suit la largeur', async ({ page }) => {
   await page.keyboard.type('5'); await page.keyboard.press('Enter');
   await expect(page.locator('#timeline .feat')).toHaveCount(2);
   await expect.poll(() => bbox(page)).toEqual([20, 20, 15]);
-  expect(await code(page)).toMatch(/hdistance p\d+ p\d+ \(Face\.corner_x boite1 1 \d\)/);
+  expect(await code(page)).toMatch(/hdistance p\d+ p\d+ \(Face\.point_x boite1 "haut" "\d"\)/);
   await shot(page, '410-coin-de-face');
   // La largeur double : le bossage reste dans le coin (x max = 40, toujours 15 de haut).
   await page.getByRole('button', { name: 'Paramètres' }).click();

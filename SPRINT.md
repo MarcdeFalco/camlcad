@@ -286,7 +286,6 @@ du cache Playwright).
   forme de taille nulle au double-clic, cote gardée pendant la frappe, clic sur la flèche de distance
   transmis à la région dessous. Écarts assumés : une seule couleur. Attention :
   dans un ancien document, les numéros `Face.frame` d'un résultat qui contient une révolution changent.
-  Limite : la face k d'une extrusion à arcs dépend du découpage de l'arc.
 - **Export séparé des corps** (bouteille et bouchon) : le bouton STL propose un fichier par corps ou un
   seul pour tout, avec les dimensions et le volume de chacun ; en 3MF, un seul objet
   qui garde les corps à leur place (un trancheur repose chaque objet sur le plateau), ou un objet par corps, côte à côte.
@@ -294,6 +293,14 @@ du cache Playwright).
 - **Raccord tangent d'un lissage** (Takeoff, ch. 9) : `Shape.loft ~start:(Shape.takeoff ())`, réglé au
   dialogue Lissage (Départ, Arrivée : Libre ou Tangent, étendue, angle). La queue et la dérive de l'avion
   l'utilisent. Scénario `lissage_raccord.spec.js`.
+- **Références aux faces par leur nom** : l'éditeur écrit `Face.on extrusion1 "p2-p3"` au lieu de
+  `Face.frame extrusion1 3`. Avant, un congé ou une encoche ajoutés au profil renumérotaient les
+  flancs, et une esquisse posée sur l'un sautait en silence sur un autre. Le nom d'un flanc vient des
+  points de l'esquisse ; quand l'esquisse est modifiée, l'éditeur réécrit les références. Une face
+  disparue ou ambiguë est une erreur qui liste les faces. Les anciens modèles (numéros) se lisent
+  toujours. Une facette d'arc n'a pas de nom : une esquisse posée dessus garde un repère fixe.
+  Un point accroché à un coin de la face s'écrit de même par nom (`Face.point_x extrusion1 "haut" "p2"`).
+  Scénario `faces_stables.spec.js`.
 
 ## En cours
 - Fin du sprint (27/11, 6 h) : les lots 44 à 65 partent en PR groupées de 2 à 6 lots (la CI

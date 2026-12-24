@@ -212,7 +212,7 @@ export class Dialogs {
           const dist = f.frame.origin.clone().sub(sk.frame.origin).dot(n);
           if (Math.abs(dist) < 1e-6) return;
           P.dir = dist > 0 ? 'one' : 'flip'; dirSel.value = P.dir; P.h = Math.round(Math.abs(dist) * 1e4) / 1e4; P.hx = null; hIn.value = String(P.h);
-          const ref = faceSketch(this.ctx.journal?.(), f).ref; P.to = ref ? { ref, h: P.h } : null; // face de la pièce : hauteur écrite Face.distance, qui la suit
+          const { upto } = faceSketch(this.ctx.journal?.(), f); P.to = upto ? { upto, h: P.h } : null; // face de la pièce : hauteur écrite Face.upto, qui la suit
           this.gizmo?.set(dist); preview();
         }) })] : [])),
       more.rows[0],
@@ -233,7 +233,7 @@ export class Dialogs {
         const name = (P.op === 'cut' ? 'poche' : 'extrusion') + n;
         const eps = P.op === 'cut' && P.dir !== 'sym' && openAt(this.ctx.mesh?.(), sk.frame, P.dir === 'flip' ? 1 : -1); // l'outil dépasse d'une face, jamais d'un plan dans la matière
         let shape; const PL = named(sk.planeCode) ? sk.planeCode : plan;
-        const hc = P.to && P.h === P.to.h ? `(Float.abs (Face.distance ${PL} ${P.to.ref[0]} ${P.to.ref[1]}))` : dimCode(P.hx, P.h);
+        const hc = P.to && P.h === P.to.h ? `(Float.abs (${P.to.upto(PL)}))` : dimCode(P.hx, P.h);
         const tp = P.taper ? `~taper:${litp(P.taper)} ` : '';
         if (more.active()) shape = more.code({ hc, esq, tp, PL, eps });
         else if (P.dir === 'one' && !eps) shape = `Shape.(extrude ${tp}~h:${hc} ${esq} |> place ${PL})`;

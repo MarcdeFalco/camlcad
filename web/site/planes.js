@@ -1,5 +1,6 @@
 // Faces planes de la pièce et plans d'origine : repères d'esquisse et leur code.
 import * as THREE from 'three';
+import { faceIndex, faceOfRef, designation, FACE_REF } from './face_names.js';
 
 const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
 const lit = (x) => { const s = fmt(x === 0 ? 0 : x); return (s.includes('.') ? s : s + '.') ; };
@@ -65,20 +66,20 @@ export function frameOfPlane(n0, p) {
 }
 const faceVec = (a, i) => new THREE.Vector3(a[i], a[i + 1], a[i + 2]);
 // Plan d'esquisse paramétrique d'une face cliquée : la première feature du journal qui porte ce
-// plan (faces de Cad.Face.planes) → « Face.frame feature k », qui suit les paramètres. Sinon
-// (face hors de l'arbre, ou origine ramenée au centre d'une face lointaine) : le repère littéral.
+// plan (faces de Cad.Face.planes) → « Face.on feature "haut" », qui suit les paramètres (par numéro,
+// « Face.frame feature k », si son nom est ambigu). Sinon (face hors de l'arbre, facette d'arc, ou origine ramenée au centre d'une face lointaine) : le repère littéral.
 export function faceSketch(journal, f) {
   return (!f.far && f.plane && faceRef(journal?.features ?? [], f.plane)) || { frame: f.frame, code: frameCode(f.frame) };
 }
 export function faceRef(features, plane) {
   for (const ft of features) {
     if (ft.suppressed) continue;
-    const k = (ft.faces ?? []).findIndex((a) => faceVec(a, 0).distanceTo(plane.n) < 1e-4 && Math.abs(plane.n.dot(faceVec(a, 3).sub(plane.p))) < 1e-3);
-    if (k >= 0) { const a = ft.faces[k]; return { frame: frameOfPlane(faceVec(a, 0), faceVec(a, 3)), code: `Face.frame ${ft.name} ${k}`, ref: [ft.name, k] }; }
+    const k = (ft.faces ?? []).findIndex((a, i) => designation(ft, i) && faceVec(a, 0).distanceTo(plane.n) < 1e-4 && Math.abs(plane.n.dot(faceVec(a, 3).sub(plane.p))) < 1e-3);
+    if (k >= 0) { const a = ft.faces[k], r = designation(ft, k); return { frame: frameOfPlane(faceVec(a, 0), faceVec(a, 3)), code: `Face.${r.on} ${ft.name} ${r.arg}`, ref: [ft.name, r.arg], upto: (plane) => `Face.${r.upto} ${plane} ${ft.name} ${r.arg}` }; }
   }
   return null;
 }
-// Repère écrit pour une commande sur la face f : « Face.frame feature k » si elle est reconnue
+// Repère écrit pour une commande sur la face f : « Face.on feature "nom" » si elle est reconnue
 // (fs = faceSketch : la commande suit la face), sinon littéral ; to(p) : point (x, y) du repère
 // de la face cliquée → repère écrit.
 export function faceRepere(f, fs) {
@@ -86,12 +87,12 @@ export function faceRepere(f, fs) {
   const F = fs.frame, o = f.frame.origin;
   return { code: fs.code, to: (p) => { const w = o.clone().addScaledVector(f.frame.x, p.x).addScaledVector(f.frame.y, p.y).sub(F.origin); return { x: w.dot(F.x), y: w.dot(F.y) }; } };
 }
-// Plans « let planN = Face.frame feature k in » du code, repères pris dans le journal.
+// Plans « let planN = Face.on feature "nom" in » (ou Face.frame feature k) du code, repères pris dans le journal.
 export function facePlanes(code, journal) {
   const out = {};
-  for (const m of code.matchAll(/let\s+([a-z_][\w']*)\s*=\s*Face\.frame\s+([a-z_][\w']*)\s+(\d+)\s+in\b/g)) {
-    const a = journal?.features?.find((ft) => ft.name === m[2])?.faces?.[Number(m[3])];
-    if (a) out[m[1]] = { frame: frameOfPlane(faceVec(a, 0), faceVec(a, 3)), code: m[1], label: m[1], face: true, ref: [m[2], Number(m[3])] };
+  for (const m of code.matchAll(new RegExp(`let\\s+([a-z_][\\w']*)\\s*=\\s*(${FACE_REF})\\s+in\\b`, 'g'))) {
+    const a = faceOfRef(journal, m[2]);
+    if (a) out[m[1]] = { frame: frameOfPlane(faceVec(a, 0), faceVec(a, 3)), code: m[1], label: m[1], face: true, ref: m[2] };
   }
   return out;
 }
@@ -186,16 +187,15 @@ export function modelPoints(mesh, f) {
   return out;
 }
 
-// Sommets de la face qui porte l'esquisse (plan « Face.frame feature k », écrit tel quel ou par
-// un plan nommé), en coordonnées du plan : { ref: [feature, k], pts: [{ x, y }] }, ou null.
-// Un point accroché à l'un d'eux s'écrit « Face.corner_x feature k i » : il suit la face.
+// Sommets de la face qui porte l'esquisse (plan « Face.on feature "nom" », écrit tel quel ou par
+// un plan nommé), en coordonnées du plan : { face (faceIndex), pts: [{ x, y }] }, ou null.
+// Un point accroché à l'un d'eux s'écrit « Face.point_x feature "nom" "p3" » : il suit la face.
 export function faceCorners(journal, planeCode, planes, f) {
-  const m = /^Face\.frame ([a-z_][\w']*) (\d+)$/.exec(planeCode ?? ''), ref = m ? [m[1], Number(m[2])] : planes?.[planeCode]?.ref;
-  const a = ref && journal?.features?.find((ft) => ft.name === ref[0])?.faces?.[ref[1]];
-  if (!a) return null;
-  const pts = [];
+  const face = faceIndex(journal, /^Face\./.test(planeCode ?? '') ? planeCode : planes?.[planeCode]?.ref ?? '');
+  if (!face) return null;
+  const a = face.ft.faces[face.k], pts = [];
   for (let i = 6; i + 2 < a.length; i += 3) { const d = faceVec(a, i).sub(f.origin); pts.push({ x: d.dot(f.x), y: d.dot(f.y) }); }
-  return { ref, pts };
+  return { face, pts };
 }
 
 // Le plan d'une esquisse est-il une face de la pièce, tournée vers side·z ? (une poche qui en part
