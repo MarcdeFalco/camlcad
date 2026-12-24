@@ -3,7 +3,7 @@
 // paramètres. Un OK écrit le code ; l'aperçu est dessiné par three.js en attendant.
 import * as THREE from 'three';
 import { el, fmt, KIND } from './timeline.js';
-import { basePlanes } from './planes.js';
+import { basePlanes, faceSketch } from './planes.js';
 import { distanceHandle } from './gizmo.js'; import { dimInput } from './dim_input.js';
 import { paramName } from './params.js';
 
@@ -204,6 +204,7 @@ export class Dialogs {
           const dist = f.frame.origin.clone().sub(sk.frame.origin).dot(n);
           if (Math.abs(dist) < 1e-6) return;
           P.dir = dist > 0 ? 'one' : 'flip'; dirSel.value = P.dir; P.h = Math.round(Math.abs(dist) * 1e4) / 1e4; P.hx = null; hIn.value = String(P.h);
+          const ref = faceSketch(this.ctx.journal?.(), f).ref; P.to = ref ? { ref, h: P.h } : null; // face de la pièce : hauteur écrite Face.distance, qui la suit
           this.gizmo?.set(dist); preview();
         }) })] : [])),
       row('Dépouille', num(P.taper, (v) => { P.taper = v; preview(); }), el('span', { className: 'unit', textContent: '°' })),
@@ -220,12 +221,13 @@ export class Dialogs {
           : sel.map((x, i) => (x ? `(Profile.region ${i} ${sname})` : null)).filter(Boolean).reduce((u, v) => `(Profile.union ${u} ${v})`);
         const name = (P.op === 'cut' ? 'poche' : 'extrusion') + n;
         const eps = P.op === 'cut' && P.dir !== 'sym';
-        let shape;
+        let shape; const PL = named(sk.planeCode) ? sk.planeCode : plan;
+        const hc = P.to && P.h === P.to.h ? `(Float.abs (Face.distance ${PL} ${P.to.ref[0]} ${P.to.ref[1]}))` : dimCode(P.hx, P.h);
         const tp = P.taper ? `~taper:${litp(P.taper)} ` : '';
-        if (P.dir === 'one' && !eps) shape = `Shape.(extrude ${tp}~h:${dimCode(P.hx, P.h)} ${esq} |> place ${named(sk.planeCode) ? sk.planeCode : plan})`;
+        if (P.dir === 'one' && !eps) shape = `Shape.(extrude ${tp}~h:${hc} ${esq} |> place ${PL})`;
         else {
           const off = P.dir === 'sym' ? '(-. h /. 2.)' : P.dir === 'flip' ? '(-. h)' : '(-0.01)';
-          shape = `let h = ${P.hx ?? lit(P.h)} in\n    Shape.(extrude ${tp}~h:${eps ? '(h +. 0.01)' : 'h'} ${esq} |> translate (Geom.V3.v 0. 0. ${off}) |> place ${named(sk.planeCode) ? sk.planeCode : plan})`;
+          shape = `let h = ${hc} in\n    Shape.(extrude ${tp}~h:${eps ? '(h +. 0.01)' : 'h'} ${esq} |> translate (Geom.V3.v 0. 0. ${off}) |> place ${PL})`;
         }
         const code = `${planDecl(plan, sk.planeCode)}${sk.existing ? '' : `  let%sketch ${sname} =\n${sk.code}  in\n`}  let%feat ${name} =\n    ${shape}\n  in\n`;
         this.ctx.insert(code, name, P.op, n);
@@ -351,7 +353,9 @@ export class Dialogs {
     try { r = await this.ctx.edit({ op: 'literals', fid }); } catch (e) { this.ctx.notify(e.message, true); return; }
     if (!r.ok) { this.ctx.notify(r.error, true); return; }
     const name = el('input', { value: f.name, spellcheck: false, className: 'noenter' });
-    name.onkeydown = (e) => { if (e.key === 'Enter' && name.value !== f.name) this.ctx.run({ op: 'rename', fid, name: name.value }); };
+    // Nom tapé librement (« trous de fixation ») : ramené à un identifiant OCaml, comme un paramètre.
+    let last = f.name; const rename = () => { if (name.value === last) return; const n = paramName(name.value, this.ctx.codeText()); if (n.error) { this.ctx.notify(n.error, true); return; } name.value = n.name; if (n.name !== last) { last = n.name; this.ctx.run({ op: 'rename', fid, name: n.name }); } };
+    name.onkeydown = (e) => { if (e.key === 'Enter') rename(); }; name.onchange = rename;
     const sup = el('input', { type: 'checkbox', checked: f.suppressed });
     sup.onchange = () => this.ctx.run({ op: 'suppress', fid, on: sup.checked });
     const rows = r.literals.map((l, i) => {

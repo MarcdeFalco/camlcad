@@ -63,7 +63,7 @@ test('Practice 6 (ch. 5) au clic humain', async ({ page }) => {
     await shot(page, 'pr6-6-percage');
     await page.getByRole('button', { name: 'OK' }).click();
     await feats(3);
-    expect(await code(page)).toContain('~origin:(Geom.V3.v 170. 0. 35.)');
+    expect(await code(page)).toMatch(/let repere = Face\.frame \w+ \d+ in/); // le trou suit sa face
   });
   await step('toute la pièce symétrisée par le plan YZ', async () => {
     await page.getByRole('button', { name: 'Pousser/tirer' }).click(); // commande abandonnée pour une autre : son clic de face aussi
@@ -94,4 +94,6 @@ test('Practice 6 (ch. 5) au clic humain', async ({ page }) => {
   // Prisme 1694 + barre hors du prisme 2 × (80 + 17,5) × 35 × 55 = 375,375 − trous 2 × π·10²·35 (21,99) − logement 20.
   await expect.poll(() => volume(page)).toBeCloseTo(2027.4, 0);
   expect(await page.evaluate(() => { const g = window.camlcadView.part.geometry; g.computeBoundingBox(); const b = g.boundingBox; return [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z].map((v) => Math.round(v * 10) / 10 + 0); })).toEqual([-190, 190, -70, 70, 0, 110]);
+  // Les deux trous Ø20 sont centrés à 20 des bouts, sur l'axe.
+  expect(await page.evaluate(() => { const p = window.camlcadView.part.geometry.attributes.position, n = [0, 0]; for (let i = 0; i < p.count; i++) [-170, 170].forEach((x, k) => { if (Math.abs(Math.hypot(p.getX(i) - x, p.getY(i)) - 10) < 0.02) n[k]++; }); return n.map((c) => c > 40); })).toEqual([true, true]);
 });

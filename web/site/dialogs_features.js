@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { el, fmt } from './timeline.js';
 import { num, choice, row, OPS } from './dialogs.js';
-import { distanceHandle } from './gizmo.js';
+import { distanceHandle } from './gizmo.js'; import { faceRepere } from './planes.js';
 
 export const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 export const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
@@ -192,7 +192,7 @@ export function move(d) {
 // extrudée le long de sa normale ; distance > 0 : vers l'extérieur, < 0 : dans la matière.
 // Pousser/tirer en déduit l'opération (Joindre ou Couper) ; l'Extrusion la laisse choisir,
 // et passe d'elle-même à Couper quand on tire la flèche dans la matière.
-export function pressPull(d, face, loops, extrude = false) {
+export function pressPull(d, face, loops, extrude = false, fs = null) {
   if (!loops.length) { d.ctx.notify('Face sans contour lisible.', true); return; }
   const P = { dist: 10, op: 'join' };
   if (!extrude) P.dist = 5;
@@ -219,11 +219,11 @@ export function pressPull(d, face, loops, extrude = false) {
     key: extrude ? 'extrude' : 'presspull',
     ok: () => {
       if (!P.dist) return false;
-      const n = d.ctx.nextIndex(), name = extrude ? `${op() === 'cut' ? 'poche' : 'extrusion'}${n}` : `poussee${n}`, h = Math.abs(P.dist), e = 0.01, f = face.frame;
-      const poly = (l) => `Profile.polygon [ ${l.map((p) => `Geom.V2.v ${litp(Math.round(p.x * 1e4) / 1e4 + 0)} ${litp(Math.round(p.y * 1e4) / 1e4 + 0)}`).join('; ')} ]`;
+      const n = d.ctx.nextIndex(), name = extrude ? `${op() === 'cut' ? 'poche' : 'extrusion'}${n}` : `poussee${n}`, h = Math.abs(P.dist), e = 0.01, R = faceRepere(face, fs); // Face.frame : suit la face
+      const poly = (l) => `Profile.polygon [ ${l.map(R.to).map((p) => `Geom.V2.v ${litp(Math.round(p.x * 1e4) / 1e4 + 0)} ${litp(Math.round(p.y * 1e4) / 1e4 + 0)}`).join('; ')} ]`;
       const prof = loops.slice(1).reduce((acc, l) => `Profile.difference (${acc}) (${poly(l)})`, poly(loops[0]));
       const z = P.dist > 0 ? -e : -h; // recouvre la face de 0,01 mm (pas de faces confondues)
-      const code = `  let%feat ${name} =\n    let repere = Geom.Frame.make ~origin:${v3(f.origin)} ~x:${v3n(f.x)} ~z:${v3n(f.z)} in\n    Shape.(extrude ~h:${lit(h + e)} (${prof}) |> translate (Geom.V3.v 0. 0. ${litp(z)}) |> place repere)\n  in\n`;
+      const code = `  let%feat ${name} =\n    let repere = ${R.code} in\n    Shape.(extrude ~h:${lit(h + e)} (${prof}) |> translate (Geom.V3.v 0. 0. ${litp(z)}) |> place repere)\n  in\n`;
       d.ctx.insert(code, name, op(), n);
     },
   });

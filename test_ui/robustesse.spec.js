@@ -1,7 +1,7 @@
 // Chasse aux bugs (décembre 2026) : gestes hors des parcours des tutoriels, qui faisaient perdre
 // du travail ou bloquaient. Chaque test a d'abord échoué sur l'interface d'avant la correction.
 import { test, expect } from './fixtures.js';
-import { open, shot, clickSketch, worldPoint, clickAt, code, triangles } from './lib.js';
+import { open, shot, clickSketch, worldPoint, clickAt, code, triangles, cmd } from './lib.js';
 
 test('Échap dans le champ de distance annule l’extrusion', async ({ page }) => {
   await open(page, 'nouveau');
@@ -86,4 +86,56 @@ test('annuler en esquisse retire le dernier tracé, sans toucher au code', async
   await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect.poll(count).toEqual([4, 1]);
   await expect(page.locator('#sketch-status')).toContainText('degré');
+});
+
+test('renommer avec un nom libre : ramené à un identifiant', async ({ page }) => {
+  await open(page, 'support');
+  await page.locator('#timeline .feat').filter({ hasText: /^\W*trous_semelle$/ }).click({ button: 'right' });
+  await page.getByRole('button', { name: 'Renommer…' }).click();
+  const name = page.locator('#dialog input').first();
+  await name.fill('Trous de fixation');
+  await name.press('Enter');
+  await expect.poll(() => code(page)).toContain('let%feat trous_de_fixation = Shape.(trou_vertical 10.');
+  expect(await code(page)).toContain('- trous_de_fixation - trou_aile');
+  await expect(page.locator('#timeline .feat', { hasText: 'trous_de_fixation' })).toBeVisible();
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+});
+
+test('un perçage posé sur une face la suit quand la pièce change', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click(); // 20 × 20 × 10
+  await expect.poll(() => triangles(page)).toBe(12);
+  await page.getByRole('button', { name: 'Perçage' }).click();
+  await clickAt(page, await worldPoint(page, [10, 10, 10]));
+  await expect(page.locator('#dialog')).toContainText('PERÇAGE');
+  await page.getByRole('button', { name: 'OK' }).click(); // Ø 5, traversant
+  await expect.poll(() => triangles(page)).toBeGreaterThan(12);
+  expect(await code(page)).toMatch(/Face\.frame boite1 1/);
+  const vol = async () => { await cmd(page, 'Propriétés'); const v = Number((await page.locator('#props-volume').textContent()).match(/([\d.]+) cm³/)[1]); await page.getByRole('button', { name: 'Fermer' }).click(); return v; };
+  // La boîte monte à 25 mm : le trou reste débouchant, de haut en bas.
+  await page.locator('#timeline .feat', { hasText: 'boite1' }).dblclick();
+  const h = page.locator('#dialog .lit input[type=number]').nth(2);
+  await h.fill('25'); await h.press('Tab');
+  await expect.poll(() => page.evaluate(() => { const g = window.camlcadView.part.geometry; g.computeBoundingBox(); return Math.round(g.boundingBox.max.z); })).toBe(25);
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  expect(await vol()).toBeCloseTo((400 - Math.PI * 6.25) * 25 / 1000, 1);
+});
+
+test('pousser / tirer une face : le bossage suit la face quand la pièce change', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click(); // 20 × 20 × 10
+  await expect.poll(() => triangles(page)).toBe(12);
+  await cmd(page, 'Pousser/tirer');
+  await clickAt(page, await worldPoint(page, [10, 10, 10]));
+  await expect(page.locator('#dialog')).toContainText('POUSSER');
+  await page.getByRole('button', { name: 'OK' }).click(); // tirer de 5 mm
+  await expect.poll(() => code(page)).toMatch(/let repere = Face\.frame boite1 1 in/);
+  const top = () => page.evaluate(() => { const g = window.camlcadView.part.geometry; g.computeBoundingBox(); return Math.round(g.boundingBox.max.z); });
+  await expect.poll(top).toBe(15);
+  await page.locator('#timeline .feat', { hasText: 'boite1' }).dblclick();
+  const h = page.locator('#dialog .lit input[type=number]').nth(2);
+  await h.fill('25'); await h.press('Tab');
+  await expect.poll(top).toBe(30); // collé sur le dessus, pas resté à 10–15 mm
 });

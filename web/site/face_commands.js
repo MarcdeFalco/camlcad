@@ -2,7 +2,7 @@
 // perçage, pousser/tirer, congé et chanfrein d'arête (deux faces).
 import * as THREE from 'three';
 import * as feats from './dialogs_features.js';
-import { faceLoops, frameCode } from './planes.js';
+import { faceLoops, frameCode, faceSketch } from './planes.js';
 import { hole } from './dialogs_hole.js';
 import { threadRod, threadFace } from './dialogs_thread.js';
 import { cylinderFace } from './cylinder_face.js';
@@ -12,14 +12,14 @@ export class FaceCommands {
   // ctx : mesh() (maillage évalué), hint(texte|null), notify(texte, erreur?), dialogs
   constructor(ctx) {
     this.ctx = ctx; this.act = null;
-    const { dialogs } = ctx, mesh = () => ctx.mesh();
+    const { dialogs } = ctx, mesh = () => ctx.mesh(), sketchOf = (f) => faceSketch(dialogs.ctx.journal(), f);
     // « Traversant » : jusqu'au point de la pièce le plus loin sous la face, plus 1 mm.
     const through = (p, n) => { const V = mesh().vertices; let d = 0; for (let i = 0; i < V.length; i += 3) d = Math.max(d, (p.x - V[i]) * n.x + (p.y - V[i + 1]) * n.y + (p.z - V[i + 2]) * n.z); return Math.ceil(Math.round((d + 1) * 1e3) / 1e3); }; // arrondi : le point cliqué est à 1e-6 près sur la face
     const edge = (kind) => this.start('Cliquez la première face de l’arête', (h1, f1) =>
       setTimeout(() => this.start('Cliquez la seconde face de l’arête', (h2, f2) => feats.edgeFinish(dialogs, kind, f1, faceLoops(mesh(), f1), f2, faceLoops(mesh(), f2), mesh()))));
     this.commands = {
-      hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => hole(dialogs, hit.point.clone(), f.frame, through(hit.point, f.frame.z), faceLoops(mesh(), f))),
-      presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => feats.pressPull(dialogs, f, faceLoops(mesh(), f))),
+      hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => hole(dialogs, hit.point.clone(), f.frame, through(hit.point, f.frame.z), faceLoops(mesh(), f), sketchOf(f))),
+      presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => feats.pressPull(dialogs, f, faceLoops(mesh(), f), false, sketchOf(f))),
       fillet: () => edge('fillet'), chamfer: () => edge('chamfer'),
       // Filetage d'une face cylindrique (arbre ou trou) ; tige seule : « Tige filetée ».
       thread: () => this.start('Cliquez la face cylindrique à fileter (arbre ou trou)', (hit) => {
@@ -27,7 +27,7 @@ export class FaceCommands {
         if (c) threadFace(dialogs, c, hit.point.clone()); else ctx.notify('Filetage : cette face n’est pas un cylindre. Pour une vis seule, « Tige filetée ».', true);
       }),
       rod: () => threadRod(dialogs),
-      text: () => this.start('Cliquez la face plane où écrire (centre du texte)', (hit, f) => textDialog(dialogs, hit.point.clone(), f.frame)),
+      text: () => this.start('Cliquez la face plane où écrire (centre du texte)', (hit, f) => textDialog(dialogs, hit.point.clone(), f.frame, sketchOf(f))),
       // Plan milieu (ch. 3, Midplane) : entre deux faces planes parallèles.
       midplane: () => this.start('Cliquez la première face', (h1, f1) => setTimeout(() => this.start('Cliquez la seconde face (parallèle)', (h2, f2) => {
         const n = f1.frame.z;
@@ -57,7 +57,7 @@ export class FaceCommands {
     };
   }
   // Extrusion d'une face plane (sans esquisse), même dialogue que Pousser/tirer.
-  extrude(f) { this.ctx.clearFace?.(); feats.pressPull(this.ctx.dialogs, f, faceLoops(this.ctx.mesh(), f), true); }
+  extrude(f) { this.ctx.clearFace?.(); feats.pressPull(this.ctx.dialogs, f, faceLoops(this.ctx.mesh(), f), true, faceSketch(this.ctx.dialogs.ctx.journal(), f)); }
   get active() { return this.act != null; }
   start(text, act) {
     const m = this.ctx.mesh();

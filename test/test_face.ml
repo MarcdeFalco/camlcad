@@ -42,3 +42,12 @@ let%expect_test "placée, unie, percée : faces transformées, outil retourné" 
     haut du trou retourné : 7
     Face.frame : pas de face 99
     |}]
+
+let%expect_test "distance à une face : suit la hauteur, signée selon le repère" =
+  Printf.printf "%g %g %g\n" (Face.distance Geom.Frame.world (plaque 10.) 1) (Face.distance Geom.Frame.world (plaque 25.) 1)
+    (Face.distance (Geom.Frame.at 0. 0. 30.) (plaque 10.) 1);
+  (try ignore (Face.distance Geom.Frame.world (plaque 10.) 99) with Invalid_argument m -> print_endline m);
+  [%expect {|
+    10 25 -20
+    Face.distance : pas de face 99
+    |}]
