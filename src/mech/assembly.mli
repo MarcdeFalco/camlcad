@@ -18,12 +18,13 @@ type law = { input : string; output : string; f : float -> float }
     cliquet : ce qu'un rapport constant ne dit pas. [f] doit être définie partout ; elle peut
     avoir des paliers et des sauts. Piloter [output] ne marche que là où [f] s'inverse. *)
 
-val make : ?loops:Joint.t list -> ?couplings:coupling list -> ?laws:law list -> ground:Part.t -> Joint.t list -> t
+val make : ?loops:Joint.t list -> ?couplings:coupling list -> ?laws:law list -> ?stages:Stages.t -> ground:Part.t -> Joint.t list -> t
 (** [joints] doit former un arbre couvrant enraciné en [ground] (chaque autre
     pièce est l'enfant d'exactement une liaison, sans cycle). Les [loops] ne
     peuvent être ni une glissière ni une vis. Lève [Invalid_argument] sinon. *)
 
-val assemble : ?couplings:coupling list -> ?laws:law list -> ?ground:Part.t -> Part.t list -> Joint.t list -> t
+val assemble :
+  ?couplings:coupling list -> ?laws:law list -> ?stages:Stages.t -> ?ground:Part.t -> Part.t list -> Joint.t list -> t
 (** [assemble pièces liaisons] : comme on assemble dans un modeleur, sans penser à l'arbre.
     Les liaisons viennent dans n'importe quel ordre et dans n'importe quel sens (la valeur
     d'une coordonnée garde le sens parent → enfant de la liaison) ; [assemble] en tire
@@ -37,9 +38,12 @@ val assemble : ?couplings:coupling list -> ?laws:law list -> ?ground:Part.t -> P
     groupe relié (dans l'ordre des pièces) est posée à son [Part.at] et mène les autres, sans
     coordonnée. [ground] est lui aussi posé à son [at].
 
+    [stages] : les étapes d'un mouvement d'ensemble (replier une boîte imprimée à plat), que
+    l'éditeur rejoue et contrôle ; elles ne changent pas la pose de repos.
+
     Lève [Invalid_argument] si deux pièces ou deux liaisons ont le même nom, si une liaison
     relie une pièce à elle-même ou une pièce absente de la liste, si une vis fermerait une
-    boucle, ou si un couplage ou une loi désigne une liaison qui n'est pas une coordonnée. *)
+    boucle, ou si un couplage, une loi ou une étape désigne une liaison qui n'est pas une coordonnée. *)
 
 val parts : t -> Part.t list
 (** [make] : [ground] d'abord, puis dans l'ordre de l'arbre ; [assemble] : l'ordre donné. *)
@@ -64,6 +68,19 @@ val coordinates : t -> string list
 val coords : t -> Joint.coord list
 (** Les mêmes, avec unité, butées et valeur initiale. *)
 
+val stages : t -> Stages.t
+
+val with_stages : t -> Stages.t -> t
+(** Le même assemblage, avec d'autres étapes. Lève [Invalid_argument] comme {!assemble}. *)
+
+val stage : t -> float -> (string * float) list
+(** Pilotes à l'avancement donné du mouvement par étapes ({!Stages.at}), depuis les valeurs
+    [init]. *)
+
+val welded : t -> string -> string -> bool
+(** Les deux pièces ne bougent pas l'une par rapport à l'autre : même pièce, ou encastrées de
+    proche en proche (une lettre incrustée dans sa plaque). *)
+
 type pose = (string * float) list
 (** Valeur de chaque coordonnée. *)
 
@@ -83,11 +100,13 @@ val travel : t -> string -> float * float
     bout). Les boucles ne sont pas examinées. Lève [Invalid_argument] si la coordonnée est
     inconnue. *)
 
-val pull : ?from:pose -> t -> part:string -> point:Geom.V3.t -> ray:Geom.V3.t * Geom.V3.t -> pose
+val pull : ?from:pose -> ?alone:bool -> t -> part:string -> point:Geom.V3.t -> ray:Geom.V3.t * Geom.V3.t -> pose
 (** Tirer une pièce à la souris : la pose la plus proche de [from] qui amène le point [point]
     (repère de la pièce) au plus près de la droite [ray] (origine, direction, repère du monde),
     boucles et couplages fermés, butées respectées. Si le mécanisme ne peut pas suivre,
-    [from] complétée par les valeurs initiales. *)
+    [from] complétée par les valeurs initiales. [alone] (faux par défaut) : seule
+    l'articulation la plus proche de la pièce ([driver_of]) bouge, les autres gardent leur
+    valeur ; sans effet s'il y a des boucles, des couplages ou des lois. *)
 
 val placements : t -> pose -> (Part.t * Geom.Frame.t) list
 (** Repère monde de chaque pièce pour une pose (coordonnées absentes : [init]). *)
@@ -114,4 +133,12 @@ module Check (K : Cad.Kernel.S) : sig
   val gaps : solid:(Cad.Shape.t -> K.solid) -> search:float -> t -> pose -> (string * string * float) list
   (** Paires à moins de [search] mm l'une de l'autre, avec leur distance (0 : contact ou
       recouvrement). Une pièce imprimée mobile demande de l'ordre de 0,2 à 0,4 mm. *)
+
+  val items : solid:(Cad.Shape.t -> K.solid) -> ?tol:float -> ?all:bool -> search:float -> t -> pose -> Clash.item list
+  (** Les deux à la fois, avec l'épaisseur des recouvrements ; sauf entre pièces {!welded}, à
+      moins de [all]. [search] nul : les recouvrements seulement. *)
+
+  val along : solid:(Cad.Shape.t -> K.solid) -> ?tol:float -> ?steps:int -> search:float -> t -> (Clash.pass list, string) result
+  (** Tout le mouvement par étapes, contrôlé en [steps] points par étape (18 par défaut, 5° pour
+      un pli de 90°) ; [Error] si une pose est hors d'atteinte. *)
 end

@@ -13,6 +13,7 @@ type t = {
   tree : edge list;  (* ordre BFS depuis les racines *)
   loops : Joint.t list;
   laws : law list;  (* les couplages d'abord, comme lois linéaires *)
+  stages : Stages.t;
 }
 
 let pname ((p : Part.t), _) = p.name
@@ -28,15 +29,13 @@ let rec bfs placed acc todo =
 
 let linear (c : coupling) = { input = c.driver; output = c.driven; f = (fun q -> c.ratio *. q) }
 
-let check_laws who tree laws =
+let check_names who tree laws stages =
   let coords = List.concat_map (fun e -> names_of e.j) tree in
-  List.iter
-    (fun c ->
-      if not (List.mem c.input coords && List.mem c.output coords) then
-        invalid_arg (who ^ " : couplage sur une coordonnée inconnue : " ^ c.input ^ "/" ^ c.output))
-    laws
+  let known what l = List.iter (fun (text, n) -> if not (List.mem n coords) then invalid_arg (who ^ " : " ^ what ^ " sur une coordonnée inconnue : " ^ text)) l in
+  known "couplage" (List.concat_map (fun c -> List.map (fun n -> (c.input ^ "/" ^ c.output, n)) [ c.input; c.output ]) laws);
+  known "étape" (List.map (fun n -> (n, n)) (Stages.names stages))
 
-let make ?(loops = []) ?(couplings = []) ?(laws = []) ~(ground : Part.t) joints =
+let make ?(loops = []) ?(couplings = []) ?(laws = []) ?(stages = []) ~(ground : Part.t) joints =
   let laws = List.map linear couplings @ laws in
   List.iter
     (fun (j : Joint.t) ->
@@ -57,10 +56,10 @@ let make ?(loops = []) ?(couplings = []) ?(laws = []) ~(ground : Part.t) joints 
       if not (List.mem (pname j.parent) known && List.mem (pname j.child) known) then
         invalid_arg ("Assembly.make : boucle vers une pièce inconnue : " ^ j.name))
     loops;
-  check_laws "Assembly.make" tree laws;
-  { parts = ground :: List.map (fun e -> fst (below e)) tree; roots = [ ground ]; tree; loops; laws }
+  check_names "Assembly.make" tree laws stages;
+  { parts = ground :: List.map (fun e -> fst (below e)) tree; roots = [ ground ]; tree; loops; laws; stages }
 
-let assemble ?(couplings = []) ?(laws = []) ?ground (parts : Part.t list) (joints : Joint.t list) =
+let assemble ?(couplings = []) ?(laws = []) ?(stages = []) ?ground (parts : Part.t list) (joints : Joint.t list) =
   let laws = List.map linear couplings @ laws in
   let fail fmt = Printf.ksprintf (fun s -> invalid_arg ("Assembly.assemble : " ^ s)) fmt in
   let rec dup what = function [] -> () | x :: r -> if List.mem x r then fail "deux %s « %s »" what x else dup what r in
@@ -124,9 +123,9 @@ let assemble ?(couplings = []) ?(laws = []) ?ground (parts : Part.t list) (joint
       orient (List.map (fun e -> pname (below e)) es @ placed) (List.rev_append es acc) rest
   in
   let tree = orient roots [] (in_order kept) in
-  check_laws "Assembly.assemble" tree laws;
+  check_names "Assembly.assemble" tree laws stages;
   let part n = List.find (fun (p : Part.t) -> p.name = n) parts in
-  { parts; roots = List.map part roots; tree; loops = in_order loops; laws }
+  { parts; roots = List.map part roots; tree; loops = in_order loops; laws; stages }
 
 let parts a = a.parts
 let joints a = List.map (fun e -> e.j) a.tree
@@ -134,6 +133,23 @@ let loops a = a.loops
 let roots a = List.map (fun (p : Part.t) -> p.name) a.roots
 let coords a = List.concat_map (fun (j : Joint.t) -> j.coords) (joints a)
 let coordinates a = List.map (fun (c : Joint.coord) -> c.coord) (coords a)
+
+let stages a = a.stages
+let with_stages a stages = check_names "Assembly.with_stages" a.tree [] stages; { a with stages }
+
+let stage a u =
+  let l = coords a in
+  Stages.at ~init:(fun n -> (List.find (fun (c : Joint.coord) -> c.coord = n) l).init) a.stages u
+
+let welded a x y =
+  let fixed = List.filter_map (fun (j : Joint.t) -> if j.kind = Fixed then Some (pname j.parent, pname j.child) else None) (joints a @ a.loops) in
+  let rec spread seen = function
+    | [] -> seen
+    | n :: todo ->
+        let next = List.concat_map (fun (p, q) -> if p = n then [ q ] else if q = n then [ p ] else []) fixed |> List.filter (fun m -> not (List.mem m seen)) in
+        spread (next @ seen) (next @ todo)
+  in
+  List.mem y (spread [ x ] [ x ])
 
 let rec driver_of a name =
   match List.find_opt (fun e -> pname (below e) = name) a.tree with
@@ -159,21 +175,7 @@ let placements a pose =
 
 let shapes a pose = List.map (fun ((p : Part.t), f) -> (p, Cad.Shape.place f p.shape)) (placements a pose)
 
-let loop_residual w (j : Joint.t) =
-  let port ((p : Part.t), n) = Frame.compose (List.assoc p.name w) (Part.port p n) in
-  let fp = port j.parent and fc = port j.child in
-  let d = V3.sub (Frame.origin fp) (Frame.origin fc) in
-  let v3 (v : V3.t) = [ v.x; v.y; v.z ] in
-  let same_axes = v3 (V3.sub (Frame.z_axis fp) (Frame.z_axis fc)) @ v3 (V3.sub (Frame.x_axis fp) (Frame.x_axis fc)) in
-  match j.kind with
-  | Revolute -> v3 d @ v3 (V3.cross (Frame.z_axis fp) (Frame.z_axis fc))
-  | Fixed -> v3 d @ same_axes
-  | Prismatic -> v3 (V3.sub d (V3.scale (V3.dot d (Frame.z_axis fp)) (Frame.z_axis fp))) @ same_axes
-  | Cylindrical -> v3 (V3.cross d (Frame.z_axis fp)) @ v3 (V3.cross (Frame.z_axis fp) (Frame.z_axis fc))
-  | Pin_slot -> [ V3.dot d (Frame.y_axis fp); V3.dot d (Frame.z_axis fp) ] @ v3 (V3.cross (Frame.z_axis fp) (Frame.z_axis fc))
-  | Planar -> V3.dot d (Frame.z_axis fp) :: v3 (V3.cross (Frame.z_axis fp) (Frame.z_axis fc))
-  | Ball -> v3 d
-  | Screw _ -> assert false (* refusée à la construction *)
+let loop_residual w j = Closure.residual (fun n -> List.assoc n w) j
 
 let law_residuals a pose =
   let get n = List.assoc n pose in
@@ -310,7 +312,23 @@ let travel a name =
         go 1 in
       if (start = lo && start = hi) || not (free start) then (lo, hi) else (reach lo, reach hi)
 
-let pull ?(from = []) a ~part ~point ~ray:(o, d) =
+(* Une seule articulation suit la souris : balayage de sa course, puis dichotomie. Sans point
+   mort, même vue de dessus, où le point part le long du regard. *)
+let turn ~from a (c : Joint.coord) ~part ~point ~ray:(o, d) =
+  let p0 = start a from and d = V3.normalize d and lo, hi = travel a c.coord in
+  let pose q = List.map (fun (n, v) -> (n, if n = c.coord then q else v)) p0 in
+  let far q =
+    let e = V3.sub (Frame.apply (List.assoc part (world_frames a (pose q))) point) o in
+    V3.norm (V3.sub e (V3.scale (V3.dot e d) d))
+  in
+  let now = value p0 c and step = (hi -. lo) /. 180. in
+  (* À distance presque égale, la valeur la plus proche de l'actuelle : pas de saut. *)
+  let cost q = far q +. (1e-3 *. Float.abs (q -. now) /. step) in
+  let best = List.fold_left (fun m q -> if cost q < cost m then q else m) now (List.init 181 (fun k -> lo +. (step *. float k))) in
+  let rec narrow a b n = if n = 0 then (a +. b) /. 2. else let x = a +. ((b -. a) /. 3.) and y = b -. ((b -. a) /. 3.) in if far x < far y then narrow a y (n - 1) else narrow x b (n - 1) in
+  pose (Float.min hi (Float.max lo (narrow (Float.max lo (best -. step)) (Float.min hi (best +. step)) 20)))
+
+let pull ?(from = []) ?(alone = false) a ~part ~point ~ray:(o, d) =
   let p0 = start a from in
   let names = List.map fst p0 and d = V3.normalize d in
   let pose_of x = List.mapi (fun i n -> (n, x.(i))) names in
@@ -324,7 +342,9 @@ let pull ?(from = []) a ~part ~point ~ray:(o, d) =
     Array.of_list (e.x :: e.y :: e.z :: residuals a pose)
   in
   let n = List.length names in
+  let nearest = match driver_of a part with Some c when alone && a.loops = [] && a.laws = [] -> List.find_opt (fun (x : Joint.coord) -> x.coord = c) (coords a) | _ -> None in
   if n = 0 then p0
+  else if nearest <> None then turn ~from a (Option.get nearest) ~part ~point ~ray:(o, d)
   else
     let x0 = Array.of_list (List.map snd p0) in
     let x, _ = Cad.Nlsolve.solve ~tol:1e-6 ~max_iter:25 ~n ~m:(Array.length (f x0)) f x0 in
@@ -346,54 +366,30 @@ let sweep ?(steps = 36) a ~driver (q0, q1) =
   in
   go 0 [] []
 
-let rec pairs f = function
-  | [] -> []
-  | (n, x) :: rest -> List.filter_map (fun (m, y) -> Option.map (fun v -> (n, m, v)) (f x y)) rest @ pairs f rest
-
 let interferences ~volume ?(tol = 1e-3) a pose =
-  shapes a pose
-  |> List.map (fun ((p : Part.t), s) -> (p.name, s))
-  |> pairs (fun s t -> let v = volume Cad.Shape.(s * t) in if v > tol then Some v else None)
+  let rec pairs = function
+    | [] -> []
+    | ((p : Part.t), s) :: rest -> List.filter_map (fun ((q : Part.t), t) -> let v = volume Cad.Shape.(s * t) in if v > tol then Some (p.name, q.name, v) else None) rest @ pairs rest
+  in
+  pairs (shapes a pose)
 
 module Check (K : Cad.Kernel.S) = struct
-  (* Les solides placés ne servent qu'à un contrôle : rendus au noyau aussitôt. *)
-  (* Solides placés, avec leur boîte ; les pièces vides n'entrent dans aucune paire. *)
-  let placed ~solid a pose =
-    List.filter_map
-      (fun ((p : Part.t), f) ->
-        let s = K.transform f (solid p.shape) in
-        let b = K.bbox s in
-        if Bbox.is_empty b then (K.free s; None) else Some (p.name, (s, b)))
-      (placements a pose)
+  module C = Clash.Make (K)
 
-  let release l x = List.iter (fun (_, (s, _)) -> K.free s) l; x
+  let placed ~solid a pose = List.map (fun ((p : Part.t), f) -> (p.name, f, solid p.shape)) (placements a pose)
+  let interferences ~solid ?(tol = 1e-3) a pose = C.interferences ~tol (placed ~solid a pose)
+  let gaps ~solid ~search a pose = C.gaps ~search (placed ~solid a pose)
+  let items ~solid ?(tol = 1e-3) ?(all = false) ~search a pose = C.items ~skip:(if all then fun _ _ -> false else welded a) ~tol ~search (placed ~solid a pose)
 
-  (* Distance entre deux boîtes selon l'axe où elles sont le plus séparées. *)
-  let apart (a : Bbox.t) (b : Bbox.t) =
-    let sep l1 h1 l2 h2 = Float.max (l2 -. h1) (l1 -. h2) in
-    Float.max (sep a.min.x a.max.x b.min.x b.max.x) (Float.max (sep a.min.y a.max.y b.min.y b.max.y) (sep a.min.z a.max.z b.min.z b.max.z))
-
-  let interferences ~solid ?(tol = 1e-3) a pose =
-    let l = placed ~solid a pose in
-    pairs
-      (fun (s, b) (t, c) ->
-        if apart b c >= 0. then None
-        else
-          let i = K.intersection s t in
-          let v = K.volume i in
-          K.free i;
-          if v > tol then Some v else None)
-      l
-    |> release l
-
-  let gaps ~solid ~search a pose =
-    let l = placed ~solid a pose in
-    pairs
-      (fun (s, b) (t, c) ->
-        if apart b c >= search then None
-        else
-          let g = K.min_gap ~search s t in
-          if g < search then Some g else None)
-      l
-    |> release l
+  let along ~solid ?tol ?(steps = 18) ~search a =
+    let n = steps * List.length a.stages in
+    let rec go k from acc =
+      if k > n then Ok (List.sort compare acc)
+      else
+        let u = float k /. float steps in
+        match solve ~from a (stage a u) with
+        | Error e -> Error (Printf.sprintf "étape %d : %s" (min (List.length a.stages) (1 + (k / steps))) e)
+        | Ok pose -> go (k + 1) pose (Clash.follow u (items ~solid ?tol ~search a pose) acc)
+    in
+    go 0 [] []
 end

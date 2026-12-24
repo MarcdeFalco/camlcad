@@ -71,4 +71,36 @@ module Make (K : Cad.Kernel.S) = struct
       (List.length slow = List.length fast && List.for_all2 (fun (a, b, v) (c, d, w) -> a = c && b = d && Float.abs (v -. w) < 1e-3) slow fast);
     let a = Cad_examples.Bielle.make () in
     Printf.printf "jeux sous 1 mm : %s\n" (show (C.gaps ~solid ~search:1. a []))
+
+  (* Épaisseur d'un recouvrement : connue pour des formes simples. *)
+  let () =
+    let open Geom in
+    let t s = Clash.thickness (E.mesh cache s) in
+    let anneau = Cad.Shape.(cylinder ~r:5. ~h:20. () - (cylinder ~r:4.8 ~h:30. () |> translate (V3.v 0. 0. (-5.)))) in
+    Printf.printf "épaisseur : lame %.2f, lame tournée %.2f, anneau %.2f, cube de 3 entre 2 et 3 %b\n"
+      (t (Cad.Shape.cube (V3.v 8. 0.1 2.)))
+      (t (Cad.Shape.cube (V3.v 8. 0.1 2.) |> Cad.Shape.rotate ~axis:(V3.v 1. 2. 3.) ~deg:33.))
+      (t anneau)
+      (let c = t (Cad.Shape.cube (V3.v 3. 3. 3.)) in c >= 1.99 && c <= 3.)
+
+  (* Cube imprimé à plat, replié en trois étapes. *)
+  let () =
+    let solid s = E.solid cache s in
+    let show name a =
+      Printf.printf "%s : %s\n" name
+        (match C.along ~solid ~search:0.25 a with
+        | Error e -> e
+        | Ok l ->
+            let over = List.filter (fun (p : Clash.pass) -> p.volume > 0.) l in
+            Printf.sprintf "%d paires sous 0.25 mm ; %s" (List.length l - List.length over)
+              (String.concat ", " (List.map (fun (p : Clash.pass) -> Printf.sprintf "%s/%s épaisseur %.2f mm de %.2f à %.2f" (fst p.pair) (snd p.pair) p.thickness p.first p.last) over)))
+    in
+    let make = Cad_examples.Cube_pliant.make in
+    show "cube pliant" (make ());
+    show "taquet libre" (make ~serrage:(-0.3) ());
+    show "taquet serré de 0.3" (make ~serrage:0.3 ());
+    show "jeu de 0.2" (make ~jeu:0.2 ~serrage:(-0.3) ());
+    (* Le couvercle fermé avant le mur sud : le taquet bute dessus. *)
+    let s = [ [ ("pli_est", 90.); ("pli_ouest", 90.); ("pli_nord", 90.) ]; [ ("pli_couvercle", 90.) ]; [ ("pli_sud", 90.) ] ] in
+    show "couvercle fermé trop tôt" (Assembly.with_stages (make ()) s)
 end

@@ -1,0 +1,119 @@
+// Replier : le mouvement d'ensemble d'un assemblage à charnières (boîte imprimée à plat). Un
+// curseur par articulation, son étape et la valeur atteinte ; un curseur et deux boutons pour tout
+// replier ou déplier ; contrôle de tout le trajet : collisions, serrages, jeux. OK écrit les
+// étapes dans le code (~stages de l'assemblage).
+import { el, fmt, digits } from './timeline.js';
+import { choice, row, num } from './dialogs.js';
+import { applyChanges, setStages } from './assembly_code.js';
+
+const PER_STAGE = 18, SPEED = 1100; // positions contrôlées, et durée (ms), par étape
+const RED = 0x990000, AMBER = 0x8a5a00;
+export const tolerance = { grip: 0.3, gap: 0.2 }; // mm ; gardées d'une ouverture à l'autre
+
+// a : { dialogs, notify, code(), write(code), mech } ; post(message) : vers le worker
+export function foldDialog(a, post) {
+  const { dialogs: d, mech } = a;
+  const s = { get coords() { return mech.state.coords; }, get stages() { return mech.state.stages; }, get pose() { return mech.state.pose; } }; // l'état change à chaque évaluation
+  if (!mech.state?.coords.length) { a.notify('Replier : il faut un assemblage avec au moins une liaison mobile.', true); return; }
+  const coord = (n) => s.coords.find((c) => c.name === n), far = (c) => (Math.abs(c.lo) > Math.abs(c.hi) ? c.lo : c.hi);
+  // Une ligne par articulation et par étape où elle bouge ; sans étapes, une articulation après l'autre.
+  const known = s.stages.flatMap((l, k) => l.map(([name, to]) => ({ name, k: k + 1, to })));
+  const lines = s.coords.flatMap((c, i) => { const l = known.filter((x) => x.name === c.name); return l.length ? l : [{ name: c.name, k: known.length ? 0 : i + 1, to: Math.abs(far(c)) >= 180 && c.unit === '°' ? 90 : far(c) }]; });
+  // Étapes dans l'ordre, sans numéro sauté.
+  const stages = () => [...new Set(lines.filter((x) => x.k).map((x) => x.k))].sort((x, y) => x - y).map((k) => lines.filter((x) => x.k === k).map((x) => [x.name, x.to]));
+  const count = () => stages().length;
+  let u = 0, run = 0, found = null;
+
+  const all = el('input', { type: 'range', id: 'fold-all', min: 0, step: 'any' }), at = el('span', { className: 'unit', id: 'fold-at' });
+  const now = el('div', { className: 'hint', id: 'fold-now' }), list = el('ul', { id: 'fold-list', className: 'inter-list' }), table = el('div', { className: 'study', id: 'fold-table' });
+  const place = (x) => { const n = count(), k = Math.min(n, Math.floor(x + 1e-6) + 1), p = Math.round((x - k + 1) * 100); return x < 1e-6 ? 'à plat' : x > n - 1e-6 ? 'replié' : `étape ${k}, ${p} %`; };
+  const show = () => { all.max = count(); all.value = u; at.textContent = place(u); };
+  const message = (x, more = {}) => ({ kind: 'fold', u: x, stages: stages(), first: false, ...more });
+  const go = (x) => { u = Math.max(0, Math.min(count(), x)); mech.drivers = new Map(); mech.post(() => post(message(u))); show(); };
+  const halt = () => { run++; mech.stop(); };
+  all.oninput = () => { halt(); go(Number(all.value)); };
+
+  // ---------- Une ligne par articulation ----------
+  const changed = () => { halt(); found = null; report(); u = Math.min(u, count()); show(); };
+  const draw = () => table.replaceChildren(...lines.map((x) => {
+    const c = coord(x.name), v = s.pose.get(x.name) ?? 0, out = el('span', { className: 'unit', textContent: `${fmt(v)} ${c.unit}` });
+    const slide = el('input', { type: 'range', min: c.lo, max: c.hi, step: 'any', value: v }); slide.dataset.name = c.name;
+    slide.oninput = () => { halt(); mech.drivers = new Map([[c.name, Number(slide.value)]]); out.textContent = `${fmt(Number(slide.value))} ${c.unit}`; mech.send(mech.drivers); };
+    const goal = el('input', { type: 'number', step: 'any', value: digits(x.to), className: 'noenter', title: 'Valeur atteinte' });
+    goal.oninput = () => { const q = Number(goal.value); if (goal.value !== '' && Number.isFinite(q)) { x.to = q; changed(); } };
+    const n = Math.max(s.coords.length, ...lines.map((y) => y.k)), pick = choice(Object.fromEntries([['0', 'ne bouge pas'], ...Array.from({ length: n }, (_, k) => [String(k + 1), `étape ${k + 1}`])]), String(x.k), (k) => { x.k = Number(k); changed(); });
+    pick.title = 'Étape où elle bouge';
+    return el('div', { className: 'fold' }, el('div', { className: 'drow' }, el('label', { textContent: x.name, title: x.name }), el('div', { className: 'dctrl' }, slide, out)),
+      el('div', { className: 'drow' }, el('label', { textContent: '' }), el('div', { className: 'dctrl' }, pick, goal, el('span', { className: 'unit', textContent: c.unit }))));
+  }));
+
+  // ---------- Tout replier, tout déplier ----------
+  const play = (end) => {
+    halt(); const me = run, from = u, t0 = performance.now(), span = Math.abs(end - from) * SPEED;
+    const tick = (t) => {
+      if (me !== run) return;
+      const k = span ? Math.min(1, Math.max(0, t - t0) / span) : 1; go(from + (end - from) * k);
+      mech.anim = k < 1 ? requestAnimationFrame(tick) : null;
+    };
+    mech.anim = requestAnimationFrame(tick);
+  };
+  const button = (id, textContent, title, onclick, className = '') => Object.assign(el('button', { id, textContent, title, className }), { onclick });
+
+  // ---------- Contrôle de tout le trajet ----------
+  const check = async () => {
+    halt(); const me = run, back = u, n = count() * PER_STAGE; let m = null; found = null;
+    for (let k = 0; k <= n; k++) {
+      m = await mech.ask2(() => post(message(k / PER_STAGE, { search: Math.max(tolerance.gap, 0.05), first: k === 0 })));
+      if (me !== run) return;
+      if (!m.ok) { list.replaceChildren(el('li', { className: 'bad', textContent: `${place(k / PER_STAGE)} : ${m.error}` })); return; }
+      u = k / PER_STAGE; show(); list.replaceChildren(el('li', { textContent: `Contrôle… ${Math.round((100 * k) / n)} %` }));
+    }
+    found = m.passes; go(back); report();
+  };
+  // « étape 3, pli_couvercle 85° à 90° » : l'avancement, dit par les articulations qui bougent.
+  const angles = (x, y = x) => {
+    const st = stages(), k = Math.max(0, Math.min(st.length - 1, Math.ceil(y - 1e-6) - 1)), prev = (n) => { for (let j = k - 1; j >= 0; j--) { const f = st[j].find((z) => z[0] === n); if (f) return f[1]; } return coord(n)?.init ?? 0; };
+    const [n, to] = st[k][0], q = (z) => prev(n) + (to - prev(n)) * Math.max(0, Math.min(1, z - k)), c = coord(n);
+    if (y < 1e-6) return 'à plat';
+    return `étape ${k + 1}, ${n} ${x < y - 1e-6 ? (x < k - 1e-6 ? 'jusqu’à ' : `de ${fmt(q(x))} à `) : 'à '}${fmt(q(y))} ${c.unit}`;
+  };
+  const kind = (t, v) => (v > 0 ? (t > tolerance.grip + 0.005 ? 'bad' : 'warn') : 'good');
+  function report() {
+    if (!found) { list.replaceChildren(); return; }
+    const over = found.filter((p) => p.volume > 0).sort((x, y) => y.thickness - x.thickness), tight = found.filter((p) => !(p.volume > 0) && p.gap < tolerance.gap - 0.005).sort((x, y) => x.gap - y.gap);
+    const bad = over.filter((p) => kind(p.thickness, p.volume) === 'bad').length;
+    const li = (p, cls, text) => { const b = el('button', { className: 'link', textContent: text, title: 'Voir cette position' }); b.onclick = () => { halt(); go(p.worst); }; return el('li', { className: cls }, b); };
+    list.replaceChildren(el('li', { className: bad ? 'bad' : 'good', id: 'fold-verdict', textContent: bad ? `${bad} collision${bad > 1 ? 's' : ''} en route.` : 'Se replie sans collision.' }),
+      ...over.map((p) => li(p, kind(p.thickness, p.volume), `${kind(p.thickness, p.volume) === 'bad' ? 'Collision' : 'Serré'} : ${p.a} et ${p.b}, ${digits(p.thickness.toFixed(2))} mm d’épaisseur (${digits(p.volume.toFixed(2))} mm³), ${angles(p.first, p.last)}`)),
+      ...tight.map((p) => li(p, 'warn', `Jeu faible : ${p.a} et ${p.b}, ${digits(p.gap.toFixed(2))} mm, ${angles(p.worst)}`)),
+      ...(tight.length ? [] : [el('li', { className: 'good', textContent: `Ailleurs, au moins ${digits(tolerance.gap)} mm de jeu.` })]));
+  }
+  // Pose affichée : recouvrements du moment, en rouge (collision) ou en orangé (serré).
+  const live = () => {
+    const o = mech.state.overlaps; if (!o) return; const color = new Map();
+    for (const [x, y, v, t] of o) { if (mech.welded(x, y)) continue; const c = kind(t, v) === 'bad' ? RED : AMBER; for (const n of [x, y]) if (color.get(n) !== RED) color.set(n, c); }
+    mech.state.meshes.forEach((m, i) => { const c = color.get(mech.state.parts[i].name); if (c) m.material.emissive?.setHex(c); });
+    const seen = o.filter(([x, y]) => !mech.welded(x, y)).map(([x, y, v, t]) => `${kind(t, v) === 'bad' ? 'collision' : 'serré'} ${x} et ${y} (${digits(t.toFixed(2))} mm)`);
+    now.textContent = seen.length ? `À cette position : ${seen.join(', ')}.` : 'À cette position : aucune pièce n’en touche une autre.'; mech.ctx.viewport.wake();
+  };
+  const limit = (key, id) => { const i = num(tolerance[key], (v) => { if (v >= 0) { tolerance[key] = v; report(); mech.paint(); live(); } }, { min: 0, step: 0.05 }); i.id = id; return i; };
+
+  mech.onMove = live; mech.onFail = (t) => { now.textContent = `Position impossible : ${t}.`; };
+  mech.onStale = (same) => { halt(); found = null; report(); if (!same) setTimeout(() => { if (d.key === 'fold') foldDialog(a, post); }); }; // liaisons changées : autres curseurs
+  d.open('REPLIER', [
+    row('Avancement', all, at),
+    el('div', { className: 'drow' }, button('fold-open', '◀ Déplier', 'Tout remettre à plat', () => play(0)), button('fold-close', 'Replier ▶', 'Toutes les étapes à la suite', () => play(count()), 'primary'),
+      button('fold-check', 'Contrôler', 'Tout le pliage : collisions, serrages et jeux, en dix-huit positions par étape', check)),
+    now, list, table,
+    row('Serrage accepté', limit('grip', 'fold-grip'), el('span', { className: 'unit', textContent: 'mm' })), row('Jeu minimal', limit('gap', 'fold-gap'), el('span', { className: 'unit', textContent: 'mm' })),
+    el('div', { className: 'hint', textContent: 'On peut aussi tirer une pièce à la souris : seule sa charnière plie. OK garde les étapes dans le code.' }),
+  ], { key: 'fold', ok: () => {
+    const next = setStages(a.code(), stages()); if (next == null) { a.notify('Pas d’assemblage dans le code.', true); return false; }
+    if (next.length) a.write(applyChanges(a.code(), next));
+  } });
+  const vp = d.ctx.viewport; vp.setInset(d.box.offsetWidth + 24);
+  d.ctx.onCloseExtra = () => { halt(); mech.onMove = mech.onFail = mech.onStale = null; vp.setInset(0); mech.paint(); };
+  // Avancement de départ : replié si la pose affichée l'est déjà.
+  const st = stages(), last = new Map(st.flat()); if (st.length && [...last].every(([n, q]) => Math.abs((s.pose.get(n) ?? 0) - q) < 0.01)) u = st.length;
+  draw(); show(); mech.send(new Map(), true);
+}
