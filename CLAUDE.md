@@ -43,7 +43,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `web/live` (`Cad_live`), `web/live_compile.ml` : changer un nombre du code sans recompiler (littéraux lus dans une table) ; `Cad_steps`, `web/step_compile.ml` : modèle découpé en étapes, seules les nouvelles sont compilées ; toute erreur repasse par la compilation ordinaire.
 - `src/core/journal_json` : arbre de features en JSON (format dans le `.mli`).
 - `src/core/source_edit` : réécritures du source depuis la frise (cotes, → paramètre, `[@@suppress]`, renommer, supprimer), lexicales.
-- `src/parts` (`Cad_parts`) : pièces paramétriques réutilisables (`Gear` : développante, roues droites et coniques ; `Thread` : filetages ISO ; `Text` : police à traits ; `Gearing` : couronne, crémaillère, chevrons, mise en phase ; `Worm` : vis sans fin et roue ; `Pivot` : axe clipsé, pointes captives ; `Cam` : lois et profils de came ; `Slide` : queue d'aronde ; `Snap` : languettes à clip).
+- `src/parts` (`Cad_parts`) : pièces paramétriques réutilisables (`Gear` : développante, roues droites et coniques ; `Thread` : filetages ISO ; `Text` : police à traits ; `Font` : texte dans un fichier .ttf, contre fontTools dans `test/test_font.ml` ; `Gearing` : couronne, crémaillère, chevrons, mise en phase ; `Worm` : vis sans fin et roue ; `Pivot` : axe clipsé, pointes captives ; `Cam` : lois et profils de came ; `Slide` : queue d'aronde ; `Snap` : languettes à clip).
 - `src/mech` (`Cad_mech`) : `Part` (solide + ports), `Joint` (encastrement, pivot, glissière, vis, cylindrique, rainure, plane, rotule : zéro à trois coordonnées chacune), `Assembly` (arbre + boucles + couplages + lois de transmission résolus par `Nlsolve`, balayage, interférences, jeux ; `assemble` : liaisons dans n'importe quel ordre), `Rigid` (groupes de pièces encastrées).
 - `ppx/` (`ppx_cad`) : `let%feat`, `let%param`, `let%sketch` ; positions au format `__POS__` (voir `Loc`).
 - `examples/` (`Cad_examples`) : pièces de référence (support, engrenage, charnière, patte esquissée, bielle-manivelle), `all` ; `mechanisms` : bibliothèque de mécanismes imprimables, vérifiée par `test/suites/library_geom.ml` (solides fermés, course sans contact, variantes). Un exemple ajouté va aussi dans `web/site/documents.js` et `web/site/examples/dune`.
@@ -58,7 +58,8 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `dialogs_features.js` : combiner, déplacer, échelle.
   - `dialogs_paths.js` : nervure, tuyau, lissage et balayage depuis l'esquisse.
   - `rib_plane.js` : nervure dans le plan, jusqu'à la pièce.
-  - `dialogs_text.js` : texte.
+  - `dialogs_text.js` : texte ; `fonts.js` : polices du site (`web/site/fonts`) et ouvertes, aperçu par le worker (`web/text_worker.ml`).
+  - `inlay.js` : incrustation d'une autre couleur (opération « inlay » d'un dialogue).
   - `sketch.js` : éditeur d'esquisse.
   - `sketch_marks.js` : cotes, symboles, élastique.
   - `sketch_tools.js` : outils à deux clics.

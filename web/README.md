@@ -81,13 +81,16 @@ menu circulaire au clic droit dans la vue, frise en bas, annuler / rétablir (�
   F ajuster, ? la liste.
 - **Fichier** : Ouvrir… un .ml, Enregistrer le code ; le dernier document est repris au
   rechargement de la page.
+- **Texte** sur une face, sur une ou plusieurs lignes : police à traits, Fira Code (fournie, licence OFL dans
+  `site/fonts/`) ou un fichier .ttf ouvert par l'utilisateur ; en relief, gravé, ou incrusté d'une autre couleur (une
+  pièce encastrée, à fleur).
 - **Export** STL (pièce en plusieurs corps séparés, comme un bouchon et sa bouteille : un
   fichier par corps ou un seul pour tout) et 3MF (corps ou pièces d'un mécanisme à leur place, réunis
   en un seul objet pour que le trancheur garde leurs places : impression en place ; ou un objet par corps, posés côte à côte).
   Les pièces d'un mécanisme gardent leur couleur (clic droit, « Couleur… ») : un filament par couleur, écrit pour PrusaSlicer ou
   pour OrcaSlicer et Bambu Studio ; « par groupe encastré » laisse chaque plaque avec ses lettres.
 
-Fichiers : `toplevel.ml` (worker, protocole en tête), `export3mf.ml` (paquet 3MF), `js_msg.ml` (messages JS), `hook/` (rendez-vous
+Fichiers : `toplevel.ml` (worker, protocole en tête), `export3mf.ml` (paquet 3MF), `text_worker.ml` (aperçu d'un texte), `js_msg.ml` (messages JS), `hook/` (rendez-vous
 `model`), `site/` (HTML ; `main.js` : worker, code, résultats, commandes ; `viewport.js` : vue three.js, cube de vue ;
 `timeline.js` : frise, navigateur, menu ; `dialogs.js` : dialogues de commande ; `sketch.js` ; `mech.js` ;
 `worker.js` qui charge manifold-3d puis le toplevel).

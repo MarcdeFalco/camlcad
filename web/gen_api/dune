@@ -23,6 +23,7 @@
    %{dep:../../src/geom/axis.mli}
    %{dep:../../src/parts/boss.mli}
    %{dep:../../src/parts/cam.mli}
+   %{dep:../../src/parts/font.mli}
    %{dep:../../src/parts/gear.mli}
    %{dep:../../src/parts/gearing.mli}
    %{dep:../../src/parts/grid.mli}

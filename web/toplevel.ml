@@ -2,13 +2,14 @@
    entrée  {kind:"eval", id, code, overrides:[[nom, valeur]...]}
            {kind:"params", id, overrides}     (réévalue le dernier modèle, sans recompiler)
            {kind:"feature", id, fid}          (maillage d'une feature du dernier journal)
-           {kind:"file", name, data}          (fichier importé, data : Uint8Array ; sans réponse)
+           {kind:"file", name, data}          (fichier importé ou police, data : Uint8Array ; sans réponse)
            {kind:"pose", id, overrides, check} (mécanisme : pilotes → pose résolue ; check : interférences même longues)
            {kind:"pull", id, part, point, origin, dir} (pièce tirée : point du repère de la pièce, rayon de la souris → "pose")
            {kind:"rims", id}                  (cercles de chaque pièce où accrocher une liaison)
            {kind:"gaps", id, search}          (jeux sous search mm entre pièces, à la pose courante)
            {kind:"pick", id, point:[x,y,z], only} (feature sous un point de la surface ; only : ids admis, ou null)
            {kind:"export3mf", id, layout, slicer, mono} (dernier résultat ; voir export3mf.ml)
+           {kind:"text", id, font, text, …}   (aperçu d'un texte ; voir text_worker.ml)
            {kind:"bodies", id}                (corps séparés du dernier solide)
            {kind:"edit", id, code, op, fid, index?, value?, name?, on?}
              (réécrit [code] pour la feature [fid] du dernier journal, voir Cad.Source_edit ;
@@ -329,6 +330,7 @@ let () =
          | "rims" -> Mech_worker.rims id !last_journal
          | "gaps" -> Mech_worker.gaps cache id (Js.float_of_number (Js.Unsafe.get d "search"))
          | "export3mf" -> Export3mf.send ~mesh:(E.mesh cache) !last_shape id d
+         | "text" -> Text_worker.send ~mesh:(E.mesh cache) id d
          | "bodies" -> bodies id
          | "sketch" -> sketch id (Js.Unsafe.get d "sketch")
          | "edit" -> edit id d
@@ -340,7 +342,7 @@ let () =
              in
              pick id ?only (to_vec (Js.Unsafe.get d "point"))
          | "feature" -> feature id (int_of_float (Js.float_of_number (Js.Unsafe.get d "fid")))
-         | "file" (* STL importé, lu par Cad_export.Stl.of_file "nom" *) ->
+         | "file" (* lu par Cad_export.Stl.of_file "nom" ou Cad_parts.Font.of_file "nom" *) ->
              let name = Filename.concat (Sys.getcwd ()) (Js.to_string (Js.Unsafe.get d "name")) in
              let content = Typed_array.String.of_uint8Array (Js.Unsafe.get d "data") in
              if Sys.file_exists name then Sys_js.update_file ~name ~content else Sys_js.create_file ~name ~content

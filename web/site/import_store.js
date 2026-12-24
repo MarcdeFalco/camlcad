@@ -13,11 +13,11 @@ export async function kept() {
   try { const s = await store('readonly'), [names, data] = await Promise.all([done(s.getAllKeys()), done(s.getAll())]); names.forEach((n, i) => out.set(n, data[i])); } catch { /* navigation privée : rien de gardé */ }
   return out;
 }
-// Nom sous lequel garder `data` : celui demandé, ou « nom_2.stl »… si un autre fichier le porte déjà.
+// Nom sous lequel garder `data` : celui demandé, ou « nom_2.stl »… (l'extension reste) si un autre fichier le porte déjà.
 // Les documents citent leurs maillages par ce nom : l'écraser changerait leurs pièces.
 export async function freeName(name, data) {
-  const all = await kept(), same = (d) => d.length === data.length && d.every((x, i) => x === data[i]), stem = name.replace(/\.stl$/, '');
+  const all = await kept(), same = (d) => d.length === data.length && d.every((x, i) => x === data[i]), ext = /\.[a-z0-9]+$/i.exec(name)?.[0] ?? '', stem = name.slice(0, name.length - ext.length);
   let out = name;
-  for (let k = 2; all.has(out) && !same(all.get(out)); k++) out = `${stem}_${k}.stl`;
+  for (let k = 2; all.has(out) && !same(all.get(out)); k++) out = `${stem}_${k}${ext}`;
   return out;
 }

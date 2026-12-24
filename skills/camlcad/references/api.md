@@ -319,9 +319,21 @@ module Thread : sig
   val rod : ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t
   val tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t   (* à SOUSTRAIRE ; dépasse déjà un peu *)
 end
-(* Texte à traits : A-Z avec accents, 0-9 espace - . , : / + = ? ! ( ) _ & , apostrophe et guillemet droits ; minuscules prises en capitales. *)
+(* Texte dans une vraie police (fichier .ttf). L'éditeur connaît "FiraCode-Regular.ttf" et "FiraCode-Bold.ttf" ; une autre police
+   doit y être ouverte par l'utilisateur : ne citer qu'un fichier qu'il a donné. "\n" : à la ligne. *)
+module Font : sig
+  type t
+  type align = Left | Center | Right
+  val of_file : string -> t
+  val width : size:float -> t -> string -> float
+  val height : ?line:float -> size:float -> t -> string -> float
+  val profile : ?center:bool -> ?align:align -> ?line:float -> size:float -> t -> string -> Profile.t
+    (* size : hauteur des capitales ; line : interligne, 1. par défaut ; center : en x et en y *)
+end
+(* Texte à traits : A-Z avec accents, 0-9 espace - . , : / + = ? ! ( ) _ & , apostrophe et guillemet droits ; minuscules prises en capitales ; "\n" : à la ligne. *)
 module Text : sig
   val width : size:float -> string -> float
+  val height : size:float -> string -> float
   val profile : ?center:bool -> ?stroke:float -> size:float -> string -> Profile.t
     (* size : hauteur des capitales ; un caractère avance de size, un accent monte à 1,4 size ; center : en x et en y. Gravé sous une pièce
        (face sur le plateau) : le retourner par Shape.mirror ~normal:V3.ex *)
