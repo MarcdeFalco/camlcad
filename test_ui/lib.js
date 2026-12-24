@@ -62,7 +62,13 @@ export async function waitEval(page, prev) {
 
 // Commande de la barre d'outils : visible, ou rangée dans le menu ▾ de son groupe (on l'ouvre).
 export async function cmd(page, name) {
-  const b = page.locator('#toolbar .tabpanel:not([hidden]) button, .more-menu button').filter({ hasText: name }).first();
+  const all = page.locator('#toolbar .tabpanel:not([hidden]) button, .more-menu button').filter({ hasText: name });
+  // Même nom dans deux onglets (Lissage, Révolution) : celui de l'onglet affiché.
+  const k = await all.evaluateAll((bs) => Math.max(0, bs.findIndex((x) => {
+    const m = x.closest('.more-menu');
+    return (m ? document.querySelector(`.more-toggle[data-menu="${m.id}"]`) : x)?.offsetParent != null;
+  })));
+  const b = all.nth(k);
   if (!(await b.isVisible())) {
     const menu = await b.evaluate((x) => x.closest('.more-menu')?.id);
     if (menu) await page.locator(`.more-toggle[data-menu="${menu}"]`).click();

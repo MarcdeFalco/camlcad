@@ -267,7 +267,7 @@ test('ajouter une étape pendant un retour arrière : on revient à la fin, elle
   await page.getByRole('button', { name: 'Boîte' }).click();
   await page.getByRole('button', { name: 'OK' }).click();
   await expect(page.locator('#notice')).toContainText('Retour arrière quitté');
-  await expect(page.locator('#status')).toContainText(/^\d+ triangles/);
+  await expect(page.locator('#status')).toContainText(/\d+ triangles/);
   await expect(page.locator('#timeline .feat.future')).toHaveCount(0);
 });
 

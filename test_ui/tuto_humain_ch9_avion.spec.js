@@ -36,7 +36,7 @@ test('Chapitre 9, Practical 1 (avion jouet) au clic humain', async ({ page }) =>
   await page.keyboard.press('t'); await humanSketch(page, 26.5, -7.07);
   await expect.poll(async () => { const s = await state(); return [s.arcs.length, s.arcs[0]?.e, s.loops, s.dof, s.error].join(); }).toBe('1,0,1,0,');
   await shot(page, 'cmp9-avion-1-nez');
-  await page.getByRole('button', { name: 'Révolution' }).click();
+  await cmd(page, 'Révolution');
   await page.locator('#dialog select').first().selectOption({ label: 'Axe x de l’esquisse' }); await ok();
   expect(await code(page)).toContain('Sketch.oval_arc e0');
 
