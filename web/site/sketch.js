@@ -117,6 +117,7 @@ export class SketchEditor extends withConstraints(SketchMarks) {
   }
 
   pointAt(q) {
+    if (this.exact) { const i = this.pts.findIndex((p) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6); return i >= 0 ? i : this.pts.push({ x: q.x, y: q.y }) - 1; } // coin calculé d'une cote tapée : exact, sans accroche
     const n = this.nearest(q);
     if (n && n.kind === 'p') return n.i;
     const v = modelSnap(this, snapPoint(this, q), n); // origine, intersection de courbes, sommet de la face ou de la pièce (sketch_intersect.js)
