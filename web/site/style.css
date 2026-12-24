@@ -227,6 +227,10 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 #palette .opt { display:flex; gap:6px; align-items:center; font-size:12px; color:var(--muted); margin:2px 0 4px; }
 
 /* Apparence : pastilles de couleur */
+#dialog textarea { width:100%; min-height:34px; resize:vertical; font:inherit; }
+.filaments { display:flex; flex-wrap:wrap; gap:8px; padding:0 0 4px; font-size:11px; }
+.filaments span { display:flex; align-items:center; gap:3px; }
+.filaments i { width:14px; height:14px; border:1px solid var(--line); border-radius:50%; }
 .swatches { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
 .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #d0d5db; cursor: pointer; padding: 0; }
 .swatch.on { border-color: #1f6feb; box-shadow: 0 0 0 2px #1f6feb55; }

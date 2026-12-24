@@ -61,7 +61,7 @@ let model : Shape.t Doc.t =
   // … ou un objet par corps, côte à côte.
   await page.locator('#export-3mf').click(); await page.locator('#export-layout').selectOption('flat');
   const flat = await threemf(5);
-  expect(flat.match(/<object /g)).toHaveLength(2); expect(flat.match(/<item /g)).toHaveLength(2);
+  expect(flat.match(/<object [^>]*type="model"/g)).toHaveLength(2); expect(flat.match(/<item /g)).toHaveLength(2);
 });
 
 // PrusaSlicer cherche un octet > 127 dans les 128 premiers après le nombre de triangles : sans

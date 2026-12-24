@@ -132,7 +132,7 @@ let rec parts (s : Shape.t) =
       map ~point:refl ~dir:refl ~k:1. (parts c)
   | Scale (k, c) when k.x = k.y && k.y = k.z && k.x <> 0. ->
       map ~point:(V3.scale k.x) ~dir:(V3.scale (Float.copy_sign 1. k.x)) ~k:(Float.abs k.x) (parts c)
-  | Empty | Cube _ | Sphere _ | Extrude _ | Scale _ | Loft _ | Cavity _ | Sweep _ | Mesh _ -> none
+  | Empty | Cube _ | Sphere _ | Extrude _ | Scale _ | Loft _ | Cavity _ | Rib _ | Sweep _ | Mesh _ -> none
 
 let all s = let p = parts s in p.rims @ p.joins
 

@@ -1,5 +1,5 @@
 (library
  (name camlcad_tests)
- (inline_tests (deps (glob_files ../examples/*.ml)))
+ (inline_tests (deps (glob_files ../examples/*.ml) (glob_files ../web/site/fonts/*.ttf)))
  (preprocess (pps ppx_expect ppx_cad))
  (libraries geom cad cad_export cad_parts cad_mech cad_examples camlcad_skill_examples qcheck-core cad_live ppxlib ppx_cad))

@@ -127,6 +127,9 @@ module Shape : sig
     (* profils simples, chacun dans son plan ; smooth : flancs lisses ; start, finish : départ perpendiculaire au profil *)
   val sweep : Profile.t -> V3.t list -> t                           (* profil simple, centré sur une ligne brisée *)
   val shell : t:float -> openings:Plane.t list -> t -> t            (* coque de paroi t, ouverte par des faces planes *)
+  val rib : ?extend:bool -> t:float -> on:Plane.t -> from:V2.t -> upto:V2.t -> t -> t
+    (* nervure d'épaisseur t dans le plan [on], de la ligne from-upto jusqu'à la pièce, du côté GAUCHE en allant de from
+       à upto ; suit la pièce : Shape.(corps + rib ~t:3. ~on:plan ~from ~upto corps). extend:true : ligne prolongée jusqu'aux parois *)
   val cavity : t:float -> openings:Plane.t list -> t -> t           (* le vide seul de cette coque, à retrancher *)
 end
 ```
@@ -181,6 +184,10 @@ module Rim : sig
   val frame : Shape.t -> int -> Frame.t               (* centre du k-ième bord rond, z vers l'extérieur *)
   val ball : Shape.t -> int -> Frame.t   (* repère au centre de la k-ième sphère : port d'une rotule *)
 end
+module Edge : sig
+  val between : ?concave:bool -> Shape.t -> string -> string -> Frame.t   (* arête de deux faces nommées : z le long, x dans la première, y vers la seconde *)
+  val length : Shape.t -> string -> string -> float
+end
 ```
 
 ```ocaml
@@ -193,6 +200,17 @@ let bossage ~longueur ~largeur ~epaisseur =
   let dessus = Face.at corps "d/haut" centre in
   let h = Float.abs (Face.upto dessus corps "g/bas") in
   Shape.(corps - (cylinder ~r:2. ~h:(h +. 0.2) () |> translate (V3.v 0. 0. (-.h -. 0.1)) |> place dessus))
+```
+
+```ocaml
+(* Arrondi d'une arête vive, qui suit les cotes de la pièce. *)
+let conge_arete ~r piece a b =
+  let coin = Profile.(rect ~w:(r +. 0.01) ~h:(r +. 0.01) () |> translate (V2.v (-0.01) (-0.01))) in
+  let outil = Profile.(difference coin (translate (V2.v r r) (circle ~r))) in
+  let h = Edge.length piece a b +. 0.02 in
+  Shape.(piece - (extrude ~h outil |> translate (V3.v 0. 0. (-0.01)) |> place (Edge.between piece a b)))
+
+let plaque_arrondie ~l = conge_arete ~r:3. (Shape.cube (V3.v l 20. 8.)) "haut" "droite"
 ```
 
 - Noms des faces : cube `bas haut avant arriere gauche droite` (avant : -y, gauche : -x) ; cylindre et
@@ -319,10 +337,27 @@ module Thread : sig
   val pitch : float -> float   (* pas gros, de M2 à M24 *)
   val rod : ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t
   val tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t   (* à SOUSTRAIRE ; dépasse déjà un peu *)
+  val coarse : float -> float   (* pas gros du diamètre normalisé le plus proche, M2 à M64 *)
+  val cut : ?span:int -> ?clearance:float -> ?pitch:float -> ?h:float -> ?far:bool -> Shape.t -> string -> Shape.t
+    (* outil à SOUSTRAIRE pour fileter une face ronde de la pièce, arbre ou trou : Shape.(corps - Cad_parts.Thread.cut corps "d/flanc").
+       Diamètre, longueur visible et place lus sur la pièce, donc suivis ; h : filet partiel, far:true : depuis l'autre bout.
+       Noms : cylinder "flanc" ; extrude d'un cercle "cercle0", "cercle1"… ; revolve le côté du profil, "c1" ; g/ et d/ comme pour Face *)
 end
-(* Texte à traits : A-Z avec accents, 0-9 espace - . , : / + = ? ! ( ) _ & , apostrophe et guillemet droits ; minuscules prises en capitales. *)
+(* Texte dans une vraie police (fichier .ttf). L'éditeur connaît "FiraCode-Regular.ttf" et "FiraCode-Bold.ttf" ; une autre police
+   doit y être ouverte par l'utilisateur : ne citer qu'un fichier qu'il a donné. "\n" : à la ligne. *)
+module Font : sig
+  type t
+  type align = Left | Center | Right
+  val of_file : string -> t
+  val width : size:float -> t -> string -> float
+  val height : ?line:float -> size:float -> t -> string -> float
+  val profile : ?center:bool -> ?align:align -> ?line:float -> size:float -> t -> string -> Profile.t
+    (* size : hauteur des capitales ; line : interligne, 1. par défaut ; center : en x et en y *)
+end
+(* Texte à traits : A-Z avec accents, 0-9 espace - . , : / + = ? ! ( ) _ & , apostrophe et guillemet droits ; minuscules prises en capitales ; "\n" : à la ligne. *)
 module Text : sig
   val width : size:float -> string -> float
+  val height : size:float -> string -> float
   val profile : ?center:bool -> ?stroke:float -> size:float -> string -> Profile.t
     (* size : hauteur des capitales ; un caractère avance de size, un accent monte à 1,4 size ; center : en x et en y. Gravé sous une pièce
        (face sur le plateau) : le retourner par Shape.mirror ~normal:V3.ex *)

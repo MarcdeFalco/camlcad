@@ -2,7 +2,7 @@
 // Le nom d'un flanc vient des points de l'esquisse ; quand on modifie l'esquisse et que ses
 // points sont renumérotés (suppression, congé, encoche), les références du code sont réécrites.
 
-const REF = /Face\.(on|at|upto|point_[xy]|outline)\b/;
+const REF = /Face\.(on|at|upto|point_[xy]|outline)\b|Edge\.(between|length)\b/;
 export const FACE_REF = String.raw`Face\.(?:frame [a-z_][\w']* \d+|on [a-z_][\w']* "[^"]*")`; // repère de face dans le code
 
 // Étape et numéro de la face désignée par « Face.frame f k » ou « Face.on f "nom" », ou null.
@@ -67,8 +67,11 @@ function drawnBy(code, f, path, sketch, seen = new Set()) {
 export function renameSides(code, sketch, trace, lines) {
   if (!trace || !REF.test(code)) return code;
   const dirs = (path) => path.split('/').filter((x) => /^[gd]$/.test(x)); // « decale: » (Profile.offset) : même esquisse
+  const face = (f, path, n) => `${path}${/^p\d+-p\d+$/.test(n) && drawnBy(code, f, dirs(path), sketch) ? newName(n, trace, lines) : n}`;
   const point = (c) => c.replace(/^p(\d+)(?=\/|$)/, (all, i) => { const j = trace.p.indexOf(Number(i)); return j >= 0 ? `p${j}` : `${all} supprimé`; });
   return code
+    // Arête de deux faces : « Edge.between extrusion1 "haut" "p3-p7" ».
+    .replace(/(Edge\.(?:between(?: ~concave:true)?|length)\s+([a-z_][\w']*)\s+)"((?:[gd]\/)*(?:decale:)*)([^"/:]*)"\s+"((?:[gd]\/)*(?:decale:)*)([^"/:]*)"/g, (_, head, f, p1, n1, p2, n2) => `${head}"${face(f, p1, n1)}" "${face(f, p2, n2)}"`)
     .replace(/(Face\.(?:on|at|upto\s+\S+)\s+([a-z_][\w']*)\s+")((?:[gd]\/)*(?:decale:)*)(p\d+-p\d+)"/g, (all, head, f, path, n) =>
       (drawnBy(code, f, dirs(path), sketch) ? `${head}${path}${newName(n, trace, lines)}"` : all))
     .replace(/(Face\.(?:point_[xy]|outline)\s+([a-z_][\w']*)\s+")((?:[gd]\/)*)([^"/]*)"\s+"([^"]*)"/g, (all, head, f, path, n, c) =>

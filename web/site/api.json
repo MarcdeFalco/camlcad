@@ -18,6 +18,7 @@
     { "n": "sweep", "t": "Profile.t -> Geom.V3.t list -> t", "d": "Balayage (Black Book ch. 3, Sweep) d'un profil simple le long d'une ligne brisée : le profil, centré sur le départ du chemin dans son plan normal, suit le chemin, coudes en onglet (voir Loft.sweep_sections)." },
     { "n": "cavity", "t": "t:float -> openings:Geom.Plane.t list -> t -> t", "d": "Le vide d'une coque d'épaisseur t : le solide rentré de t, débouchant par les faces planes openings (chacune donnée par un plan qui la porte, z sortant : Face.on corps \"haut\")." },
     { "n": "shell", "t": "t:float -> openings:Geom.Plane.t list -> t -> t", "d": "Coque (Black Book ch. 6, Shell) : shell ~t ~openings s = s - cavity ~t ~openings s." },
+    { "n": "rib", "t": "?extend:bool -> t:float -> on:Geom.Plane.t -> from:Geom.V2.t -> upto:Geom.V2.t -> t -> t", "d": "Nervure jusqu'à la pièce (Black Book ch. 4, Rib) : rib ~t ~on ~from ~upto corps est la région du plan on entre la ligne from-upto (coordonnées du plan) et corps, du côté e gauche de la ligne quand on va de from à upto, épaissie de t / 2 de part et d'autre du plan." },
     { "n": "of_mesh", "t": "Mesh.t -> t", "d": "Solide d'un maillage fermé et orienté, par exemple un STL importé (Cad_export.Stl.of_file) ; solide vide si ce n'est pas une variété close." }
   ],
   "Profile": [
@@ -120,7 +121,8 @@
     { "n": "point_x", "t": "Shape.t -> string -> string -> float", "d": "" },
     { "n": "point_y", "t": "Shape.t -> string -> string -> float", "d": "point_x s \"haut\" \"p3\", point_y s \"haut\" \"p3\" : corner_x et corner_y par nom, dans le repère on s \"haut\"." },
     { "n": "outline", "t": "Shape.t -> string -> string -> Geom.V2.t list", "d": "outline s \"haut\" \"p3\" : le contour de la face qui passe par ce sommet (nommé comme pour point_x ; le premier, si plusieurs contours y passent), dans le repère on s \"haut\", arcs en facettes." },
-    { "n": "named_corners", "t": "Shape.t -> (string * Geom.V3.t) list list", "d": "Sommets de toutes les faces de planes, dans l'ordre de corners, avec leur nom." }
+    { "n": "named_corners", "t": "Shape.t -> (string * Geom.V3.t) list list", "d": "Sommets de toutes les faces de planes, dans l'ordre de corners, avec leur nom." },
+    { "n": "sides", "t": "Profile.t -> (string * Geom.V2.t * Geom.V2.t * Geom.V2.t) list", "d": "Côtés des polygones d'un profil : nom (vide pour une facette), normale sortante (non unitaire), départ, arrivée ; sans ceux d'un contour décalé (Profile.offset)." }
   ],
   "Rim": [
     { "n": "all", "t": "Shape.t -> t list", "d": "" },
@@ -128,6 +130,10 @@
     { "n": "frame", "t": "Shape.t -> int -> Geom.Frame.t", "d": "frame s k : repère du cercle k (à partir de 0) de all s." },
     { "n": "balls", "t": "Shape.t -> t list", "d": "Chaque Sphere de l'arbre, dans l'ordre (gauche puis droite, outils retranchés compris) : son centre, son rayon, et pour normal l'axe z du repère où elle est dessinée." },
     { "n": "ball", "t": "Shape.t -> int -> Geom.Frame.t", "d": "ball s k : repère au centre de la sphère k de balls s." }
+  ],
+  "Edge": [
+    { "n": "between", "t": "?concave:bool -> Shape.t -> string -> string -> Geom.Frame.t", "d": "between s a b : repère de l'arête entre les faces a et b de s." },
+    { "n": "length", "t": "Shape.t -> string -> string -> float", "d": "Longueur de cette arête (mm) ; 1 pour le solide vide." }
   ],
   "Geom.V2": [
     { "n": "v", "t": "float -> float -> t", "d": "" },
@@ -210,6 +216,13 @@
     { "n": "fillet", "t": "?hole:bool -> r:float -> Geom.Frame.t -> Geom.V2.t list -> Cad.Shape.t", "d": "Congé de rayon r, en facettes d'au plus 5°." },
     { "n": "chamfer", "t": "?hole:bool -> d:float -> Geom.Frame.t -> Geom.V2.t list -> Cad.Shape.t", "d": "Chanfrein à 45° de côté d." }
   ],
+  "Cad_parts.Font": [
+    { "n": "of_string", "t": "string -> t", "d": "Le contenu d'un fichier .ttf." },
+    { "n": "of_file", "t": "string -> t", "d": "of_string du contenu du fichier." },
+    { "n": "width", "t": "size:float -> t -> string -> float", "d": "Largeur de la plus longue ligne (mm), chasses comprises." },
+    { "n": "height", "t": "?line:float -> size:float -> t -> string -> float", "d": "Du pied de la dernière ligne au sommet des capitales de la première (mm)." },
+    { "n": "profile", "t": "?center:bool -> ?align:align -> ?line:float -> size:float -> t -> string -> Cad.Profile.t", "d": "Le texte ; \"\\n\" passe à la ligne." }
+  ],
   "Cad_parts.Gear": [
     { "n": "pitch_radius", "t": "module_:float -> teeth:int -> float", "d": "" },
     { "n": "tip_radius", "t": "module_:float -> teeth:int -> float", "d": "" },
@@ -273,8 +286,9 @@
     { "n": "skin", "t": "first:Geom.V2.t array -> last:Geom.V2.t array -> Geom.V3.t array list -> Cad.Shape.t", "d": "Peau tendue sur des anneaux successifs, tous du même nombre de sommets et joints sommet à sommet, fermée aux deux bouts." }
   ],
   "Cad_parts.Text": [
-    { "n": "strokes", "t": "string -> Geom.V2.t list list", "d": "Traits du texte en unités de la grille (ligne brisée ; un seul point : un point carré), lettre i décalée de 6 i en x, ligne de base en y = 0." },
-    { "n": "width", "t": "size:float -> string -> float", "d": "Largeur du texte (mm), hors épaisseur de trait : (6 n - 2) × size / 6 pour n caractères (0 si vide)." },
+    { "n": "strokes", "t": "string -> Geom.V2.t list list", "d": "Traits du texte en unités de la grille (ligne brisée ; un seul point : un point carré), lettre i décalée de 6 i en x, ligne de base de la dernière ligne en y = 0." },
+    { "n": "width", "t": "size:float -> string -> float", "d": "Largeur du texte (mm), hors épaisseur de trait : (6 n - 2) × size / 6 pour n caractères (0 si vide) ; la plus longue ligne s'il y en a plusieurs." },
+    { "n": "height", "t": "size:float -> string -> float", "d": "Du pied de la dernière ligne au sommet des capitales de la première (mm) : size pour une ligne." },
     { "n": "profile", "t": "?center:bool -> ?stroke:float -> size:float -> string -> Cad.Profile.t", "d": "Profil du texte de hauteur de capitale size (mm), trait stroke (défaut size / 7)." },
     { "n": "on_cylinder", "t": "?stroke:float -> ?cut:bool -> ?turn:float -> r:float -> depth:float -> size:float -> string -> Cad.Shape.t", "d": "Texte enroulé sur le flanc d'un arbre de rayon r et d'axe Z, centré au point (r, 0, 0) : il se lit de l'extérieur, en tournant dans le sens direct, le haut des lettres vers +z." }
   ],
@@ -282,7 +296,9 @@
     { "n": "pitch", "t": "float -> float", "d": "Pas gros ISO pour un diamètre nominal de M2 à M24, par exemple pitch 6." },
     { "n": "section", "t": "?segments:int -> d:float -> pitch:float -> unit -> Cad.Profile.t", "d": "Section à z = 0 : diamètre extérieur d, profondeur du filet 0.6134 pitch (filetage extérieur ISO), crête à 180°." },
     { "n": "rod", "t": "?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t", "d": "Tige filetée (vis) de hauteur h." },
-    { "n": "tap", "t": "?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t", "d": "Outil de taraudage à retirer d'une pièce (filetage intérieur) : la tige agrandie de clearance au rayon (défaut 0.15, jeu d'impression), un peu plus haute (h + 0.02, décalée de 0.01 vers le bas) pour ne pas laisser de peau aux faces d'entrée et de sortie." }
+    { "n": "tap", "t": "?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t", "d": "Outil de taraudage à retirer d'une pièce (filetage intérieur) : la tige agrandie de clearance au rayon (défaut 0.15, jeu d'impression), un peu plus haute (h + 0.02, décalée de 0.01 vers le bas) pour ne pas laisser de peau aux faces d'entrée et de sortie." },
+    { "n": "coarse", "t": "float -> float", "d": "Pas gros ISO du diamètre normalisé le plus proche (M2 à M64), sans erreur en dehors." },
+    { "n": "cut", "t": "?span:int -> ?clearance:float -> ?pitch:float -> ?h:float -> ?far:bool -> Cad.Shape.t -> string -> Cad.Shape.t", "d": "cut corps \"d/flanc\" : outil à retirer de corps pour fileter sa face cylindrique nommée (Cad.Round.on, dont span) : corps - cut corps \"d/flanc\"." }
   ],
   "Cad_parts.Worm": [
     { "n": "lead", "t": "module_:float -> starts:int -> float", "d": "Avance par tour : pi × module × filets." },

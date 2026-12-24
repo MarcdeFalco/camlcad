@@ -63,7 +63,7 @@ let%expect_test "3MF d'un mécanisme en place : un objet, les hauteurs relatives
     p1 : 0 0 0 0
     firstid : 0 4
     lastid : 3 7
-    value : boite socle ModelPart couvercle &amp; bord ModelPart |}]
+    value : boite 1 socle ModelPart 1 couvercle &amp; bord ModelPart 2 |}]
 
 let%expect_test "3MF à plat : chaque pièce à z = 0, sans chevauchement, à la ligne au bord" =
   let open Cad_export.Threemf in
