@@ -124,6 +124,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `frise_order.js` : réordonner la frise par glisser.
   - `dialogs_thread.js` : filetages.
   - `dialogs_gear.js` : engrenages droits et coniques.
+  - `text_strokes.js` : aperçu fidèle du texte ; `glyphs.js` : sa police, engendrée par `web/gen_api/gen_glyphs.ml` (`dune promote`).
   - `face_watch.js` : face renumérotée signalée.
   - `drawing_ws.js` : atelier de mise en plan : outils, souris.
   - `drawing_sheet.js` : feuille : vues alignées, coupes, repères de centre, cartouche, plan automatique.

@@ -289,11 +289,11 @@ module Thread : sig
   val rod : ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t
   val tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t   (* à SOUSTRAIRE ; dépasse déjà un peu *)
 end
-(* Texte à traits : A-Z 0-9 espace - . : / + = ? ; minuscules et accents pris en capitales. *)
+(* Texte à traits : A-Z avec accents, 0-9 espace - . , : / + = ? ! ( ) _ & , apostrophe et guillemet droits ; minuscules prises en capitales. *)
 module Text : sig
   val width : size:float -> string -> float
   val profile : ?center:bool -> ?stroke:float -> size:float -> string -> Profile.t
-    (* size : hauteur des capitales ; un caractère avance de 5/6 size ; center : en x et en y. Gravé sous une pièce
+    (* size : hauteur des capitales ; un caractère avance de size, un accent monte à 1,4 size ; center : en x et en y. Gravé sous une pièce
        (face sur le plateau) : le retourner par Shape.mirror ~normal:V3.ex *)
   val on_cylinder : ?stroke:float -> ?cut:bool -> ?turn:float -> r:float -> depth:float -> size:float -> string -> Shape.t
     (* centré en (r, 0, 0) sur un arbre d'axe Z ; cut:true : outil à soustraire ; turn 90. : le long de l'axe *)

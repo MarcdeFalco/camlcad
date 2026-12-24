@@ -10,7 +10,7 @@ import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from 
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
 import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf, profileUse } from './sketch_parse.js';
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
-import { SketchGrid, drawingBox } from './sketch_grid.js';
+import { SketchGrid, drawingBox } from './sketch_grid.js'; import { toolHelp } from './toolbar.js';
 
 const $ = (id) => document.getElementById(id); const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
 
@@ -34,8 +34,7 @@ export class SketchEditor extends SketchMarks {
     if (data) this.changed();
   }
 
-  // Reprend l'esquisse suspendue (extrusion annulée).
-  resume() { this.show(); }
+  resume() { this.show(); } // reprend l'esquisse suspendue (extrusion annulée)
 
   show() {
     const { scene, camera, controls } = this.ctx, f = this.plane;
@@ -136,15 +135,16 @@ export class SketchEditor extends SketchMarks {
 
   // Nombre de côtés du polygone (champ de la barre d'outils).
   sides() { return Math.max(3, Math.min(24, Math.round(Number($('poly-sides')?.value) || 6))); }
-
+  onPending(q) { const p = this.pts[this.pending]; return Math.hypot(q.x - p.x, q.y - p.y) < this.tol() / 2; }
   click(e) {
     const q = this.local(e); if (!q) return;
     if (TWO_CLICK[this.tool]) {
       if (this.pending == null) { this.pending = this.pointAt(q); this.redraw(); }
-      else if (Math.hypot(q.x - this.pts[this.pending].x, q.y - this.pts[this.pending].y) < this.tol() / 4) return; // double-clic : pas de forme de taille nulle
+      else if (this.onPending(q)) return; // double-clic : pas de forme minuscule
       else { const a = this.pending; this.pending = null; if (TWO_CLICK[this.tool][0](this, a, gridPoint(this, q), this.sides())) this.changed(); else this.redraw(); }
     } else if (this.tool === 'arc' || THREE_CLICK[this.tool]) {
       if (this.pending == null) this.pending = this.pointAt(q);
+      else if (this.pending2 == null && this.onPending(q)) return;
       else if (this.pending2 == null) this.pending2 = this.pointAt(q);
       else { if ((THREE_CLICK[this.tool] ?? centerArc)(this, this.pending, this.pending2, q)) { this.pending = this.pending2 = null; this.changed(); return; } }
       this.redraw();
@@ -355,9 +355,9 @@ export class SketchEditor extends SketchMarks {
     });
     // Panneau
     const status = this.error ? `⚠ ${this.error}` : this.toolError ? `⚠ ${this.toolError}` : // refus d'un outil : affiché, sans bloquer l'esquisse
-      this.dof == null ? 'Dessinez un rectangle, un contour ou un cercle.' :
+      this.dof == null ? 'Choisissez une forme dans la barre, puis cliquez dans la vue.' :
       `${this.dof === 0 ? 'Entièrement contrainte' : `${this.dof} degré${this.dof > 1 ? 's' : ''} de liberté`}${this.redundant ? ` · ${this.redundant} redondante(s)` : ''}`;
-    $('sketch-status').textContent = status;
+    $('sketch-status').textContent = status; toolHelp(this);
     $('sketch-status').className = 'status' + (this.error || this.toolError ? ' err' : this.dof === 0 ? ' ok' : '');
     const box = $('sketch-constraints'); box.replaceChildren();
     const cands = this.candidates();

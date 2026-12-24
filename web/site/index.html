@@ -62,9 +62,9 @@
         <button data-more data-cmd="boss" title="Bossage de vissage sur une face plane : vis dans le plastique, insert posé à chaud, nervures"><i>⌾</i>Bossage</button>
         <button data-more data-cmd="snap" title="Clip d’assemblage sur une face plane : crochet, ou logement dans l’autre pièce"><i>⮌</i>Clip</button>
         <button data-more data-cmd="gear" title="Engrenage à développante : roue droite, ou conique pour un renvoi d'angle"><i>⚙</i>Engrenage</button>
-        <button data-cmd="pattern" title="Réseau rectangulaire ou circulaire de la feature sélectionnée"><i>⁙</i>Réseau</button>
+        <button data-cmd="pattern" title="Réseau rectangulaire ou circulaire de l'étape sélectionnée, ou de la dernière"><i>⁙</i>Réseau</button>
         <button data-more data-cmd="grid" title="Motif de trous sur une face : grille d’aération, allègement (hexagones, ronds, carrés)"><i>⬡</i>Motif de trous</button>
-        <button data-more data-cmd="mirror" title="Symétrie de la feature sélectionnée, ou de toute la pièce, par rapport à un plan ou à une face"><i>⇋</i>Symétrie</button>
+        <button data-more data-cmd="mirror" title="Symétrie de l'étape sélectionnée, ou de toute la pièce, par rapport à un plan ou à une face"><i>⇋</i>Symétrie</button>
       </div><span>FEATURES</span></div>
       <div class="group"><div class="tools">
         <button data-cmd="fillet" title="Congé : arrondir une arête, d'un clic dessus"><i>◟</i>Congé</button>
@@ -92,7 +92,7 @@
         <button data-cmd="edit" title="Modifier les cotes de l'étape sélectionnée dans la frise"><i>✐</i>Modifier</button>
         <button data-cmd="params" title="Modifier les paramètres"><i>ƒx</i>Paramètres</button>
         <button data-more data-cmd="suppress" title="Désactiver (ou réactiver) l'étape sélectionnée, sans la supprimer"><i>◌</i>Désactiver</button>
-        <button data-cmd="delete" title="Supprimer la feature sélectionnée (Suppr)"><i>✕</i>Supprimer</button>
+        <button data-cmd="delete" title="Supprimer l'étape sélectionnée (Suppr)"><i>✕</i>Supprimer</button>
       </div><span>MODIFIER</span></div>
       <div class="group"><div class="tools">
         <button data-more data-cmd="look" title="Vue de face sur la face sélectionnée"><i>⊡</i>Regarder</button>
@@ -108,10 +108,10 @@
     </div>
     <div class="tabpanel" data-panel="sketch" hidden>
       <div class="group"><div class="tools">
-        <button data-tool="rect" title="Rectangle par deux coins (R)"><i>▭</i>Rectangle</button>
-        <button data-tool="poly" title="Contour fermé, ligne par ligne (L)"><i>⟋</i>Contour</button>
+        <button data-tool="rect" title="Rectangle : cliquez deux coins opposés, ou tapez ses cotes après le premier (R)"><i>▭</i>Rectangle</button>
+        <button data-tool="poly" title="Contour, ligne par ligne : cliquez chaque sommet, puis le premier pour fermer (L)"><i>⟋</i>Contour</button>
         <button data-tool="crect" title="Rectangle par le centre : centre puis coin"><i>⊡</i>Rect. centre</button>
-        <button data-tool="circle" title="Cercle : centre puis rayon (C)"><i>◯</i>Cercle</button>
+        <button data-tool="circle" title="Cercle : cliquez le centre, puis un point du bord, ou tapez le diamètre (C)"><i>◯</i>Cercle</button>
  <button data-tool="arc" title="Arc par le centre : centre, début, fin (A)"><i>◠</i>Arc</button>
         <button data-more data-tool="rect3" title="Rectangle par trois points : un côté, puis la largeur (incliné)"><i>▱</i>Rect. 3 points</button>
         <button data-more data-tool="cslot" title="Oblong par le centre : centre, puis centre d'une extrémité"><i>⊂·⊃</i>Oblong centre</button>
@@ -126,7 +126,7 @@
         <button data-more data-tool="cpolygon" title="Polygone régulier circonscrit : centre puis milieu d'un côté (cote : apothème)"><i>⬢</i>Polygone circonscrit</button>
         <label class="sides" title="Nombre de côtés du polygone">côtés <input id="poly-sides" type="number" value="6" min="3" max="24"></label>
         <button data-tool="point" title="Point (construction, accroche)"><i>·</i>Point</button>
-        <button data-tool="select" title="Sélection (Maj : plusieurs)"><i>↖</i>Sélection</button>
+        <button data-tool="select" title="Sélection : cliquez une ligne ou un point (Maj : plusieurs) pour contraindre ou supprimer ; double-clic sur une cote pour la changer (S)"><i>↖</i>Sélection</button>
       </div><span>CRÉER</span></div>
       <div class="group"><div class="tools">
         <button data-tool="dim" title="Cote : cliquez une ligne, un cercle, deux points ou deux lignes (D)"><i>↔</i>Cote</button>
@@ -194,11 +194,11 @@
       <div class="dhead" id="palette-head" title="Replier / déplier la palette"><span>PALETTE D'ESQUISSE</span><span class="fold">▾</span></div>
       <div class="dbody">
         <div id="sketch-status" class="status"></div>
+        <div id="tool-help" class="hint"></div>
         <label class="opt"><input type="checkbox" id="snap-grid"> Accrocher à la grille (1 mm)</label>
         <div id="sketch-ask" class="ask" hidden></div>
         <div class="hint">Contraintes</div>
         <ol id="sketch-list"></ol>
-        <div class="hint">Rectangle : deux coins. Contour : les sommets, puis le premier pour fermer. Cercle : centre puis rayon. Sélection : Maj pour plusieurs. Double-clic sur une cote : la modifier.</div>
       </div>
     </div>
   </aside>
@@ -234,7 +234,7 @@
       <button data-tl="next" title="Étape suivante">▶︎|</button>
       <button data-tl="last" title="Fin de la frise">⏭</button>
     </div>
-    <nav id="timeline" aria-label="Frise des features"></nav>
+    <nav id="timeline" aria-label="Frise des étapes"></nav>
   </footer>
 </main>
 <div id="ctxmenu" hidden></div>
