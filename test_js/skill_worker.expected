@@ -1,3 +1,4 @@
+boite_clipsee : mécanisme ; params piles=4 diametre_pile=14.5 longueur_pile=50.5 jeu_pile=0.5 paroi=1.6 couvercle_e=3 jeu_clip=0.2 course=25 ; pièces boite,couvercle ; coordonnées couvercle ; interférences 0
 boite_vissee : mécanisme ; params diametre=40 hauteur=35 paroi=2 pas=3 tours=2.5 jeu=0.3 ; pièces boite,couvercle ; coordonnées vissage ; interférences 0
 boitier : true ; params carte_l=65 carte_w=30 entraxe_l=58 entraxe_w=23 vis_carte=2.5 hauteur=18 paroi=2 vis=3 jeu=0.5 ; features bac@38 colonnes@39 pieds@40 grille@41 connecteur@46 boitier@49 couvercle@50 piece@60
 came : mécanisme ; params levee=10 rayon=20 montee=110 palier=60 doigt=3 axe=3 jeu=0.3 ; pièces socle,came,suiveur ; coordonnées came,suiveur ; interférences 0

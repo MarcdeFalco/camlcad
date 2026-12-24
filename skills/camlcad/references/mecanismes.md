@@ -104,6 +104,7 @@ Cotes à connaître, pour fixer les bornes des paramètres (c : jeu) :
 | `Pivot`, chambrage | rayon r + 0,25 + 2 c (r + 0,85) ; l'axe ne dépasse pas de B : une pièce peut passer au-dessus |
 | `Pivot` empilés | l'axe du bras suivant se dresse sur le dessus de B : `translate (V3.v l 0. e)`, port à `e +. c` |
 | `Pivot.cone` | haute de r − 0,4, bout de rayon 0,4 ; l'empreinte est plus profonde de 1,4 c |
+| `Pivot`, chambrage | profond de 0,5 + 2,4 c depuis le dessus de B : n'y rien graver |
 | `Slide.rail l` | x de 0 à l ; pied w, tête w + 4 h / 3, haut de h |
 | `Slide.groove l` | x de 0 à l ; profonde de h, déborde sous z = 0 ; laisser 1,5 mm au-dessus |
 | `Gearing.rack` | dents de y = −1,25 m à m, talon de `base` en dessous ; x de −p/2 à (n − 1/2) p, avec p = π m |
@@ -141,7 +142,8 @@ module Worm : sig
   val wheel_phase : teeth:int -> dir:float -> float
   val ratio : starts:int -> teeth:int -> float                         (* -. filets / dents, avec les ports ci-dessous *)
   val ports : module_:float -> d:float -> teeth:int -> dir:float -> h:float -> unit -> Frame.t * Frame.t
-    (* où poser (vis, roue) : roue à l'origine, vis de longueur h du côté dir, phase comprise ; voir [vis_et_roue] *)
+    (* où poser (vis, roue) : roue à l'origine, vis de longueur h du côté dir, passant à mi-hauteur de la roue, son z à 90° dans le
+       sens direct de dir (+x pour dir = -90) ; le port de la roue porte la phase ; voir [vis_et_roue] *)
 end
 (* Came : la loi donne la levée (mm) selon l'angle (degrés) ; le suiveur est du côté +y. *)
 module Cam : sig
@@ -178,8 +180,9 @@ end
 
 ```ocaml
 (* Clip de couvercle, au milieu d'une paroi du boîtier (dessus à z = h) : le crochet à ajouter au couvercle, dessiné
-   à l'envers (z vers le boîtier), et le logement à retirer du boîtier à cet endroit. La dent est du côté +y dans les
-   deux repères, le demi-tour de montage autour de y la garde du même côté. Tourner et déplacer les deux ensemble. *)
+   à l'envers (z vers le boîtier, sa face d'appui à z = 0), et le logement à retirer du boîtier à cet endroit. La dent est du côté +y dans les
+   deux repères, le demi-tour de montage autour de y la garde du même côté. Tourner et déplacer les deux ensemble. Voir
+   examples/boite_clipsee.ml. Un crochet touche en passant : l'interférence signalée à ce moment est la flexion. *)
 let clip_monte ~h =
   let w = 8. and l = 12. and t = 1.6 and d = 0.6 in
   (Shape.translate (V3.v 0. 0. (-0.01)) (Snap.hook ~w ~l ~t ~d ()), Shape.translate (V3.v 0. 0. h) (Snap.socket ~w ~l ~t ~d ()))

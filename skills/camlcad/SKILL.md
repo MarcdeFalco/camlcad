@@ -20,6 +20,7 @@ contact).
 | `examples/boitier.ml` | boîtier de carte électronique : coins arrondis, bossages de vis, grille d'aération, ouverture de connecteur, couvercle vissé |
 | `examples/equerre.ml` | esquisse contrainte `let%sketch` sur `Plane.xz`, gousset, trous fraisés |
 | `examples/molette.ml` | révolution, réseau circulaire, taraudage ISO, texte gravé |
+| `examples/boite_clipsee.ml` | couvercle à crochets (`Snap`), retourné par son port, texte gravé sous une pièce |
 | `examples/reducteur.ml` | engrenages : phase, couplages, roues clipsées sur leurs axes |
 | `examples/coffret.ml` | charnière imprimée en place, deux coques |
 | `examples/boite_vissee.ml` | filets imprimés, liaison vis, pièce retournée pour l'impression |

@@ -293,6 +293,8 @@ end
 module Text : sig
   val width : size:float -> string -> float
   val profile : ?center:bool -> ?stroke:float -> size:float -> string -> Profile.t
+    (* size : hauteur des capitales ; un caractère avance de 5/6 size ; center : en x et en y. Gravé sous une pièce
+       (face sur le plateau) : le retourner par Shape.mirror ~normal:V3.ex *)
   val on_cylinder : ?stroke:float -> ?cut:bool -> ?turn:float -> r:float -> depth:float -> size:float -> string -> Shape.t
     (* centré en (r, 0, 0) sur un arbre d'axe Z ; cut:true : outil à soustraire ; turn 90. : le long de l'axe *)
 end

@@ -28,6 +28,20 @@ module Make (K : Cad.Kernel.S) = struct
         ("equerre", [], S.Equerre.model); ("molette", [], S.Molette.model);
         ("molette M8", [ ("filetage", 8.) ], S.Molette.model); ("SKILL.md, plaque", [], B.Fichier0.model) ]
 
+  (* Couvercle à clips : libre une fois fermé, dents engagées si on le soulève, à toutes les tailles. *)
+  let () =
+    List.iter
+      (fun overrides ->
+        match Doc.run ~overrides S.Boite_clipsee.model with
+        | Error e -> Printf.printf "boite_clipsee : erreur %s\n" e.message
+        | Ok (a, _) ->
+            let module C = Cad_mech.Assembly.Check (K) in
+            let contact q = C.interferences ~solid:(E.solid cache) a [ ("couvercle", q) ] <> [] in
+            Printf.printf "boite_clipsee %s : contact fermé %b, soulevé de 1 mm %b, ouvert %b\n"
+              (String.concat " " (List.map (fun (n, v) -> Printf.sprintf "%s=%g" n v) overrides)) (contact 0.) (contact 1.) (contact 15.);
+            List.iter (fun (p : Cad_mech.Part.t) -> show p.name p.shape) (Cad_mech.Assembly.parts a))
+      [ []; [ ("piles", 2.); ("jeu_clip", 0.35); ("paroi", 1.2) ]; [ ("piles", 6.); ("couvercle_e", 2.); ("jeu_clip", 0.15) ] ]
+
   let () =
     let plat p = Shape.extrude ~h:2. p in
     show "arrondi" (plat (X.arrondi ~w:30. ~h:20. ~r:4.));
