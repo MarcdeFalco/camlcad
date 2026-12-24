@@ -1,0 +1,97 @@
+// Chasse aux bugs (décembre 2026) : gestes hors des parcours des tutoriels, qui faisaient perdre
+// du travail ou bloquaient. Chaque test a d'abord échoué sur l'interface d'avant la correction.
+// Dialogues et saisies : Échap, valeurs hors plage ou impossibles, noms libres, touches.
+import { test, expect } from './fixtures.js';
+import { open, clickSketch, worldPoint, clickAt, code, triangles, cmd } from './lib.js';
+
+test('Échap dans le champ de distance annule l’extrusion', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 0, 10);
+  await page.getByRole('button', { name: 'Extruder' }).click();
+  await expect(page.locator('#dialog')).toContainText('EXTRUSION');
+  await expect(page.locator('#gizmo-field')).toBeFocused(); // la frappe va au champ flottant
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#dialog')).toBeHidden();
+  await expect(page.locator('#gizmo-field')).toHaveCount(0);
+});
+
+test('un paramètre hors de sa plage est refusé, le dialogue reste utilisable', async ({ page }) => {
+  await open(page, 'support');
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  const row = (n) => page.locator('#dialog .prow', { hasText: n }).locator('input[type=number]');
+  await row('diametre').fill('0');
+  await page.getByRole('button', { name: 'OK' }).click();
+  // Refusé : le dialogue reste ouvert avec le motif, le code n'a pas changé.
+  await expect(page.locator('#param-error')).toContainText('diametre : 0 hors de [2, 10]');
+  await expect(page.locator('#dialog')).toContainText('PARAMÈTRES');
+  expect(await code(page)).toContain('let%param diametre = 5.');
+  await row('diametre').fill('8');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => code(page)).toContain('let%param diametre = 8.');
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await expect(row('diametre')).toHaveValue('8');
+});
+
+test('renommer avec un nom libre : ramené à un identifiant', async ({ page }) => {
+  await open(page, 'support');
+  await page.locator('#timeline .feat').filter({ hasText: /^\W*trous_semelle$/ }).click({ button: 'right' });
+  await page.getByRole('button', { name: 'Renommer…' }).click();
+  const name = page.locator('#dialog input').first();
+  await name.fill('Trous de fixation');
+  await name.press('Enter');
+  await expect.poll(() => code(page)).toContain('let%feat trous_de_fixation = Shape.(trou_vertical 10.');
+  expect(await code(page)).toContain('- trous_de_fixation - trou_aile');
+  await expect(page.locator('#timeline .feat', { hasText: 'trous_de_fixation' })).toBeVisible();
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+});
+
+test('valeurs impossibles refusées : boîte plate, congé plus large que la face', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.locator('#dialog .drow', { hasText: 'Longueur' }).locator('input').fill('0');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('strictement positives');
+  await expect(page.locator('#dialog')).toContainText('BOÎTE'); // le dialogue reste ouvert
+  await page.locator('#dialog .drow', { hasText: 'Longueur' }).locator('input').fill('20');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  // Congé de 50 mm sur une arête de boîte 20 × 20 × 10 : refusé (la pièce disparaissait).
+  await cmd(page, 'Congé');
+  await clickAt(page, await worldPoint(page, [10, 10, 10]));
+  await clickAt(page, await worldPoint(page, [10, 0, 5]));
+  await page.locator('#dialog .drow', { hasText: 'Rayon' }).locator('input').fill('50');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('Rayon trop grand : au plus 10 mm');
+  await page.locator('#dialog .drow', { hasText: 'Rayon' }).locator('input').fill('4');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBeGreaterThan(12);
+});
+
+test('touche effacer d’un Mac (Backspace) : supprime l’étape sélectionnée', async ({ page }) => {
+  await open(page, 'support');
+  await page.locator('#timeline .feat').filter({ hasText: /^\W*trou_aile$/ }).click();
+  await page.keyboard.press('Backspace');
+  await expect.poll(() => code(page)).not.toContain('let%feat trou_aile');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => code(page)).toContain('let%feat trou_aile');
+});
+
+test('supprimer un paramètre qui ne sert à rien, depuis le dialogue', async ({ page }) => {
+  await open(page, 'support');
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.locator('#param-new-name').fill('essai');
+  await page.locator('#param-new-value').fill('3');
+  await page.getByRole('button', { name: '+ Ajouter' }).click();
+  await expect.poll(() => code(page)).toContain('let%param essai');
+  const row = page.locator('#dialog .prow', { hasText: 'essai' });
+  await expect(row).toHaveClass(/unused/);
+  await expect(page.locator('#dialog .prow', { hasText: 'longueur' }).locator('.pdrop')).toHaveCount(0); // utilisé : pas de ✕
+  await row.locator('.pdrop').click();
+  await expect.poll(() => code(page)).not.toContain('let%param essai');
+  await expect(page.locator('#dialog .prow', { hasText: 'essai' })).toHaveCount(0); // dialogue rouvert sans lui
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+});
