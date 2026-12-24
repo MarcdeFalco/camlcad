@@ -43,7 +43,7 @@ test('Practice 1 : cendrier', async ({ page }) => {
     await page.keyboard.press('s');
     await page.getByRole('button', { name: 'Contour' }).click();
     await clickSketch(page, 0, 0); await clickSketch(page, 32, 0); await page.keyboard.press('Escape');
-    await page.locator('#sketch-pipe').click();
+    await cmd(page, 'Tuyau');
     await row(page, 'Rayon').locator('input').fill('2.25');
     await row(page, 'Opération').locator('select').selectOption({ label: 'Couper' });
     await page.getByRole('button', { name: 'OK' }).click();

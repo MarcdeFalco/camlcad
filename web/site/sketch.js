@@ -8,8 +8,9 @@ import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } f
 import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc } from './sketch_arcs.js'; import { filletClick, filletApply } from './sketch_fillet.js';
 import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { rayFlip, drawnAngle } from './sketch_angle.js'; import { dropAuto } from './sketch_auto.js';
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
-import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf } from './sketch_parse.js'; import { curveCandidates, addCurveConstraint } from './sketch_curve_cons.js'; import { intersectPart, slice, splitFixed } from './sketch_intersect.js';
+import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf } from './sketch_parse.js'; import { curveCandidates, addCurveConstraint } from './sketch_curve_cons.js'; import { intersectPart, slice, splitFixed, modelSnap } from './sketch_intersect.js';
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
+import { SketchGrid, drawingBox } from './sketch_grid.js';
 
 const $ = (id) => document.getElementById(id); const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
 
@@ -60,7 +61,8 @@ export class SketchEditor extends SketchMarks {
     camera.position.copy(target).addScaledVector(f.z, dist);
     controls.enableRotate = false;
     controls.update();
-    this.onCam = () => this.placeLabels();
+    this.grid = new SketchGrid(this.ctx, f);
+    this.onCam = () => { this.placeLabels(); this.grid?.update(); };
     controls.addEventListener('change', this.onCam);
     this.panel(true);
     this.redraw();
@@ -70,6 +72,7 @@ export class SketchEditor extends SketchMarks {
   suspend() {
     const { scene, camera, controls } = this.ctx; this.pendingFinish = this.waitFinish = null; this.split = false; // fin en attente : pas pour l'esquisse suivante
     if (this.group) { scene.remove(this.group); this.group = null; }
+    this.grid?.dispose(); this.grid = null;
     if (this.onCam) controls.removeEventListener('change', this.onCam);
     this.labels().replaceChildren();
     camera.up.set(0, 0, 1); controls.enableRotate = true; controls.update();
@@ -120,7 +123,8 @@ export class SketchEditor extends SketchMarks {
   pointAt(q) {
     const n = this.nearest(q);
     if (n && n.kind === 'p') return n.i;
-    const v = snapPoint(this, q); // origine, intersection de courbes, sommet de la face ou de la pièce
+    const v = modelSnap(this, snapPoint(this, q), n); // origine, intersection de courbes, sommet de la face ou de la pièce (sketch_intersect.js)
+    if (typeof v === 'number') return v;
     if (v) { const fc = v.kind === 'face' && faceCornerPoint(this, v); if (fc != null && fc !== false) return fc; const i = this.pts.push({ x: v.x, y: v.y, fixed: v.kind === 'origin' || v.kind === 'face' || !this.pts.length, ...(v.kind === 'axis' && !this.pts.length ? { auto: true } : {}) }) - 1; for (const [k, r, val] of v.cons) this.cons.push({ kind: k, refs: [i, r], ...(val === undefined ? {} : { value: val, auto: true }) }); return i; }
     return splitFixed(this, inferPoint(this, q, n)); // accroche sur une ligne (milieu) ou un cercle : contrainte implicite ; ligne fixe coupée (sketch_intersect.js)
   }
@@ -313,7 +317,7 @@ export class SketchEditor extends SketchMarks {
       circles: this.circles.map((c) => ({ x: this.pts[c.c].x, y: this.pts[c.c].y, r: c.r })), ellipses: freeOvals(this).map((i) => ellipseOutline(this, this.ellipses[i])),
       ribs: ['pipe', 'sweep'].includes(kind) ? this.pipeSegments() : this.openLines().map(([a, b]) => [{ ...this.pts[a] }, { ...this.pts[b] }]), points: this.freePoints().map((i) => ({ ...this.pts[i] })),
     };
-    this.suspend();
+    data.drawing = drawingBox(this); this.suspend();
     this.ctx.finish(data);
     return true;
   }

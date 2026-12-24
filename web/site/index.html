@@ -68,8 +68,8 @@
         <button data-more data-cmd="mirror" title="Symétrie de la feature sélectionnée, ou de toute la pièce, par rapport à un plan ou à une face"><i>⇋</i>Symétrie</button>
       </div><span>FEATURES</span></div>
       <div class="group"><div class="tools">
-        <button data-cmd="fillet" title="Congé d'arête : cliquez les deux faces de l'arête"><i>◟</i>Congé</button>
-        <button data-more data-cmd="chamfer" title="Chanfrein : cliquez les deux faces de l'arête"><i>◺</i>Chanfrein</button>
+        <button data-cmd="fillet" title="Congé : arrondir une arête, d'un clic dessus"><i>◟</i>Congé</button>
+        <button data-more data-cmd="chamfer" title="Chanfrein : couper une arête en biais, d'un clic dessus"><i>◺</i>Chanfrein</button>
         <button data-cmd="presspull" title="Pousser / tirer une face plane (Q)"><i>⇕</i>Pousser/tirer</button>
         <button data-more data-cmd="shell" title="Coque : évide un corps, parois d'épaisseur donnée ; cliquez les faces à ouvrir"><i>⊔</i>Coque</button>
         <button data-more data-cmd="split" title="Diviser le corps par un plan (impression en deux parties)"><i>⫽</i>Diviser</button>
@@ -90,9 +90,9 @@
         <button data-cmd="component" title="Nouveau composant : une autre pièce, modélisée à part puis assemblée par des liaisons"><i>⧇</i>Composant</button>
       </div><span>ASSEMBLER</span></div>
       <div class="group"><div class="tools">
-        <button data-cmd="edit" title="Modifier la feature sélectionnée"><i>✐</i>Feature</button>
+        <button data-cmd="edit" title="Modifier les cotes de l'étape sélectionnée dans la frise"><i>✐</i>Modifier</button>
         <button data-cmd="params" title="Modifier les paramètres"><i>ƒx</i>Paramètres</button>
-        <button data-more data-cmd="suppress" title="Supprimer temporairement la feature sélectionnée"><i>◌</i>Suppr. temp.</button>
+        <button data-more data-cmd="suppress" title="Désactiver (ou réactiver) l'étape sélectionnée, sans la supprimer"><i>◌</i>Désactiver</button>
         <button data-cmd="delete" title="Supprimer la feature sélectionnée (Suppr)"><i>✕</i>Supprimer</button>
       </div><span>MODIFIER</span></div>
       <div class="group"><div class="tools">
@@ -130,6 +130,9 @@
         <button data-tool="select" title="Sélection (Maj : plusieurs)"><i>↖</i>Sélection</button>
       </div><span>CRÉER</span></div>
       <div class="group"><div class="tools">
+        <button data-tool="dim" title="Cote : cliquez une ligne, un cercle, deux points ou deux lignes (D)"><i>↔</i>Cote</button>
+      </div><span>COTER</span></div>
+      <div class="group"><div class="tools">
         <button data-tool="offset" title="Décalage : cliquez une ligne d'un contour fermé, puis la distance (paroi)"><i>⧈</i>Décalage</button>
         <button id="sketch-project" title="Projeter le contour de la face d'appui, ou la coupe de la pièce par le plan d'esquisse (points fixes)"><i>⤓</i>Projeter</button>
         <button id="sketch-import" title="Insérer un dessin SVG ou DXF dans l'esquisse, à sa taille réelle"><i>⇩</i>Insérer SVG / DXF</button>
@@ -143,20 +146,17 @@
         <button id="sketch-scale" title="Mettre toute l'esquisse à l'échelle (cotes comprises)"><i>⤡</i>Échelle</button>
         <button data-tool="fillet" title="Congé : cliquez un sommet, ou deux courbes (lignes, cercles), puis le rayon"><i>◜</i>Congé</button>
       </div><span>MODIFIER</span></div>
-      <div class="group"><div class="tools">
-        <button data-tool="dim" title="Cote : cliquez une ligne, un cercle, deux points ou deux lignes (D)"><i>↔</i>Cote</button>
-      </div><span>COTER</span></div>
       <div class="group"><div class="tools" id="sketch-constraints"></div><span>CONTRAINTES</span></div>
-      <div class="group"><div class="tools">
+      <div class="group ends"><div class="tools">
         <button id="sketch-finish" class="finish" title="Enregistrer l'esquisse et revenir au solide ; Extrusion la prend ensuite (Entrée)"><i>✔</i>Terminer l'esquisse</button>
         <button id="sketch-extrude" title="Terminer l'esquisse et l'extruder (E)"><i>⬆</i>Extruder</button>
-        <button id="sketch-rib" title="Nervure : les lignes ouvertes de l'esquisse, épaissies et extrudées"><i>▥</i>Nervure</button>
-        <button id="sketch-holes" title="Perçages aux points isolés de l'esquisse"><i>⊙</i>Perçages</button>
-        <button id="sketch-pipe" title="Tuyau : un tube le long des lignes ouvertes de l'esquisse"><i>〰</i>Tuyau</button>
-        <button id="sketch-sweep" title="Balayage : le profil d'une esquisse gardée suit les lignes ouvertes de celle-ci"><i>⤳</i>Balayage</button>
-        <button id="sketch-loft" title="Lissage : solide réglé entre ce contour et celui d'une autre esquisse (ou garder l'esquisse pour plus tard)"><i>⏢</i>Lissage</button>
-        <button id="sketch-revolve" title="Terminer l'esquisse et faire une révolution autour d'un axe"><i>↻</i>Révolution</button>
         <button id="sketch-cancel" title="Abandonner l'esquisse (rien n'est enregistré)"><i>✕</i>Abandonner</button>
+        <button data-more id="sketch-revolve" title="Terminer l'esquisse et faire une révolution autour d'un axe"><i>↻</i>Révolution</button>
+        <button data-more id="sketch-rib" title="Nervure : les lignes ouvertes de l'esquisse, épaissies et extrudées"><i>▥</i>Nervure</button>
+        <button data-more id="sketch-holes" title="Perçages aux points isolés de l'esquisse"><i>⊙</i>Perçages</button>
+        <button data-more id="sketch-pipe" title="Tuyau : un tube le long des lignes ouvertes de l'esquisse"><i>〰</i>Tuyau</button>
+        <button data-more id="sketch-sweep" title="Balayage : le profil d'une esquisse gardée suit les lignes ouvertes de celle-ci"><i>⤳</i>Balayage</button>
+        <button data-more id="sketch-loft" title="Lissage : solide réglé entre ce contour et celui d'une autre esquisse (ou garder l'esquisse pour plus tard)"><i>⏢</i>Lissage</button>
       </div><span>TERMINER</span></div>
     </div>
     <div class="tabpanel" data-panel="mech" hidden>
@@ -214,8 +214,10 @@
       <b>Document vide</b>
       <p>Commencez par <b>✎ Esquisse</b> (touche S) : choisissez un plan, dessinez, puis <b>Terminer l'esquisse</b> pour l'extruder.
       Ou partez d'une <b>Boîte</b>, ou d'une pièce du menu <b>Exemples…</b></p>
+      <p>Chaque geste écrit aussi un programme OCaml : <b>&lt;/&gt; Code</b>, en haut, le montre.</p>
     </div>
     <div id="dialog" hidden></div>
+    <div id="scale" title="Côté d'un carreau de la grille">Carreau : 10 mm</div>
     <div id="navbar">
       <button data-nav="orbit" class="on" title="Orbite (clic gauche)">⟳</button>
       <button data-nav="pan" title="Panoramique (clic gauche)">✥</button>

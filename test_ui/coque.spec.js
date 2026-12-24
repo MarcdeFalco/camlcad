@@ -26,3 +26,19 @@ test('coque d’une extrusion', async ({ page }) => {
   await page.getByRole('button', { name: 'Ajuster' }).click();
   await shot(page, '128-coque');
 });
+
+test('coque : faces nommées d’après la vue ; sans ouverture, on dit pourquoi rien ne change', async ({ page }) => {
+  await open(page, 'nouveau');
+  await cmd(page, 'Boîte'); await page.keyboard.press('Enter');
+  await expect.poll(() => triangles(page)).toBe(12);
+  await cmd(page, 'Ajuster');
+  await cmd(page, 'Coque');
+  const list = page.locator('#shell-faces');
+  await clickAt(page, await worldPoint(page, [10, 0, 5]));
+  await expect(list).toContainText('Avant (boite1)');
+  await clickAt(page, await worldPoint(page, [10, 0, 5])); // refermée
+  await expect(list).toContainText('Aucune');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('rien ne change');
+  await expect.poll(() => triangles(page)).toBe(24);
+});

@@ -68,3 +68,16 @@ export function splitFixed(ed, i) {
   }
   return i;
 }
+
+// Sommet de la pièce sous le curseur (accroche 'face') : un point déjà dessiné au même endroit
+// est repris (coin d'une section intersectée) ; une ligne de l'esquisse sous le curseur qui ne
+// passe pas par ce sommet l'emporte (l'esquisse avant les arêtes du modèle). Rend v, un indice
+// de point, ou null.
+export function modelSnap(ed, v, n) {
+  if (v?.kind !== 'face') return v;
+  const same = ed.pts.findIndex((p) => Math.hypot(p.x - v.x, p.y - v.y) < 1e-6);
+  if (same >= 0) return same;
+  if (n?.kind !== 'l') return v;
+  const [A, B] = ed.lines[n.i].map((i) => ed.pts[i]), dx = B.x - A.x, dy = B.y - A.y;
+  return Math.abs((v.x - A.x) * dy - (v.y - A.y) * dx) / (Math.hypot(dx, dy) || 1) > 1e-6 ? null : v;
+}

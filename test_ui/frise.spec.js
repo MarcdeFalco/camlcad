@@ -1,7 +1,7 @@
 // Scénario 2 : la frise. Double-clic sur une feature pour modifier une cote,
 // menu contextuel, marqueur de retour arrière glissé, lecteur.
 import { test, expect } from './fixtures.js';
-import { open, shot, code } from './lib.js';
+import { open, shot, code, cmd } from './lib.js';
 
 const chip = (page, name) => page.locator('#timeline .feat', { hasText: name });
 
@@ -15,10 +15,10 @@ test('frise : cote par double-clic, marqueur de retour arrière', async ({ page 
   await shot(page, '10-modifier-feature');
   const cote = page.locator('#dialog .lit input[type=number]').first();
   await expect(cote).toHaveValue('10');
-  const before = await page.locator('#status').textContent();
+  const before = await page.locator('#status').getAttribute('title'); // temps de calcul : changent à chaque évaluation
   await cote.fill('18'); await cote.press('Tab');
   await expect.poll(() => code(page)).toContain('trou_vertical 18.');
-  await expect(page.locator('#status')).not.toHaveText(before); // pièce réévaluée
+  await expect(page.locator('#status')).not.toHaveAttribute('title', before); // pièce réévaluée
   await expect(page.locator('#status')).toContainText('triangles');
   await shot(page, '11-cote-modifiee');
   await page.getByRole('button', { name: 'Fermer' }).click();

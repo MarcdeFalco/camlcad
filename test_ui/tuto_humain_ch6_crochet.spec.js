@@ -2,8 +2,8 @@
 // Ø120, ligne de 40 partie du quadrant haut (accroche de quadrant), arc par trois points en
 // bas, Ajuster (sans éclat d'arc près du point de contact), congé R20 entre la ligne et le
 // cercle (congé d'esquisse ligne / arc) ; comme le livre ensuite : plan décalé au haut du chemin,
-// profil Ø25, commande Balayage (chemin et profil déjà dessinés), congé de 10 sur l'arête
-// circulaire du bout (disque cliqué, puis le tube).
+// profil Ø25, commande Balayage (chemin et profil déjà dessinés), congé de 10 sur le bord rond
+// du bout, cliqué.
 import { test, expect } from './fixtures.js';
 import { cmd, open, shot, sketchPoint, worldPoint, code, triangles, clickAt, humanClick, humanSketch } from './lib.js';
 const volume = async (page) => {
@@ -75,12 +75,9 @@ test('ch. 6 Practical 1 : crochet au clic humain', async ({ page }) => {
   });
   await step('fig. 99-100 congé 10 sur l’arête circulaire du bout', async () => {
     const before = await volume(page);
-    await page.getByRole('button', { name: 'Ajuster' }).click(); await page.waitForTimeout(500);
-    await page.getByRole('button', { name: 'Congé' }).click();
-    await clickAt(page, await worldPoint(page, [71.46, -21.71, 5])); // le disque du bout
-    await expect(page.locator('#hint')).toContainText('seconde face');
-    await clickAt(page, await worldPoint(page, [67, -22.2, 12.4])); // le tube
-    await expect(page.locator('#dialog')).toContainText('cercle Ø25');
+    await cmd(page, 'Ajuster'); await page.waitForTimeout(500); await cmd(page, 'Congé');
+    await clickAt(page, await worldPoint(page, [71.46, -21.71, 12.5])); // le bord rond du bout, comme le livre
+    await expect(page.locator('#dialog')).toContainText('bord rond Ø25');
     await page.locator('#dialog .drow', { hasText: 'Rayon' }).locator('input').fill('10');
     const t0 = await triangles(page); await page.getByRole('button', { name: 'OK' }).click();
     await expect.poll(() => triangles(page), { timeout: 60000 }).not.toBe(t0);

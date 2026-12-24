@@ -122,7 +122,7 @@ test('Practical 4 à la lettre du livre', async ({ page }) => {
   await shot(page, 'cmp4-52');
   // fig. 53 : la section passe en construction (Ctrl+clic, puis Construction)
   await page.keyboard.press('Escape'); await page.keyboard.press('s');
-  const sec = await page.evaluate(() => { const s = window.camlcadSketch, mid = (l) => [(s.pts[l[0]].x + s.pts[l[1]].x) / 2, (s.pts[l[0]].y + s.pts[l[1]].y) / 2]; return s.lines.filter((l) => (s.pts[l[0]].fixed || s.pts[l[1]].fixed) && !(Math.abs(s.pts[l[0]].x - 25) < 0.1 && Math.abs(s.pts[l[1]].x - 25) < 0.1 && Math.max(s.pts[l[0]].y, s.pts[l[1]].y) < 41 && Math.min(s.pts[l[0]].y, s.pts[l[1]].y) > 9)).map(mid); });
+  const sec = await page.evaluate(() => { const s = window.camlcadSketch, mid = (l) => [(s.pts[l[0]].x + s.pts[l[1]].x) / 2, (s.pts[l[0]].y + s.pts[l[1]].y) / 2]; const k = (a, b) => (a < b ? `${a},${b}` : `${b},${a}`); return s.lines.filter((l) => s.refKeys?.has(k(l[0], l[1])) && !(Math.abs(s.pts[l[0]].x - 25) < 0.1 && Math.abs(s.pts[l[1]].x - 25) < 0.1 && Math.max(s.pts[l[0]].y, s.pts[l[1]].y) < 41 && Math.min(s.pts[l[0]].y, s.pts[l[1]].y) > 9)).map(mid); });
   for (const [k, p] of sec.entries()) { if (k) await page.keyboard.down('Shift'); await humanSketch(page, ...p); if (k) await page.keyboard.up('Shift'); }
  
   await page.getByRole('button', { name: 'Construction' }).click();
