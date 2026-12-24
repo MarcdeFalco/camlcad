@@ -34,8 +34,10 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `test/suites` (`Kernel_suites`) : lois, géométrie des exemples, mécanismes, en foncteurs sur le noyau.
 - `src/kernel_manifold_js` : noyau manifold-3d (WASM) via js_of_ocaml ; `test_js/` : lois du noyau + géométrie des exemples.
 - `src/core/sketch`, `nlsolve` : esquisses contraintes (monade, poignées typées), Gauss-Newton à pas de norme minimale.
-- `src/core/face` : faces planes d'un solide calculées sur l'arbre ; `Face.on feature "haut"` (`Face.upto` pour une hauteur) = plan d'esquisse sur une face désignée par son nom, qui suit les paramètres et résiste à la renumérotation (l'éditeur l'écrit pour une esquisse sur une face) ; `Face.frame feature k`, par numéro, reste lu.
+- `src/core/face` : faces planes d'un solide calculées sur l'arbre ; `Face.on feature "haut"` (`Face.at` : origine choisie, `Face.upto` pour une hauteur) = plan d'esquisse sur une face désignée par son nom, qui suit les paramètres et résiste à la renumérotation (l'éditeur l'écrit pour une esquisse sur une face) ; `Face.frame feature k`, par numéro, reste lu.
 - `src/core/rim` : bords ronds d'un solide calculés sur l'arbre ; `Rim.frame feature k` = repère de liaison au centre d'un cercle, `Rim.ball feature k` au centre d'une sphère.
+- `src/core/round` : faces cylindriques nommées (axe, rayon, longueur visible) calculées sur l'arbre ; `barrel` (cylindres bruts), `inside` (point dans la matière). `Cad_parts.Thread.cut` s'en sert pour fileter une face.
+- `src/core/rib` : nervure jusqu'à la pièce (`Shape.rib`), région recalculée sur le maillage du corps, comme `hollow` pour la coque.
 - `src/core/sketch_desc` : esquisse décrite par l'éditeur (indices, contraintes nommées) → résolution et code `let%sketch`.
 - `src/core/common_frame` : booléens entre solides posés sur un même plan incliné, calculés dans leur repère commun (parois confondues exactes) ; appliqué par `Eval`.
 - `src/core/loft` : lissage et balayage (contours → maillage fermé), passé au noyau par `of_mesh` ; `loft_smooth` : flancs lisses par plusieurs profils ; `hollow` : vide intérieur d'une coque (faces planes ouvertes).
@@ -52,18 +54,26 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `web/` : éditeur web (toplevel OCaml + ppx dans un worker, three.js, CodeMirror), voir `web/README.md`.
 - `web/site/` (une ligne par module, pour que deux PR n'entrent pas en conflit) :
   - `main.js` : worker, code, commandes.
-  - `viewport.js` : vue, cube de vue.
+  - `viewport.js` : vue, pièce affichée, plans d'origine.
+  - `view_camera.js` : cadrage, cube de vue.
+  - `view_styles.js` : styles d'affichage, zébrures, dépouille.
   - `timeline.js` : frise, navigateur, menu.
-  - `dialogs.js` : dialogues de commande.
+  - `dialogs.js` : cadre des dialogues, modifier une étape.
+  - `dialog_controls.js` : champs, opérations et bouts de code communs aux dialogues.
+  - `dialogs_extrude.js` : extrusion.
+  - `dialogs_revolve.js` : révolution.
+  - `dialogs_primitives.js` : boîte, cylindre, sphère, tore.
   - `dialogs_features.js` : combiner, déplacer, échelle.
   - `dialogs_paths.js` : nervure, tuyau, lissage et balayage depuis l'esquisse.
   - `rib_plane.js` : nervure dans le plan, jusqu'à la pièce.
   - `dialogs_text.js` : texte.
   - `sketch.js` : éditeur d'esquisse.
+  - `sketch_constraints.js` : contraintes et cotes proposées pour la sélection.
   - `sketch_marks.js` : cotes, symboles, élastique.
   - `sketch_tools.js` : outils à deux clics.
   - `sketch_arcs.js` : arcs, oblong, congé.
   - `sketch_tangent.js` : arc tangent.
+  - `sketch_splines.js` : courbes lisses, fermées ou ouvertes (bord d'un contour comme une ligne).
   - `sketch_box.js` : sélection par fenêtre.
   - `sketch_angle.js` : angle dessiné entre demi-droites.
   - `sketch_copy.js` : symétrie, réseau d'esquisse.
@@ -123,7 +133,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `sketch_import.js` : SVG, DXF dans l'esquisse.
   - `svg_read.js`, `dxf_read.js`, `drawing_curves.js` : lecture des dessins.
   - `dialogs_drawing.js` : gros dessin extrudé d'un bloc, `Profile.path`.
-  - `extrude_more.js` : étendue de l'extrusion (départ, second côté, traversant, paroi mince).
+  - `extrude_more.js` : étendue de l'extrusion (départ, second côté, traversant, décalage du contour, paroi mince).
   - `frise_order.js` : réordonner la frise par glisser.
   - `dialogs_thread.js` : filetages.
   - `dialogs_gear.js` : engrenages droits et coniques.
@@ -145,7 +155,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `dialogs_hole.js` : perçage.
   - `hole_refs.js` : distances aux bords, centre d'un bord rond.
   - `cylinder_face.js` : axe et rayon d'une face cylindrique.
-  - `dim_input.js` : champ de cote : nombre, calcul ou expression de paramètres.
+  - `dim_input.js` : champ de cote : nombre, calcul ou expression de paramètres ; `dims(P, aperçu)` : les cotes d'un dialogue, écrites avec leurs paramètres (à préférer à `num`).
   - `sketch_fillet.js` : outil Congé : sommet, ou deux courbes sans sommet commun.
   - `export.js` : export STL et 3MF, corps séparés et pièces d'un assemblage compris.
   - `dialogs_fasten.js` : bossages de vissage, clips.
@@ -164,7 +174,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/parts/grid` (`Cad_parts.Grid`) : motif de trous réparti sur une région (hexagones, ronds, carrés) ; `web/site/dialogs_grid.js` : son dialogue.
 - `src/parts/repeat` (`Cad_parts.Repeat`) : copies autour d’un axe quelconque ou le long d’un chemin ; `web/site/dialogs_pattern.js` : dialogue Réseau, `dialogs_mirror.js` : Symétrie (plan ou face), `repeat.js` : aperçu, `cylinder_face.js` : axe d’un cylindre cliqué.
 - `src/parts/swept` (`Cad_parts.Swept`) : balayage vrillé, réduit ou partiel, ressort, pointe d’un lissage ; `web/site/dialogs_spring.js` : dialogue Ressort.
-- `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/`.
+- `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/` ; `pieces_*.spec.js` : dix objets utiles aux cotes fixées d'avance, gestes communs dans `atelier.js`.
 - `docs/couverture-ch3-ch4.md` : outils des chapitres 3 et 4 du Black Book, présents, testés, à faire ou écartés ; à tenir à jour.
 - Suivi du sprint : `SPRINT.md`.
 

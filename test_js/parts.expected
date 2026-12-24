@@ -51,3 +51,20 @@ texte gravé sur un arbre : volume au rayon moyen 9,5        ok
 texte sur un arbre : un seul corps, haut de 1                ok
 texte sur un arbre : se lit de l'extérieur                  ok
 texte couché le long de l'axe                               ok
+goujon M8 long de 20 sur 6 mm : volume plaque + tige filetée ok
+goujon M8 long de 20 sur 6 mm : un corps, plaque intacte     ok
+goujon M12 long de 20 sur 6 mm : volume plaque + tige filetée ok
+goujon M12 long de 20 sur 6 mm : un corps, plaque intacte    ok
+goujon M12 long de 35 sur 11 mm : volume plaque + tige filetée ok
+goujon M12 long de 35 sur 11 mm : un corps, plaque intacte   ok
+trou de 4.918, plaque de 8 : la vis M6 entre, pas avant      ok
+trou de 6.647, plaque de 8 : la vis M8 entre, pas avant      ok
+trou de 6.647, plaque de 14 : la vis M8 entre, pas avant     ok
+filet sur 5 mm, depuis le bas ou depuis le haut              ok
+nervure d'une équerre 40 x 30, épaisse de 4 : le triangle, un corps ok
+nervure d'une équerre 60 x 30, épaisse de 4 : le triangle, un corps ok
+nervure d'une équerre 40 x 50, épaisse de 4 : le triangle, un corps ok
+nervure d'une équerre 40 x 30, épaisse de 7 : le triangle, un corps ok
+nervure prolongée jusqu'à un cylindre de rayon 5           ok
+nervure prolongée jusqu'à un cylindre de rayon 9           ok
+nervure sans matière en face : vide                         ok

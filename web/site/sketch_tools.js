@@ -188,16 +188,6 @@ export function rubberShape(tool, A, q, n) {
   return Array.from({ length: m + 1 }, (_, k) => ({ x: A.x + r * Math.cos(a0 + (2 * Math.PI * k) / m), y: A.y + r * Math.sin(a0 + (2 * Math.PI * k) / m) }));
 }
 
-// Outil Courbe (spline, ch. 2) : chaque clic ajoute un point de passage ; cliquer le premier
-// ferme la courbe, qui devient un contour. Rend vrai si l'esquisse a changé.
-export function splineClick(ed, q) {
-  const i = ed.pointAt(q);
-  if (!ed.spl) { ed.spl = [i]; return false; }
-  if (i === ed.spl[0] && ed.spl.length >= 3) { ed.loops.push([{ s: [...ed.spl, i] }]); ed.spl = null; return true; }
-  if (i !== ed.spl[ed.spl.length - 1]) ed.spl.push(i);
-  return false;
-}
-
 // Ellipse (ch. 2) : centre, extrémité du grand axe, puis un point qui donne le demi-petit axe
 // (sa distance au grand axe). Rend vrai à la création.
 export function ellipseClick(ed, q) {
@@ -231,9 +221,11 @@ export function polyClick(ed, q, at = null) {
   const prev = ed.chain[ed.chain.length - 1];
   if (i !== prev && !ed.lines.some(([a, b]) => (a === prev && b === i) || (a === i && b === prev))) { // déjà tracée : pas de doublon
     ed.lines.push([prev, i]);
-    // Contrainte implicite : ligne presque horizontale ou verticale (à 3° près).
-    const A = ed.pts[prev], B = ed.pts[i], ang = Math.abs(Math.atan2(B.y - A.y, B.x - A.x) * 180 / Math.PI) % 180, l = ed.lines.length - 1;
-    if (ang < 3 || ang > 177 || Math.abs(ang - 90) < 3) { cons(ed, ang < 3 || ang > 177 ? 'horizontal' : 'vertical', [l]); ed.autoCons = ed.cons[ed.cons.length - 1]; } // retirée si elle rend l'esquisse redondante (sketch.js)
+    // Contrainte implicite : ligne presque horizontale ou verticale, à 3° près, ou jusqu'à 8° quand
+    // l'écart ne se voit pas à l'écran (ligne courte ou vue de loin : quelques pixels, une main ordinaire).
+    const A = ed.pts[prev], B = ed.pts[i], dx = Math.abs(B.x - A.x), dy = Math.abs(B.y - A.y), l = ed.lines.length - 1;
+    const near = (Math.atan2(Math.min(dx, dy), Math.max(dx, dy)) * 180) / Math.PI;
+    if (near < 3 || (at == null && near < 8 && Math.min(dx, dy) < 0.45 * ed.tol())) { cons(ed, dy < dx ? 'horizontal' : 'vertical', [l]); ed.autoCons = ed.cons[ed.cons.length - 1]; } // retirée si elle rend l'esquisse redondante (sketch.js)
     // Bout accroché au point de tangence d'une ellipse : la ligne lui reste tangente.
     const on = ed.cons.find((c) => c.kind === 'on_ellipse' && c.refs[0] === i);
     if (on && tangentPoints(ellipseGeo(ed, on.refs[1]), A).some((X) => Math.hypot(X.x - B.x, X.y - B.y) < 1e-6)) cons(ed, 'tangent_ellipse', [l, on.refs[1], i]);

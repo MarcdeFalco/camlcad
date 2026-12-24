@@ -75,3 +75,30 @@ let tap ?(clearance = 0.15) ?(segments = 36) ~d ~pitch ~h () =
   if segments < 3 then invalid_arg "Thread : au moins 3 segments";
   (* Dépasse de 0,01 mm à chaque bout ; le filet descend d'autant, bien moins que le jeu. *)
   Shape.(helix ~segments ~d:(d +. (2. *. clearance)) ~pitch ~h:(h +. 0.02) |> translate (Geom.V3.v 0. 0. (-0.01)))
+
+let large = [ (30., 3.5); (36., 4.); (42., 4.5); (48., 5.); (56., 5.5); (64., 6.) ]
+
+(* Pas de la taille dont [size d p] (diamètre nominal, ou avant-trou) est le plus proche de [x]. *)
+let nearest size x =
+  let far (d, p) = Float.abs (size d p -. x) in
+  snd (List.fold_left (fun b c -> if far c < far b then c else b) (List.hd table) (table @ large))
+
+let coarse = nearest (fun d _ -> d)
+let bore = 1.0825 (* diamètre nominal - avant-trou, en pas : 2 × 0,54127 *)
+
+let cut ?span ?clearance ?pitch ?h ?(far = false) s name =
+  let c = Round.on ?span s name in
+  let positive = function Some x when not (x > 0.) -> invalid_arg "Thread.cut : pas ou longueur négatif ou nul" | _ -> () in
+  positive pitch; positive h;
+  if c.r <= 0. || c.h <= 1e-6 then Shape.empty
+  else
+    let d = 2. *. c.r in
+    let pitch = match pitch with Some p -> p | None -> if c.outer then coarse d else nearest (fun d p -> d -. (bore *. p)) d in
+    let h = match h with Some h -> Float.min h c.h | None -> c.h in
+    let tool =
+      if c.outer then
+        (* À peine plus large que la face : ce qui l'entoure (une paroi voisine) n'est pas entamé. *)
+        Shape.(cylinder ~r:(c.r +. 0.05) ~h () - (rod ~d ~pitch ~h:(h +. 0.02) () |> translate (Geom.V3.v 0. 0. (-0.01))))
+      else tap ?clearance ~d:(d +. (bore *. pitch)) ~pitch ~h ()
+    in
+    Shape.(translate (Geom.V3.v 0. 0. (if far then c.h -. h else 0.)) tool |> place c.frame)

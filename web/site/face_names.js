@@ -2,7 +2,7 @@
 // Le nom d'un flanc vient des points de l'esquisse ; quand on modifie l'esquisse et que ses
 // points sont renumérotés (suppression, congé, encoche), les références du code sont réécrites.
 
-const REF = /Face\.(on|upto|point_[xy])\b/;
+const REF = /Face\.(on|at|upto|point_[xy])\b/;
 export const FACE_REF = String.raw`Face\.(?:frame [a-z_][\w']* \d+|on [a-z_][\w']* "[^"]*")`; // repère de face dans le code
 
 // Étape et numéro de la face désignée par « Face.frame f k » ou « Face.on f "nom" », ou null.
@@ -66,10 +66,10 @@ function drawnBy(code, f, path, sketch, seen = new Set()) {
 // Code où les références aux côtés de l'esquisse suivent leur nouvelle numérotation.
 export function renameSides(code, sketch, trace, lines) {
   if (!trace || !REF.test(code)) return code;
-  const dirs = (path) => path.split('/').filter(Boolean);
+  const dirs = (path) => path.split('/').filter((x) => /^[gd]$/.test(x)); // « decale: » (Profile.offset) : même esquisse
   const point = (c) => c.replace(/^p(\d+)(?=\/|$)/, (all, i) => { const j = trace.p.indexOf(Number(i)); return j >= 0 ? `p${j}` : `${all} supprimé`; });
   return code
-    .replace(/(Face\.(?:on|upto\s+\S+)\s+([a-z_][\w']*)\s+")((?:[gd]\/)*)(p\d+-p\d+)"/g, (all, head, f, path, n) =>
+    .replace(/(Face\.(?:on|at|upto\s+\S+)\s+([a-z_][\w']*)\s+")((?:[gd]\/)*(?:decale:)*)(p\d+-p\d+)"/g, (all, head, f, path, n) =>
       (drawnBy(code, f, dirs(path), sketch) ? `${head}${path}${newName(n, trace, lines)}"` : all))
     .replace(/(Face\.point_[xy]\s+([a-z_][\w']*)\s+")((?:[gd]\/)*)([^"/]*)"\s+"([^"]*)"/g, (all, head, f, path, n, c) =>
       (drawnBy(code, f, dirs(path), sketch) ? `${head}${path}${/^p\d+-p\d+$/.test(n) ? newName(n, trace, lines) : n}" "${point(c)}"` : all));

@@ -1,7 +1,8 @@
 // Sélection par fenêtre (Black Book ch. 2 : « sélectionnez toutes les entités ») : outil
 // Sélection, glisser depuis un endroit vide. De gauche à droite, les éléments entièrement dans
 // le cadre ; de droite à gauche, ceux qu'il touche (comme un modeleur). Maj : ajoute.
-import { arcPoints } from './sketch_arcs.js';
+import { arcPoints, splinePoints } from './sketch_arcs.js';
+import { splines } from './sketch_splines.js';
 
 export function boxSelect(ed) {
   const canvas = ed.ctx.renderer.domElement;
@@ -14,6 +15,7 @@ export function boxSelect(ed) {
     const out = [];
     ed.lines.forEach(([i, j], k) => { if (test(seg(ed.pts[i], ed.pts[j]))) out.push({ kind: 'l', i: k }); });
     ed.arcs.forEach((_, k) => { if (test(arcPoints(ed, k))) out.push({ kind: 'a', i: k }); });
+    splines(ed).forEach((s, k) => { if (test(splinePoints(ed, s))) out.push({ kind: 's', i: k }); });
     ed.circles.forEach((c, k) => { const C = ed.pts[c.c]; if (test(Array.from({ length: 16 }, (_, t) => ({ x: C.x + c.r * Math.cos((t * Math.PI) / 8), y: C.y + c.r * Math.sin((t * Math.PI) / 8) })))) out.push({ kind: 'c', i: k }); });
     const sel = add ? ed.sel.slice() : [];
     for (const s of out) if (!sel.some((x) => x.kind === s.kind && x.i === s.i)) sel.push(s);

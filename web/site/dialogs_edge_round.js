@@ -2,7 +2,8 @@
 // d'un bossage. L'outil est un anneau de révolution, retiré (arête vive) ou ajouté (rentrante).
 import * as THREE from 'three';
 import { el, fmt } from './timeline.js';
-import { num, row } from './dialogs.js';
+import { row } from './dialogs.js';
+import { dims } from './dim_input.js';
 import { lit, litp, v3, v3n } from './dialogs_features.js';
 import { faceLoops } from './planes.js';
 
@@ -76,7 +77,7 @@ export function roundMark(vp, edge) {
 
 export function roundFinish(d, kind, edge) {
   const { side, up, r, c } = edge, f = edge.face.frame, fillet = kind === 'fillet', convex = up < 0;
-  const max = Math.min(edge.room, edge.depth), P = { r: Math.min(2, Math.round(max * 50) / 100) };
+  const max = Math.min(edge.room, edge.depth), P = { r: Math.min(2, Math.round(max * 50) / 100) }, C = dims(P, () => preview());
   const preview = () => {
     const g = new THREE.Group(), t = P.r;
     if (t > 0) {
@@ -91,7 +92,7 @@ export function roundFinish(d, kind, edge) {
   };
   d.open(fillet ? 'CONGÉ D’ARÊTE' : 'CHANFREIN', [
     row('Arête', el('span', { className: 'hint', textContent: `bord rond Ø${fmt(Math.round(2 * r * 100) / 100)} mm, ${convex ? 'vive' : 'rentrante'}` })),
-    row(fillet ? 'Rayon' : 'Distance', num(P.r, (v) => { P.r = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
+    row(fillet ? 'Rayon' : 'Distance', C.input('r', { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
   ], {
     key: kind,
     ok: () => {
@@ -107,7 +108,7 @@ export function roundFinish(d, kind, edge) {
       const poly = fillet
         ? `Profile.difference (${polygon(v2(out, over), v2(out, y), v2(x, y), v2(x, over))}) (Profile.translate (${v2(x, y)}) (Profile.circle ~r:${dim}))`
         : polygon(v2(out, over), v2(out, y), v2(lit(r), y), v2(x, '0.'), v2(x, over));
-      const code = `  let%feat ${name} =\n    let ${dim} = ${lit(P.r)} in\n    let repere = Geom.Frame.make ~origin:${v3(c)} ~x:${v3n(f.x)} ~z:${v3n(f.z)} in\n    Shape.(revolve (${poly}) |> place repere)\n  in\n`;
+      const code = `  let%feat ${name} =\n    let ${dim} = ${C.code('r')} in\n    let repere = Geom.Frame.make ~origin:${v3(c)} ~x:${v3n(f.x)} ~z:${v3n(f.z)} in\n    Shape.(revolve (${poly}) |> place repere)\n  in\n`;
       d.ctx.insert(code, name, convex ? 'cut' : 'join', n);
     },
   });

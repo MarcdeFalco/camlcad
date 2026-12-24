@@ -207,3 +207,65 @@ let%expect_test "révolution d'angle négatif : les bouts regardent hors de la m
     -60 debut : (0 1 0)
     -60 fin : (-0.866 -0.5 0)
     |}]
+
+let%expect_test "repère centré sur une face : mêmes axes que on, origine projetée du point donné" =
+  let pupitre h =
+    Shape.(extrude ~h:100. (Profile.polygon Geom.V2.[ v 0. 0.; v 80. 0.; v 80. h; v 0. 25. ]) |> place Geom.Plane.yz)
+  in
+  let pv (v : Geom.V3.t) = Printf.sprintf "(%.3g %.3g %.3g)" (v.x +. 0.) (v.y +. 0.) (v.z +. 0.) in
+  let show s n p =
+    let f = Face.at s n p and g = Face.on s n in
+    Printf.printf "%s : origine %s, x %s, y %s, axes de on %b\n" n (pv (Geom.Frame.origin f)) (pv (Geom.Frame.x_axis f))
+      (pv (Geom.Frame.y_axis f))
+      (Geom.V3.dist (Geom.Frame.x_axis f) (Geom.Frame.x_axis g) +. Geom.V3.dist (Geom.Frame.z_axis f) (Geom.Frame.z_axis g) < 1e-9)
+  in
+  List.iter (fun h -> show (pupitre h) "c2" (Geom.V3.v 50. 40. ((25. +. h) /. 2.))) [ 55.; 85. ];
+  show (pupitre 55.) "c1" (Geom.V3.v 50. 0. 20.);
+  show Shape.empty "c1" (Geom.V3.v 1. 2. 3.);
+  (match Face.at (pupitre 55.) "haute" Geom.V3.zero with _ -> () | exception Invalid_argument e -> print_endline e);
+  [%expect {|
+    c2 : origine (50 40 40), x (1 0 0), y (0 0.936 0.351), axes de on true
+    c2 : origine (50 40 55), x (1 0 0), y (0 0.8 0.6), axes de on true
+    c1 : origine (50 80 20), x (-1 0 0), y (0 0 1), axes de on true
+    c1 : origine (1 2 3), x (1 0 0), y (0 1 0), axes de on true
+    Face.at : pas de face « haute » (faces : bas, c0, c1, c2, c3, haut) |}]
+
+let%expect_test "profil décalé : flancs nommés, déplacés, numéros des autres faces inchangés" =
+  let carre = Profile.polygon [ Geom.V2.v 0. 0.; Geom.V2.v 10. 0.; Geom.V2.v 10. 20.; Geom.V2.v 0. 20. ] in
+  let trou = Profile.(difference carre (translate (Geom.V2.v 3. 5.) (rect ~w:2. ~h:4. ()))) in
+  let show s =
+    List.iter2
+      (fun n (p : Face.plane) ->
+        Printf.printf "%s : normale (%g %g %g), à %g\n" (Option.value n ~default:"?") (p.normal.x +. 0.) (p.normal.y +. 0.) (p.normal.z +. 0.) (Geom.V3.dot p.normal p.point +. 0.))
+      (Face.names s) (Face.planes s)
+  in
+  show (Shape.extrude ~h:3. (Profile.offset (-0.5) carre));
+  [%expect{|
+    bas : normale (0 0 -1), à 0
+    haut : normale (0 0 1), à 3
+    decale:c0 : normale (0 -1 0), à -0.5
+    decale:c1 : normale (1 0 0), à 9.5
+    decale:c2 : normale (0 1 0), à 19.5
+    decale:c3 : normale (-1 0 0), à -0.5 |}];
+  (* Un trou se referme quand la matière s'élargit ; les flancs décalés viennent après la boîte. *)
+  show Shape.(extrude ~h:3. (Profile.offset 0.5 trou) - cube (Geom.V3.v 1. 1. 1.));
+  [%expect{|
+    g/bas : normale (0 0 -1), à 0
+    g/haut : normale (0 0 1), à 3
+    d/bas : normale (0 0 1), à 0
+    d/haut : normale (0 0 -1), à -1
+    d/avant : normale (0 1 0), à 0
+    d/arriere : normale (0 -1 0), à -1
+    d/gauche : normale (1 0 0), à 0
+    d/droite : normale (-1 0 0), à -1
+    ? : normale (0 -1 0), à 0.5
+    ? : normale (1 0 0), à 10.5
+    ? : normale (0 1 0), à 20.5
+    ? : normale (-1 0 0), à 0.5
+    ? : normale (0 1 0), à 5.5
+    ? : normale (-1 0 0), à -4.5
+    ? : normale (0 -1 0), à -8.5
+    ? : normale (1 0 0), à 3.5 |}];
+  let paroi = Shape.extrude ~h:3. (Profile.difference carre (Profile.offset (-2.) carre)) in
+  Printf.printf "%g %d" (Geom.Frame.origin (Face.on paroi "c1")).x (List.length (Face.corners paroi 9));
+  [%expect{| 10 0 |}]

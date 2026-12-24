@@ -5,8 +5,10 @@ type plane = { normal : V3.t; point : V3.t }
 let flip p = { p with normal = V3.neg p.normal }
 let pl n p = { normal = V3.normalize n; point = p }
 
-(* Côtés des polygones d'un profil : nom, normale sortante dans le plan du profil, départ, arrivée. *)
-type side = { name : string; m : V2.t; u : V2.t; w : V2.t; crossed : bool Lazy.t (* le contour se croise *) }
+(* Côtés des polygones d'un profil : nom, normale sortante dans le plan du profil, départ, arrivée.
+   [exact] : [u] et [w] sont les bouts du côté ; faux pour un contour décalé ([Offset]), où ils
+   donnent la droite qui porte le côté mais pas ses bouts (coins arrondis ou recoupés). *)
+type side = { name : string; m : V2.t; u : V2.t; w : V2.t; exact : bool; crossed : bool Lazy.t (* le contour se croise *) }
 
 let rec sides sign (p : Profile.t) =
   match Profile.view p with
@@ -22,7 +24,7 @@ let rec sides sign (p : Profile.t) =
         List.init n (fun i ->
             let u = a.(i) and w = a.((i + 1) mod n) in
             let d = V2.sub w u in
-            { name = names.(i); m = V2.v (s *. d.y) (-.s *. d.x); u; w; crossed })
+            { name = names.(i); m = V2.v (s *. d.y) (-.s *. d.x); u; w; exact = true; crossed })
         |> List.filter (fun e -> V2.norm e.m > 1e-12)
   | Union (a, b) | Intersection (a, b) -> sides sign a @ sides sign b
   | Difference (a, b) -> sides sign a @ sides (-.sign) b
@@ -30,7 +32,13 @@ let rec sides sign (p : Profile.t) =
   | Rotate (deg, q) ->
       let t = V2.rotate ~deg in
       List.map (fun e -> { e with m = t e.m; u = t e.u; w = t e.w }) (sides sign q)
-  | Circle _ | Offset _ -> []
+  | Offset (k, q) ->
+      (* Matière élargie de k : chaque côté avance de k le long de sa normale sortante. *)
+      List.map (fun e ->
+          let d = V2.scale (sign *. k /. V2.norm e.m) e.m in
+          { e with name = (if e.name = "" then "" else "decale:" ^ e.name); u = V2.add e.u d; w = V2.add e.w d; exact = false })
+        (sides sign q)
+  | Circle _ -> []
 
 let transform f p = { normal = V3.normalize (Frame.apply_dir f p.normal); point = Frame.apply f p.point }
 
@@ -46,34 +54,36 @@ let face (n, p) = { n; p; live = true; crossed = lazy false }
 let under tag l = List.map (fun x -> if x.n = "" then x else { x with n = tag ^ "/" ^ x.n }) l
 let on_planes f l = List.map (fun x -> { x with p = f x.p }) l
 
-let rec named (s : Shape.t) =
+(* Faces nommées. [offset] : seulement les flancs d'un profil décalé, listés après toutes les autres
+   (voir [named]) pour ne pas déplacer leurs numéros. *)
+let rec faces offset (s : Shape.t) =
   match Shape.original s with
-  | Some o -> List.map (fun x -> { x with live = false }) (named o)
-  | None -> node s
+  | Some o -> List.map (fun x -> { x with live = false }) (faces offset o)
+  | None -> node offset s
 
-and node s =
+and node offset s =
+  let own l = if offset then [] else List.map face l in
   match Shape.view s with
   | Cube { size; center } ->
       let o = if center then V3.scale (-0.5) size else V3.zero in
       let hi = V3.add o size in
-      List.map face [ ("bas", pl (V3.neg V3.ez) o); ("haut", pl V3.ez hi); ("avant", pl (V3.neg V3.ey) o);
-        ("arriere", pl V3.ey hi); ("gauche", pl (V3.neg V3.ex) o); ("droite", pl V3.ex hi) ]
+      own [ ("bas", pl (V3.neg V3.ez) o); ("haut", pl V3.ez hi); ("avant", pl (V3.neg V3.ey) o);
+          ("arriere", pl V3.ey hi); ("gauche", pl (V3.neg V3.ex) o); ("droite", pl V3.ex hi) ]
   | Cylinder { h; center; _ } ->
       let z0 = if center then -.h /. 2. else 0. in
-      List.map face [ ("bas", pl (V3.neg V3.ez) (V3.v 0. 0. z0)); ("haut", pl V3.ez (V3.v 0. 0. (z0 +. h))) ]
+      own [ ("bas", pl (V3.neg V3.ez) (V3.v 0. 0. z0)); ("haut", pl V3.ez (V3.v 0. 0. (z0 +. h))) ]
   | Extrude { profile; h; twist; scale_top; taper } ->
-      let ends = [ ("bas", pl (V3.neg V3.ez) V3.zero); ("haut", pl V3.ez (V3.v 0. 0. h)) ] in
-      let ends = List.map face ends in
+      let ends = own [ ("bas", pl (V3.neg V3.ez) V3.zero); ("haut", pl V3.ez (V3.v 0. 0. h)) ] in
       if twist <> 0. || scale_top <> 1. || taper <> 0. then ends
-      else ends @ List.map (fun { name; m; u; crossed; _ } -> { (face (name, pl (V3.v m.x m.y 0.) (V3.v u.x u.y 0.))) with crossed }) (sides 1. profile)
+      else ends @ List.map (fun { name; m; u; crossed; _ } -> { (face (name, pl (V3.v m.x m.y 0.) (V3.v u.x u.y 0.))) with crossed }) (List.filter (fun e -> e.exact <> offset) (sides 1. profile))
   | Revolve { profile; deg } ->
       (* Le profil (x, y) tourne autour de z : un côté parallèle à x balaie un plan z = y. *)
       let flat { name; m; u; _ } =
         if Float.abs m.x < 1e-9 *. Float.abs m.y then Some (name, pl (V3.v 0. 0. m.y) (V3.v 0. 0. u.y)) else None
       in
       let a = deg *. Float.pi /. 180. in
-      List.map face @@ List.filter_map flat (sides 1. profile)
-      @ (if Float.abs deg >= 360. then []
+      List.map face @@ List.filter_map flat (List.filter (fun e -> e.exact <> offset) (sides 1. profile))
+      @ (if offset || Float.abs deg >= 360. then []
          else
            (* Angle négatif : la matière est de l'autre côté des deux plans de bout. *)
            let out v = if deg < 0. then V3.neg v else v in
@@ -84,7 +94,7 @@ and node s =
       (* Sens de parcours : les plans peuvent être empilés contre leur normale. *)
       let out f d = let z = Frame.z_axis f in if V3.dot z d < 0. then V3.neg z else z in
       let f1, _ = List.nth l (n - 1) in
-      if n < 2 then []
+      if offset || n < 2 then []
       else
         List.map face [ ("debut", pl (V3.neg (out f0 (V3.sub (org 1) (org 0)))) (Frame.origin f0));
           ("fin", pl (out f1 (V3.sub (org (n - 1)) (org (n - 2)))) (Frame.origin f1)) ]
@@ -93,23 +103,29 @@ and node s =
         List.exists (fun f -> let z = V3.normalize (Frame.z_axis f) in
           V3.dot z p.normal > 0.99999 && Float.abs (V3.dot z (V3.sub p.point (Frame.origin f))) < 1e-3) openings
       in
-      on_planes (fun p -> { p with point = V3.add p.point (V3.scale (if is_open p then Hollow.overshoot else -.t) p.normal) }) (named body)
-  | Union (a, b) | Intersection (a, b) -> under "g" (named a) @ under "d" (named b)
-  | Difference (a, b) -> under "g" (named a) @ under "d" (on_planes flip (named b))
-  | Place (f, c) -> on_planes (transform f) (named c)
+      on_planes (fun p -> { p with point = V3.add p.point (V3.scale (if is_open p then Hollow.overshoot else -.t) p.normal) }) (faces offset body)
+  | Rib { t; on; from; upto; _ } ->
+      let d = V2.sub upto from in
+      own @@ List.map (fun (n, p) -> (n, transform on p))
+        [ ("bas", pl (V3.neg V3.ez) (V3.v 0. 0. (-.t /. 2.))); ("haut", pl V3.ez (V3.v 0. 0. (t /. 2.)));
+          ("ligne", pl (V3.v d.y (-.d.x) 0.) (V3.v from.x from.y 0.)) ]
+  | Union (a, b) | Intersection (a, b) -> under "g" (faces offset a) @ under "d" (faces offset b)
+  | Difference (a, b) -> under "g" (faces offset a) @ under "d" (on_planes flip (faces offset b))
+  | Place (f, c) -> on_planes (transform f) (faces offset c)
   | Mirror (m, c) ->
       let m = V3.normalize m in
       let refl v = V3.sub v (V3.scale (2. *. V3.dot v m) m) in
-      on_planes (fun p -> { normal = refl p.normal; point = refl p.point }) (named c)
+      on_planes (fun p -> { normal = refl p.normal; point = refl p.point }) (faces offset c)
   | Scale (k, c) ->
       if k.x = 0. || k.y = 0. || k.z = 0. then []
       else
         let mul (v : V3.t) = V3.v (k.x *. v.x) (k.y *. v.y) (k.z *. v.z) in
         let div (v : V3.t) = V3.v (v.x /. k.x) (v.y /. k.y) (v.z /. k.z) in
         (* normale : par la transposée inverse ; elle reste sortante, même retournée *)
-        on_planes (fun p -> { normal = V3.normalize (div p.normal); point = mul p.point }) (named c)
+        on_planes (fun p -> { normal = V3.normalize (div p.normal); point = mul p.point }) (faces offset c)
   | Empty | Sphere _ | Loft { sections = []; _ } | Sweep _ | Mesh _ -> []
 
+let named s = faces false s @ faces true s
 let planes s = List.filter_map (fun x -> if x.live then Some x.p else None) (named s)
 let same ?(eps = 1e-4) p q = V3.dist p.normal q.normal < eps && Float.abs (V3.dot q.normal (V3.sub q.point p.point)) < eps
 
@@ -183,9 +199,8 @@ let vertices p =
 let numbered l = List.mapi (fun i v -> (string_of_int i, v)) l
 
 (* Sommets nommés des faces, dans l'ordre de [named]. *)
-let rec all_corners (s : Shape.t) : (string * V3.t) list list =
-  let named_corners = all_corners in
-  match Shape.original s with Some o -> all_corners o | None ->
+let rec own_corners (s : Shape.t) : (string * V3.t) list list =
+  match Shape.original s with Some o -> own_corners o | None ->
   let map f = List.map (List.map (fun (n, v) -> (n, f v))) in
   match Shape.view s with
   | Cube { size; center } ->
@@ -211,22 +226,23 @@ let rec all_corners (s : Shape.t) : (string * V3.t) list list =
           let u' = name u and w' = name w in
           [ (u' ^ "/bas", at 0. u); (w' ^ "/bas", at 0. w); (w' ^ "/haut", at h w); (u' ^ "/haut", at h u) ]
         in
-        ends @ List.map flank (sides 1. profile)
+        ends @ List.map flank (List.filter (fun e -> e.exact) (sides 1. profile))
   | Loft { sections = (f0, p0) :: _ as l; _ } ->
       let f1, p1 = List.nth l (List.length l - 1) in
       let pts f p = List.map (fun (n, (u : V2.t)) -> (n, Frame.apply f (V3.v u.x u.y 0.))) (vertices p) in
       if List.length l < 2 then [] else [ pts f0 p0; pts f1 p1 ]
-  | Union (a, b) | Intersection (a, b) | Difference (a, b) -> named_corners a @ named_corners b
-  | Place (f, c) -> map (Frame.apply f) (named_corners c)
+  | Union (a, b) | Intersection (a, b) | Difference (a, b) -> own_corners a @ own_corners b
+  | Place (f, c) -> map (Frame.apply f) (own_corners c)
   | Mirror (m, c) ->
       let m = V3.normalize m in
-      map (fun v -> V3.sub v (V3.scale (2. *. V3.dot v m) m)) (named_corners c)
+      map (fun v -> V3.sub v (V3.scale (2. *. V3.dot v m) m)) (own_corners c)
   | Scale (k, c) ->
       if k.x = 0. || k.y = 0. || k.z = 0. then []
-      else map (fun (v : V3.t) -> V3.v (k.x *. v.x) (k.y *. v.y) (k.z *. v.z)) (named_corners c)
-  | Revolve _ | Cavity _ -> List.map (fun _ -> []) (named s) (* alignés sur [named] ; sommets non calculés *)
+      else map (fun (v : V3.t) -> V3.v (k.x *. v.x) (k.y *. v.y) (k.z *. v.z)) (own_corners c)
+  | Revolve _ | Cavity _ | Rib _ -> List.map (fun _ -> []) (faces false s) (* alignés sur [named] ; sommets non calculés *)
   | Empty | Sphere _ | Loft { sections = []; _ } | Sweep _ | Mesh _ -> []
 
+let all_corners s = own_corners s @ List.map (fun _ -> []) (faces true s)
 
 let named_corners s =
   List.concat (List.map2 (fun x c -> if x.live then [ c ] else []) (named s) (all_corners s))
@@ -315,6 +331,13 @@ let locate fn s name =
 let gone s = is_empty (source s)
 let on s name = if gone s then Frame.world else frame_of_plane (locate "on" s name)
 
+let at s name v =
+  if gone s then Frame.translate v Frame.world
+  else
+    let f = frame_of_plane (locate "at" s name) in
+    let l = Frame.apply (Frame.inverse f) v in
+    Frame.compose f (Frame.at l.x l.y 0.)
+
 let upto f s name =
   if gone s then 0. else V3.dot (V3.sub (locate "upto" s name).point (Frame.origin f)) (Frame.z_axis f)
 
@@ -338,3 +361,5 @@ let point fn s face corner =
 
 let point_x s face corner = if gone s then 0. else (point "point_x" s face corner).x
 let point_y s face corner = if gone s then 0. else (point "point_y" s face corner).y
+
+let sides p = List.filter_map (fun { name; m; u; w; exact; _ } -> if exact then Some (name, m, u, w) else None) (sides 1. p)

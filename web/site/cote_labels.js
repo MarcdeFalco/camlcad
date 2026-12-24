@@ -17,9 +17,14 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Cotes que l'éditeur nomme lui-même (« let rayon = 2. in ») : elles seules comptent.
 const KEYS = new Set(['rayon', 'distance', 'diametre', 'profondeur', 'epaisseur']);
 
+// Distance à un sommet de face nommé, dans la position d'un trou ou d'un bossage.
+const EDGE = /"[^" ]+" [+-]\. $/;
+
 // lits : [{ value, int, label, before, text, after }] dans l'ordre du texte ; op : opération de la
 // feature. Rend [{ name, tech }].
 export function coteLabels(lits, op) {
+  // Trou ou bossage placé depuis un sommet de la face : « Face.point_x boite1 "haut" "2" -. 8. ».
+  const edges = lits.filter((l) => EDGE.test(l.before));
   let vec = null; // vecteur en cours : { head, dim, k }
   const out = lits.map((l, i) => {
     const prev = lits[i - 1], b = l.before;
@@ -30,6 +35,8 @@ export function coteLabels(lits, op) {
     const named = /let ([a-z_][\w']*) = \(?-?$/.exec(b)?.[1], arg = l.label?.replace(/[~?]/g, '') ?? named;
     const name = vec ? (vec.head === 'cube' ? CUBE[vec.k] : vec.head === 'translate' ? `Position ${AXES[vec.k]}` : `${AXES[vec.k]}`)
       : arg === 'h' ? (/extru/i.test(op) ? 'Distance' : 'Hauteur') : NAMES[arg] ?? arg ?? `Cote ${i + 1}`;
+    if (EDGE.test(b)) return { name: `Distance au bord${edges.length === 2 ? ` (${AXES[edges.indexOf(l)]})` : ''}`, tech: false, vec: null };
+    if (/" [+-]\. .*\) $/.test(b)) return { name: 'Position z', tech: false, vec: null };
     const v = Math.abs(l.value);
     const tech = (vec && (vec.dim === 2 || /^~(origin|x|z|axis):?$/.test(vec.head))) || /Face\.\w+ [\w']+ $/.test(b) || (v > 0 && v < 0.05) || v >= 999;
     return { name, tech, vec: vec?.head === 'translate' ? vec.id : null, key: named && KEYS.has(named) };

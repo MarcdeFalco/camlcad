@@ -10,11 +10,14 @@
     - [Cylinder] : bas, haut ;
     - [Extrude] : bas, haut ; puis, sans torsion, ni dépouille, ni échelle du haut, un flanc
       par côté des polygones du profil (dans l'ordre de [Profile.view], unions et
-      différences parcourues) ;
+      différences parcourues) ; ceux d'un profil décalé ([Profile.offset]) viennent après
+      toutes les autres faces du solide, déplacés du décalage, et sans sommet connu ;
     - [Revolve] : un disque ou une couronne par côté du profil perpendiculaire à l'axe (dans
       l'ordre de [Profile.view]) ; puis, si l'angle est inférieur à 360°, les deux bouts ;
     - [Loft] : le premier profil (vers l'arrière), le dernier (vers l'avant) ;
     - [Cavity] : celles du corps, rentrées de l'épaisseur (ouvertures : juste au-dehors) ;
+    - [Rib] : les deux joues (contre la normale du plan, puis selon elle), puis le bord porté par
+      la ligne ;
     - [Union], [Intersection] : celles de gauche puis de droite ; [Difference] : de même,
       celles de droite retournées (une face de l'outil devient une paroi du trou) ;
     - [Place], [Mirror], [Scale] : celles de l'enfant, transformées.
@@ -73,9 +76,10 @@ val find : ?eps:float -> Shape.t -> plane -> int option
     - [Cube] : ["bas"], ["haut"], ["avant"] (−y), ["arriere"] (+y), ["gauche"] (−x), ["droite"] (+x) ;
     - [Cylinder], [Extrude] : ["bas"], ["haut"] ; flanc : le nom du côté du profil, ["p3-p7"]
       entre les points 3 et 7 d'une esquisse (numéros de création, le plus petit d'abord),
-      ["c0"], ["c1"]… pour un [Profile.polygon] ; une facette d'arc n'a pas de nom ;
+      ["c0"], ["c1"]… pour un [Profile.polygon] ; une facette d'arc n'a pas de nom ; côté d'un
+      profil décalé ([Profile.offset]) : ["decale:p3-p7"] ;
     - [Revolve] : le nom du côté du profil ; ["debut"] et ["fin"] si l'angle est partiel ;
-    - [Loft] : ["debut"], ["fin"] ;
+    - [Loft] : ["debut"], ["fin"] ; [Rib] : ["bas"], ["haut"] (les joues), ["ligne"] ;
     - [Union], [Intersection], [Difference] : ["g/"] ou ["d/"] (opérande gauche ou droite) devant
       le nom ; le chemin peut s'omettre s'il ne reste qu'un plan de ce nom ;
     - [Place], [Mirror], [Scale], [Cavity] : les noms de l'enfant.
@@ -94,6 +98,12 @@ val on : Shape.t -> string -> Geom.Frame.t
     [Shape.empty]. Lève [Invalid_argument] si aucune face ne porte ce nom, si
     plusieurs plans différents le portent, ou, pour un flanc d'extrusion, si le contour du profil
     se croise (cotes incompatibles avec le dessin : ses côtés n'ont plus de dehors). *)
+
+val at : Shape.t -> string -> Geom.V3.t -> Geom.Frame.t
+(** [at s nom p] : le repère {!on}[ s nom], mêmes axes, dont l'origine est le point [p] du monde
+    projeté sur la face. Pour centrer un dessin sur une face, inclinée ou non, en donnant un point
+    connu de la pièce. Repère du monde déplacé en [p] pour le solide vide. Lève
+    [Invalid_argument] comme {!on}. *)
 
 val upto : Geom.Frame.t -> Shape.t -> string -> float
 (** [upto f s nom] : distance signée, le long de l'axe z de [f], de l'origine de [f] à la face
@@ -115,3 +125,7 @@ val point_y : Shape.t -> string -> string -> float
 val named_corners : Shape.t -> (string * Geom.V3.t) list list
 (** Sommets de toutes les faces de {!planes}, dans l'ordre de {!corners}, avec leur nom. Calculés
     en une fois : pour un parcours complet, à préférer à {!corners} face par face. *)
+
+val sides : Profile.t -> (string * Geom.V2.t * Geom.V2.t * Geom.V2.t) list
+(** Côtés des polygones d'un profil : nom (vide pour une facette), normale sortante (non
+    unitaire), départ, arrivée ; sans ceux d'un contour décalé ([Profile.offset]). Pour les faces qu'un côté engendre ({!Barrel}). *)
