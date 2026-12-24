@@ -145,7 +145,8 @@ export class Viewport {
     const s = b.getBoundingSphere(new THREE.Sphere());
     const radius = Math.max(s.radius, 5);
     const half = THREE.MathUtils.degToRad(this.camera.fov / 2);
-    const dist = (1.2 * radius) / Math.sin(half) / Math.min(1, this.camera.aspect);
+    // Marge : le bas de l'objet reste au-dessus de la barre de navigation.
+    const dist = (1.36 * radius) / Math.sin(half) / Math.min(1, this.camera.aspect);
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
     this.anim = null;
     this.controls.target.copy(s.center);

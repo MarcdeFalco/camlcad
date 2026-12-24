@@ -185,7 +185,7 @@ function showFace(f) {
 const sketch = new SketchEditor({
   scene: vp.scene, camera: vp.camera, controls: vp.controls, renderer: vp.renderer,
   params: () => journal?.params ?? [], solve: (desc) => worker.postMessage({ kind: 'sketch', id: 0, sketch: desc, overrides: [] }),
-  mode: (on) => showTab(on ? 'sketch' : null),
+  mode: (on) => { showTab(on ? 'sketch' : null); if (on) docs.showEmpty(false); else if (journal) setTimeout(renderTimeline); }, // la carte « Document vide » cachait le dessin (plan pris dans le navigateur)
   finish: (data) => {
     vp.threeQuarter(data.frame);
     if (data.editing?.reuse) { dialogs.extrude({ ...data, existing: data.editing.name }, () => sketch.stop()); return; } // esquisse existante : extrusion seule

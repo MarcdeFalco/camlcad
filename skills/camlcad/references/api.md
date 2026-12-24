@@ -217,8 +217,9 @@ val Gear.pitch_radius / tip_radius / root_radius : module_:float -> teeth:int ->
 val Gear.center_distance : module_:float -> int -> int -> float       (* m (z1 + z2) / 2 *)
   (* Invalid_argument si teeth < 4 ou module_ <= 0 *)
 
-(* Thread : filetage ISO à 60°, axe Z de 0 à h *)
+(* Thread : filetage ISO à 60° (crête p/8, fond p/4), axe Z de 0 à h *)
 val Thread.pitch : float -> float          (* pas gros M2…M24 ; Invalid_argument sinon *)
+val Thread.depth : float -> float          (* 0.5413 pas : trou à tarauder = d - 2 depth *)
 val Thread.rod : ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t   (* vis *)
 val Thread.tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t
   (* outil de taraudage à SOUSTRAIRE ; clearance 0.15 par défaut *)
