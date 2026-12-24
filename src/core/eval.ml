@@ -159,10 +159,10 @@ module Make (K : Kernel.S) = struct
               let v = Hollow.cavity ~t ~openings m in
               (* Paroi plus épaisse que la pièce : il ne reste pas de vide, la coque est pleine. *)
               if Mesh.volume v <= 1e-6 *. Mesh.volume m || Hollow.folded_area m v > 0.25 then K.empty else K.of_mesh v
-          | Loft { sections = l; smooth } ->
+          | Loft { sections = l; smooth; start; finish } ->
               let outline p = Loft.outline ~segments:(segments q ~r:(radius p) ~deg:360.) p in
               let ls = List.filter_map (fun (f, p) -> Option.map (fun o -> (f, o)) (outline p)) l in
-              if List.length ls <> List.length l then K.empty else K.of_mesh (if smooth then Loft_smooth.mesh ls else Loft.mesh ls)
+              if List.length ls <> List.length l then K.empty else K.of_mesh (if smooth then Loft_smooth.mesh ?start ?finish ls else Loft.mesh ls)
           | Sweep (p, path) -> (
               match Loft.outline ~segments:(segments q ~r:(radius p) ~deg:360.) p with
               | None -> K.empty

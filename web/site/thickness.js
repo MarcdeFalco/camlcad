@@ -9,16 +9,16 @@ import { RayBvh } from './ray_bvh.js';
 
 const STEP = 2; // mm : les grands triangles sont découpés, une paroi en biseau n'a pas une seule épaisseur
 const SMALL = 0.05;
+const CHUNK = 500;
 const FACING = 0.95; // cosinus : au-delà de 18° entre les deux faces, c'est le bord d'une arête vive, pas une paroi
 
 // Points P (9 par triangle) → { pos, th, area } : triangles découpés, épaisseur et aire de chacun ;
-// th = Infinity sans paroi en face. Par tranches ([yield] rend la main à la page, le résultat vient
-// à la fin) : une grosse pièce prend plusieurs secondes. min : la plus petite, coins compris, sur au moins SMALL mm² (pas un pli).
+// th = Infinity sans paroi en face. min : la plus petite, coins compris, sur au moins SMALL mm² (pas un pli).
+// Générateur : rend la main (part faite, de 0 à 1) tous les CHUNK triangles, le résultat à la fin.
 export function* thicknesses(P) {
   const bvh = new RayBvh(P), n = P.length / 9, N = new Float32Array(3 * n), pos = [], th = [], area = [];
   const at = (t, u, v) => [0, 1, 2].map((c) => P[9 * t + c] * (1 - u - v) + P[9 * t + 3 + c] * u + P[9 * t + 6 + c] * v);
   const A = new Float32Array(n);
-  yield;
   for (let t = 0; t < n; t++) {
     const [a, b, c] = [at(t, 0, 0), at(t, 1, 0), at(t, 0, 1)], u = b.map((x, k) => x - a[k]), v = c.map((x, k) => x - a[k]);
     const w = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...w);
@@ -32,7 +32,7 @@ export function* thicknesses(P) {
   };
   const corners = [];
   for (let t = 0; t < n; t++) {
-    if (t % 256 === 255) yield;
+    if (t % CHUNK === 0) yield t / n;
     if (A[t] < 1e-9) continue;
     const c = [at(t, 0, 0), at(t, 1, 0), at(t, 0, 1)], long = Math.max(...[0, 1, 2].map((k) => Math.hypot(...c[k].map((x, i) => x - c[(k + 1) % 3][i]))));
     const m = Math.min(24, Math.max(1, Math.ceil(long / STEP)));
@@ -60,15 +60,43 @@ export function slicerVerdict(t) {
   return '';
 }
 
-export function thicknessDialog(d, vp) {
+// Déroule le générateur par tranches : la page répond pendant le calcul. Entre deux tranches elle
+// redessine ; si ce dessin est lent (gros maillage, pas de carte graphique), les tranches durent
+// autant que lui, 0,4 s au plus : le calcul garde la moitié du temps, et un clic répond.
+async function inSlices(steps, progress, alive) {
+  for (let t0 = performance.now(), slice = 30; ;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+    const t1 = performance.now();
+    if (t1 - t0 < slice) continue;
+    progress(value); await new Promise((ok) => setTimeout(ok)); t0 = performance.now();
+    slice = Math.min(400, Math.max(30, t0 - t1));
+    if (!alive()) return null;
+  }
+}
+
+export async function thicknessDialog(d, vp) {
   const part = vp.part;
   if (!part) { d.ctx.notify('Pas de pièce à analyser.', true); return; }
   const P = { min: 1.2 }, info = el('div', { id: 'thickness-info', className: 'hint' });
-  const g = new THREE.BufferGeometry(), map = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.6 }));
-  let found = null, col, closed = false;
-  const paint = () => {
-    if (!found) return;
-    const { th, area, min } = found;
+  info.textContent = 'Analyse…';
+  let open = true, paint = () => {}, clean = () => {};
+  d.open('ÉPAISSEUR', [
+    row('Seuil', num(P.min, (v) => { if (v > 0) { P.min = v; paint(); } }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
+    el('div', { className: 'hint', textContent: 'Rouge : plus fin que le seuil (1,2 mm : trois traits d’une buse de 0,4) ; jaune : moins du double.' }),
+    info,
+  ], { key: 'thickness', okLabel: 'Fermer', cancel: false });
+  d.ctx.onCloseExtra = () => { open = false; clean(); };
+  const r = await inSlices(thicknesses(part.geometry.attributes.position.array), (f) => { info.textContent = `Analyse… ${Math.round(100 * f)} %`; }, () => open);
+  if (!r) return; // dialogue fermé avant la fin
+  const { pos, th, area, min } = r;
+  const g = new THREE.BufferGeometry(), col = new Float32Array(pos.length);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const map = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.6 }));
+  part.visible = false; vp.scene.add(map);
+  clean = () => { vp.scene.remove(map); g.dispose(); map.material.dispose(); part.visible = true; };
+  paint = () => {
     let thin = 0, total = 0;
     th.forEach((v, t) => {
       total += area[t]; if (v < P.min) thin += area[t];
@@ -80,28 +108,5 @@ export function thicknessDialog(d, vp) {
     info.textContent = min === Infinity ? 'Aucune paroi à mesurer.'
       : `Épaisseur minimale : ${fmt(Math.round(min * 100) / 100)} mm${verdict && ` (${verdict})`} · sous ${fmt(P.min)} mm : ${fmt(Math.round((100 * thin) / total))} % de la surface`;
   };
-  d.open('ÉPAISSEUR', [
-    row('Seuil', num(P.min, (v) => { if (v > 0) { P.min = v; paint(); } }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
-    el('div', { className: 'hint', textContent: 'Rouge : plus fin que le seuil (1,2 mm : trois traits d’une buse de 0,4) ; jaune : moins du double.' }),
-    info,
-  ], { key: 'thickness', okLabel: 'Fermer', cancel: false });
-  d.ctx.onCloseExtra = () => { closed = true; vp.scene.remove(map); g.dispose(); map.material.dispose(); part.visible = true; };
-  // Une grosse pièce prend plusieurs secondes : le dialogue s'affiche d'abord, le calcul suit.
-  info.textContent = 'Analyse en cours…';
-  const work = thicknesses(part.geometry.attributes.position.array);
-  let left = Infinity;
-  const step = () => {
-    if (closed) return;
-    // Tranche d'au moins 30 ms, et aussi longue que ce que la page a pris entre deux (dessin de la
-    // vue, lent sans carte graphique) : le calcul garde la moitié du temps.
-    const now = performance.now(), end = now + Math.min(400, Math.max(30, now - left));
-    let s; do s = work.next(); while (!s.done && performance.now() < end);
-    if (!s.done) { left = performance.now(); setTimeout(step); return; }
-    found = s.value; col = new Float32Array(found.pos.length);
-    g.setAttribute('position', new THREE.BufferAttribute(found.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.computeVertexNormals();
-    part.visible = false; vp.scene.add(map);
-    paint();
-  };
-  requestAnimationFrame(() => setTimeout(step));
+  paint();
 }
