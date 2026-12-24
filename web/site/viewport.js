@@ -22,7 +22,7 @@ export class Viewport {
     const camera = (this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 5000));
     camera.up.set(0, 0, 1);
     camera.position.set(80, -120, 90);
-    const renderer = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }));
+    const renderer = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })); renderer.localClippingEnabled = true; // plans de coupe : Coupe, esquisse, couches d'impression
     renderer.setPixelRatio(devicePixelRatio);
     el.prepend(renderer.domElement);
     this.controls = new OrbitControls(camera, renderer.domElement);
