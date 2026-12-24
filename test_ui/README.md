@@ -111,6 +111,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `copier.spec.js` | Black Book ch. 6 : pavé copié à 30 mm, puis la paire copiée tournée de 90° (volume × 4) |
 | `trou_serrure.spec.js` | Black Book ch. 2 : cercle et rectangle ajustés en trou de serrure (un contour lignes + arc, aire) |
 | `liaisons_mobiles.spec.js` | Black Book ch. 7, types de liaison : rotule imprimable montée au clic (centres de sphères, débattement, jeu, bras tiré), bague cylindrique puis rainure puis plane |
+| `assemblage_entretien.spec.js` | Liaison renommée, changée de type, supprimée ; composant renommé, supprimé : les liens de mouvement suivent |
 | `liaison_limites.spec.js` | Black Book ch. 7 : pivot créé avec limites 0°–90° et position initiale 30°, curseur borné |
 | `apparence.spec.js` | Black Book ch. 6 et 10 : équerre en PLA rouge puis en aluminium, apparence revenue après rechargement |
 | `jusqua.spec.js` | Black Book ch. 3 : cylindre extrudé « jusqu'à » la face du dessus d'une boîte (h = 10, volume) |

@@ -276,6 +276,8 @@ du cache Playwright).
   (`Rim.ball`). Le débattement d'une rotule est un cône : bornées chacune, les deux inclinaisons
   laissaient le bras toucher en diagonale. Corrigés : première pose d'un mécanisme parfaitement
   aligné, curseur arrêté avant sa butée, panneau Mouvement périmé quand la liaison change.
+  Renommer, changer ou supprimer une liaison (ou son composant) met à jour les liens de mouvement ;
+  avant, le document ne s'évaluait plus.
 - Chapitre 9 (surfaces), Practical 2 (cruche) au clic humain : lissage lisse par plusieurs
   profils, coque d'un corps quelconque (faces planes ouvertes, un corps seul), plans décalés
   chaînés, balayage le long d'un arc avec aperçu, Ajuster entre deux cercles, distance tapée

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { el } from './timeline.js';
 import { row, num as numField } from './dialogs.js';
-import { partDefs, original, assemblyCall, regionOf, toAssembly, addParts, addJoints, applyChanges, nextColor, removePart, removeItem, setArg, parseJoint, jointCode, num } from './assembly_code.js';
+import { partDefs, original, assemblyCall, regionOf, toAssembly, addParts, addJoints, applyChanges, nextColor, removePart, removeItem, setArg, parseJoint, jointCode, num, relink, follow } from './assembly_code.js';
 
 const KEYWORDS = /^(and|as|assert|begin|class|constraint|do|done|downto|else|end|exception|external|false|for|fun|function|functor|if|in|include|inherit|initializer|lazy|let|match|method|module|mutable|new|nonrec|object|of|open|or|private|rec|sig|struct|then|to|true|try|type|val|virtual|when|while|with|mod|land|lor|lxor|lsl|lsr|asr|model|not|ignore)$/;
 // Identifiant OCaml libre tiré d'un nom de pièce.
@@ -138,7 +138,10 @@ export class Components {
     this.ctx.mech.selected.delete(d.name); this.ctx.write(applyChanges(this.ctx.code(), r.changes));
     this.ctx.notify(`« ${d.name} » supprimé${r.joints ? `, avec ${r.joints} liaison${r.joints > 1 ? 's' : ''}` : ''} (Ctrl+Z pour annuler).`);
   }
-  removeJoint(k) { const code = this.ctx.code(), c = assemblyCall(code); this.ctx.write(applyChanges(code, [removeItem(code, c.jointItems, k)])); }
+  removeJoint(k) { const code = this.ctx.code(), c = assemblyCall(code); const old = parseJoint(c.jointItems[k].text), links = old?.name ? relink(code, follow(old, null)) : [];
+    this.ctx.write(applyChanges(code, [removeItem(code, c.jointItems, k), ...links]));
+    this.ctx.notify(`Liaison « ${old?.name ?? ''} » supprimée${links.length ? ', avec son lien de mouvement' : ''} (Ctrl+Z pour annuler).`);
+  }
 
   select(name, multi) {
     const { mech } = this.ctx, sel = mech.selected, had = sel.has(name);

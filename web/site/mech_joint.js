@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { el } from './timeline.js';
 import { choice, row } from './dialogs.js';
-import { partsInCode, partDefs, original, assemblyCall, applyChanges, addJoints, portFor, parseJoint, jointCode, num } from './assembly_code.js';
+import { partsInCode, partDefs, original, assemblyCall, applyChanges, addJoints, portFor, parseJoint, jointCode, num, relink, follow } from './assembly_code.js';
 import { flipCode, flipMatrix } from './joint_snap.js';
 import { identFor } from './components.js';
 
@@ -131,8 +131,8 @@ export function jointDialog(a, k = null) {
       const sh = [['z', P.z], ['deg', P.deg]].filter(([, v]) => v).map(([x, v]) => ` ~${x}:${num(v)}`).join('');
       const pa = port(S.a, (x) => (sh ? `${x} |> Geom.Frame.shift${sh}` : x)), pb = port(S.b, (x) => (P.flip ? flipCode(x) : x));
       if (!pa || !pb) return bad('pièce écrite à la main, ajoutez le port dans le code.');
-      const text = jointCode({ kind: P.kind, name: nm, pitch: P.kind === 'screw' ? Number(pitch.value) : null, limits: mv && has(lo) ? [Number(lo.value), Number(hi.value)] : null, travel: slides && has(from) ? [Number(from.value), Number(upto.value)] : null, tilt: P.kind === 'ball' && has(tilt) ? Number(tilt.value) : null, init: mv && has(init) ? Number(init.value) : null, a: S.a.id, pa, b: S.b.id, pb });
-      const now = assemblyCall(c); a.write(applyChanges(c, old ? [{ from: now.jointItems[k].from, to: now.jointItems[k].to, insert: text }] : addJoints(c, [text])));
+      const made = { kind: P.kind, name: nm, pitch: P.kind === 'screw' ? Number(pitch.value) : null, limits: mv && has(lo) ? [Number(lo.value), Number(hi.value)] : null, travel: slides && has(from) ? [Number(from.value), Number(upto.value)] : null, tilt: P.kind === 'ball' && has(tilt) ? Number(tilt.value) : null, init: mv && has(init) ? Number(init.value) : null, a: S.a.id, pa, b: S.b.id, pb }, text = jointCode(made);
+      const now = assemblyCall(c); a.write(applyChanges(c, old ? [{ from: now.jointItems[k].from, to: now.jointItems[k].to, insert: text }, ...(old.name ? relink(c, follow(old, made)) : [])] : addJoints(c, [text])));
     },
   });
   const vp = d.ctx.viewport; // la vue se recentre à côté du dialogue
