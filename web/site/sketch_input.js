@@ -1,5 +1,5 @@
 // Cotes tapées pendant le tracé (la boîte flottante d'un modeleur) : après le premier clic
-// d'un rectangle, d'un rectangle par le centre, d'un cercle, d'un oblong ou d'un polygone, taper un chiffre ouvre les
+// d'un rectangle, d'un rectangle par le centre, d'un cercle, d'un oblong ou d'un polygone, taper un chiffre (ou un paramètre) ouvre les
 // champs de cote à côté du curseur (Tab : champ suivant, Entrée : tracer, Échap : annuler).
 // La forme est tracée à ces cotes, du côté du curseur, et cotée (contraintes de longueur,
 // de diamètre) : plus besoin de Sélection, élément, cote, valeur. Ligne (Contour) : longueur et
@@ -25,10 +25,18 @@ export function lineRef(ed, s, phi) {
 }
 
 
+// La touche commence-t-elle une cote du tracé en cours ? Un chiffre, une parenthèse, ou l'initiale
+// d'un paramètre (« aile/2 ») : elle passe alors avant les raccourcis d'outils.
+export function startsDim(ed, e) {
+  if (!TYPED[ed.tool] || (ed.pending == null && !(ed.tool === 'poly' && ed.chain)) || e.ctrlKey || e.metaKey || e.altKey || document.getElementById('sketch-type')) return false;
+  if (e.target.closest?.('input,select,textarea,.cm-editor')) return false;
+  return /^[0-9.(]$/.test(e.key) || (/^[a-z_]$/i.test(e.key) && (ed.ctx.params?.() ?? []).some((p) => p.name[0].toLowerCase() === e.key.toLowerCase()));
+}
+
 // Touche pendant l'esquisse : rend vrai si elle ouvre la saisie.
 export function typedDims(ed, e) {
+  if (!startsDim(ed, e)) return false;
   const f = TYPED[ed.tool], poly = ed.tool === 'poly' && ed.chain;
-  if (!f || (ed.pending == null && !poly) || !/^[0-9.]$/.test(e.key) || document.getElementById('sketch-type')) return false;
   e.preventDefault();
   const live = document.getElementById('sketch-live'), a = poly ? ed.chain[ed.chain.length - 1] : ed.pending, A = ed.pts[a];
   const box = Object.assign(document.createElement('form'), { id: 'sketch-type' });

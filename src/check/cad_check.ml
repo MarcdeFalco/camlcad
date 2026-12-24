@@ -21,8 +21,21 @@ let box (b : Geom.Bbox.t) =
   let s = Geom.Bbox.size b in
   Printf.sprintf "%.1f x %.1f x %.1f, z de %.2f à %.2f" s.x s.y s.z b.min.z b.max.z
 
-(* Course du pilote : celle que propose l'éditeur, un tour pour un pivot libre. *)
-let course a driver = match A.travel a driver with -180., 180. -> (0., 360.) | r -> r
+(* Course d'une coordonnée : celle que propose l'éditeur, un tour pour un pivot libre. *)
+let course a (c : Cad_mech.Joint.coord) =
+  match (c.limits, A.travel a c.coord) with None, (-180., 180.) -> (0., 360.) | _, r -> r
+
+(* Les coordonnées que la première n'entraîne pas : seconde liaison indépendante, inclinaisons
+   d'une rotule. Elles se balaient à leur tour, les autres restant au repos. Une coordonnée
+   entraînée mais immobile (cardan d'angle nul) en fait partie : la piloter mène à des poses
+   inaccessibles, qui ne sont donc pas des défauts, au contraire des interférences. *)
+let free poses coords =
+  let still (c : Cad_mech.Joint.coord) =
+    match List.filter_map (function Ok (_, p) -> List.assoc_opt c.coord p | Error _ -> None) poses with
+    | [] -> false
+    | q :: l -> List.for_all (fun r -> Float.abs (r -. q) < 1e-6) l
+  in
+  List.filter still coords
 
 let mech_defects cache ~steps ~verbose a =
   let parts =
@@ -35,27 +48,33 @@ let mech_defects cache ~steps ~verbose a =
       (A.parts a)
   in
   let solid = E.solid cache in
-  match A.coordinates a with
+  match A.coords a with
   | [] -> "aucune liaison mobile" :: parts
-  | driver :: _ as coords ->
-      let r = course a driver in
-      let poses = A.sweep ~steps a ~driver r in
-      if verbose then begin
-        Printf.printf "  coordonnées %s ; pilote %s de %g à %g\n" (String.concat ", " coords) driver (fst r) (snd r);
-        match poses with
-        | Ok (_, p) :: _ ->
-            List.iter (fun (x, y, d) -> Printf.printf "  jeu %s / %s : %.2f mm\n" x y d) (C.gaps ~solid ~search:1. a p)
-        | _ -> ()
-      end;
-      let bad =
-        List.concat_map
-          (function
-            | Error e -> [ e ]
-            | Ok (q, p) ->
-                List.map (fun (x, y, v) -> Printf.sprintf "à %g : %s et %s se pénètrent (%.2f mm3)" q x y v)
-                  (C.interferences ~solid a p))
-          poses
+  | driver :: others ->
+      let sweep (c : Cad_mech.Joint.coord) =
+        let lo, hi = course a c in
+        if verbose then Printf.printf "  course %s de %g à %g\n" c.coord lo hi;
+        A.sweep ~steps a ~driver:c.coord (lo, hi)
       in
+      let poses = sweep driver in
+      let bad name =
+        List.concat_map (function
+          | Error e -> [ e ]
+          | Ok (q, p) ->
+              List.map (fun (x, y, v) -> Printf.sprintf "%s = %g : %s et %s se pénètrent (%.2f mm3)" name q x y v)
+                (C.interferences ~solid a p))
+      in
+      let bad =
+        bad driver.coord poses
+        @ List.concat_map
+            (fun (c : Cad_mech.Joint.coord) -> bad c.coord (List.filter Result.is_ok (sweep c)))
+            (free poses others)
+      in
+      (if verbose then
+         match poses with
+         | Ok (_, p) :: _ ->
+             List.iter (fun (x, y, d) -> Printf.printf "  jeu %s / %s : %.2f mm\n" x y d) (C.gaps ~solid ~search:1. a p)
+         | _ -> ());
       let rec first n = function x :: l when n > 0 -> x :: first (n - 1) l | [] -> [] | l -> [ Printf.sprintf "… et %d autres" (List.length l) ] in
       parts @ first 4 bad
 

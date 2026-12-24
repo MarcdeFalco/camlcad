@@ -10,6 +10,20 @@ function points(ed, c) {
   return new Set(c.refs.flatMap((r, k) => (sorts[kinds[k]] ?? sorts.p)(r)).filter((x) => x != null));
 }
 
+// Le premier point d'une esquisse est tenu où on l'a cliqué, faute de mieux (auto). Une cote qui
+// part d'un point fixe (l'origine) et le concerne, lui ou une ligne qui y aboutit, le libère : c'est
+// elle qui le place. Posé sur un axe du repère, il y reste.
+export function releaseAuto(ed, kind, refs) {
+  const ps = [...points(ed, { kind, refs })].map((i) => ({ i, p: ed.pts[i] })), o = ps.find(({ p }) => p?.fixed && !p.auto);
+  if (!o) return;
+  for (const { i, p } of ps) if (p?.auto) {
+    p.fixed = false; delete p.auto;
+    if (p.x === 0 && p.y === 0) continue;
+    if (p.y === o.p.y) ed.cons.push({ kind: 'vdistance', refs: [o.i, i], value: 0, auto: true });
+    else if (p.x === o.p.x) ed.cons.push({ kind: 'hdistance', refs: [o.i, i], value: 0, auto: true });
+  }
+}
+
 // Retire les accroches qui touchent les points de c ; rend vrai s'il y en avait.
 export function dropAuto(ed, c) {
   const ps = points(ed, c), gone = ed.cons.filter((x) => x.auto && x !== c && x.refs.some((r) => ps.has(r)));

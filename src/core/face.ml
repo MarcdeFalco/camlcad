@@ -281,6 +281,13 @@ let locate fn s name =
 let is_empty s = match Shape.view s with Empty -> true | _ -> false
 let on s name = if is_empty s then Frame.world else frame_of_plane (locate "on" s name)
 
+let at s name v =
+  if is_empty s then Frame.translate v Frame.world
+  else
+    let f = frame_of_plane (locate "at" s name) in
+    let l = Frame.apply (Frame.inverse f) v in
+    Frame.compose f (Frame.at l.x l.y 0.)
+
 let upto f s name =
   if is_empty s then 0. else V3.dot (V3.sub (locate "upto" s name).point (Frame.origin f)) (Frame.z_axis f)
 

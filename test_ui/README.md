@@ -159,6 +159,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `tuto_humain_practice9.spec.js` | Black Book ch. 5, Practice 9 (levier) au clic humain : deux cercles et leurs tangentes, bossages par les régions de l'esquisse reprise, nervure de paroi à paroi, trous au centre des bords ronds (volume, hauteurs) |
 | `tuto_humain_practice10.spec.js` | Black Book ch. 5, Practice 10 (vis à tête conique) au clic humain : révolution puis filetage M50 × 4 sur 60 d'une face cylindrique (volume) |
 | `tuto_humain_ch6_practice1.spec.js` | Black Book ch. 6, Practice 1 (bielle) au clic humain : plaques à oreilles (R13, cinq R72), corps (R83, R35), dessus en R78 et pente, rainure à âme, alésages (volume à chaque étape, boîte, trous) |
+| `esquisse_touche_e.spec.js` | E en esquisse ouvre l'extrusion sans s'écrire dans le champ Distance |
 | `esquisse_conge_courbes.spec.js` | congé entre deux cercles, un cercle et une ligne, rayon impossible refusé ; angle tapé de 1,5° gardé ; côté de contour symétrisé resté du profil |
 | `tuto_humain_ch6_practice2.spec.js` | Black Book ch. 6, Practice 2 (écrou annulaire) au clic humain : plan décalé, extrusions et cotes en expressions de D ; D = 5, 6, 8, 10 (boîte, volume en D³) |
 | `tuto_humain_ch9_avion.spec.js` | Black Book ch. 9, Practical 1 (avion jouet) au clic humain : ellipses aux axes tapés, quart d'ellipse par Ajuster, lignes accrochées aux points de tangence, cotes depuis l'origine, zoom à la molette sous le curseur, lissages entre plans, aile copiée par symétrie d'un clic sur la pièce, pare-brise coupé ; STL fermé, envergure, volume, symétrie |
@@ -199,6 +200,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `debutant_porte_cles.spec.js` | Second passage d’un débutant : prénom accentué d’un porte-clés (aperçu en forme de lettres, vide entre lettres mesuré dans le STL), mode d’emploi de l’outil d’esquisse, double-clic, Réseau sans sélection |
 | `esquisse_dessous.spec.js` | Esquisse sous une pièce posée sur XY : la face l’emporte sur le plan confondu, qui se prend toujours à côté de la pièce |
 | `ch4_percage_types.spec.js` | Black Book ch. 4 (Hole) au clic humain : perçage borgne à fond plat, fraisure à 90° traversante (cotes et volumes du STL) |
+| `pieces_equerre`, `pieces_boitier`, `pieces_organiseur`, `pieces_support`, `pieces_bouton`, `pieces_tournees` (poulie, adaptateur), `pieces_atelier` (passe-câble, pince, pied réglable) | Dix objets utiles à imprimer, au clic humain depuis un document vide (`atelier.js`), cotes fixées d'avance en fonction de paramètres ; puis trois paramètres changés, encombrement et volume comparés au calcul à la main |
 
 ## Longs exercices en étapes
 

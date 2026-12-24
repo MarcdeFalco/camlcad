@@ -171,6 +171,7 @@ Un repère pris sur la pièce suit les paramètres, là où une cote recopiée d
 ```ocaml
 module Face : sig
   val on : Shape.t -> string -> Frame.t               (* repère d'esquisse de la face nommée, z sortant *)
+  val at : Shape.t -> string -> V3.t -> Frame.t       (* le même, son origine au point du monde donné, projeté sur la face *)
   val upto : Frame.t -> Shape.t -> string -> float    (* distance signée, le long du z du repère, jusqu'à la face *)
   val point_x : Shape.t -> string -> string -> float  (* sommet d'une face, par noms, dans le repère [on s face] *)
   val point_y : Shape.t -> string -> string -> float
@@ -185,25 +186,28 @@ end
 (* Bossage au centre du dessus d'une plaque, puis perçage qui traverse les deux. *)
 let bossage ~longueur ~largeur ~epaisseur =
   let plaque = Shape.cube (V3.v longueur largeur epaisseur) in
-  let au_centre s face = Frame.compose (Face.on s face) (Frame.at (longueur /. 2.) (largeur /. 2.) 0.) in
-  let pion = Shape.(cylinder ~r:6. ~h:8. () |> translate (V3.v 0. 0. (-0.01)) |> place (au_centre plaque "haut")) in
+  let centre = V3.v (longueur /. 2.) (largeur /. 2.) 0. in
+  let pion = Shape.(cylinder ~r:6. ~h:8. () |> translate (V3.v 0. 0. (-0.01)) |> place (Face.at plaque "haut" centre)) in
   let corps = Shape.(plaque + pion) in
-  let dessus = au_centre corps "d/haut" in
+  let dessus = Face.at corps "d/haut" centre in
   let h = Float.abs (Face.upto dessus corps "g/bas") in
   Shape.(corps - (cylinder ~r:2. ~h:(h +. 0.2) () |> translate (V3.v 0. 0. (-.h -. 0.1)) |> place dessus))
 ```
 
 - Noms des faces : cube `bas haut avant arriere gauche droite` (avant : -y, gauche : -x) ; cylindre et
   extrusion `bas haut`. Flancs d'une extrusion : `c0 c1 …` pour les côtés d'un `Profile.polygon`, dans
-  l'ordre des points ; `p3-p7` pour le côté entre les points 3 et 7 d'une esquisse (numérotés depuis 0 dans
+  l'ordre des points (`c0` joint les points 0 et 1) ; `p3-p7` pour le côté entre les points 3 et 7 d'une esquisse (numérotés depuis 0 dans
   l'ordre de création, le plus petit d'abord). Révolution partielle et `loft` : `debut fin`.
 - Union, intersection, différence : `g/` (opérande de gauche) ou `d/` (de droite) devant le nom, à omettre
   si un seul plan porte ce nom. `a + b + c` se lit `(a + b) + c` : les faces de `a` y sont `g/g/…`.
 - Placement, symétrie et échelle gardent les noms de la forme d'origine : `haut` désigne toujours la même
   face, même si la pièce est retournée.
 - Un nom inconnu ou ambigu est une erreur, qui liste les noms possibles.
-- Origine de `Face.on` : l'origine **du monde** projetée sur la face, pas le centre de la face.
-  Face couchée : x = X du monde. Face debout : y = verticale.
+- Origine de `Face.on` : l'origine **du monde** projetée sur la face, pas le centre de la face ; pour dessiner
+  au milieu, `Face.at` avec un point connu de la pièce.
+  Face couchée : x = X du monde. Face debout ou en pente : x horizontal, y vers le haut de la face.
+- Ouvrir une coque par le dessous : `Shape.shell ~t:2. ~openings:[ Face.on corps "bas" ] corps`. Prendre les
+  repères des autres détails sur `corps`, le solide plein, dont les noms sont les plus simples.
 - Sommets pour `point_x` et `point_y` : `"p3"` (point de l'esquisse) sur le dessus ou le dessous,
   `"p3/haut"` sur un flanc, un numéro (`"2"`) pour un cube ou un `Profile.polygon`.
 - `Face.frame s k` et `Face.distance f s k`, par numéro, se lisent dans d'anciens fichiers : préférer les noms,

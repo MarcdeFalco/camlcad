@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { el, digits, KIND } from './timeline.js';
 import { faceSketch, openAt } from './planes.js';
-import { distanceHandle } from './gizmo.js'; import { dimInput } from './dim_input.js'; import { draggable } from './dialog_drag.js';
+import { distanceHandle } from './gizmo.js'; import { dimInput, dims } from './dim_input.js'; import { draggable } from './dialog_drag.js';
 import { paramName } from './params.js'; import { extrudeMore } from './extrude_more.js'; import { coteLabels, stepKind } from './cote_labels.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(12)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
@@ -37,7 +37,8 @@ export function choice(options, value, onchange) {
   return s;
 }
 export const row = (label, ...ctrl) => el('div', { className: 'drow' }, el('label', { textContent: label }), el('div', { className: 'dctrl' }, ...ctrl));
-const xyz = (p, on) => el('span', { className: 'xyz' }, ...['x', 'y', 'z'].map((k) => num(p[k], (v) => { p[k] = v; on(); })));
+// Position : trois cotes ; C = dims(position, aperçu).
+export const xyz = (C) => el('span', { className: 'xyz' }, ...['x', 'y', 'z'].map((k) => C.input(k)));
 
 // ---------- Cadre de dialogue ----------
 export class Dialogs {
@@ -66,7 +67,7 @@ export class Dialogs {
     const c = this.current, fields = [...this.box.querySelectorAll('.dimfield, .numfield')].filter((i) => !i.disabled && i.offsetParent);
     const show = (i) => { i.focus(); i.select(); };
     const bad = fields.find((i) => i.classList.contains('bad') || (i.classList.contains('numfield') && i.value === ''));
-    if (bad) { show(bad); this.ctx.notify(bad.classList.contains('dimfield') ? 'Cote illisible : un nombre, un calcul ou une expression de paramètres.' : 'Champ vide ou illisible : tapez un nombre.', true); return; }
+    if (bad) { show(bad); this.ctx.notify(bad.classList.contains('dimfield') ? bad.value.trim() === '' ? 'Champ vide ou illisible : tapez un nombre ou une expression de paramètres.' : 'Cote illisible : un nombre, un calcul ou une expression de paramètres.' : 'Champ vide ou illisible : tapez un nombre.', true); return; }
     // Refus sans message du dialogue : on dit au moins pourquoi rien ne se passe.
     const say = this.ctx.notify; let said = false, r;
     this.ctx.notify = (...a) => { said = true; say(...a); };
@@ -97,7 +98,7 @@ export class Dialogs {
 
   // ---------- Primitives ----------
   primitive(kind) {
-    const P = { op: 'join', axis: 'z', pos: { x: 0, y: 0, z: 0 }, l: 20, w: 20, h: 10, r: 10, R: 15, rt: 3 }, X = {}, code = (k) => dimCode(X[k], P[k]);
+    const P = { op: 'join', axis: 'z', pos: { x: 0, y: 0, z: 0 }, l: 20, w: 20, h: 10, r: 10, R: 15, rt: 3 }, X = {}, code = (k) => dimCode(X[k], P[k]), C = dims(P.pos, () => preview());
     const preview = () => {
       let g;
       if (kind === 'box') { g = new THREE.BoxGeometry(P.l, P.w, P.h); g.translate(P.l / 2, P.w / 2, P.h / 2); }
@@ -108,18 +109,18 @@ export class Dialogs {
       g.translate(P.pos.x, P.pos.y, P.pos.z);
       this.setPreview(new THREE.Mesh(g), OP_COLOR[P.op]);
     };
-    const dims = {
+    const fields = {
       box: [row('Longueur (x)', dimInput(P.l, (v, x) => { P.l = v; X.l = x; preview(); }, { min: 0 })), row('Largeur (y)', dimInput(P.w, (v, x) => { P.w = v; X.w = x; preview(); }, { min: 0 })), row('Hauteur (z)', dimInput(P.h, (v, x) => { P.h = v; X.h = x; preview(); }, { min: 0 }))],
       cylinder: [row('Rayon', dimInput(P.r, (v, x) => { P.r = v; X.r = x; preview(); }, { min: 0 })), row('Hauteur', dimInput(P.h, (v, x) => { P.h = v; X.h = x; preview(); }, { min: 0 }))],
       sphere: [row('Rayon', dimInput(P.r, (v, x) => { P.r = v; X.r = x; preview(); }, { min: 0 }))],
-      torus: [row('Rayon (axe)', num(P.R, (v) => { P.R = v; preview(); }, { min: 0 })), row('Rayon du tube', num(P.rt, (v) => { P.rt = v; preview(); }, { min: 0 }))],
+      torus: [row('Rayon (axe)', dimInput(P.R, (v, x) => { P.R = v; X.R = x; preview(); }, { min: 0 })), row('Rayon du tube', dimInput(P.rt, (v, x) => { P.rt = v; X.rt = x; preview(); }, { min: 0 }))],
     }[kind];
     const title = { box: 'BOÎTE', cylinder: 'CYLINDRE', sphere: 'SPHÈRE', torus: 'TORE' }[kind];
     const empty = this.ctx.isEmpty();
     this.open(title, [
-      ...dims,
+      ...fields,
       ...(['cylinder', 'torus'].includes(kind) ? [row('Axe', choice({ z: 'Z', x: 'X', y: 'Y' }, P.axis, (v) => { P.axis = v; preview(); }))] : []),
-      row(kind === 'sphere' || kind === 'torus' ? 'Centre' : 'Position', xyz(P.pos, preview)),
+      row(kind === 'sphere' || kind === 'torus' ? 'Centre' : 'Position', xyz(C)),
       row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; preview(); })),
     ], {
       key: kind,
@@ -127,10 +128,10 @@ export class Dialogs {
         if ({ box: ['l', 'w', 'h'], cylinder: ['r', 'h'], sphere: ['r'], torus: ['R', 'rt'] }[kind].some((k) => !(P[k] > 0)) || (kind === 'torus' && P.rt >= P.R)) { this.ctx.notify(kind === 'torus' && P.rt >= P.R ? 'Tore : le tube doit être plus fin que le rayon de l’axe.' : 'Dimensions : des valeurs strictement positives (une boîte plate ne donne pas de solide).', true); return false; }
         const n = this.ctx.nextIndex(), name = { box: 'boite', cylinder: 'cylindre', sphere: 'sphere', torus: 'tore' }[kind] + n;
         const turn = { z: '', x: ' |> rotate ~axis:Geom.V3.ey ~deg:90.', y: ' |> rotate ~axis:Geom.V3.ex ~deg:(-90.)' }[P.axis]; // l'axe z amené sur x ou y
-        const at = P.pos.x || P.pos.y || P.pos.z ? ` |> translate ${v3(P.pos.x, P.pos.y, P.pos.z)}` : '';
+        const at = P.pos.x || P.pos.y || P.pos.z || C.any('x', 'y', 'z') ? ` |> translate (Geom.V3.v ${C.code('x')} ${C.code('y')} ${C.code('z')})` : '';
         const shape = {
           box: `cube (Geom.V3.v ${code('l')} ${code('w')} ${code('h')})`, cylinder: `cylinder ~r:${code('r')} ~h:${code('h')} ()`, sphere: `sphere ~r:${code('r')}`,
-          torus: `revolve (Profile.translate (Geom.V2.v ${lit(P.R)} 0.) (Profile.circle ~r:${lit(P.rt)}))`,
+          torus: `revolve (Profile.translate (Geom.V2.v ${code('R')} 0.) (Profile.circle ~r:${code('rt')}))`,
         }[kind];
         this.ctx.insert(`  let%feat ${name} = Shape.(${shape}${turn}${at}) in\n`, name, P.op, n);
       },
@@ -223,7 +224,7 @@ export class Dialogs {
           this.gizmo?.set(dist); preview();
         }) })] : [])),
       more.rows[0],
-      row('Dépouille', num(P.taper, (v) => { P.taper = v; preview(); }), el('span', { className: 'unit', textContent: '°' })),
+      row('Dépouille', dimInput(P.taper, (v, x) => { P.taper = v; P.tx = x; preview(); }), el('span', { className: 'unit', textContent: '°' })),
       row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : opSel),
       more.rows[1],
     ], {
@@ -241,7 +242,7 @@ export class Dialogs {
         const eps = P.op === 'cut' && P.dir !== 'sym' && openAt(this.ctx.mesh?.(), sk.frame, P.dir === 'flip' ? 1 : -1); // l'outil dépasse d'une face, jamais d'un plan dans la matière
         let shape; const PL = named(sk.planeCode) ? sk.planeCode : plan;
         const hc = P.to && P.h === P.to.h ? `(Float.abs (${P.to.upto(PL)}))` : dimCode(P.hx, P.h);
-        const tp = P.taper ? `~taper:${litp(P.taper)} ` : '';
+        const tp = P.taper ? `~taper:${P.tx ? `(${P.tx})` : litp(P.taper)} ` : '';
         if (more.active()) shape = more.code({ hc, esq, tp, PL, eps });
         else if (P.dir === 'one' && !eps) shape = `Shape.(extrude ${tp}~h:${hc} ${esq} |> place ${PL})`;
         else {
@@ -316,12 +317,12 @@ export class Dialogs {
       key: 'revolve', cancel: back,
       ok: () => {
         if (!(P.deg > 0 && P.deg <= 360)) return false;
-        const { a, rot } = geom(), n = this.ctx.nextIndex(), plan = `plan${n}`, esq = `esquisse${n}`, name = `revolution${n}`;
+        const { a, rot } = geom(), n = this.ctx.nextIndex(), plan = `plan${n}`, esq = sk.existing ?? `esquisse${n}`, name = `revolution${n}`;
         const r = Math.round(rot * 1e4) / 1e4;
         const prof = `${esq}${a.x || a.y ? ` |> Profile.translate (Geom.V2.v ${litp(-a.x)} ${litp(-a.y)})` : ''}${r ? ` |> Profile.rotate ~deg:${litp(r)}` : ''}`;
         const back3 = `${r ? ` |> rotate ~axis:Geom.V3.ez ~deg:${litp(-r)}` : ''}${a.x || a.y ? ` |> translate ${v3(a.x, a.y, 0)}` : ''}`;
         const deg = P.deg === 360 ? '' : ` ~deg:${lit(P.deg)}`, half = P.sym && P.deg < 360 ? ` |> rotate ~axis:Geom.V3.ez ~deg:${litp(-P.deg / 2)}` : '';
-        const code = `${planDecl(plan, sk.planeCode)}  let%sketch ${esq} =\n${sk.code}  in\n  let%feat ${name} =\n    Shape.(revolve${deg} (${prof})${half} |> rotate ~axis:Geom.V3.ex ~deg:(-90.)${back3} |> place ${named(sk.planeCode) ? sk.planeCode : plan})\n  in\n`;
+        const code = `${planDecl(plan, sk.planeCode)}${sk.existing ? '' : `  let%sketch ${esq} =\n${sk.code}  in\n`}  let%feat ${name} =\n    Shape.(revolve${deg} (${prof})${half} |> rotate ~axis:Geom.V3.ex ~deg:(-90.)${back3} |> place ${named(sk.planeCode) ? sk.planeCode : plan})\n  in\n`;
         this.ctx.insert(code, name, P.op, n);
       },
     });
