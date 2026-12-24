@@ -39,9 +39,18 @@ test('mode sombre : nom du document et boutons des dialogues lisibles', async ({
   expect(await contrast('#param-new-name')).toBeGreaterThan(100);
 });
 
-test('mise en plan de la charnière : Ø8 coté 8, pas 7,99 (sommets du cylindre sur les axes)', async ({ page }) => {
+test('mise en plan de la charnière : Ø8 coté 8, pas 7,99 (cote jusqu’au vrai cercle)', async ({ page }) => {
   await open(page, 'charniere');
   await page.locator('#drawing').click();
   await page.getByRole('button', { name: 'Plan automatique' }).click();
   await expect.poll(() => page.locator('.dws-main .dim text').allTextContents()).toEqual(['40', '8', '30']);
+});
+
+test('clic droit sur une pièce écrite à la main : dit où changer sa couleur, pas le menu du navigateur', async ({ page }) => {
+  await open(page, 'cardan');
+  const leaf = page.locator('#tree .row').filter({ hasText: '⬢' }).nth(0);
+  await expect(leaf).toBeVisible();
+  await leaf.click({ button: 'right' });
+  await expect(page.locator('#notice')).toContainText('écrite à la main');
+  await expect(page.locator('#notice')).toContainText('~color');
 });

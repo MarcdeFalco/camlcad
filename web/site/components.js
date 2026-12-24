@@ -199,7 +199,8 @@ export class Components {
         cls: act && act.name === p.name ? 'open-comp' : mech.selected.has(p.name) ? 'sel' : '', sub: act && act.name === p.name ? 'ouvert' : i === fixed ? 'fixe' : mech.grounded(i) ? '' : 'libre',
         title: 'Clic : choisir (Ctrl : plusieurs) · double-clic : ouvrir pour modéliser dedans · clic droit : actions',
         onclick: (e) => this.select(p.name, e.ctrlKey || e.metaKey), ondblclick: () => (d ? this.open(d.id) : this.ctx.notify('Pièce écrite à la main : modifiez-la dans le code.', true)) });
-      if (d) li.firstChild.oncontextmenu = (e) => { e.preventDefault(); if (!mech.selected.has(p.name)) this.select(p.name); tl.menuAt([['Ouvrir', () => this.open(d.id)], ['Copier…', () => this.copy()], ['Renommer…', () => this.rename(d)], ['Couleur…', () => this.color(d)], ...(i === fixed ? [] : [['Rendre fixe', () => this.ground(d)]]), ['Supprimer', () => this.remove(d)]], e.clientX, e.clientY); };
+      if (!d) li.firstChild.oncontextmenu = (e) => { e.preventDefault(); this.ctx.notify('Pièce écrite à la main : son nom et sa couleur (~color:(r, g, b)) se modifient dans le code.', true); };
+      else li.firstChild.oncontextmenu = (e) => { e.preventDefault(); if (!mech.selected.has(p.name)) this.select(p.name); tl.menuAt([['Ouvrir', () => this.open(d.id)], ['Copier…', () => this.copy()], ['Renommer…', () => this.rename(d)], ['Couleur…', () => this.color(d)], ...(i === fixed ? [] : [['Rendre fixe', () => this.ground(d)]]), ['Supprimer', () => this.remove(d)]], e.clientX, e.clientY); };
       return li;
     });
     const js = (c?.jointItems ?? []).map((it, k) => ({ k, j: parseJoint(it.text) })).filter(({ j }) => j?.name).map(({ j, k }) => {
