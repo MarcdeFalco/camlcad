@@ -128,8 +128,8 @@ export function foldDialog(a, post) {
     row('Avancement', all, at),
     el('div', { className: 'drow' }, button('fold-open', '◀ Déplier', 'Tout remettre à plat', () => play(0)), button('fold-close', 'Replier ▶', 'Toutes les étapes à la suite', () => play(count()), 'primary'),
       button('fold-check', 'Contrôler', 'Tout le pliage : collisions, serrages et jeux, en dix-huit positions par étape, et plus finement autour des contacts', check)),
-    el('div', { className: 'drow', id: 'fold-limits' }, el('label', { textContent: 'Serrage accepté', htmlFor: 'fold-grip' }), limit('grip', 'fold-grip'), el('label', { textContent: 'Jeu minimal', htmlFor: 'fold-gap' }), limit('gap', 'fold-gap'), el('span', { className: 'unit', textContent: 'mm' })),
-    now, list, table, el('div', { className: 'drow' }, order),
+    el('div', { className: 'drow', id: 'fold-limits' }, el('label', { textContent: 'Serrage ≤', title: 'Recouvrement accepté : en dessous, la pièce serre ; au-dessus, c’est une collision', htmlFor: 'fold-grip' }), limit('grip', 'fold-grip'), el('label', { textContent: 'Jeu ≥', title: 'Jeu minimal : les pièces plus proches sont signalées', htmlFor: 'fold-gap' }), limit('gap', 'fold-gap'), el('span', { className: 'unit', textContent: 'mm' })),
+    el('div', { className: 'drow' }, order), now, list, table,
     el('div', { className: 'hint', textContent: 'On peut aussi tirer une pièce à la souris : seule sa charnière plie. OK garde les étapes dans le code.' }),
   ], { key: 'fold', ok: () => {
     const next = setStages(a.code(), stages()); if (next == null) { a.notify('Pas d’assemblage dans le code.', true); return false; }

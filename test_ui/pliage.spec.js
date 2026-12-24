@@ -84,7 +84,8 @@ test('exemple contrôlé, vraie collision nommée par sa charnière, ordre sans 
   await page.locator('#fold-check').click(); await expect(page.locator('#fold-verdict')).toHaveText('1 collision en route.', { timeout: 60000 });
   await expect(page.locator('#fold-list')).toContainText(/Collision : sud et couvercle, [\d.]+ mm d’épaisseur \([\d.]+ mm³\), étape 3, pli_sud de \d+ à \d+ °/); await page.locator('#fold-list button').first().click(); await settle(page); await shot(page, 'pliage-collision');
   // Réglages visibles sans faire défiler, liste de résultats comprise.
-  const box = await page.locator('#dialog').boundingBox(); for (const id of ['#fold-check', '#fold-grip', '#fold-gap']) { const b = await page.locator(id).boundingBox(); expect(b.y).toBeGreaterThan(box.y); expect(b.y + b.height).toBeLessThan(box.y + box.height); }
+  const box = await page.locator('#dialog').boundingBox(); for (const id of ['#fold-check', '#fold-grip', '#fold-gap', '#fold-order']) { const b = await page.locator(id).boundingBox(); expect(b.y).toBeGreaterThan(box.y); expect(b.y + b.height).toBeLessThan(box.y + box.height); }
+  expect(await page.locator('#fold-grip').evaluate((i) => i.clientWidth)).toBeGreaterThan(45); // « 0.2 » se lit en entier
   await page.locator('#fold-order').click(); await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.', { timeout: 90000 });
   await expect(line(page, 'pli_sud').locator('select')).toHaveValue('1'); await expect(line(page, 'pli_couvercle').locator('select')).toHaveValue('2'); await shot(page, 'pliage-ordre');
   await ok(page); await expect.poll(() => code(page)).toMatch(/~stages:\[ \[[^\]]*pli_sud[^\]]*\]; \[ \("pli_couvercle", 90\.\) \] \]/);
