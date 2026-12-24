@@ -5,9 +5,9 @@ let table =
     (12., 1.75); (14., 2.); (16., 2.); (20., 2.5); (24., 3.) ]
 
 let pitch d =
-  match List.find_opt (fun (k, _) -> Float.abs (k -. d) < 1e-9) table with
-  | Some (_, p) -> p
-  | None -> invalid_arg (Printf.sprintf "Thread.pitch : pas de pas ISO pour M%g" d)
+  match Table.at table d with
+  | Some p -> p
+  | None -> invalid_arg (Printf.sprintf "Thread.pitch : pas de pas ISO pour M%g (de M2 à M24)" d)
 
 let section ?(segments = 36) ~d ~pitch () =
   let r_out = d /. 2. and depth = 0.6134 *. pitch in

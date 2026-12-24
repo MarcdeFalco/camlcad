@@ -2,7 +2,7 @@
 // paramétrique) : extrusion, boîte, cylindre, sphère, modification d'une feature,
 // paramètres. Un OK écrit le code ; l'aperçu est dessiné par three.js en attendant.
 import * as THREE from 'three';
-import { el, fmt, KIND } from './timeline.js';
+import { el, digits, KIND } from './timeline.js';
 import { basePlanes, faceSketch, openAt } from './planes.js';
 import { distanceHandle } from './gizmo.js'; import { dimInput } from './dim_input.js'; import { draggable } from './dialog_drag.js';
 import { paramName } from './params.js'; import { extrudeMore } from './extrude_more.js'; import { coteLabels, stepKind } from './cote_labels.js';
@@ -17,13 +17,14 @@ const named = (code) => /^[a-z_][\w']*$/.test(code);
 const planDecl = (plan, code) => (named(code) ? '' : `  let ${plan} = ${code} in\n`);
 
 export const OPS = { join: 'Joindre', cut: 'Couper', intersect: 'Intersection' };
+export const BODY_OPS = { ...OPS, new: 'Nouveau corps' }; // new : pièce à part (couvercle…), voir components.js
 // « esquisse (2 contours, 1 cercle) » ; les ellipses seulement s'il y en a.
 const contents = (sk) => { const n = (k, w) => `${k} ${w}${k > 1 ? 's' : ''}`, e = sk.ellipses?.length; return `esquisse (${n(sk.loops.length, 'contour')}, ${n(sk.circles.length, 'cercle')}${e ? `, ${n(e, 'ellipse')}` : ''})`; };
-const OP_COLOR = { join: 0x2ecc71, cut: 0xe74c3c, intersect: 0x3d8bff };
+const OP_COLOR = { join: 0x2ecc71, cut: 0xe74c3c, intersect: 0x3d8bff, new: 0xe67e22 };
 
 // ---------- Contrôles ----------
 export function num(value, onchange, { step = 'any', min } = {}) {
-  const i = el('input', { type: 'number', value: fmt(value), step });
+  const i = el('input', { type: 'number', value: digits(value), step });
   if (min != null) i.min = min;
   i.oninput = () => { const v = Number(i.value); if (i.value !== '' && Number.isFinite(v)) onchange(v); };
   return i;
@@ -107,7 +108,7 @@ export class Dialogs {
       ...dims,
       ...(['cylinder', 'torus'].includes(kind) ? [row('Axe', choice({ z: 'Z', x: 'X', y: 'Y' }, P.axis, (v) => { P.axis = v; preview(); }))] : []),
       row(kind === 'sphere' || kind === 'torus' ? 'Centre' : 'Position', xyz(P.pos, preview)),
-      row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; preview(); })),
+      row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; preview(); })),
     ], {
       key: kind,
       ok: () => {
@@ -186,7 +187,7 @@ export class Dialogs {
     const DIRS = { one: 'Un côté', flip: 'Côté opposé', sym: 'Symétrique', two: 'Deux côtés' };
     let dirSel, origin = null, origin0 = null;
     const more = extrudeMore(this, sk, P, () => preview()); // départ, second côté, traversant, paroi mince
-    const opSel = choice(OPS, P.op, (v) => {
+    const opSel = choice(BODY_OPS, P.op, (v) => {
       P.op = v;
       // Couper part en général d'une face, vers l'intérieur de la matière.
       if (v === 'cut' && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; P.inward = true; }
@@ -298,7 +299,7 @@ export class Dialogs {
       row('Axe', choice(Object.fromEntries(Object.entries(axes).map(([k, v]) => [k, v.name])), P.axis, (v) => { P.axis = v; preview(); })),
       row('Angle', num(P.deg, (v) => { P.deg = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: '°' })),
       row('Symétrique', Object.assign(el('input', { type: 'checkbox', id: 'revolve-sym' }), { onchange: (e) => { P.sym = e.target.checked; preview(); } })),
-      row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; preview(); })),
+      row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; preview(); })),
     ], {
       key: 'revolve', cancel: back,
       ok: () => {

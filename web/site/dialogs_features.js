@@ -4,11 +4,12 @@
 // résultat (Joindre, Couper…).
 import * as THREE from 'three';
 import { el, fmt } from './timeline.js';
-import { num, choice, row, OPS } from './dialogs.js';
+import { num, choice, row, OPS, BODY_OPS } from './dialogs.js';
 import { distanceHandle } from './gizmo.js'; import { faceRepere } from './planes.js';
 
 export const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 export const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
+export const v3x = (v) => `(Geom.V3.v ${litp(v.x)} ${litp(v.y)} ${litp(v.z)})`; // valeurs tapées : telles quelles ; v3, au centième, pour les points lus sur le maillage
 export const v3 = (v) => `(Geom.V3.v ${litp(Math.round(v.x * 100) / 100 + 0)} ${litp(Math.round(v.y * 100) / 100 + 0)} ${litp(Math.round(v.z * 100) / 100 + 0)})`;
 export const v3n = (v) => `(Geom.V3.v ${litp(Math.round(v.x * 1e6) / 1e6 + 0)} ${litp(Math.round(v.y * 1e6) / 1e6 + 0)} ${litp(Math.round(v.z * 1e6) / 1e6 + 0)})`;
 const AXES = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] };
@@ -92,7 +93,7 @@ export function move(d) {
     ok: () => {
       const n = d.ctx.nextIndex(), name = `${P.copy ? 'copie' : 'deplacement'}${n}`;
       const rot = P.deg ? ` |> rotate ~axis:${AXIS_CODE[P.axis]} ~deg:${litp(P.deg)}` : '';
-      const tr = P.dx || P.dy || P.dz ? ` |> translate ${v3({ x: P.dx, y: P.dy, z: P.dz })}` : '';
+      const tr = P.dx || P.dy || P.dz ? ` |> translate ${v3x({ x: P.dx, y: P.dy, z: P.dz })}` : '';
       if (!rot && !tr) return false;
       d.ctx.insertResult(name, (x) => (P.copy ? `Shape.(${x} + (${x}${rot}${tr}))` : `Shape.(${x}${rot}${tr})`));
     },
@@ -114,10 +115,10 @@ export function pressPull(d, face, loops, extrude = false, fs = null) {
     const h = Math.abs(P.dist) || 0.01, g = new THREE.ExtrudeGeometry(shape(), { depth: h, bevelEnabled: false });
     if (P.dist < 0) g.translate(0, 0, -h);
     const m = new THREE.Mesh(g), f = face.frame; m.matrixAutoUpdate = false; m.matrix.makeBasis(f.x, f.y, f.z).setPosition(f.origin);
-    d.setPreview(m, { join: 0x2ecc71, cut: 0xe74c3c, intersect: 0x3d8bff }[op()]);
+    d.setPreview(m, { join: 0x2ecc71, cut: 0xe74c3c, intersect: 0x3d8bff, new: 0xe67e22 }[op()]);
   };
   const distIn = num(P.dist, (v) => { P.dist = v; preview(); d.gizmo?.set(v); });
-  const opSel = choice(OPS, P.op, (v) => {
+  const opSel = choice(BODY_OPS, P.op, (v) => {
     P.op = v;
     if (v === 'cut' && P.dist > 0) { P.dist = -P.dist; distIn.value = String(P.dist); d.gizmo?.set(P.dist); }
     preview();
@@ -131,10 +132,10 @@ export function pressPull(d, face, loops, extrude = false, fs = null) {
     key: extrude ? 'extrude' : 'presspull',
     ok: () => {
       if (!P.dist) return false;
-      const n = d.ctx.nextIndex(), name = extrude ? `${op() === 'cut' ? 'poche' : 'extrusion'}${n}` : `poussee${n}`, h = Math.abs(P.dist), e = 0.01, R = faceRepere(face, fs); // Face.frame : suit la face
+      const n = d.ctx.nextIndex(), name = extrude ? `${op() === 'cut' ? 'poche' : 'extrusion'}${n}` : `poussee${n}`, h = Math.abs(P.dist), e = P.op === 'new' ? 0 : 0.01, R = faceRepere(face, fs); // Face.frame : suit la face
       const poly = (l) => `Profile.polygon [ ${l.map(R.to).map((p) => `Geom.V2.v ${litp(Math.round(p.x * 1e4) / 1e4 + 0)} ${litp(Math.round(p.y * 1e4) / 1e4 + 0)}`).join('; ')} ]`;
       const prof = loops.slice(1).reduce((acc, l) => `Profile.difference (${acc}) (${poly(l)})`, poly(loops[0]));
-      const z = P.dist > 0 ? -e : -h; // recouvre la face de 0,01 mm (pas de faces confondues)
+      const z = P.dist > 0 ? -e : -h; // recouvre la face de 0,01 mm (pas de faces confondues) ; un nouveau corps se pose dessus
       const code = `  let%feat ${name} =\n    let repere = ${R.code} in\n    Shape.(extrude ~h:${lit(h + e)} (${prof}) |> translate (Geom.V3.v 0. 0. ${litp(z)}) |> place repere)\n  in\n`;
       d.ctx.insert(code, name, op(), n);
     },

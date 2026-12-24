@@ -1,7 +1,7 @@
 // Perçage sur une face plane (Black Book ch. 4, Hole) : le clic donne l'endroit, le dialogue la
 // position exacte (distances à deux bords de la face, ou centre d'un bord rond) et la forme.
 import * as THREE from 'three';
-import { el } from './timeline.js';
+import { el, digits } from './timeline.js';
 import { num, choice, row, dimCode } from './dialogs.js';
 import { lit, litp, v3, v3n } from './dialogs_features.js';
 import { dimInput } from './dim_input.js';
@@ -15,7 +15,7 @@ import { holeRefs, atDistances } from './hole_refs.js';
 // loops : contours de la face (faceLoops), pour placer le trou à des distances de ses bords.
 export function hole(d, p, frame, through, loops = [], fs = {}, exact = false) {
   const P = { type: 'simple', dia: 5, depth: 10, thru: true, cbDia: 9, cbDepth: 3, csDia: 10, size: 'M5' }, X = {}; // X : cotes en expression de paramètres
-  const depth = () => (P.thru ? through : P.depth);
+  const depth = () => (P.thru ? through : P.depth), dia = () => (P.type === 'tap' ? METRIC[P.size][0] : P.dia); // taraudage : diamètre de la vis, celui tapé est gardé pour les autres types
   // Position : distances aux deux bords les plus proches du clic (arrondies au demi-millimètre,
   // modifiables), ou centre d'un bord rond ; sans repère utilisable, le point cliqué tel quel.
   const local = { x: p.clone().sub(frame.origin).dot(frame.x), y: p.clone().sub(frame.origin).dot(frame.y) }, refs = holeRefs(loops, local);
@@ -35,7 +35,7 @@ export function hole(d, p, frame, through, loops = [], fs = {}, exact = false) {
   const preview = () => {
     const g = new THREE.Group(), h = depth();
     const cyl = (r, hh) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hh, 32)); c.rotation.x = Math.PI / 2; c.position.z = -hh / 2; g.add(c); };
-    cyl(P.dia / 2, h);
+    cyl(dia() / 2, h);
     if (P.type === 'cb') cyl(P.cbDia / 2, P.cbDepth);
     if (P.type === 'cs') { const hc = (P.csDia - P.dia) / 2; const c = new THREE.Mesh(new THREE.CylinderGeometry(P.csDia / 2, P.dia / 2, hc, 32)); c.rotation.x = Math.PI / 2; c.position.z = -hc / 2; g.add(c); }
     g.matrixAutoUpdate = false; g.matrix.makeBasis(frame.x, frame.y, frame.z).setPosition(p);
@@ -47,25 +47,30 @@ export function hole(d, p, frame, through, loops = [], fs = {}, exact = false) {
   };
   const extra = el('div');
   const showExtra = () => {
-    extra.replaceChildren(...(P.type === 'tap' ? [row('Taraudage', choice(METRIC_LABELS, P.size, (v) => { P.size = v; P.dia = METRIC[v][0]; preview(); }))] : P.type === 'cb' ? [row('Ø lamage', num(P.cbDia, (v) => { P.cbDia = v; preview(); }, { min: 0 })), row('Prof. lamage', num(P.cbDepth, (v) => { P.cbDepth = v; preview(); }, { min: 0 }))]
+    extra.replaceChildren(...(P.type === 'tap' ? [row('Taraudage', choice(METRIC_LABELS, P.size, (v) => { P.size = v; preview(); }))] : P.type === 'cb' ? [row('Ø lamage', num(P.cbDia, (v) => { P.cbDia = v; preview(); }, { min: 0 })), row('Prof. lamage', num(P.cbDepth, (v) => { P.cbDepth = v; preview(); }, { min: 0 }))]
       : P.type === 'cs' ? [row('Ø fraisure (90°)', num(P.csDia, (v) => { P.csDia = v; preview(); }, { min: 0 }))] : []));
   };
   const depthIn = dimInput(P.depth, (v, x) => { P.depth = v; X.depth = x; preview(); }, { min: 0 });
   depthIn.disabled = P.thru;
   const thru = el('input', { type: 'checkbox', checked: P.thru });
   thru.onchange = () => { P.thru = thru.checked; depthIn.disabled = P.thru; preview(); };
+  const diaRow = row('Diamètre', dimInput(P.dia, (v, x) => { P.dia = v; X.dia = x; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' }));
   d.open('PERÇAGE', [
     ...(refs.edges ?? []).map((e, i) => row(`Distance au bord ${i + 1}`, dists[i] = num(D[i], (v) => { D[i] = v; place(); showXyz(); preview(); }), el('span', { className: 'unit', textContent: 'mm' }))),
     row('Position', el('span', { className: 'xyz' }, ...xyz)),
     ...(refs.center ? [row('Repère', el('span', { className: 'hint', textContent: `centre du bord rond Ø${Math.round(refs.center.r * 200) / 100}` }))] : []),
-    row('Type', choice({ simple: 'Simple', cb: 'Lamage', cs: 'Fraisure', tap: 'Taraudé (filetage)' }, P.type, (v) => { P.type = v; if (v === 'tap') { P.dia = METRIC[P.size][0]; X.dia = null; } showExtra(); preview(); })),
-    row('Diamètre', dimInput(P.dia, (v, x) => { P.dia = v; X.dia = x; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
+    row('Type', choice({ simple: 'Simple', cb: 'Lamage', cs: 'Fraisure', tap: 'Taraudé (filetage)' }, P.type, (v) => { P.type = v; diaRow.hidden = v === 'tap'; showExtra(); preview(); })),
+    diaRow,
     row('Traversant', thru), row('Profondeur', depthIn, el('span', { className: 'unit', textContent: 'mm' })),
     extra,
   ], {
     key: 'hole',
     ok: () => {
-      if (!(P.dia > 0 && depth() > 0)) return false;
+      const wide = { cb: ['lamage', P.cbDia], cs: ['fraisure', P.csDia] }[P.type];
+      const bad = !(dia() > 0) ? 'le diamètre doit être strictement positif' : !(depth() > 0) ? 'la profondeur doit être strictement positive'
+        : wide && !(wide[1] > P.dia) ? `le diamètre ${wide[0] === 'lamage' ? 'du lamage' : 'de la fraisure'} (${digits(wide[1])} mm) doit dépasser celui du trou (${digits(P.dia)} mm)`
+          : P.type === 'cb' && !(P.cbDepth > 0) ? 'la profondeur du lamage doit être strictement positive' : null;
+      if (bad) { d.ctx.notify(`Perçage : ${bad}.`, true); return false; }
       const F = fs.ref && fs.frame; // traversant sur une face qui suit : assez long pour que la pièce grandisse (sauf taraudage, coûteux)
       const n = d.ctx.nextIndex(), name = `percage${n}`, h = F && P.thru && P.type !== 'tap' ? Math.max(depth(), 1000) : depth(), e = 0.01; // dépasse un peu de la face
       const cyl = (r, hh) => `cylinder ~r:${lit(r)} ~h:${lit(hh + e)} () |> translate (Geom.V3.v 0. 0. ${litp(-hh)})`;

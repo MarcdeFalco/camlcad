@@ -54,7 +54,7 @@ val solve : t -> (Sketch.solved, string) result
 val to_code : ?indent:int -> t -> string
 (** Expression OCaml de type [Sketch.region Sketch.t] (sans [let%sketch]),
     lignes indentées de [indent] espaces (défaut 4) ; valeurs initiales
-    arrondies au centième. Suppose [open Cad]. Lève [Invalid_argument] si
+    arrondies au centième, cotes au dix-millième (un Ø3.25 est un rayon de 1.625). Suppose [open Cad]. Lève [Invalid_argument] si
     [build] échoue. Au-delà de 30 points (lignes, cercles, arcs, contraintes), les
     déclarations sont écrites par paquets de 30 ([let* … in] successifs, [let* () =
     Sketch.constrain …] puis [let+] pour le dernier) : le compilateur OCaml du navigateur

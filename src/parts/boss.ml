@@ -3,8 +3,8 @@ open Cad
 type fit = Tap | Insert | Clearance
 
 let find name table d =
-  match List.find_opt (fun (k, _) -> Float.abs (k -. d) < 1e-9) table with
-  | Some (_, x) -> x
+  match Table.at table d with
+  | Some x -> x
   | None -> invalid_arg (Printf.sprintf "Boss.hole : pas de trou %s pour M%g" name d)
 
 let inserts = [ (2., 3.2); (3., 4.); (4., 5.6); (5., 6.4); (6., 8.) ]

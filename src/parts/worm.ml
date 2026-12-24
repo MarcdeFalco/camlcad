@@ -39,3 +39,13 @@ let wheel ?pressure_angle ?backlash ~module_ ~starts ~d ~teeth ~h () =
 let center_distance ~module_ ~d ~teeth = (d +. (module_ *. float teeth)) /. 2.
 let wheel_phase ~teeth ~dir = dir +. (180. /. float teeth)
 let ratio ~starts ~teeth = -.float starts /. float teeth
+
+let ports ~module_ ~d ~teeth ~dir ~h () =
+  let open Geom in
+  let c, s = V2.cos_sin dir in
+  let u = V3.v c s 0. and along = V3.v (-.s) c 0. in
+  (* Un filet fait face à la roue tous les pas : le plus proche du milieu de la vis. *)
+  let p = pi *. module_ in
+  let z = p *. Float.round (h /. 2. /. p) in
+  let origin = V3.sub (V3.scale (center_distance ~module_ ~d ~teeth) u) (V3.scale z along) in
+  (Frame.make ~origin ~x:(V3.neg u) ~z:along, Frame.shift ~deg:(wheel_phase ~teeth ~dir) Frame.world)

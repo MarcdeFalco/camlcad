@@ -169,5 +169,9 @@ export function scaleSketch(ed, k) {
   for (const c of ed.circles) c.r *= k;
   for (const e of ed.ellipses ?? []) e.ry *= k;
   const LEN = ['length', 'distance', 'hdistance', 'vdistance', 'radius', 'arc_radius', 'point_line_distance'];
-  for (const c of ed.cons) if (c.value != null && LEN.includes(c.kind)) c.value *= k;
+  for (const c of ed.cons) if (c.value != null && LEN.includes(c.kind)) {
+    c.value *= k;
+    if (c.expr?.startsWith('Face.')) delete c.expr; // un sommet de la face, lui, n'a pas bougé
+    else if (c.expr) c.expr = `(${c.expr}) *. ${/\./.test(String(k)) ? k : `${k}.`}`; // cote en expression : elle suit encore son paramètre
+  }
 }

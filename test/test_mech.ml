@@ -205,3 +205,25 @@ let%expect_test "liaisons couplées, butée atteinte en même temps" =
   done;
   Printf.printf "%d refus\n" !refus;
   [%expect {| 0 refus |}]
+
+let%expect_test "course : réduite par les butées de ce qu'on entraîne" =
+  let port = [ ("p", Geom.Frame.world) ] in
+  let part n = Part.make n cube1 ~ports:port in
+  let b = part "bati" and p = part "pignon" and c = part "cremaillere" in
+  let make ?limits ?couplings ?laws () =
+    Assembly.assemble [ b; p; c ] ?couplings ?laws
+      [ Joint.revolute ~name:"pignon" ?limits Part.(b @: "p") Part.(p @: "p");
+        Joint.prismatic ~name:"cremaillere" ~limits:(-10., 20.) Part.(b @: "p") Part.(c @: "p") ]
+  in
+  let show a = List.iter (fun n -> let lo, hi = Assembly.travel a n in Printf.printf "%s %.3f %.3f  " n lo hi) (Assembly.coordinates a); print_newline () in
+  show (make ());
+  show (make ~couplings:[ { driver = "pignon"; driven = "cremaillere"; ratio = 0.5 } ] ());
+  show (make ~couplings:[ { driver = "pignon"; driven = "cremaillere"; ratio = -0.5 } ] ());
+  show (make ~limits:(0., 30.) ~couplings:[ { driver = "pignon"; driven = "cremaillere"; ratio = 0.5 } ] ());
+  show (make ~laws:[ { input = "pignon"; output = "cremaillere"; f = (fun q -> Float.abs q) } ] ());
+  [%expect {|
+    pignon -180.000 180.000  cremaillere -10.000 20.000
+    pignon -20.000 40.000  cremaillere -10.000 20.000
+    pignon -40.000 20.000  cremaillere -10.000 20.000
+    pignon 0.000 30.000  cremaillere -10.000 20.000
+    pignon -20.000 20.000  cremaillere -10.000 20.000 |}]

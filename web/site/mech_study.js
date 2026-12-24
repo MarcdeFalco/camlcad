@@ -1,7 +1,7 @@
 // Étude de mouvement (Black Book ch. 7, Motion Study) : une articulation menante, des étapes
 // (temps en s, valeur) ; « Lire » interpole linéairement entre les étapes et pilote le
 // mécanisme (les autres coordonnées sont résolues), une fois, puis s'arrête sur la dernière.
-import { el, fmt } from './timeline.js';
+import { el, fmt, digits } from './timeline.js';
 import { choice, row } from './dialogs.js';
 
 export function motionStudy(mech, d) {
@@ -12,7 +12,7 @@ export function motionStudy(mech, d) {
   const reset = () => { const c = coord(); P.steps = [{ t: 0, v: c.lo }, { t: 2, v: c.hi }]; };
   reset();
   const table = el('div', { className: 'study' }), out = el('div', { className: 'hint', id: 'study-time', textContent: '' });
-  const num = (value, on) => { const i = el('input', { type: 'number', step: 'any', value: fmt(value), className: 'noenter' }); i.oninput = () => { const x = Number(i.value); if (i.value !== '' && Number.isFinite(x)) on(x); }; return i; };
+  const num = (value, on) => { const i = el('input', { type: 'number', step: 'any', value: digits(value), className: 'noenter' }); i.oninput = () => { const x = Number(i.value); if (i.value !== '' && Number.isFinite(x)) on(x); }; return i; };
   const draw = () => table.replaceChildren(...P.steps.map((st, k) => el('div', { className: 'drow' },
     el('label', { textContent: `Étape ${k + 1}` }),
     el('div', { className: 'dctrl' }, num(st.t, (x) => { st.t = x; }), el('span', { className: 'unit', textContent: 's' }), num(st.v, (x) => { st.v = x; }), el('span', { className: 'unit', textContent: coord().unit }),

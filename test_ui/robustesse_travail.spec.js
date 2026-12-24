@@ -160,3 +160,21 @@ test('document remplacé par un exemple puis page rechargée : retrouvé dans le
   await expect.poll(() => code(page)).toBe(mine);
   await expect.poll(() => triangles(page)).toBe(12);
 });
+
+test('Ctrl+S enregistre le document (.ml), même depuis le code ; Ctrl+O reste dans l’éditeur', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('ControlOrMeta+s')]);
+  expect(dl.suggestedFilename()).toBe('sans titre.ml');
+  await page.locator('.cm-content').click();
+  const [dl2] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('ControlOrMeta+s')]);
+  expect(dl2.suggestedFilename()).toBe('sans titre.ml');
+  // Ctrl+O clique « Ouvrir… » ; le sélecteur de fichier ne s'ouvre que si le navigateur compte la
+  // touche comme un geste de l'utilisateur, ce qui varie : seule l'absence de navigation se vérifie ici.
+  await page.locator('#status').click(); // hors du code
+  await page.keyboard.press('ControlOrMeta+o');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#docname')).toHaveValue('sans titre'); // toujours dans l'éditeur
+});

@@ -1,7 +1,7 @@
 // Features tirées d'une esquisse par ses lignes ouvertes (Black Book ch. 4) : nervure, tuyau.
 import * as THREE from 'three';
 import { el } from './timeline.js';
-import { num, choice, row, OPS } from './dialogs.js';
+import { num, choice, row, BODY_OPS } from './dialogs.js';
 import { sketchPlane } from './sketch_parse.js';
 import { readSketch } from './sketch_read.js';
 import { loftPreview, sweepSections, sweptPreview } from './loft_preview.js';
@@ -45,7 +45,7 @@ export function rib(d, sk, back) {
     row('Épaisseur', tIn, el('span', { className: 'unit', textContent: 'mm' })),
     hRow,
     row('Côté opposé', Object.assign(el('input', { type: 'checkbox' }), { onchange: (e) => { P.flip = e.target.checked; preview(); } })),
-    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; preview(); })),
+    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; preview(); })),
   ], {
     key: 'rib', cancel: back,
     ok: () => {
@@ -53,10 +53,10 @@ export function rib(d, sk, back) {
       if (P.mode === 'plane' && !inPlane()) { d.ctx.notify?.('Nervure : la ligne et la pièce ne ferment pas de région de ce côté.', true); return false; }
       const n = d.ctx.nextIndex(), name = `nervure${n}`, r = (x) => litp(Math.round(x * 100) / 100 + 0);
       const segs3 = P.mode === 'plane'
-        ? regions(P.flip).map((poly) => `extrude ~h:${lit(P.t)} (Profile.polygon [ ${poly.map((p) => `Geom.V2.v ${r(p.x)} ${r(p.y)}`).join('; ')} ]) |> translate (Geom.V3.v 0. 0. ${r(-P.t / 2)})`)
+        ? regions(P.flip).map((poly) => `extrude ~h:${lit(P.t)} (Profile.polygon [ ${poly.map((p) => `Geom.V2.v ${r(p.x)} ${r(p.y)}`).join('; ')} ]) |> translate (Geom.V3.v 0. 0. ${litp(-P.t / 2)})`)
         : sk.ribs.map(([a, b]) => {
           const L = Math.hypot(b.x - a.x, b.y - a.y), deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-          return `cube (Geom.V3.v ${r(L)} ${r(P.t)} ${r(P.h)}) |> translate (Geom.V3.v 0. ${r(-P.t / 2)} ${r(P.flip ? -P.h : 0)}) |> rotate ~axis:Geom.V3.ez ~deg:${r(deg)} |> translate (Geom.V3.v ${r(a.x)} ${r(a.y)} 0.)`;
+          return `cube (Geom.V3.v ${r(L)} ${litp(P.t)} ${litp(P.h)}) |> translate (Geom.V3.v 0. ${litp(-P.t / 2)} ${litp(P.flip ? -P.h : 0)}) |> rotate ~axis:Geom.V3.ez ~deg:${r(deg)} |> translate (Geom.V3.v ${r(a.x)} ${r(a.y)} 0.)`;
         });
       const pl = /^[a-z_][\w']*$/.test(sk.planeCode) ? sk.planeCode : `(${sk.planeCode})`;
       d.ctx.insert(`  let%feat ${name} =\n    Shape.(union [ ${segs3.join(';\n      ')} ] |> place ${pl})\n  in\n`, name, P.op, n);
@@ -116,7 +116,7 @@ export function pipe(d, sk, back) {
     row('Chemin', el('span', { className: 'hint', textContent: `${sk.ribs.length} segment(s), ${ends.length} coude(s)` })),
     row('Rayon', num(P.r, (v) => { P.r = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
     row('Paroi (0 : plein)', num(P.wall, (v) => { P.wall = v; }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
-    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; preview(); })),
+    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; preview(); })),
   ], {
     key: 'pipe', cancel: back,
     ok: () => {
@@ -125,9 +125,9 @@ export function pipe(d, sk, back) {
       const tube = (rad, ext) => [
         ...sk.ribs.map(([a, b]) => {
           const L = Math.hypot(b.x - a.x, b.y - a.y), deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-          return `cylinder ~r:${r(rad)} ~h:${r(L + 2 * ext)} () |> rotate ~axis:Geom.V3.ey ~deg:90. |> translate (Geom.V3.v ${r(-ext)} 0. 0.) |> rotate ~axis:Geom.V3.ez ~deg:${r(deg)} |> translate (Geom.V3.v ${r(a.x)} ${r(a.y)} 0.)`;
+          return `cylinder ~r:${litp(rad)} ~h:${r(L + 2 * ext)} () |> rotate ~axis:Geom.V3.ey ~deg:90. |> translate (Geom.V3.v ${r(-ext)} 0. 0.) |> rotate ~axis:Geom.V3.ez ~deg:${r(deg)} |> translate (Geom.V3.v ${r(a.x)} ${r(a.y)} 0.)`;
         }),
-        ...ends.map((p) => `sphere ~r:${r(rad)} |> translate (Geom.V3.v ${r(p.x)} ${r(p.y)} 0.)`),
+        ...ends.map((p) => `sphere ~r:${litp(rad)} |> translate (Geom.V3.v ${r(p.x)} ${r(p.y)} 0.)`),
       ].join(';\n        ');
       const pl = /^[a-z_][\w']*$/.test(sk.planeCode) ? sk.planeCode : `(${sk.planeCode})`;
       // Chemin d'un seul tenant (lignes et coudes en arc) : balayage du cercle, surface lisse ;
@@ -138,7 +138,7 @@ export function pipe(d, sk, back) {
       const sweepOne = (pth, rad, ext) => {
         const q = pth.map((p) => ({ ...p })), n0 = q.length - 1, d0 = unit(q[0], q[1]), d1 = unit(q[n0 - 1], q[n0]);
         q[0] = { x: q[0].x - d0.x * ext, y: q[0].y - d0.y * ext }; q[n0] = { x: q[n0].x + d1.x * ext, y: q[n0].y + d1.y * ext };
-        return `sweep (Profile.circle ~r:${r(rad)}) [ ${q.map(v3).join('; ')} ]`;
+        return `sweep (Profile.circle ~r:${litp(rad)}) [ ${q.map(v3).join('; ')} ]`;
       };
       const sweep = (rad, ext) => (paths.length === 1 ? sweepOne(paths[0], rad, ext) : `union [ ${paths.map((p) => sweepOne(p, rad, ext + 0.01)).join('; ')} ]`);
       const body = path ? (P.wall > 0 ? `${sweep(P.r, 0)} - ${sweep(P.r - P.wall, 0.01)}` : sweep(P.r, 0))
@@ -171,7 +171,7 @@ export function holes(d, sk, back) {
     ok: () => {
       if (!(P.dia > 0)) return false;
       const n = d.ctx.nextIndex(), name = `percage${n}`, r = (x) => litp(Math.round(x * 100) / 100 + 0), h = P.thru ? 1000 : P.depth;
-      const cyl = sk.points.map((p) => `cylinder ~r:${r(P.dia / 2)} ~h:${r(h + 0.01)} () |> translate (Geom.V3.v ${r(p.x)} ${r(p.y)} ${r(-h)})`);
+      const cyl = sk.points.map((p) => `cylinder ~r:${litp(P.dia / 2)} ~h:${litp(h + 0.01)} () |> translate (Geom.V3.v ${r(p.x)} ${r(p.y)} ${litp(-h)})`);
       const pl = /^[a-z_][\w']*$/.test(sk.planeCode) ? sk.planeCode : `(${sk.planeCode})`;
       d.ctx.insert(`  let%feat ${name} =\n    Shape.(union [ ${cyl.join(';\n      ')} ] |> place ${pl})\n  in\n`, name, 'cut', n);
     },
@@ -203,7 +203,7 @@ export function loft(d, sk, back) {
     others.length
       ? row('Vers l’esquisse', choice(Object.fromEntries(others.map((o) => [o.name, o.name])), P.to, (v) => { P.to = v; }))
       : el('div', { className: 'hint', textContent: 'Aucune autre esquisse : gardez celle-ci, puis dessinez la seconde sur un autre plan.' }),
-    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; })),
+    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; })),
     row('Esquisse seule', Object.assign(el('button', { textContent: 'Garder l’esquisse', id: 'loft-keep' }), {
       onclick: () => keep(d, sk),
     })),
@@ -247,7 +247,7 @@ export function sweep(d, sk, back) {
       row('Vrillage', num(P.twist, (v) => { P.twist = v; preview(); }), el('span', { className: 'unit', textContent: '°' })),
       row('Échelle à l’arrivée', num(P.scale, (v) => { P.scale = v; preview(); }, { min: 0 })),
       row('Longueur', num(Math.round(total * 100) / 100, (v) => { P.length = v < total - 0.006 ? v : null; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' }))),
-    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; preview(); })),
+    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; preview(); })),
   ], {
     key: 'sweep', cancel: back,
     ok: () => {

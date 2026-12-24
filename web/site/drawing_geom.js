@@ -3,7 +3,7 @@
 // contours apparents (arête entre une facette tournée vers l'œil et une autre de dos), en
 // traits visibles ou cachés ; ses cercles et arcs (trous, congés, perçages) vus de face ;
 // en coupe, la matière devant le plan est ôtée et la section hachurée.
-import * as THREE from 'three';
+import { RayBvh } from './ray_bvh.js';
 
 export const ORIENTS = {
   face: { name: 'Face', eye: [0, -1, 0], up: [0, 0, 1] },
@@ -113,19 +113,21 @@ function fit(pts, closed, out) {
 }
 
 // Segment caché : la pièce (ou la face de coupe) coupe le rayon qui va de son milieu vers l'œil.
-function occluder(mesh, T, cut, loops, cam) {
-  if (mesh.triangles.length / 3 > 20000) return () => false;
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(mesh.vertices, 3)); g.setIndex(new THREE.BufferAttribute(mesh.triangles, 1));
-  const obj = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rc = new THREE.Raycaster();
+const BVH = new WeakMap(); // un par maillage : toutes les vues de la feuille s'en servent
+function bvh(mesh) {
+  if (!BVH.has(mesh)) { const { vertices: V, triangles: T } = mesh; BVH.set(mesh, new RayBvh(Float32Array.from({ length: 3 * T.length }, (_, i) => V[3 * T[Math.floor(i / 3)] + (i % 3)]))); }
+  return BVH.get(mesh);
+}
+function occluder(mesh, cut, loops, cam) {
+  const tree = bvh(mesh);
   return (p, q, nrm) => {
-    const m = add(add(p, sub(q, p), 0.5), nrm, 0.01), o = add(m, cam.e, 0.02);
-    rc.set(new THREE.Vector3(...o), new THREE.Vector3(...cam.e)); rc.far = 1e4;
+    const m = add(add(p, sub(q, p), 0.5), nrm, 0.01), o = add(m, cam.e, 0.02); let far = Infinity;
     if (cut) { // au-delà du plan de coupe, plus de matière ; sur le plan, la section cache
       const d = dot(sub(cut.p0, o), cut.n) / dot(cam.e, cut.n);
-      if (d > 0) { rc.far = d; if (inLoops(project(cam, add(o, cam.e, d)), loops)) return true; }
+      if (d > 0) { far = d; if (inLoops(project(cam, add(o, cam.e, d)), loops)) return true; }
     }
-    return rc.intersectObject(obj).some((h) => h.distance > 0.01 && (!cut || dot(sub(h.point.toArray(), cut.p0), cut.n) <= 1e-6));
+    const h = tree.hit(o, cam.e, 0.01);
+    return h != null && h.t <= far;
   };
 }
 function inLoops([x, y], loops) {
@@ -166,7 +168,7 @@ function section(T, cut, cam) {
 export function viewGeom(mesh, eye, up, { hidden = true, cut = null } = {}) {
   const T = topo(mesh), cam = camera(eye, up), loops = cut ? section(T, cut, cam) : [];
   const behind = (p) => !cut || dot(sub(p, cut.p0), cut.n) <= 1e-6;
-  const occ = occluder(mesh, T, cut, loops, cam), vis = [], hid = [];
+  const occ = occluder(mesh, cut, loops, cam), vis = [], hid = [];
   for (const E of T.edges) {
     let p = T.P[E.a], q = T.P[E.b];
     const s = E.n.map((n) => dot(n, cam.e));
