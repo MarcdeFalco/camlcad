@@ -49,10 +49,11 @@ const coarse = (d) => COARSE.reduce((b, c) => (Math.abs(c[0] - d) < Math.abs(b[0
 
 // Filetage taillé sur une face cylindrique c (cylinderFace) : diamètre lu sur la pièce, pas et
 // longueur réglables, compté depuis le bout le plus proche du clic `p`. Arbre : la matière entre
-// les filets est retirée ; trou : filets creusés dans la paroi (Thread.tap, jeu d'impression).
+// les filets est retirée. Trou : son Ø est le nominal, comme Fusion (le trou est resserré au Ø
+// intérieur, filets compris, jeu d'impression), ou le perçage (filets creusés dans la paroi).
 export function threadFace(d, c, p) {
   const dia = Math.round(2 * c.r * 100) / 100, H = Math.round(c.h * 100) / 100, near = p.clone().sub(c.center).dot(c.axis) < c.h / 2;
-  const P = { pitch: coarse(dia), full: true, h: H, end: near ? 'lo' : 'hi' };
+  const P = { pitch: coarse(dia), full: true, h: H, end: near ? 'lo' : 'hi', bore: 'nominal' };
   const h = () => (P.full ? H : Math.min(P.h, H)), z0 = () => (P.end === 'lo' ? 0 : H - h());
   const x = new THREE.Vector3(Math.abs(c.axis.x) < 0.9 ? 1 : 0, Math.abs(c.axis.x) < 0.9 ? 0 : 1, 0); x.addScaledVector(c.axis, -x.dot(c.axis)).normalize();
   const preview = () => { // hélices tracées sur la face
@@ -65,6 +66,7 @@ export function threadFace(d, c, p) {
   const names = Math.abs(c.axis.z) > 0.99 ? { lo: 'le bas', hi: 'le haut' } : { lo: 'le premier bout', hi: 'l’autre bout' };
   d.open('FILETAGE', [
     row('Face', el('span', { className: 'hint', textContent: `${c.outer ? 'arbre' : 'trou'} Ø${dia}, long de ${H} mm` })),
+    ...(c.outer ? [] : [row('Le trou est', choice({ nominal: `M${dia} : resserré au Ø intérieur`, drill: 'le perçage : filets creusés autour' }, P.bore, (v) => { P.bore = v; }))]),
     row('Pas', num(P.pitch, (v) => { P.pitch = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
     row('Toute la longueur', Object.assign(el('input', { type: 'checkbox', checked: true }), { onchange: (e) => { P.full = e.target.checked; hIn.disabled = P.full; preview(); if (!P.full) { hIn.focus(); hIn.select(); } } })),
     row('Longueur', hIn, el('span', { className: 'unit', textContent: 'mm' })),
@@ -75,13 +77,15 @@ export function threadFace(d, c, p) {
       // Filet de Thread.rod ; diamètre nominal ISO d'un trou lisse : D1 + 1,0825 pas.
       const depth = 0.6134 * P.pitch, bore = 0.54127 * P.pitch, L = h(), e = 0.01;
       if (!(P.pitch > 0 && L > 0)) return false;
+      const nominal = !c.outer && P.bore === 'nominal';
       if (depth >= c.r) { d.ctx.notify('Filetage : pas trop grand pour ce diamètre.', true); return false; }
       const n = d.ctx.nextIndex(), name = `filetage${n}`, z = z0();
       const tool = c.outer
         ? `(cylinder ~r:${lit(dia / 2 + 1)} ~h:${lit(L)} () - (Cad_parts.Thread.rod ~d:${lit(dia)} ~pitch:${lit(P.pitch)} ~h:${lit(L + 2 * e)} () |> translate (Geom.V3.v 0. 0. (-0.01))))`
+        : nominal ? `(cylinder ~r:${lit(dia / 2 + e)} ~h:${lit(L)} () - Cad_parts.Thread.tap ~d:${lit(dia)} ~pitch:${lit(P.pitch)} ~h:${lit(L)} ())`
         : `Cad_parts.Thread.tap ~d:${lit(dia + 2 * bore)} ~pitch:${lit(P.pitch)} ~h:${lit(L)} ()`;
       const at = z ? ` |> translate (Geom.V3.v 0. 0. ${litp(z)})` : '';
-      d.ctx.insert(`  let%feat ${name} =\n    let repere = Geom.Frame.make ~origin:${v3(c.center)} ~x:${v3n(x)} ~z:${v3n(c.axis)} in\n    Shape.(${tool}${at} |> place repere)\n  in\n`, name, 'cut', n);
+      d.ctx.insert(`  let%feat ${name} =\n    let repere = Geom.Frame.make ~origin:${v3(c.center)} ~x:${v3n(x)} ~z:${v3n(c.axis)} in\n    Shape.(${tool}${at} |> place repere)\n  in\n`, name, nominal ? 'join' : 'cut', n);
     },
   });
   preview();

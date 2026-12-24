@@ -139,25 +139,81 @@ export const frameFromNumbers = (n) => frameOf(new THREE.Vector3(n[0], n[1], n[2
 // Contours d'une face plane (planarFace) dans son repère : arêtes vues une seule fois,
 // chaînées en boucles ; la plus grande d'abord (contour extérieur), puis les trous.
 export function faceLoops(mesh, face) {
+  // Au micron d'abord ; si des morceaux ne se referment pas d'eux-mêmes, au centième.
+  const fine = boundaryLoops(mesh, face, 1e-3);
+  return fine.clean ? fine.loops : boundaryLoops(mesh, face, 0.01).loops;
+}
+function boundaryLoops(mesh, face, tol) {
   const V = mesh.vertices, T = mesh.triangles, count = new Map();
   const key = (i, j) => (i < j ? `${i},${j}` : `${j},${i}`);
   for (const t of face.tris) for (let k = 0; k < 3; k++) {
     const i = T[3 * t + k], j = T[3 * t + ((k + 1) % 3)], kk = key(i, j);
     count.set(kk, count.has(kk) ? null : [i, j]);
   }
-  const next = new Map();
-  for (const e of count.values()) if (e) next.set(e[0], e[1]);
   const f = face.frame, loops = [];
-  // Sommets confondus (maillage indexé par Manifold : normalement uniques) : on suit next.
-  const seen = new Set();
-  for (const start of next.keys()) {
-    if (seen.has(start)) continue;
-    const loop = []; let i = start;
-    while (i != null && !seen.has(i)) { seen.add(i); const p = new THREE.Vector3(V[3 * i], V[3 * i + 1], V[3 * i + 2]).sub(f.origin); loop.push({ x: p.dot(f.x), y: p.dot(f.y) }); i = next.get(i); }
-    if (loop.length >= 3) loops.push(loop);
+  const at = (i) => { const p = new THREE.Vector3(V[3 * i], V[3 * i + 1], V[3 * i + 2]).sub(f.origin); return { x: p.dot(f.x), y: p.dot(f.y) }; };
+  // Puis jonctions en T (un sommet d'un côté posé au milieu d'une arête de l'autre, après une coque ou
+  // un congé) : l'arête est coupée à ce sommet, puis les arêtes parcourues dans les deux sens
+  // s'annulent ; sans cela, des éclats d'un centième et des contours mêlés.
+  // Sommets confondus à tol près (indices distincts après une coque) : un seul.
+  const P = new Map(), canon = new Map(), reps = [];
+  const one = (i) => {
+    if (canon.has(i)) return canon.get(i);
+    const q = at(i), r = reps.find((k) => Math.hypot(P.get(k).x - q.x, P.get(k).y - q.y) < tol);
+    if (r == null) { P.set(i, q); reps.push(i); }
+    canon.set(i, r ?? i); return r ?? i;
+  };
+  let edges = [...count.values()].filter(Boolean).map(([i, j]) => [one(i), one(j)]).filter(([i, j]) => i !== j);
+  for (let pass = 0, split = true; split && pass < 8; pass++) {
+    split = false;
+    edges = edges.flatMap(([i, j]) => {
+      const a = P.get(i), b = P.get(j), L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+      if (L2 < 1e-12) return [[i, j]];
+      let best = null, bt = 1;
+      for (const [m, q] of P) {
+        if (m === i || m === j) continue;
+        const t = ((q.x - a.x) * (b.x - a.x) + (q.y - a.y) * (b.y - a.y)) / L2;
+        if (t <= 1e-6 || t >= 1 - 1e-6 || t >= bt) continue;
+        if (Math.abs((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x)) / Math.sqrt(L2) < 0.01) { best = m; bt = t; }
+      }
+      if (best == null) return [[i, j]];
+      split = true; return [[i, best], [best, j]];
+    });
   }
+  const dir = new Map(); for (const [i, j] of edges) dir.set(`${i},${j}`, (dir.get(`${i},${j}`) ?? 0) + 1);
+  // Arêtes de bord parcourues une à une (un sommet peut en porter plusieurs : contours qui se
+  // touchent) ; les morceaux qui ne se referment pas sont raboutés bout à bout.
+  const out = new Map();
+  for (const [i, j] of edges) if (!dir.get(`${j},${i}`)) out.set(i, [...(out.get(i) ?? []), j]);
+  const chains = [];
+  for (const start of out.keys()) {
+    while (out.get(start)?.length) {
+      const c = [start]; let i = start, j;
+      for (; (j = out.get(i)?.shift()) != null && j !== start; i = j) c.push(j);
+      chains.push({ c, closed: j === start });
+    }
+  }
+  const near = (a, b) => Math.hypot(P.get(a).x - P.get(b).x, P.get(a).y - P.get(b).y) < 0.05;
+  let clean = chains.every((u) => u.closed);
+  for (let joined = true; joined; ) {
+    joined = false;
+    for (const u of chains) for (const v of chains) {
+      if (u === v || !u.c.length || !v.c.length || near(u.c[0], u.c.at(-1))) continue;
+      if (near(u.c.at(-1), v.c[0])) { u.c.push(...v.c); v.c = []; joined = true; clean = false; }
+    }
+  }
+  for (const { c } of chains) if (c.length >= 3) loops.push(c.map((i) => P.get(i)));
   const area = (l) => Math.abs(l.reduce((s, p, k) => s + p.x * l[(k + 1) % l.length].y - l[(k + 1) % l.length].x * p.y, 0)) / 2;
-  return loops.sort((a, b) => area(b) - area(a));
+  // Deux faces confondues (deux corps qui se touchent, vus ensemble) : chaque contour une fois.
+  const box = (l) => [Math.min(...l.map((p) => p.x)), Math.min(...l.map((p) => p.y)), Math.max(...l.map((p) => p.x)), Math.max(...l.map((p) => p.y))];
+  const kept = [];
+  for (const l of loops.sort((a, b) => area(b) - area(a))) {
+    const b = box(l), A = area(l);
+    const per = l.reduce((a, p, k) => a + Math.hypot(l[(k + 1) % l.length].x - p.x, l[(k + 1) % l.length].y - p.y), 0);
+    if (A < 0.05 * per) { clean = false; continue; } // éclat d'un centième le long d'un bord
+    if (!kept.some((k) => Math.abs(area(k) - A) <= 0.01 * A && box(k).every((v, n) => Math.abs(v - b[n]) < 0.05))) kept.push(l);
+  }
+  return { loops: kept, clean };
 }
 
 // Contour fermé rond ? → { c, r } dans le plan de la face.
@@ -230,6 +286,21 @@ export function cornerCode(C, k, v) {
 
 // Le plan d'une esquisse est-il une face de la pièce, tournée vers side·z ? (une poche qui en part
 // doit alors dépasser un peu ; partie d'un plan intérieur, elle commence exactement au plan)
+// Vrai si le point p (sur le plan f) est sur une face de la pièce tournée vers +z de f : la matière
+// est juste derrière lui (une extrusion tirée vers -z y entre).
+export function overFace(mesh, f, p) {
+  const V = mesh?.vertices, T = mesh?.triangles; if (!V || !T) return false;
+  const n = f.z, at = (i) => ({ x: V[3 * i], y: V[3 * i + 1], z: V[3 * i + 2] }), h = (q) => (q.x - f.origin.x) * n.x + (q.y - f.origin.y) * n.y + (q.z - f.origin.z) * n.z;
+  const uv = (q) => { const d = { x: q.x - f.origin.x, y: q.y - f.origin.y, z: q.z - f.origin.z }; return [d.x * f.x.x + d.y * f.x.y + d.z * f.x.z, d.x * f.y.x + d.y * f.y.y + d.z * f.y.z]; };
+  const [px, py] = uv(p);
+  for (let t = 0; t < T.length; t += 3) {
+    const A = at(T[t]), B = at(T[t + 1]), C = at(T[t + 2]); if (Math.abs(h(A)) > 1e-4 || Math.abs(h(B)) > 1e-4 || Math.abs(h(C)) > 1e-4) continue;
+    const [a, b, c] = [uv(A), uv(B), uv(C)], cr = (o, q) => (q[0] - o[0]) * (py - o[1]) - (q[1] - o[1]) * (px - o[0]), s = Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+    if (s <= 0) continue; // tournée vers -z
+    if (cr(a, b) >= -1e-9 && cr(b, c) >= -1e-9 && cr(c, a) >= -1e-9) return true;
+  }
+  return false;
+}
 export function openAt(mesh, f, side) {
   const V = mesh?.vertices, T = mesh?.triangles; if (!V || !T) return true;
   const n = f.z, h = (i) => (V[3 * i] - f.origin.x) * n.x + (V[3 * i + 1] - f.origin.y) * n.y + (V[3 * i + 2] - f.origin.z) * n.z;

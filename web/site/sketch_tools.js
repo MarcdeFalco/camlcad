@@ -246,9 +246,16 @@ export function orientAngle(ed, refs, v) {
 
 // Sommets de la face d'appui et sommets de la pièce projetés sur le plan : ils accrochent le
 // curseur (comme les arêtes du modèle dans un modeleur) ; le point posé y est fixe. Rend le sommet (coordonnées du plan) ou null.
+// Centres des bords circulaires de la face d'appui (un contour aux points équidistants de leur
+// centre), calculés une fois par face : un cercle s'y centre comme sur l'arête d'un modeleur.
+const circleCenters = (loops) => (loops ?? []).filter((l) => l.length >= 8).flatMap((l) => {
+  const c = l.reduce((m, p) => ({ x: m.x + p.x / l.length, y: m.y + p.y / l.length }), { x: 0, y: 0 }), r = l.map((p) => Math.hypot(p.x - c.x, p.y - c.y)), R = r.reduce((m, x) => m + x / r.length, 0);
+  return R > 1e-3 && r.every((x) => Math.abs(x - R) < 0.02 * R + 0.01) ? [c] : [];
+});
 export function faceVertex(ed, q) {
   if (!q) return null;
   let best = null, d0 = ed.tol();
-  for (const p of [...(ed.faceLoops?.flat() ?? []), ...(ed.modelPts?.snaps ?? [])]) { const d = Math.hypot(p.x - q.x, p.y - q.y) * (p.corner ? 0.1 : 1); /* coin de la coupe : avant les facettes voisines */ if (d < d0 && (!p.corner || d < 0.1 * ed.tol())) { d0 = d; best = { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 }; } }
+  if (ed.centersOf !== ed.faceLoops) { ed.centersOf = ed.faceLoops; ed.faceCenters = circleCenters(ed.faceLoops); }
+  for (const p of [...(ed.faceLoops?.flat() ?? []), ...ed.faceCenters, ...(ed.modelPts?.snaps ?? [])]) { const d = Math.hypot(p.x - q.x, p.y - q.y) * (p.corner ? 0.1 : 1); /* coin de la coupe : avant les facettes voisines */ if (d < d0 && (!p.corner || d < 0.1 * ed.tol())) { d0 = d; best = { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 }; } }
   return best;
 }

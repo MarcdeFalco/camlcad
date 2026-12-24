@@ -2,7 +2,7 @@
 // Complète la classe Dialogs (dialogs.js).
 import * as THREE from 'three';
 import { el } from './timeline.js';
-import { faceSketch, openAt } from './planes.js';
+import { faceSketch, openAt, overFace } from './planes.js';
 import { distanceHandle } from './gizmo.js'; import { dimInput } from './dim_input.js';
 import { extrudeMore } from './extrude_more.js';
 import { dimCode, litp, named, planDecl, BODY_OPS, contents, OP_COLOR, choice, row } from './dialog_controls.js';
@@ -70,7 +70,7 @@ export const withExtrude = (Base) => class extends Base {
     let dirSel, origin = null, origin0 = null;
     const more = extrudeMore(this, sk, P, () => preview()); // départ, second côté, traversant, paroi mince
     const opSel = choice(BODY_OPS, P.op, (v) => {
-      P.op = v;
+      P.op = v; P.auto = false;
       // Couper part en général d'une face, vers l'intérieur de la matière.
       if (v === 'cut' && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; P.inward = true; }
       preview();
@@ -132,11 +132,20 @@ export const withExtrude = (Base) => class extends Base {
       const pts = sk.loops.length ? sk.loops.flat() : sk.circles, f = sk.frame;
       const c = pts.reduce((a, p) => ({ x: a.x + p.x / pts.length, y: a.y + p.y / pts.length }), { x: 0, y: 0 });
       origin0 = f.origin.clone().addScaledVector(f.x, c.x).addScaledVector(f.y, c.y); origin = origin0.clone();
+      // Tirée dans la matière depuis une face, l'extrusion devient une coupe (comme Fusion), tant que
+      // l'opération n'a pas été choisie ; ressortie, elle redevient un ajout.
+      const into = () => {
+        if (P.auto === false || (P.op !== 'join' && !P.auto)) return; // opération choisie : on n'y touche plus
+        const inside = P.dir === 'flip' && !empty && overFace(this.ctx.mesh?.(), sk.frame, origin0); // le profil posé sur la face
+        if (inside && !P.auto) { P.op = 'cut'; P.auto = true; opSel.value = 'cut'; } else if (!inside && P.auto) { P.op = 'join'; P.auto = undefined; opSel.value = 'join'; }
+      };
       this.gizmo = distanceHandle(this.ctx.viewport, { origin, dir: f.z, value: P.h, drawing: sk.drawing, onClick: (e) => regionClick?.(e), onChange: (v) => {
         if (v < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (v > 0 && P.dir === 'flip') { P.dir = 'one'; dirSel.value = 'one'; }
+        into();
         P.h = Math.abs(v); P.hx = null; hIn.value = String(P.h); preview();
       }, onType: (x, ex, text) => {
         if (x < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (x > 0 && P.dir === 'flip' && !P.inward) { P.dir = 'one'; dirSel.value = 'one'; } // négatif : de l'autre côté ; « 30 » tapé après Couper reste vers la matière
+        into();
         P.h = Math.abs(x); P.hx = ex && x < 0 ? `-. (${ex})` : ex; hIn.value = ex && x > 0 ? text : String(P.h); this.gizmo?.set(P.dir === 'flip' ? -P.h : P.h); preview(); } });
       window.camlcadGizmo = this.gizmo; // inspection (tests)
     }
