@@ -35,6 +35,7 @@ async function insert(page, info, name, data) {
   await chooser.setFiles(file);
 }
 async function volume(page, text) {
+  await expect.poll(() => triangles(page)).toBeGreaterThan(0); // pièce évaluée
   await cmd(page, 'Propriétés');
   await expect(page.locator('#props-volume')).toHaveText(text);
   await page.getByRole('button', { name: 'Fermer' }).click();

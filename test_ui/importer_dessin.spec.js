@@ -62,3 +62,19 @@ test('dessin illisible ou sans trait : dit clairement', async ({ page }, info) =
   await sketchWith(page, info, 'texte.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text>a</text></svg>');
   await expect(page.locator('#notice')).toContainText('aucun trait à reprendre (texte');
 });
+
+test('gros dessin : extrudé d’un bloc', async ({ page }, info) => {
+  // Napperon : disque Ø80 (polygone de 720 côtés) percé de 40 trous carrés de 2 mm.
+  const P = (r, n) => Array.from({ length: n }, (_, k) => `${50 + r * Math.cos((2 * Math.PI * k) / n)},${50 + r * Math.sin((2 * Math.PI * k) / n)}`).join(' ');
+  const holes = Array.from({ length: 40 }, (_, k) => `<rect x="${49 + 30 * Math.cos((Math.PI * k) / 20)}" y="${49 + 30 * Math.sin((Math.PI * k) / 20)}" width="2" height="2"/>`).join('');
+  await sketchWith(page, info, 'napperon.svg', `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" viewBox="0 0 100 100"><polygon points="${P(40, 720)}"/>${holes}</svg>`);
+  await expect(page.locator('#dialog')).toContainText('41 contours, trop de traits pour une esquisse');
+  const field = (t) => page.locator('#dialog .drow', { hasText: t }).locator('input');
+  await field('Largeur').fill('40'); // moitié de la taille
+  await field('Hauteur').fill('3');
+  await shot(page, '209-dessin-bloc');
+  await page.locator('#dialog').getByRole('button', { name: 'OK' }).click();
+  const src = await code(page); expect(src).toContain('Profile.path');
+  const v = await volume(page);
+  expect(Math.abs(v - 3 * (Math.PI * 400 - 40))).toBeLessThan(15);
+});

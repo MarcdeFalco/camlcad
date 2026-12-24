@@ -3,6 +3,7 @@
 // fermés sont des profils à extruder.
 import { readSvg } from './svg_read.js';
 import { readDxf } from './dxf_read.js';
+import { loopOutline } from './sketch_arcs.js';
 import { cycles } from './sketch_cycles.js';
 
 const NEAR = 2e-3; // mm : bouts réunis
@@ -25,7 +26,8 @@ export function insertDrawing(ed, g) {
   return { points: ed.pts.length - pts0, closed: loops.length + g.circles.length };
 }
 
-export function importDrawing(ed, notify, fit) {
+// fit() : recadre ; solid(contours) : extrude d'un bloc un dessin trop gros pour une esquisse.
+export function importDrawing(ed, notify, fit, solid) {
   const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.svg,.dxf', hidden: true, id: 'import-drawing' });
   document.body.append(input);
   input.onchange = async () => {
@@ -35,9 +37,16 @@ export function importDrawing(ed, notify, fit) {
       const text = await f.text(), dxf = !/<svg[\s>]/i.test(text), g = (dxf ? readDxf : readSvg)(text), skip = [...g.skipped].join(', ');
       if (g.empty) throw new Error(`aucun trait à reprendre${skip ? ` (${skip})` : ''}.`);
       const n = g.lines.length + g.arcs.length + g.circles.length;
-      if (n > MAX) throw new Error(`${n} traits, une esquisse en supporte ${MAX}. Simplifiez le dessin.`);
       const b = g.box(), w = b.x1 - b.x0, h = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, far = Math.hypot(cx, cy) > 10 * Math.hypot(w, h);
       if (!dxf || far) g.shift(-cx, -cy); // SVG : centré sur l'origine ; un DXF garde ses coordonnées, sauf loin de tout
+      if (n > MAX) { // trop gros pour une esquisse : ses contours, extrudés d'un bloc
+        const only = { pts: [], lines: [], arcs: [], circles: [], cons: [], loops: [] };
+        if (n > 20000 || !insertDrawing(only, g).closed) throw new Error(`${n} traits : une esquisse en supporte ${MAX}, et ${n > 20000 ? 'c’est trop pour un profil' : 'aucun contour n’est fermé'}. Simplifiez le dessin.`);
+        if (ed.lines.length + ed.circles.length + ed.arcs.length) throw new Error(`${n} traits, trop pour les mêler à une esquisse commencée : insérez-le dans une esquisse vide.`);
+        const turn = Array.from({ length: 64 }, (_, k) => (k * Math.PI) / 32);
+        solid([...only.loops.map((l) => loopOutline(only, l)), ...only.circles.map(({ c, r }) => turn.map((t) => ({ x: only.pts[c].x + r * Math.cos(t), y: only.pts[c].y + r * Math.sin(t) })))]);
+        return;
+      }
       const { closed } = insertDrawing(ed, g);
       ed.setTool('select'); ed.changed(); fit();
       notify(`Dessin inséré : ${r2(w)} × ${r2(h)} mm, ${closed ? `${closed} contour${closed > 1 ? 's' : ''} fermé${closed > 1 ? 's' : ''}` : 'aucun contour fermé'}.${skip ? ` Ignoré : ${skip}.` : ''} Échelle pour changer la taille.`);
