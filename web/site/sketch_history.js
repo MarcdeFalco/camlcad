@@ -1,6 +1,8 @@
 // Annuler / rétablir dans l'esquisse (comme dans un modeleur : Ctrl+Z retire le dernier tracé,
 // la dernière contrainte ou cote) : un instantané des éléments à chaque modification
 // (SketchEditor.changed), restauré puis résolu à nouveau. L'historique du code n'est pas touché.
+// L'esquisse en cours est aussi gardée dans le navigateur : un rechargement de la page la rouvre
+// (tant que le code n'a pas changé depuis, c'est-à-dire qu'elle n'a pas été terminée).
 const KEYS = ['pts', 'lines', 'circles', 'arcs', 'ellipses', 'cons', 'loops', 'openProfile', 'openArcs'];
 const snap = (ed) => structuredClone(Object.fromEntries(KEYS.map((k) => [k, ed[k]])));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -12,6 +14,27 @@ export function record(ed) {
   if (h.cur) h.past.push(h.cur);
   if (h.past.length > 200) h.past.shift();
   h.cur = s; h.future = [];
+  persist(ed, s);
+}
+
+const KEY = 'camlcad.esquisse';
+const vec = (v) => [v.x, v.y, v.z];
+function persist(ed, s) {
+  try {
+    if (!s.pts.length) { localStorage.removeItem(KEY); return; }
+    const f = ed.plane;
+    localStorage.setItem(KEY, JSON.stringify({ code: ed.ctx.code?.(), plane: { origin: vec(f.origin), x: vec(f.x), y: vec(f.y), z: vec(f.z) }, planeCode: ed.planeCode, editing: ed.editing, data: { ...s, openArcs: s.openArcs ? [...s.openArcs] : undefined } }));
+  } catch { /* stockage plein ou interdit */ }
+}
+export const forgetSketch = () => { try { localStorage.removeItem(KEY); } catch { /* rien */ } };
+// Esquisse à rouvrir après un rechargement : { plane (tableaux), planeCode, editing, data } ou null.
+export function savedSketch(code) {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    if (!d || d.code !== code) { forgetSketch(); return null; }
+    if (d.data.openArcs) d.data.openArcs = new Set(d.data.openArcs);
+    return d;
+  } catch { return null; }
 }
 
 function restore(ed, s) {

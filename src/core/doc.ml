@@ -27,8 +27,15 @@ type 'a t = env -> state -> ('a * state, string * Loc.t * state) result
 let journal_of st = { params = List.rev st.params_rev; features = List.rev st.features_rev }
 let return x _ st = Ok (x, st)
 
+(* Une exception du code du modèle entre deux liaisons (Face.frame d'une face absente…) devient
+   une erreur avec le journal construit jusque-là : l'éditeur l'affiche au lieu de s'arrêter. *)
 let bind m f env st =
-  match m env st with Ok (x, st) -> f x env st | Error _ as e -> e
+  match m env st with
+  | Ok (x, st) -> (
+      try f x env st with
+      | (Stack_overflow | Out_of_memory) as e -> raise e
+      | e -> Error ("exception : " ^ Printexc.to_string e, Loc.none, st))
+  | Error _ as e -> e
 
 let map f m = bind m (fun x -> return (f x))
 let both a b = bind a (fun x -> bind b (fun y -> return (x, y)))

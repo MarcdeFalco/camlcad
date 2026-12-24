@@ -47,3 +47,16 @@ let%expect_test "erreurs" =
     erreur : longueur : 500 hors de [10, 100] (après 0 features)
     erreur : paramètre inconnu : largeur (après 3 features)
     erreur : feature en double : a (après 1 features) |}]
+
+let%expect_test "exception du code du modèle : rendue comme une erreur, journal partiel" =
+  show
+    (Doc.run
+       (let* a = Doc.feature ~name:"a" (Shape.cube (Geom.V3.v 10. 10. 10.)) in
+        let p = Face.frame a 42 in
+        let* b = Doc.feature ~name:"b" (Shape.place p a) in
+        Doc.return b));
+  show (Doc.run (let* _ = Doc.param "n" 0. in let _ = 1 / 0 in Doc.return ()));
+  [%expect {|
+    erreur : exception : Invalid_argument("Face.frame : pas de face 42") (après 1 features)
+    erreur : exception : Division_by_zero (après 0 features)
+    |}]
