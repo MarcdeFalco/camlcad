@@ -51,7 +51,7 @@ test('faces posées au clic, proposées, gardées dans le code et le 3MF', async
 
   // Clic sur le dessus du premier couvercle : il se retourne, sa copie avec lui.
   const [w, d] = await size(page);
-  await page.mouse.click(...Object.values(await worldPoint(page, [-w / 2 + 20, -d / 2 + 15, 20])));
+  await page.mouse.click(...(await worldPoint(page, [-w / 2 + 20, -d / 2 + 15, 20])));
   await expect(page.locator('#print-beds-info')).toContainText('Posées sur une face choisie : couvercle, couvercle 2');
   expect(await num(page, '#print-over')).toBeLessThan(under - 1800);
   // Les autres : le cadre se couche, la plaque reste sous sa lettre.
@@ -95,7 +95,7 @@ test('pièce seule : le 3MF part dans l’orientation choisie', async ({ page })
   await page.keyboard.insertText('open Cad\nlet model =\n  let%feat bloc = Shape.cube (Geom.V3.v 10. 20. 30.) in\n  Doc.return bloc\n');
   await expect(page.locator('#status')).toContainText('10 × 20 × 30');
   await page.getByRole('button', { name: 'Impression 3D' }).click();
-  await page.mouse.click(...Object.values(await worldPoint(page, [0, -10, 15]))); await expect(page.locator('#print-size')).toContainText('10 × 30 × 20');
+  await page.mouse.click(...(await worldPoint(page, [0, -10, 15]))); await expect(page.locator('#print-size')).toContainText('10 × 30 × 20');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter le 3MF orienté' }).click()]);
   expect(objects((await readFile(await dl.path())).toString('latin1'))[0].size).toEqual([10, 30, 20]);
 });
