@@ -2,8 +2,9 @@
 // position exacte (distances à deux bords de la face, ou centre d'un bord rond) et la forme.
 import * as THREE from 'three';
 import { el } from './timeline.js';
-import { num, choice, row } from './dialogs.js';
+import { num, choice, row, dimCode } from './dialogs.js';
 import { lit, litp, v3, v3n } from './dialogs_features.js';
+import { dimInput } from './dim_input.js';
 import { METRIC, METRIC_LABELS } from './dialogs_thread.js';
 import { holeRefs, atDistances } from './hole_refs.js';
 
@@ -11,7 +12,7 @@ import { holeRefs, atDistances } from './hole_refs.js';
 // through : profondeur pour « traversant » (diagonale de la pièce).
 // loops : contours de la face (faceLoops), pour placer le trou à des distances de ses bords.
 export function hole(d, p, frame, through, loops = []) {
-  const P = { type: 'simple', dia: 5, depth: 10, thru: true, cbDia: 9, cbDepth: 3, csDia: 10, size: 'M5' };
+  const P = { type: 'simple', dia: 5, depth: 10, thru: true, cbDia: 9, cbDepth: 3, csDia: 10, size: 'M5' }, X = {}; // X : cotes en expression de paramètres
   const depth = () => (P.thru ? through : P.depth);
   // Position : distances aux deux bords les plus proches du clic (arrondies au demi-millimètre,
   // modifiables), ou centre d'un bord rond ; sans repère utilisable, le point cliqué tel quel.
@@ -38,15 +39,15 @@ export function hole(d, p, frame, through, loops = []) {
     extra.replaceChildren(...(P.type === 'tap' ? [row('Taraudage', choice(METRIC_LABELS, P.size, (v) => { P.size = v; P.dia = METRIC[v][0]; preview(); }))] : P.type === 'cb' ? [row('Ø lamage', num(P.cbDia, (v) => { P.cbDia = v; preview(); }, { min: 0 })), row('Prof. lamage', num(P.cbDepth, (v) => { P.cbDepth = v; preview(); }, { min: 0 }))]
       : P.type === 'cs' ? [row('Ø fraisure (90°)', num(P.csDia, (v) => { P.csDia = v; preview(); }, { min: 0 }))] : []));
   };
-  const depthIn = num(P.depth, (v) => { P.depth = v; preview(); }, { min: 0 });
+  const depthIn = dimInput(P.depth, (v, x) => { P.depth = v; X.depth = x; preview(); }, { min: 0 });
   depthIn.disabled = P.thru;
   const thru = el('input', { type: 'checkbox', checked: P.thru });
   thru.onchange = () => { P.thru = thru.checked; depthIn.disabled = P.thru; preview(); };
   d.open('PERÇAGE', [
     ...(refs.edges ? refs.edges.map((e, i) => row(`Distance au bord ${i + 1}`, num(D[i], (v) => { D[i] = v; place(); preview(); }), el('span', { className: 'unit', textContent: 'mm' })))
       : [row('Position', el('span', { className: 'hint', textContent: refs.center ? `centre du bord rond Ø${Math.round(refs.center.r * 200) / 100}` : `(${[p.x, p.y, p.z].map((c) => Math.round(c * 100) / 100).join(', ')})` }))]),
-    row('Type', choice({ simple: 'Simple', cb: 'Lamage', cs: 'Fraisure', tap: 'Taraudé (filetage)' }, P.type, (v) => { P.type = v; if (v === 'tap') P.dia = METRIC[P.size][0]; showExtra(); preview(); })),
-    row('Diamètre', num(P.dia, (v) => { P.dia = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
+    row('Type', choice({ simple: 'Simple', cb: 'Lamage', cs: 'Fraisure', tap: 'Taraudé (filetage)' }, P.type, (v) => { P.type = v; if (v === 'tap') { P.dia = METRIC[P.size][0]; X.dia = null; } showExtra(); preview(); })),
+    row('Diamètre', dimInput(P.dia, (v, x) => { P.dia = v; X.dia = x; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
     row('Traversant', thru), row('Profondeur', depthIn, el('span', { className: 'unit', textContent: 'mm' })),
     extra,
   ], {
@@ -55,7 +56,8 @@ export function hole(d, p, frame, through, loops = []) {
       if (!(P.dia > 0 && depth() > 0)) return false;
       const n = d.ctx.nextIndex(), name = `percage${n}`, h = depth(), e = 0.01; // dépasse un peu de la face
       const cyl = (r, hh) => `cylinder ~r:${lit(r)} ~h:${lit(hh + e)} () |> translate (Geom.V3.v 0. 0. ${litp(-hh)})`;
-      let tool = cyl(P.dia / 2, h);
+      const hx = !P.thru && X.depth, r = X.dia ? `((${X.dia}) /. 2.)` : lit(P.dia / 2);
+      let tool = X.dia || hx ? `cylinder ~r:${r} ~h:${hx ? `((${hx}) +. ${lit(e)})` : lit(h + e)} () |> translate (Geom.V3.v 0. 0. ${hx ? `(-. (${hx}))` : litp(-h)})` : cyl(P.dia / 2, h);
       if (P.type === 'tap') { const [dm, pas] = METRIC[P.size]; tool = `Cad_parts.Thread.tap ~d:${lit(dm)} ~pitch:${lit(pas)} ~h:${lit(h)} () |> translate (Geom.V3.v 0. 0. ${litp(-h)})`; }
       if (P.type === 'cb') tool = `(${tool}) + (${cyl(P.cbDia / 2, P.cbDepth)})`;
       if (P.type === 'cs') { const hc = (P.csDia - P.dia) / 2; tool = `(${tool}) + (extrude ~h:${lit(hc + e)} ~scale_top:${lit((P.csDia / 2 + e) / (P.dia / 2))} (Profile.circle ~r:${lit(P.dia / 2)}) |> translate (Geom.V3.v 0. 0. ${litp(-hc)}))`; }

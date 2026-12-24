@@ -104,7 +104,7 @@ button { font:inherit; color:inherit; }
 .drow { display:flex; align-items:center; gap:8px; padding:3px 0; }
 .drow > label { width:96px; flex:none; color:var(--muted); }
 .dctrl { display:flex; align-items:center; gap:4px; flex:1; min-width:0; }
-.dctrl input[type=number], .dctrl select, .dctrl input:not([type]) { flex:1; min-width:0; padding:2px 4px; border:1px solid var(--line); border-radius:3px; background:var(--panel2); color:var(--text); font:inherit; }
+.dctrl input[type=number], .dctrl input.dimfield, .dctrl select, .dctrl input:not([type]) { flex:1; min-width:0; padding:2px 4px; border:1px solid var(--line); border-radius:3px; background:var(--panel2); color:var(--text); font:inherit; }
 .dctrl input[type=range] { flex:1; min-width:0; }
 .dctrl button { padding:1px 6px; border:1px solid var(--line); border-radius:3px; background:var(--panel); cursor:pointer; font-size:11px; }
 .xyz { display:flex; gap:3px; flex:1; min-width:0; }
@@ -223,4 +223,5 @@ button { font:inherit; color:inherit; }
 #sketch-type input { width:64px; padding:1px 4px; border:0; border-radius:3px; font:inherit; }
 /* Palette d'esquisse sous le navigateur : elle ne couvre plus la zone de dessin. */
 #browser #palette { position:static; width:auto; max-height:none; margin:10px 8px; box-shadow:none; }
+input.bad { border-color:#c0392b !important; color:#c0392b !important; }
 #gizmo-field { position:absolute; z-index:6; width:72px; padding:2px 6px; border:1px solid #1f6feb; border-radius:4px; background:#fff; color:#1f6feb; font:12px system-ui, sans-serif; }
