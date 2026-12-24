@@ -29,7 +29,7 @@ test('paroi en biseau : l’épaisseur minimale est celle du bord fin', async ({
 test('filetage de 60 mm : analysé en quelques secondes, sans fausse paroi fine', async ({ page }) => {
   await open(page, 'nouveau');
   // Filet par extrusion en torsion : plus de 100 000 triangles, bien plus que Thread.rod.
-  await setCode(page, 'extrude ~twist:(360. *. 48.) ~h:60. (Cad_parts.Thread.section ~d:8. ~pitch:1.25 ())');
+  await setCode(page, 'Shape.extrude ~twist:(360. *. 48.) ~h:60. (Cad_parts.Thread.section ~d:8. ~pitch:1.25 ())');
   await expect.poll(() => triangles(page), { timeout: 60000 }).toBeGreaterThan(20000);
   const t0 = Date.now();
   await cmd(page, 'Épaisseur');
