@@ -22,6 +22,10 @@ module Make (K : Cad.Kernel.S) = struct
     let a = cube and b = Shape.translate (v 5. 5. 5.) cube in
     check "union : inclusion-exclusion"
       (close ~rel:1e-6 (vol Shape.(a + b)) (vol a +. vol b -. vol Shape.(a * b)));
+    check "Profile.path : trou, îlot, tracé horaire"
+      (close ~rel:1e-6
+         (vol (Shape.extrude ~h:2. (Profile.path "M0 0 20 0 20 20 10 25 0 20Z M5 5 5 15 15 15 15 5Z M8 8 12 8 10 12Z M30 0 40 0 35 -15")))
+         866.);
     check "a - a : vide" (K.is_empty (solid Shape.(a - a)));
     check "a - b + a * b = a" (close ~rel:1e-6 (vol Shape.((a - b) + (a * b))) (vol a));
     let tore = Shape.revolve (Profile.translate (Geom.V2.v 10. 0.) (Profile.circle ~r:3.)) in

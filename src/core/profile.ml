@@ -65,7 +65,8 @@ let view p = p.v
 
 exception Not_simple
 
-let regions p =
+(* Régions et leur profondeur d'imbrication ; [None] si le profil n'est pas fait de contours simples. *)
+let nested p =
   let rec leaves q =
     match q.v with
     | Union (a, b) | Difference (a, b) -> leaves a @ leaves b
@@ -75,7 +76,7 @@ let regions p =
     | _ -> raise Not_simple
   in
   match leaves p with
-  | exception Not_simple -> [ p ]
+  | exception Not_simple -> None
   | ls ->
       let ls = List.fold_left (fun acc q -> if List.exists (equal q) acc then acc else acc @ [ q ]) [] ls in
       let disk q = match q.v with Circle r -> Some (0., 0., r) | Translate (c, { v = Circle r; _ }) -> Some (c.Geom.V2.x, c.Geom.V2.y, r) | _ -> None in
@@ -111,14 +112,59 @@ let regions p =
       in
       let depth q = List.length (List.filter (fun m -> not (equal m q) && contains m (probe q)) ls) in
       let ds = List.map (fun q -> (depth q, q)) ls |> List.stable_sort (fun (a, _) (b, _) -> compare a b) in
-      List.map
-        (fun (d, q) ->
-          List.fold_left
-            (fun acc (d', h) -> if d' = d + 1 && contains q (probe h) then difference acc h else acc)
-            q ds)
-        ds
+      Some
+        (List.map
+           (fun (d, q) ->
+             ( d,
+               List.fold_left
+                 (fun acc (d', h) -> if d' = d + 1 && contains q (probe h) then difference acc h else acc)
+                 q ds ))
+           ds)
+
+let regions p = match nested p with None -> [ p ] | Some l -> List.map snd l
 
 let region k p =
   match if k < 0 then None else List.nth_opt (regions p) k with
   | Some r -> r
   | None -> invalid_arg (Printf.sprintf "Profile.region %d : le profil a %d région(s)" k (List.length (regions p)))
+
+(* ---------- Tracé ---------- *)
+
+let path s =
+  let fail fmt = Printf.ksprintf (fun m -> invalid_arg ("Profile.path : " ^ m)) fmt in
+  let spaced = Buffer.create (String.length s + 64) in
+  String.iter
+    (function
+      | ('M' | 'L' | 'Z') as c -> Buffer.add_char spaced ' '; Buffer.add_char spaced c; Buffer.add_char spaced ' '
+      | ',' | '\n' | '\t' | '\r' -> Buffer.add_char spaced ' '
+      | c -> Buffer.add_char spaced c)
+    s;
+  let number w = match float_of_string_opt w with Some x when Float.is_finite x -> x | _ -> fail "« %s » n'est ni un nombre, ni M, L ou Z" w in
+  (* contours finis, contour en cours (à l'envers), en attente d'un point après M ou L *)
+  let close done_ cur =
+    match cur with
+    | [] -> done_
+    | first :: _ :: _ :: _ ->
+        (* Sens trigonométrique, quel que soit celui du tracé : un polygone horaire est vide pour le noyau. *)
+        let area, _ = List.fold_left (fun (a, q) p -> (a +. Geom.V2.cross q p, p)) (0., first) (List.tl cur @ [ first ]) in
+        polygon (if area > 0. then cur else List.rev cur) :: done_
+    | _ -> fail "un contour a moins de trois points"
+  in
+  let rec go done_ cur = function
+    | [] -> List.rev (close done_ cur)
+    | "M" :: x :: y :: r -> go (close done_ cur) [ Geom.V2.v (number x) (number y) ] r
+    | "Z" :: r -> go (close done_ cur) [] r
+    | "L" :: x :: y :: r when cur <> [] -> go done_ (Geom.V2.v (number x) (number y) :: cur) r
+    | ("M" | "L") :: _ -> fail "M ou L sans point, ou L avant M"
+    | x :: y :: r when cur <> [] -> go done_ (Geom.V2.v (number x) (number y) :: cur) r
+    | w :: _ -> fail "point incomplet, ou qui ne suit pas M : « %s »" w
+  in
+  match go [] [] (List.filter (( <> ) "") (String.split_on_char ' ' (Buffer.contents spaced))) with
+  | [] -> fail "aucun contour"
+  | c :: cs -> (
+      match nested (List.fold_left union c cs) with
+      | None -> assert false (* que des polygones *)
+      | Some l -> (
+          match List.filter_map (fun (d, r) -> if d mod 2 = 0 then Some r else None) l with
+          | r :: rs -> List.fold_left union r rs
+          | [] -> assert false (* un contour au moins est à la profondeur 0 *)))
