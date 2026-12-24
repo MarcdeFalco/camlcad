@@ -1,0 +1,143 @@
+// Congé et chanfrein d'une arête droite (Black Book ch. 6) : choix de l'arête d'un clic, dialogue,
+// aperçu et code.
+import * as THREE from 'three';
+import { el, fmt } from './timeline.js';
+import { num, row } from './dialogs.js';
+import { lit, litp, v3, v3n } from './dialogs_features.js';
+import { planarFace, faceLoops } from './planes.js';
+
+// ---------- Congé et chanfrein d'arête (ch. 6, Fillet / Chamfer) ----------
+// Arête droite commune à deux faces planes cliquées (fa, fb : planarFace ; la, lb : leurs
+// contours faceLoops). Outil : coin entre les deux faces, moins le disque tangent (congé) ou
+// triangle (chanfrein) ; arête vive (convexe) : Couper ; arête rentrante : Joindre.
+export function sharedEdge(fa, la, fb) {
+  const w = (f, p) => f.frame.origin.clone().addScaledVector(f.frame.x, p.x).addScaledVector(f.frame.y, p.y);
+  const onB = (q) => Math.abs(q.clone().sub(fb.frame.origin).dot(fb.frame.z)) < 1e-3;
+  const pts = la.flat().map((p) => w(fa, p)).filter(onB);
+  if (pts.length < 2) return null;
+  let best = [pts[0], pts[1]], len = 0;
+  for (const p of pts) for (const q of pts) if (p.distanceTo(q) > len) { len = p.distanceTo(q); best = [p, q]; }
+  if (len < 1e-6) return null;
+  const e = best[1].clone().sub(best[0]).normalize();
+  // Direction dans chaque face, perpendiculaire à l'arête, vers l'intérieur de la face.
+  const inward = (f, loops) => {
+    let d = e.clone().cross(f.frame.z).normalize();
+    const c = loops[0].reduce((s, p) => s.add(w(f, p)), new THREE.Vector3()).multiplyScalar(1 / loops[0].length);
+    if (c.sub(best[0]).dot(d) < 0) d.negate();
+    return d;
+  };
+  return { p0: best[0], len, e, inward };
+}
+
+export function edgeFinish(d, kind, fa, la, fb, lb, mesh) {
+  const edge = sharedEdge(fa, la, fb);
+  if (!edge) { d.ctx.notify('Ces deux faces n’ont pas d’arête droite commune.', true); return; }
+  const d1 = edge.inward(fa, la), d2 = edge.inward(fb, lb);
+  let e = edge.e.clone(), p0 = edge.p0.clone();
+  const y = e.clone().cross(d1);
+  if (y.dot(d2) < 0) { e.negate(); p0 = p0.addScaledVector(edge.e, edge.len); } // d2 du côté y > 0
+  const theta = Math.acos(Math.max(-1, Math.min(1, d1.dot(d2)))), convex = d2.dot(fa.frame.z) < 0, fillet = kind === 'fillet', P = { r: 2 };
+  // Largeur de chaque face depuis l'arête : un congé plus grand mangerait toute la face (pièce vide, sans message).
+  const width = (f, l, dir) => Math.max(...l.flat().map((q) => f.frame.origin.clone().addScaledVector(f.frame.x, q.x).addScaledVector(f.frame.y, q.y).sub(p0).dot(dir))), wmax = Math.min(width(fa, la, d1), width(fb, lb, d2));
+  const cutOf = () => (fillet ? P.r / Math.tan(theta / 2) : P.r), rmax = fillet ? wmax * Math.tan(theta / 2) : wmax; // cutOf : matière prise sur chaque face
+  if (P.r > rmax) P.r = Math.round(rmax * 50) / 100; // petite arête : une valeur proposée qui tient
+  // Aperçu : l'arête en orange, et la matière retirée (rouge) ou ajoutée (vert).
+  const preview = () => {
+    const g = new THREE.Group(), t = cutOf(), flat = theta < 1e-3 || theta > Math.PI - 1e-3;
+    if (P.r > 0 && !flat) {
+      const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(t, 0);
+      if (fillet) s.absarc(t, P.r, P.r, -Math.PI / 2, theta + Math.PI / 2, true); // du côté de l'arête
+      s.lineTo(t * Math.cos(theta), t * Math.sin(theta));
+      g.add(new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: edge.len, bevelEnabled: false, curveSegments: 16 })));
+      g.matrixAutoUpdate = false; g.matrix.makeBasis(d1, e.clone().cross(d1), e).setPosition(p0);
+    }
+    d.setPreview(g, t > wmax + 1e-6 ? 0x888888 : convex ? 0xe74c3c : 0x2ecc71);
+  };
+  d.open(fillet ? 'CONGÉ D’ARÊTE' : 'CHANFREIN', [
+    row('Arête', el('span', { className: 'hint', textContent: `${fmt(Math.round(edge.len * 100) / 100)} mm, ${fmt(Math.round((theta * 180) / Math.PI))}°, ${convex ? 'vive' : 'rentrante'}` })),
+    row(fillet ? 'Rayon' : 'Distance', num(P.r, (v) => { P.r = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
+  ], {
+    key: kind,
+    ok: () => {
+      if (!(P.r > 0) || theta < 1e-3 || theta > Math.PI - 1e-3) return false;
+      const n = d.ctx.nextIndex(), name = `${fillet ? 'conge' : 'chanfrein'}${n}`, eps = 0.01;
+      const t = cutOf();
+      if (t > wmax + 1e-6) { d.ctx.notify(`${fillet ? 'Rayon' : 'Distance'} trop grand : au plus ${fmt(Math.round(rmax * 100) / 100)} mm sur cette arête.`, true); return false; }
+      const v2 = (x, y) => `Geom.V2.v ${litp(Math.round(x * 1e4) / 1e4 + 0)} ${litp(Math.round(y * 1e4) / 1e4 + 0)}`;
+      // Coin et côtés un peu poussés hors de la matière (pas de faces confondues avec la pièce).
+      const B = [t * Math.cos(theta) - eps * Math.sin(theta), t * Math.sin(theta) + eps * Math.cos(theta)];
+      const O = [-2 * eps * Math.cos(theta / 2), -2 * eps * Math.sin(theta / 2)];
+      const prof = fillet
+        ? `Profile.difference (Profile.polygon [ ${v2(...O)}; ${v2(t, -eps)}; ${v2(t, P.r)}; ${v2(...B)} ]) (Profile.translate (${v2(t, P.r)}) (Profile.circle ~r:${lit(P.r)}))`
+        : `Profile.polygon [ ${v2(...O)}; ${v2(t, -eps)}; ${v2(...B)} ]`;
+      // Arête vive : l'outil est prolongé jusqu'au bout de la pièce le long de l'arête (il
+      // traverse un congé voisin au lieu de s'arrêter à la face raccourcie).
+      let z0 = -eps, h = edge.len + 2 * eps;
+      if (convex && mesh) {
+        const V = mesh.vertices; let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < V.length; i += 3) { const s = (V[i] - p0.x) * e.x + (V[i + 1] - p0.y) * e.y + (V[i + 2] - p0.z) * e.z; lo = Math.min(lo, s); hi = Math.max(hi, s); }
+        z0 = Math.min(z0, lo - 1); h = Math.max(edge.len, hi) + 1 - z0;
+      }
+      const code = `  let%feat ${name} =\n    let repere = Geom.Frame.make ~origin:${v3(p0)} ~x:${v3n(d1)} ~z:${v3n(e)} in\n    Shape.(extrude ~h:${lit(Math.round(h * 100) / 100)} (${prof}) |> translate (Geom.V3.v 0. 0. ${litp(Math.round(z0 * 100) / 100)}) |> place repere)\n  in\n`;
+      d.ctx.insert(code, name, convex ? 'cut' : 'join', n);
+    },
+  });
+  preview();
+}
+
+// ---------- Choix de l'arête dans la vue ----------
+const REACH = 9; // pixels : une arête se clique « à peu près »
+const vertex = (mesh, i) => new THREE.Vector3(...mesh.vertices.slice(3 * i, 3 * i + 3));
+
+// Bord d'une face plane : côtés de triangles dont le voisin n'est pas dans la face.
+function border(mesh, f) {
+  const T = mesh.triangles, own = new Set(f.tris), out = [];
+  for (const t of f.tris) for (let k = 0; k < 3; k++) {
+    const i = T[3 * t + k], j = T[3 * t + ((k + 1) % 3)];
+    const u = mesh.edges.get(i < j ? `${i},${j}` : `${j},${i}`).find((x) => !own.has(x));
+    if (u != null) out.push({ i, j, u, a: vertex(mesh, i), b: vertex(mesh, j) });
+  }
+  return out;
+}
+// Facette d'un bord courbe (cercle, congé) : le bord continue en tournant un peu, d'un côté de même longueur.
+function curved(sides, s) {
+  const d = s.b.clone().sub(s.a), len = d.length();
+  return sides.some((o) => {
+    if (o === s || (o.i !== s.j && o.j !== s.i)) return false;
+    const e = o.b.clone().sub(o.a), turn = d.angleTo(e);
+    return turn > 1e-3 && turn < 0.55 && Math.abs(e.length() / len - 1) < 0.05;
+  });
+}
+
+// Arête sous la souris : { f1, f2, a, b, curved } ou null. Le clic peut tomber juste à côté de la
+// pièce (arête de silhouette) : on cherche aussi autour.
+export function edgeUnder(vp, mesh, ev, cache = {}) {
+  if (!vp.part || !mesh?.triangles.length) return null;
+  const r = vp.renderer.domElement.getBoundingClientRect(), m = new THREE.Vector2(ev.clientX - r.left, ev.clientY - r.top);
+  const px = (p) => { const v = p.clone().project(vp.camera); return new THREE.Vector2(((v.x + 1) / 2) * r.width, ((1 - v.y) / 2) * r.height); };
+  let hit = null;
+  for (const [dx, dy] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]]) {
+    hit = vp.ray({ clientX: ev.clientX + dx, clientY: ev.clientY + dy }).intersectObject(vp.part)[0];
+    if (hit) break;
+  }
+  if (!hit) return null;
+  if (cache.mesh !== mesh || !cache.f?.tris.includes(hit.faceIndex)) { cache.mesh = mesh; cache.f = planarFace(mesh, hit.faceIndex); cache.sides = border(mesh, cache.f); }
+  let best = null, d0 = REACH;
+  for (const s of cache.sides) {
+    const a = px(s.a), b = px(s.b), ab = b.clone().sub(a), t = Math.max(0, Math.min(1, m.clone().sub(a).dot(ab) / (ab.lengthSq() || 1)));
+    const d = a.addScaledVector(ab, t).distanceTo(m);
+    if (d < d0) { d0 = d; best = s; }
+  }
+  if (!best) return null;
+  const f2 = planarFace(mesh, best.u), shared = sharedEdge(cache.f, faceLoops(mesh, cache.f), f2);
+  const other = border(mesh, f2), b = shared && shared.p0.clone().addScaledVector(shared.e, shared.len);
+  return { f1: cache.f, f2, a: shared?.p0 ?? best.a, b: b ?? best.b, curved: !shared || curved(cache.sides, best) || other.some((s) => s.i === best.j && s.j === best.i && curved(other, s)) };
+}
+
+// Trait épais (quelques pixels à l'écran), visible à travers la pièce.
+export function edgeMark(vp, a, b) {
+  const len = a.distanceTo(b), mid = a.clone().add(b).multiplyScalar(0.5), w = vp.camera.position.distanceTo(mid) * 0.004;
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(w, w, len, 8), new THREE.MeshBasicMaterial({ color: 0xff8a3d, depthTest: false }));
+  o.position.copy(mid); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); o.renderOrder = 3;
+  return o;
+}

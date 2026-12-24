@@ -76,6 +76,8 @@ export class Dialogs {
     this.preview = obj;
     if (!obj) return;
     obj.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, flatShading: true }); });
+    // Matière retirée : visible à travers la pièce (un perçage était caché dedans jusqu'à OK).
+    if (color === OP_COLOR.cut) obj.traverse((o) => { if (o.isMesh) { o.material.depthTest = false; o.renderOrder = 2; } });
     this.ctx.scene.add(obj);
   }
 

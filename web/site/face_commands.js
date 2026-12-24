@@ -1,8 +1,9 @@
 // Commandes qui commencent par un clic sur une face plane de la pièce (Black Book ch. 4 et 6) :
-// perçage, pousser/tirer, congé et chanfrein d'arête (deux faces).
+// perçage, pousser/tirer, congé et chanfrein (une arête, ou ses deux faces).
 import * as THREE from 'three';
 import * as feats from './dialogs_features.js';
 import { faceLoops, frameCode, faceSketch } from './planes.js';
+import { edgeFinish, edgeUnder, edgeMark } from './dialogs_edge.js';
 import { textDialog } from './dialogs_text.js';
 
 export class FaceCommands {
@@ -12,8 +13,15 @@ export class FaceCommands {
     const { dialogs } = ctx, mesh = () => ctx.mesh();
     // « Traversant » : jusqu'au point de la pièce le plus loin sous la face, plus 1 mm.
     const through = (p, n) => { const V = mesh().vertices; let d = 0; for (let i = 0; i < V.length; i += 3) d = Math.max(d, (p.x - V[i]) * n.x + (p.y - V[i + 1]) * n.y + (p.z - V[i + 2]) * n.z); return Math.ceil(Math.round((d + 1) * 1e3) / 1e3); }; // arrondi : le point cliqué est à 1e-6 près sur la face
-    const edge = (kind) => this.start('Cliquez la première face de l’arête', (h1, f1) =>
-      setTimeout(() => this.start('Cliquez la seconde face de l’arête', (h2, f2) => feats.edgeFinish(dialogs, kind, f1, faceLoops(mesh(), f1), f2, faceLoops(mesh(), f2), mesh()))));
+    // Congé, chanfrein : un clic sur l'arête ; sinon une face, puis l'autre.
+    const edge = (kind) => {
+      const finish = (f1, f2) => edgeFinish(dialogs, kind, f1, faceLoops(mesh(), f1), f2, faceLoops(mesh(), f2), mesh());
+      this.start('Cliquez une arête, ou l’une de ses deux faces', (h1, f1) => setTimeout(() => {
+        ctx.showFace?.(f1);
+        this.start('Cliquez la seconde face de l’arête', (h2, f2) => { ctx.showFace?.(null); finish(f1, f2); });
+      }));
+      if (this.act) this.edge = finish;
+    };
     this.commands = {
       hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => feats.hole(dialogs, hit.point.clone(), f.frame, through(hit.point, f.frame.z), faceSketch(dialogs.ctx.journal(), f))),
       presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => feats.pressPull(dialogs, f, faceLoops(mesh(), f), false, faceSketch(dialogs.ctx.journal(), f))),
@@ -51,11 +59,27 @@ export class FaceCommands {
   // Extrusion d'une face plane (sans esquisse), même dialogue que Pousser/tirer.
   extrude(f) { this.ctx.clearFace?.(); feats.pressPull(this.ctx.dialogs, f, faceLoops(this.ctx.mesh(), f), true, faceSketch(this.ctx.dialogs.ctx.journal(), f)); }
   get active() { return this.act != null; }
+  // Arête survolée pendant Congé ou Chanfrein : montrée avant le clic.
+  hover(e) {
+    if (!this.edge) return;
+    const { viewport: vp } = this.ctx, u = e.buttons ? null : edgeUnder(vp, this.ctx.mesh(), e, (this.cache ??= {}));
+    this.unmark();
+    if (u && !u.curved) vp.scene.add((this.mark = edgeMark(vp, u.a, u.b)));
+  }
+  unmark() { if (this.mark) { this.ctx.viewport.scene.remove(this.mark); this.mark.geometry.dispose(); this.mark = null; } }
+  // Clic pendant Congé ou Chanfrein : vrai s'il a pris une arête.
+  pickEdge(e) {
+    const u = this.edge && edgeUnder(this.ctx.viewport, this.ctx.mesh(), e, (this.cache ??= {}));
+    if (!u) return false;
+    if (u.curved) { this.ctx.notify('Congé et chanfrein : arêtes droites seulement, celle-ci est courbe.', true); return true; }
+    const finish = this.edge; this.cancel(); finish(u.f1, u.f2);
+    return true;
+  }
   start(text, act) {
     const m = this.ctx.mesh();
     if (!m || !m.triangles.length) { this.ctx.notify('Pas de pièce.', true); return; }
     this.act = act; this.ctx.hint(`${text} (Échap pour annuler).`);
   }
-  cancel() { this.act = null; this.ctx.hint(null); }
+  cancel() { this.act = this.edge = null; this.unmark(); this.ctx.showFace?.(null); this.ctx.hint(null); }
   onFace(hit, f) { const a = this.act; this.cancel(); a(hit, f); }
 }

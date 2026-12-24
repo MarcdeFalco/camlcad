@@ -1,6 +1,7 @@
 // Ligne d'état : ce que la pièce mesure d'abord (c'est ce qu'on vérifie avant d'imprimer),
 // puis les triangles ; les temps de calcul restent dans l'infobulle.
-const mm = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
+// Un cylindre de rayon 10, en facettes, mesure 19,99 : on lit 20.
+const mm = (x) => { const d = Math.round(x * 10) / 10; return String(Math.abs(x - d) < 0.015 ? d : Math.round(x * 100) / 100).replace('.', ','); };
 
 export function partSize(vertices) {
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
