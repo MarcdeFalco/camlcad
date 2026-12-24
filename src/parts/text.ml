@@ -121,10 +121,23 @@ let chars s =
    (0,2 mm à 10 mm de haut) et se soudaient à l'impression. *)
 let advance = 6.
 
-let strokes s =
-  List.concat (List.mapi (fun i g -> List.map (List.map (fun q -> V2.add q (V2.v (advance *. float i) 0.))) g) (chars s))
+(* Interligne : l'accent d'une ligne (8,4) touche presque la cédille de celle du dessus (-1,6). *)
+let leading = 11.
+let rows s = List.map chars (String.split_on_char '\n' s)
 
-let width ~size s = match chars s with [] -> 0. | l -> ((advance *. float (List.length l)) -. 2.) *. size /. 6.
+let strokes s =
+  let rows = rows s in
+  let row j r =
+    let y = leading *. float (List.length rows - 1 - j) in
+    List.concat (List.mapi (fun i g -> List.map (List.map (fun q -> V2.add q (V2.v (advance *. float i) y))) g) r)
+  in
+  List.concat (List.mapi row rows)
+
+let width ~size s =
+  let n = List.fold_left (fun n r -> max n (List.length r)) 0 (rows s) in
+  if n = 0 then 0. else ((advance *. float n) -. 2.) *. size /. 6.
+
+let height ~size s = size *. (1. +. (leading /. 6. *. float (List.length (rows s) - 1)))
 
 (* Rectangle d'épaisseur w autour du segment [a, b], bouts carrés (sens direct). *)
 let bar w a b =
@@ -140,7 +153,7 @@ let profile ?(center = false) ?stroke ~size s =
   let w = match stroke with Some w -> w | None -> size /. 7. in
   if w <= 0. then invalid_arg "Text.profile : stroke <= 0";
   let k = size /. 6. in
-  let shift = if center then V2.v (-.width ~size s /. 2.) (-.size /. 2.) else V2.zero in
+  let shift = if center then V2.v (-.width ~size s /. 2.) (-.height ~size s /. 2.) else V2.zero in
   let pt q = V2.add (V2.scale k q) shift in
   let bars =
     List.concat_map
@@ -157,7 +170,7 @@ let on_cylinder ?stroke ?(cut = false) ?(turn = 0.) ~r ~depth ~size s =
   if not (r > 0. && depth > 0. && size > 0. && w > 0.) then fail "cote négative ou nulle";
   if cut && depth >= r then fail "gravure plus profonde que le rayon";
   let k = size /. 6. in
-  let shift = V2.v (-.width ~size s /. 2.) (-.size /. 2.) in
+  let shift = V2.v (-.width ~size s /. 2.) (-.height ~size s /. 2.) in
   let pt q = V2.rotate ~deg:turn (V2.add (V2.scale k q) shift) in
   (* L'arbre est à facettes : [play] couvre l'écart entre ses cordes et le cylindre. *)
   let play = 0.01 +. (0.004 *. r) in

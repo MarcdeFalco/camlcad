@@ -56,6 +56,7 @@ rm -rf "$OUT/site" && cp -R "$CI" "$OUT/site"
 if [ $asis = 0 ]; then
   cp "$ROOT"/web/site/*.js "$ROOT"/web/site/*.html "$ROOT"/web/site/*.css "$OUT/site/"
   cp "$ROOT"/examples/*.ml "$OUT/site/examples/"
+  mkdir -p "$OUT/site/fonts" && cp "$ROOT"/web/site/fonts/* "$OUT/site/fonts/"
 fi
 
 "$ROOT/scripts/cdn-local.sh" "$OUT/cdn"

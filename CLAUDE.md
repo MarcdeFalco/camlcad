@@ -28,7 +28,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 ## Structure
 - `src/geom` (`Geom`) : V2, V3, Frame, Plane, Axis, Bbox.
 - `src/core` (`Cad`) : Loc, Mesh, Kernel (signature), Profile, Shape, Eval, Doc.
-- `src/export` (`Cad_export`) : Stl (export, relecture, `of_file` des STL importés), Threemf.
+- `src/export` (`Cad_export`) : Stl (export, relecture, `of_file` des STL importés), Threemf (un filament par couleur, écriture PrusaSlicer ou OrcaSlicer ; `web/export3mf.ml` répond à l'éditeur).
 - `test/` : contrats exécutables ; `Fake_kernel` sert à tester `Eval` sans noyau réel.
 - `src/kernel_manifold_native` : Manifold v3.5.5 (même version que le JS) par sa C API, stubs maison ; après une montée de version, `dune clean` (dune ne suit pas la bibliothèque externe) ; sans `_manifold/` la bibliothèque compile mais `available () = false`.
 - `test/suites` (`Kernel_suites`) : lois, géométrie des exemples, mécanismes, en foncteurs sur le noyau.
@@ -36,6 +36,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/core/sketch`, `nlsolve` : esquisses contraintes (monade, poignées typées), Gauss-Newton à pas de norme minimale.
 - `src/core/face` : faces planes d'un solide calculées sur l'arbre ; `Face.on feature "haut"` (`Face.at` : origine choisie, `Face.upto` pour une hauteur) = plan d'esquisse sur une face désignée par son nom, qui suit les paramètres et résiste à la renumérotation (l'éditeur l'écrit pour une esquisse sur une face) ; `Face.frame feature k`, par numéro, reste lu.
 - `src/core/rim` : bords ronds d'un solide calculés sur l'arbre ; `Rim.frame feature k` = repère de liaison au centre d'un cercle, `Rim.ball feature k` au centre d'une sphère.
+- `src/core/edge` : arête commune à deux faces désignées par leur nom ; `Edge.between feature "haut" "droite"`, `Edge.length` : le congé et le chanfrein de l'éditeur suivent ainsi les paramètres.
 - `src/core/round` : faces cylindriques nommées (axe, rayon, longueur visible) calculées sur l'arbre ; `barrel` (cylindres bruts), `inside` (point dans la matière). `Cad_parts.Thread.cut` s'en sert pour fileter une face.
 - `src/core/rib` : nervure jusqu'à la pièce (`Shape.rib`), région recalculée sur le maillage du corps, comme `hollow` pour la coque.
 - `src/core/sketch_desc` : esquisse décrite par l'éditeur (indices, contraintes nommées) → résolution et code `let%sketch`.
@@ -45,15 +46,20 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `web/live` (`Cad_live`), `web/live_compile.ml` : changer un nombre du code sans recompiler (littéraux lus dans une table) ; `Cad_steps`, `web/step_compile.ml` : modèle découpé en étapes, seules les nouvelles sont compilées ; toute erreur repasse par la compilation ordinaire.
 - `src/core/journal_json` : arbre de features en JSON (format dans le `.mli`).
 - `src/core/source_edit` : réécritures du source depuis la frise (cotes, → paramètre, `[@@suppress]`, renommer, supprimer), lexicales.
-- `src/parts` (`Cad_parts`) : pièces paramétriques réutilisables (`Gear` : développante, roues droites et coniques ; `Thread` : filetages ISO ; `Text` : police à traits ; `Gearing` : couronne, crémaillère, chevrons, mise en phase ; `Worm` : vis sans fin et roue ; `Pivot` : axe clipsé, pointes captives ; `Cam` : lois et profils de came ; `Slide` : queue d'aronde ; `Snap` : languettes à clip).
-- `src/mech` (`Cad_mech`) : `Part` (solide + ports), `Joint` (encastrement, pivot, glissière, vis, cylindrique, rainure, plane, rotule : zéro à trois coordonnées chacune), `Assembly` (arbre + boucles + couplages + lois de transmission résolus par `Nlsolve`, balayage, interférences, jeux ; `assemble` : liaisons dans n'importe quel ordre).
+- `src/parts` (`Cad_parts`) : pièces paramétriques réutilisables (`Gear` : développante, roues droites et coniques ; `Thread` : filetages ISO ; `Text` : police à traits ; `Font` : texte dans un fichier .ttf, contre fontTools dans `test/test_font.ml` ; `Gearing` : couronne, crémaillère, chevrons, mise en phase ; `Worm` : vis sans fin et roue ; `Pivot` : axe clipsé, pointes captives ; `Cam` : lois et profils de came ; `Slide` : queue d'aronde ; `Snap` : languettes à clip).
+- `src/mech` (`Cad_mech`) : `Part` (solide + ports), `Joint` (encastrement, pivot, glissière, vis, cylindrique, rainure, plane, rotule : zéro à trois coordonnées chacune), `Assembly` (arbre + boucles + couplages + lois de transmission résolus par `Nlsolve`, balayage, interférences, jeux ; `assemble` : liaisons dans n'importe quel ordre), `Rigid` (groupes de pièces encastrées), `Contact` (recouvrements et jeux ; deux pièces encastrées ensemble se comparent dans leur propre repère).
 - `ppx/` (`ppx_cad`) : `let%feat`, `let%param`, `let%sketch` ; positions au format `__POS__` (voir `Loc`).
 - `examples/` (`Cad_examples`) : pièces de référence (support, engrenage, charnière, patte esquissée, bielle-manivelle), `all` ; `mechanisms` : bibliothèque de mécanismes imprimables, vérifiée par `test/suites/library_geom.ml` (solides fermés, course sans contact, variantes). Un exemple ajouté va aussi dans `web/site/documents.js` et `web/site/examples/dune`.
 - `bin/cad` : CLI natif (résumé, export STL/3MF, mécanismes à la pose de repos).
 - `bin/cad_tree` : `dune exec cad-tree -- PIÈCE -D nom=valeur` → JSON.
 - `web/` : éditeur web (toplevel OCaml + ppx dans un worker, three.js, CodeMirror), voir `web/README.md`.
 - `web/site/` (une ligne par module, pour que deux PR n'entrent pas en conflit) :
-  - `main.js` : worker, code, commandes.
+  - `main.js` : worker, code, commandes, résultats.
+  - `sketch_open.js` : choix du plan ou de la face, ouvrir et rouvrir une esquisse.
+  - `sketch_buttons.js` : boutons d'esquisse, terminer en…, abandonner.
+  - `shortcuts.js` : lancer une commande : boutons, clic droit, clavier.
+  - `code_errors.js` : message et soulignement d'une erreur du code.
+  - `feature_line.js` : ligne de l'étape choisie, surlignée dans le code.
   - `viewport.js` : vue, pièce affichée, plans d'origine.
   - `view_camera.js` : cadrage, cube de vue.
   - `view_styles.js` : styles d'affichage, zébrures, dépouille.
@@ -66,7 +72,8 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `dialogs_features.js` : combiner, déplacer, échelle.
   - `dialogs_paths.js` : nervure, tuyau, lissage et balayage depuis l'esquisse.
   - `rib_plane.js` : nervure dans le plan, jusqu'à la pièce.
-  - `dialogs_text.js` : texte.
+  - `dialogs_text.js` : texte ; `fonts.js` : polices du site (`web/site/fonts`) et ouvertes, aperçu par le worker (`web/text_worker.ml`).
+  - `inlay.js` : incrustation d'une autre couleur (opération « inlay » d'un dialogue).
   - `sketch.js` : éditeur d'esquisse.
   - `sketch_constraints.js` : contraintes et cotes proposées pour la sélection.
   - `sketch_marks.js` : cotes, symboles, élastique.
@@ -174,7 +181,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/parts/grid` (`Cad_parts.Grid`) : motif de trous réparti sur une région (hexagones, ronds, carrés) ; `web/site/dialogs_grid.js` : son dialogue.
 - `src/parts/repeat` (`Cad_parts.Repeat`) : copies autour d’un axe quelconque ou le long d’un chemin ; `web/site/dialogs_pattern.js` : dialogue Réseau, `dialogs_mirror.js` : Symétrie (plan ou face), `repeat.js` : aperçu, `cylinder_face.js` : axe d’un cylindre cliqué.
 - `src/parts/swept` (`Cad_parts.Swept`) : balayage vrillé, réduit ou partiel, ressort, pointe d’un lissage ; `web/site/dialogs_spring.js` : dialogue Ressort.
-- `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/` ; `pieces_*.spec.js` : dix objets utiles aux cotes fixées d'avance, gestes communs dans `atelier.js`.
+- `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/` ; `pieces_*.spec.js` : dix objets utiles aux cotes fixées d'avance, gestes communs dans `atelier.js` ; `cube_pliant_*.spec.js` : cube pliant refait au clic (`cube_pliant.js`).
 - `docs/couverture-ch3-ch4.md` : outils des chapitres 3 et 4 du Black Book, présents, testés, à faire ou écartés ; à tenir à jour.
 - Suivi du sprint : `SPRINT.md`.
 

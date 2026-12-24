@@ -3,15 +3,19 @@
     texte est leur union. Majuscules A-Z avec leurs accents (É, À, Ç, Ñ…), chiffres, espace,
     [- . , : / + = ? ! ( ) _ &], apostrophe et guillemet droits ; minuscules prises en majuscules, autres caractères :
     [?]. Une lettre occupe 4 × 6 unités, avance de 6 ; l'unité vaut [size / 6] mm. Un accent
-    monte à 8,4 unités, une cédille descend à -1,6. *)
+    monte à 8,4 unités, une cédille descend à -1,6. ["\n"] passe à la ligne, 11 unités plus bas.
+    Pour une vraie police, voir {!Font}. *)
 
 val strokes : string -> Geom.V2.t list list
 (** Traits du texte en unités de la grille (ligne brisée ; un seul point : un point carré),
-    lettre i décalée de [6 i] en x, ligne de base en y = 0. *)
+    lettre i décalée de [6 i] en x, ligne de base de la dernière ligne en y = 0. *)
 
 val width : size:float -> string -> float
 (** Largeur du texte (mm), hors épaisseur de trait : [(6 n - 2) × size / 6] pour n
-    caractères (0 si vide). *)
+    caractères (0 si vide) ; la plus longue ligne s'il y en a plusieurs. *)
+
+val height : size:float -> string -> float
+(** Du pied de la dernière ligne au sommet des capitales de la première (mm) : [size] pour une ligne. *)
 
 val profile : ?center:bool -> ?stroke:float -> size:float -> string -> Cad.Profile.t
 (** Profil du texte de hauteur de capitale [size] (mm), trait [stroke] (défaut [size / 7]).

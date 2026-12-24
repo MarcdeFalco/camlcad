@@ -1,0 +1,144 @@
+open Cad
+open Cad_mech
+
+let model : Cad_mech.Assembly.t Doc.t =
+  let%param aisance = 0.6 [@range 0.15, 2.4] [@unit "mm"] in
+  let%param prise = 10. [@range 2.5, 40.] [@unit "mm"] in
+  let%param taquet = 2. [@range 0.5, 8.] [@unit "mm"] in
+  let%param lang = 5. [@range 1.25, 20.] [@unit "mm"] in
+  let%param jeu = 0.3 [@range 0.075, 1.2] [@unit "mm"] in
+  let%param axe = 2. [@range 0.5, 8.] [@unit "mm"] in
+  let%param e = 5. [@range 1.25, 20.] [@unit "mm"] in
+  let%param cote = 30. [@range 7.5, 120.] [@unit "mm"] in
+  let%feat boite1 = Shape.(cube (Geom.V3.v (cote) (cote) (e)) |> translate (Geom.V3.v (-. (cote /. 2.)) (-. (cote /. 2.)) 0.)) in
+  let%feat conge2 =
+    let rayon = (e /. 2.) in
+    let t = rayon in
+    let repere = Edge.between boite1 "haut" "droite" in
+    Shape.(extrude ~h:(Edge.length boite1 "haut" "droite" +. 0.02) (Profile.difference (Profile.polygon [ Geom.V2.v (-0.0141) (-0.0141); Geom.V2.v t (-0.01); Geom.V2.v t rayon; Geom.V2.v (-0.01) t ]) (Profile.translate (Geom.V2.v t rayon) (Profile.circle ~r:rayon))) |> translate (Geom.V3.v 0. 0. (-0.01)) |> place repere)
+  in
+  let%feat resultat2 = Shape.(boite1 - conge2) in
+  let%feat conge3 =
+    let rayon = (e /. 2.) in
+    let t = rayon in
+    let repere = Edge.between boite1 "haut" "arriere" in
+    Shape.(extrude ~h:(Edge.length boite1 "haut" "arriere" +. 0.02) (Profile.difference (Profile.polygon [ Geom.V2.v (-0.0141) (-0.0141); Geom.V2.v t (-0.01); Geom.V2.v t rayon; Geom.V2.v (-0.01) t ]) (Profile.translate (Geom.V2.v t rayon) (Profile.circle ~r:rayon))) |> translate (Geom.V3.v 0. 0. (-0.01)) |> place repere)
+  in
+  let%feat resultat3 = Shape.(resultat2 - conge3) in
+  let%feat conge4 =
+    let rayon = (e /. 2.) in
+    let t = rayon in
+    let repere = Edge.between boite1 "haut" "gauche" in
+    Shape.(extrude ~h:(Edge.length boite1 "haut" "gauche" +. 0.02) (Profile.difference (Profile.polygon [ Geom.V2.v (-0.0141) (-0.0141); Geom.V2.v t (-0.01); Geom.V2.v t rayon; Geom.V2.v (-0.01) t ]) (Profile.translate (Geom.V2.v t rayon) (Profile.circle ~r:rayon))) |> translate (Geom.V3.v 0. 0. (-0.01)) |> place repere)
+  in
+  let%feat resultat4 = Shape.(resultat3 - conge4) in
+  let%feat conge5 =
+    let rayon = (e /. 2.) in
+    let t = rayon in
+    let repere = Edge.between boite1 "avant" "haut" in
+    Shape.(extrude ~h:(Edge.length boite1 "avant" "haut" +. 0.02) (Profile.difference (Profile.polygon [ Geom.V2.v (-0.0141) (-0.0141); Geom.V2.v t (-0.01); Geom.V2.v t rayon; Geom.V2.v (-0.01) t ]) (Profile.translate (Geom.V2.v t rayon) (Profile.circle ~r:rayon))) |> translate (Geom.V3.v 0. 0. (-0.01)) |> place repere)
+  in
+  let%feat resultat5 = Shape.(resultat4 - conge5) in
+  let%feat boite6 = Shape.(cube (Geom.V3.v (e +. jeu +. 1.) (lang +. 2. *. jeu) (e +. 2.)) |> translate (Geom.V3.v (cote /. 2. -. e -. jeu) (-. lang /. 2. -. jeu) (-1.))) in
+  let%feat resultat6 = Shape.(resultat5 - boite6) in
+  let%feat reseau7 =
+    Shape.(union (List.init 4 (fun i -> boite6 |> rotate ~axis:Geom.V3.ez ~deg:(float i *. 90.))))
+  in
+  let%feat resultat7 = Shape.(resultat6 - reseau7) in
+  let%feat cylindre8 = Shape.(cylinder ~r:(axe /. 2.) ~h:(lang +. 2. *. jeu +. 1.) () |> rotate ~axis:Geom.V3.ex ~deg:(-90.) |> translate (Geom.V3.v (cote /. 2. -. e /. 2.) (-. lang /. 2. -. jeu -. 0.5) (e /. 2.))) in
+  let%feat resultat8 = Shape.(resultat7 + cylindre8) in
+  let%feat reseau9 =
+    Shape.(union (List.init 4 (fun i -> cylindre8 |> rotate ~axis:Geom.V3.ez ~deg:(float i *. 90.))))
+  in
+  let%feat resultat9 = Shape.(resultat8 + reseau9) in
+  let fond = Part.make ~color:(140, 154, 168) "fond" resultat9 in
+  let%feat boite10 = Shape.(cube (Geom.V3.v (cote -. e -. jeu) (cote) (e)) |> translate (Geom.V3.v (cote /. 2. +. jeu) (-. (cote /. 2.)) 0.)) in
+  let%feat conge11 =
+    let rayon = (e /. 2.) in
+    let t = rayon in
+    let repere = Edge.between boite10 "droite" "haut" in
+    Shape.(extrude ~h:(Edge.length boite10 "droite" "haut" +. 0.02) (Profile.difference (Profile.polygon [ Geom.V2.v (-0.0141) (-0.0141); Geom.V2.v t (-0.01); Geom.V2.v t rayon; Geom.V2.v (-0.01) t ]) (Profile.translate (Geom.V2.v t rayon) (Profile.circle ~r:rayon))) |> translate (Geom.V3.v 0. 0. (-0.01)) |> place repere)
+  in
+  let%feat resultat11 = Shape.(boite10 - conge11) in
+  let%feat boite12 = Shape.(cube (Geom.V3.v (e +. jeu +. 1.) (lang) (e)) |> translate (Geom.V3.v (cote /. 2. -. e) (-. lang /. 2.) 0.)) in
+  let%feat resultat12 = Shape.(resultat11 + boite12) in
+  let%feat conge13 =
+    let rayon = (e /. 2.) in
+    let t = rayon in
+    let repere = Edge.between boite12 "haut" "gauche" in
+    Shape.(extrude ~h:(Edge.length boite12 "haut" "gauche" +. 0.02) (Profile.difference (Profile.polygon [ Geom.V2.v (-0.0141) (-0.0141); Geom.V2.v t (-0.01); Geom.V2.v t rayon; Geom.V2.v (-0.01) t ]) (Profile.translate (Geom.V2.v t rayon) (Profile.circle ~r:rayon))) |> translate (Geom.V3.v 0. 0. (-0.01)) |> place repere)
+  in
+  let%feat resultat13 = Shape.(resultat12 - conge13) in
+  let%feat cylindre14 = Shape.(cylinder ~r:(axe /. 2. +. jeu) ~h:(lang +. 2.) () |> rotate ~axis:Geom.V3.ex ~deg:(-90.) |> translate (Geom.V3.v (cote /. 2. -. e /. 2.) (-. lang /. 2. -. 1.) (e /. 2.))) in
+  let%feat resultat14 = Shape.(resultat13 - cylindre14) in
+  let%feat boite15 = Shape.(cube (Geom.V3.v (e +. jeu +. 1.) (lang +. 2. *. jeu) (e +. 2.)) |> translate (Geom.V3.v (1.5 *. cote -. e -. e -. jeu) (-. lang /. 2. -. jeu) (-1.))) in
+  let%feat resultat15 = Shape.(resultat14 - boite15) in
+  let%feat cylindre16 = Shape.(cylinder ~r:(axe /. 2.) ~h:(lang +. 2. *. jeu +. 1.) () |> rotate ~axis:Geom.V3.ex ~deg:(-90.) |> translate (Geom.V3.v (1.5 *. cote -. e -. e /. 2.) (-. lang /. 2. -. jeu -. 0.5) (e /. 2.))) in
+  let%feat resultat16 = Shape.(resultat15 + cylindre16) in
+  let droite = Part.make ~color:(220, 120, 40) "droite" resultat16 in
+  let%feat boite17 = Shape.(cube (Geom.V3.v (cote -. e -. jeu) (cote) (e)) |> translate (Geom.V3.v (1.5 *. cote -. e +. jeu) (-. (cote /. 2.)) 0.)) in
+  let%feat boite18 = Shape.(cube (Geom.V3.v (e +. jeu +. 1.) (lang) (e)) |> translate (Geom.V3.v (1.5 *. cote -. e -. e) (-. lang /. 2.) 0.)) in
+  let%feat resultat18 = Shape.(boite17 + boite18) in
+  let%feat conge19 =
+    let rayon = (e /. 2.) in
+    let t = rayon in
+    let repere = Edge.between boite18 "haut" "gauche" in
+    Shape.(extrude ~h:(Edge.length boite18 "haut" "gauche" +. 0.02) (Profile.difference (Profile.polygon [ Geom.V2.v (-0.0141) (-0.0141); Geom.V2.v t (-0.01); Geom.V2.v t rayon; Geom.V2.v (-0.01) t ]) (Profile.translate (Geom.V2.v t rayon) (Profile.circle ~r:rayon))) |> translate (Geom.V3.v 0. 0. (-0.01)) |> place repere)
+  in
+  let%feat resultat19 = Shape.(resultat18 - conge19) in
+  let%feat cylindre20 = Shape.(cylinder ~r:(axe /. 2. +. jeu) ~h:(lang +. 2.) () |> rotate ~axis:Geom.V3.ex ~deg:(-90.) |> translate (Geom.V3.v (1.5 *. cote -. e -. e /. 2.) (-. lang /. 2. -. 1.) (e /. 2.))) in
+  let%feat resultat20 = Shape.(resultat19 - cylindre20) in
+  let couvercle = Part.make ~color:(60, 130, 210) "couvercle" resultat20 in
+  let%feat boite21 = Shape.(cube (Geom.V3.v (cote -. 2. *. e -. 2. *. jeu) (2. *. (cote /. 2. -. e -. jeu)) (e)) |> translate (Geom.V3.v (-. (cote /. 2. +. jeu +. cote -. 2. *. e -. 2. *. jeu)) (-. (-. (cote /. 2. -. e -. jeu) +. 2. *. (cote /. 2. -. e -. jeu))) 0.)) in
+  let%feat boite22 = Shape.(cube (Geom.V3.v (e +. jeu +. 1.) (lang) (e)) |> translate (Geom.V3.v (-. (cote /. 2. -. e +. e +. jeu +. 1.)) (-. (-. lang /. 2. +. lang)) 0.)) in
+  let%feat resultat22 = Shape.(boite21 + boite22) in
+  let%feat conge23 =
+    let rayon = (e /. 2.) in
+    let t = rayon in
+    let repere = Edge.between boite22 "haut" "droite" in
+    Shape.(extrude ~h:(Edge.length boite22 "haut" "droite" +. 0.02) (Profile.difference (Profile.polygon [ Geom.V2.v (-0.0141) (-0.0141); Geom.V2.v t (-0.01); Geom.V2.v t rayon; Geom.V2.v (-0.01) t ]) (Profile.translate (Geom.V2.v t rayon) (Profile.circle ~r:rayon))) |> translate (Geom.V3.v 0. 0. (-0.01)) |> place repere)
+  in
+  let%feat resultat23 = Shape.(resultat22 - conge23) in
+  let%feat cylindre24 = Shape.(cylinder ~r:(axe /. 2. +. jeu) ~h:(lang +. 2.) () |> rotate ~axis:Geom.V3.ex ~deg:(-90.) |> translate (Geom.V3.v (-. (cote /. 2. -. e /. 2. +. 0.)) (-. (-. lang /. 2. -. 1. +. lang +. 2.)) (e /. 2.))) in
+  let%feat resultat24 = Shape.(resultat23 - cylindre24) in
+  let%feat boite25 = Shape.(cube (Geom.V3.v ((prise +. aisance)) (taquet -. jeu +. 0.1 +. 1.) (taquet)) |> translate (Geom.V3.v (-. (cote -. e -. (prise +. aisance) /. 2. +. (prise +. aisance))) (-. (cote /. 2. -. e -. jeu -. (taquet -. jeu +. 0.1) +. taquet -. jeu +. 0.1 +. 1.)) ((e -. taquet) /. 2.))) in
+  let%feat resultat25 = Shape.(resultat24 - boite25) in
+  let%feat boite26 = Shape.(cube (Geom.V3.v ((prise +. aisance)) (taquet -. jeu +. 0.1 +. 1.) (taquet)) |> translate (Geom.V3.v (-. (cote -. e -. (prise +. aisance) /. 2. +. (prise +. aisance))) (-. (-. (cote /. 2. -. e -. jeu) -. 1. +. taquet -. jeu +. 0.1 +. 1.)) ((e -. taquet) /. 2.))) in
+  let%feat resultat26 = Shape.(resultat25 - boite26) in
+  let%feat boite27 = Shape.(cube (Geom.V3.v (taquet -. jeu +. 0.1 +. 1.) ((prise +. aisance)) (taquet +. aisance /. 2.)) |> translate (Geom.V3.v (-. (1.5 *. cote -. 2. *. e -. jeu -. (taquet -. jeu +. 0.1) +. taquet -. jeu +. 0.1 +. 1.)) (-. (-. (prise +. aisance) /. 2. +. (prise +. aisance))) ((e -. taquet) /. 2. -. aisance /. 2.))) in
+  let%feat resultat27 = Shape.(resultat26 - boite27) in
+  let gauche = Part.make ~color:(80, 170, 90) "gauche" resultat27 in
+  let%feat boite28 = Shape.(cube (Geom.V3.v (cote /. 2. -. e -. jeu +. cote /. 2.) (cote -. 2. *. e -. 2. *. jeu) (e)) |> translate (Geom.V3.v (-. (-. (cote /. 2. -. e -. jeu) +. cote /. 2. -. e -. jeu +. cote /. 2.)) (cote /. 2. +. jeu) 0.)) in
+  let%feat boite29 = Shape.(cube (Geom.V3.v (lang) (e +. jeu +. 1.) (e)) |> translate (Geom.V3.v (-. (-. lang /. 2. +. lang)) (cote /. 2. -. e) 0.)) in
+  let%feat resultat29 = Shape.(boite28 + boite29) in
+  let%feat conge30 =
+    let rayon = (e /. 2.) in
+    let t = rayon in
+    let repere = Edge.between boite29 "haut" "avant" in
+    Shape.(extrude ~h:(Edge.length boite29 "haut" "avant" +. 0.02) (Profile.difference (Profile.polygon [ Geom.V2.v (-0.0141) (-0.0141); Geom.V2.v t (-0.01); Geom.V2.v t rayon; Geom.V2.v (-0.01) t ]) (Profile.translate (Geom.V2.v t rayon) (Profile.circle ~r:rayon))) |> translate (Geom.V3.v 0. 0. (-0.01)) |> place repere)
+  in
+  let%feat resultat30 = Shape.(resultat29 - conge30) in
+  let%feat cylindre31 = Shape.(cylinder ~r:(axe /. 2. +. jeu) ~h:(lang +. 2.) () |> rotate ~axis:Geom.V3.ey ~deg:90. |> translate (Geom.V3.v (-. (-. lang /. 2. -. 1. +. lang +. 2.)) (cote /. 2. -. e /. 2.) (e /. 2.))) in
+  let%feat resultat31 = Shape.(resultat30 - cylindre31) in
+  let%feat boite32 = Shape.(cube (Geom.V3.v (taquet -. jeu +. 0.1 +. 1.) ((prise +. aisance)) (taquet)) |> translate (Geom.V3.v (-. (-. (cote /. 2. -. e -. jeu) -. 1. +. taquet -. jeu +. 0.1 +. 1.)) (cote -. e -. (prise +. aisance) /. 2.) ((e -. taquet) /. 2.))) in
+  let%feat resultat32 = Shape.(resultat31 - boite32) in
+  let arriere = Part.make ~color:(200, 70, 70) "arriere" resultat32 in
+  let%feat boite33 = Shape.(cube (Geom.V3.v (cote /. 2. -. e -. jeu +. cote /. 2.) (cote -. 2. *. e -. 2. *. jeu) (e)) |> translate (Geom.V3.v (-. (cote /. 2.)) (-. (cote /. 2. +. jeu +. cote -. 2. *. e -. 2. *. jeu)) 0.)) in
+  let%feat boite34 = Shape.(cube (Geom.V3.v (lang) (e +. jeu +. 1.) (e)) |> translate (Geom.V3.v (-. lang /. 2.) (-. (cote /. 2. -. e +. e +. jeu +. 1.)) 0.)) in
+  let%feat resultat34 = Shape.(boite33 + boite34) in
+  let%feat conge35 =
+    let rayon = (e /. 2.) in
+    let t = rayon in
+    let repere = Edge.between boite34 "haut" "arriere" in
+    Shape.(extrude ~h:(Edge.length boite34 "haut" "arriere" +. 0.02) (Profile.difference (Profile.polygon [ Geom.V2.v (-0.0141) (-0.0141); Geom.V2.v t (-0.01); Geom.V2.v t rayon; Geom.V2.v (-0.01) t ]) (Profile.translate (Geom.V2.v t rayon) (Profile.circle ~r:rayon))) |> translate (Geom.V3.v 0. 0. (-0.01)) |> place repere)
+  in
+  let%feat resultat35 = Shape.(resultat34 - conge35) in
+  let%feat cylindre36 = Shape.(cylinder ~r:(axe /. 2. +. jeu) ~h:(lang +. 2.) () |> rotate ~axis:Geom.V3.ey ~deg:90. |> translate (Geom.V3.v (-. lang /. 2. -. 1.) (-. (cote /. 2. -. e /. 2. +. 0.)) (e /. 2.))) in
+  let%feat resultat36 = Shape.(resultat35 - cylindre36) in
+  let%feat boite37 = Shape.(cube (Geom.V3.v (taquet -. jeu +. 0.1 +. 1.) ((prise +. aisance)) (taquet)) |> translate (Geom.V3.v (cote /. 2. -. e -. jeu -. (taquet -. jeu +. 0.1)) (-. (cote -. e -. (prise +. aisance) /. 2. +. (prise +. aisance))) ((e -. taquet) /. 2.))) in
+  let%feat resultat37 = Shape.(resultat36 - boite37) in
+  let avant = Part.make ~color:(150, 100, 190) "avant" resultat37 in
+  Doc.return
+    (Assembly.assemble
+       [ fond; droite; couvercle; gauche; arriere; avant ]
+       [])

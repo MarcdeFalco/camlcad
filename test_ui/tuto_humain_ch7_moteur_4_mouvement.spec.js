@@ -28,6 +28,6 @@ test('ch. 7 Practice 1 : moteur et renvoi d’angle (4) mouvement et contrôles'
     await expect(page.locator('#course-list li')).toHaveText([/^Aucune interférence de /], { timeout: 120000 }); await page.getByRole('button', { name: 'Fermer' }).click();
     await page.getByRole('button', { name: 'Jeux' }).click(); await expect(page.locator('#gap-list')).toContainText('pignon et roue 2', { timeout: 30000 }); await shot(page, 'ch7-e1-jeux');
     await expect(page.locator('#gap-list li.bad')).toHaveCount(0); await page.getByRole('button', { name: 'Fermer' }).click();
-    const file = page.waitForEvent('download'); await page.getByRole('button', { name: '3MF' }).click(); expect((await file).suggestedFilename()).toMatch(/\.3mf$/);
+    const file = page.waitForEvent('download'); await page.getByRole('button', { name: '3MF' }).click(); await page.getByRole('button', { name: 'Exporter' }).click(); expect((await file).suggestedFilename()).toMatch(/\.3mf$/);
   });
 });

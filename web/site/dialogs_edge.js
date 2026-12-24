@@ -6,6 +6,7 @@ import { row } from './dialogs.js';
 import { dims } from './dim_input.js';
 import { lit, litp, v3, v3n } from './dialogs_features.js';
 import { planarFace, faceLoops } from './planes.js';
+import { designation } from './face_names.js';
 import { RayBvh } from './ray_bvh.js';
 
 // ---------- Congé et chanfrein d'arête (ch. 6, Fillet / Chamfer) ----------
@@ -103,16 +104,45 @@ export function edgeFinish(d, kind, fa, la, fb, lb, mesh) {
         ? `Profile.difference (Profile.polygon [ ${O}; ${A}; Geom.V2.v t rayon; ${B} ]) (Profile.translate (Geom.V2.v t rayon) (Profile.circle ~r:rayon))`
         : `Profile.polygon [ ${O}; ${A}; ${B} ]`;
       // Arête vive : l'outil traverse l'arrondi d'une arête voisine, au lieu de s'arrêter à la face raccourcie.
-      let z0 = -eps, h = edge.len + 2 * eps;
+      let back = 0, ahead = 0;
       if (convex && mesh) {
-        const bvh = new RayBvh(Float64Array.from({ length: 3 * mesh.triangles.length }, (_, i) => mesh.vertices[3 * mesh.triangles[(i / 3) | 0] + (i % 3)])), back = overrun(bvh, p0, e.clone().negate(), d1, d2, t), ahead = overrun(bvh, p0.clone().addScaledVector(e, edge.len), e, d1, d2, t);
-        z0 -= back; h += back + ahead;
+        const bvh = new RayBvh(Float64Array.from({ length: 3 * mesh.triangles.length }, (_, i) => mesh.vertices[3 * mesh.triangles[(i / 3) | 0] + (i % 3)]));
+        back = overrun(bvh, p0, e.clone().negate(), d1, d2, t); ahead = overrun(bvh, p0.clone().addScaledVector(e, edge.len), e, d1, d2, t);
       }
-      const code = `  let%feat ${name} =\n${lets}    let repere = Geom.Frame.make ~origin:${v3(p0)} ~x:${v3n(d1)} ~z:${v3n(e)} in\n    Shape.(extrude ~h:${lit(Math.round(h * 100) / 100)} (${prof}) |> translate (Geom.V3.v 0. 0. ${litp(Math.round(z0 * 100) / 100)}) |> place repere)\n  in\n`;
+      // Arête connue par ses deux faces : l'outil la suit quand un paramètre la déplace ou l'allonge.
+      const E = namedEdge(d.ctx.journal?.(), fa, fb, p0, e, edge.len, back, ahead);
+      // Matière au-delà de l'arête nommée (l'outil dépasse de 1 mm la dernière qu'il doit prendre).
+      const more = (x) => (x > 1.02 ? x : 0), b0 = E ? more(back + E.start) : back, a0 = E ? more(ahead + edge.len - E.end) : ahead;
+      const r2 = (x) => Math.round(x * 100) / 100, over = r2(b0 + a0 + 2 * eps);
+      const repere = E ? `Edge.between ${convex ? '' : '~concave:true '}${E.args}` : `Geom.Frame.make ~origin:${v3(p0)} ~x:${v3n(d1)} ~z:${v3n(e)}`;
+      const h = E ? `(Edge.length ${E.args} +. ${lit(over)})` : lit(r2(edge.len + over));
+      const code = `  let%feat ${name} =\n${lets}    let repere = ${repere} in\n    Shape.(extrude ~h:${h} (${prof}) |> translate (Geom.V3.v 0. 0. ${litp(r2(-b0 - eps))}) |> place repere)\n  in\n`;
       d.ctx.insert(code, name, convex ? 'cut' : 'join', n);
     },
   });
   preview();
+}
+
+// L'arête des faces fa et fb, par leurs noms, si une étape du journal les porte et que leurs sommets
+// donnent une arête qui couvre celle du maillage (p0, len, le long de e) sans dépasser l'outil, de
+// -back à len + ahead (Cad.Edge : rien n'y est découpé). Rend { args, start, end }, bouts comptés depuis p0.
+export function namedEdge(journal, fa, fb, p0, e, len, back, ahead) {
+  if (fa.far || fb.far || !fa.plane || !fb.plane) return null;
+  const at = (a, i) => new THREE.Vector3(a[i], a[i + 1], a[i + 2]);
+  const same = (a, n, p, eps) => at(a, 0).distanceTo(n) < 1e-4 && Math.abs(at(a, 3).sub(p).dot(n)) < eps;
+  const on = (a, q) => Math.abs(q.clone().sub(at(a, 3)).dot(at(a, 0))) < 1e-5;
+  for (const ft of journal?.features ?? []) {
+    if (ft.suppressed || !ft.faces) continue;
+    const find = (f) => ft.faces.findIndex((a, k) => same(a, f.plane.n, f.plane.p, 1e-3) && designation(ft, k)?.on === 'on');
+    const ka = find(fa), kb = ka < 0 ? -1 : find(fb); if (kb < 0) continue;
+    const A = ft.faces[ka], B = ft.faces[kb], a = designation(ft, ka).arg, b = designation(ft, kb).arg;
+    const ts = ft.faces.filter((x) => [A, B].some((y) => same(x, at(y, 0), at(y, 3), 1e-5))).flatMap((x) => {
+      const out = []; for (let i = 6; i < x.length; i += 3) { const q = at(x, i); if (on(A, q) && on(B, q)) out.push(q.sub(p0).dot(e)); } return out;
+    });
+    const start = Math.min(...ts), end = Math.max(...ts), tol = 1e-3;
+    if (start < tol && end > len - tol && start > -back - 0.02 && end < len + ahead + 0.02) return { args: `${ft.name} ${a} ${b}`, start, end };
+  }
+  return null;
 }
 
 // ---------- Choix de l'arête dans la vue ----------

@@ -132,6 +132,10 @@
     { "n": "balls", "t": "Shape.t -> t list", "d": "Chaque Sphere de l'arbre, dans l'ordre (gauche puis droite, outils retranchés compris) : son centre, son rayon, et pour normal l'axe z du repère où elle est dessinée." },
     { "n": "ball", "t": "Shape.t -> int -> Geom.Frame.t", "d": "ball s k : repère au centre de la sphère k de balls s." }
   ],
+  "Edge": [
+    { "n": "between", "t": "?concave:bool -> Shape.t -> string -> string -> Geom.Frame.t", "d": "between s a b : repère de l'arête entre les faces a et b de s." },
+    { "n": "length", "t": "Shape.t -> string -> string -> float", "d": "Longueur de cette arête (mm) ; 1 pour le solide vide." }
+  ],
   "Geom.V2": [
     { "n": "v", "t": "float -> float -> t", "d": "" },
     { "n": "zero", "t": "t", "d": "" },
@@ -209,6 +213,13 @@
     { "n": "min_curvature", "t": "?steps:int -> base:float -> (float -> float) -> float", "d": "Plus petit rayon de courbure de la trajectoire, creux ou bosse : le galet doit être plus petit, sinon la came est rognée." },
     { "n": "max_pressure_angle", "t": "?steps:int -> base:float -> (float -> float) -> float", "d": "Plus grand angle entre la poussée du galet et le guidage du suiveur : au-delà de 30° environ, un suiveur imprimé coince." }
   ],
+  "Cad_parts.Font": [
+    { "n": "of_string", "t": "string -> t", "d": "Le contenu d'un fichier .ttf." },
+    { "n": "of_file", "t": "string -> t", "d": "of_string du contenu du fichier." },
+    { "n": "width", "t": "size:float -> t -> string -> float", "d": "Largeur de la plus longue ligne (mm), chasses comprises." },
+    { "n": "height", "t": "?line:float -> size:float -> t -> string -> float", "d": "Du pied de la dernière ligne au sommet des capitales de la première (mm)." },
+    { "n": "profile", "t": "?center:bool -> ?align:align -> ?line:float -> size:float -> t -> string -> Cad.Profile.t", "d": "Le texte ; \"\\n\" passe à la ligne." }
+  ],
   "Cad_parts.Gear": [
     { "n": "pitch_radius", "t": "module_:float -> teeth:int -> float", "d": "" },
     { "n": "tip_radius", "t": "module_:float -> teeth:int -> float", "d": "" },
@@ -272,8 +283,9 @@
     { "n": "skin", "t": "first:Geom.V2.t array -> last:Geom.V2.t array -> Geom.V3.t array list -> Cad.Shape.t", "d": "Peau tendue sur des anneaux successifs, tous du même nombre de sommets et joints sommet à sommet, fermée aux deux bouts." }
   ],
   "Cad_parts.Text": [
-    { "n": "strokes", "t": "string -> Geom.V2.t list list", "d": "Traits du texte en unités de la grille (ligne brisée ; un seul point : un point carré), lettre i décalée de 6 i en x, ligne de base en y = 0." },
-    { "n": "width", "t": "size:float -> string -> float", "d": "Largeur du texte (mm), hors épaisseur de trait : (6 n - 2) × size / 6 pour n caractères (0 si vide)." },
+    { "n": "strokes", "t": "string -> Geom.V2.t list list", "d": "Traits du texte en unités de la grille (ligne brisée ; un seul point : un point carré), lettre i décalée de 6 i en x, ligne de base de la dernière ligne en y = 0." },
+    { "n": "width", "t": "size:float -> string -> float", "d": "Largeur du texte (mm), hors épaisseur de trait : (6 n - 2) × size / 6 pour n caractères (0 si vide) ; la plus longue ligne s'il y en a plusieurs." },
+    { "n": "height", "t": "size:float -> string -> float", "d": "Du pied de la dernière ligne au sommet des capitales de la première (mm) : size pour une ligne." },
     { "n": "profile", "t": "?center:bool -> ?stroke:float -> size:float -> string -> Cad.Profile.t", "d": "Profil du texte de hauteur de capitale size (mm), trait stroke (défaut size / 7)." },
     { "n": "on_cylinder", "t": "?stroke:float -> ?cut:bool -> ?turn:float -> r:float -> depth:float -> size:float -> string -> Cad.Shape.t", "d": "Texte enroulé sur le flanc d'un arbre de rayon r et d'axe Z, centré au point (r, 0, 0) : il se lit de l'extérieur, en tournant dans le sens direct, le haut des lettres vers +z." }
   ],
