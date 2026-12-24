@@ -188,3 +188,22 @@ let model =
   await expect(page.locator('#status')).toContainText('40 × 30 × 5 mm');
   await expect(page.locator('#notice')).toContainText('« pion » ne donne plus aucune matière');
 });
+
+test('mécanisme : paramètre qui vide la pièce d’un composant, dit aussi', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.locator('.cm-content').click(); await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.insertText(`open Cad
+open Cad_mech
+let model =
+  let%param jeu = 0.2 in
+  let%feat plaque = Shape.cube (Geom.V3.v 40. 30. 5.) in
+  let%feat pion = Shape.(extrude ~h:3. (Profile.offset (-. jeu) (Profile.rect ~w:10. ~h:10. ())) |> translate (Geom.V3.v 10. 10. 5.)) in
+  let a = Part.make "plaque" plaque and b = Part.make ~at:(Geom.Frame.at 60. 0. 0.) "pion" pion in
+  Doc.return (Assembly.assemble [ a; b ] [])
+`);
+  await expect(page.locator('#status')).toContainText('2 pièces');
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.locator('#dialog input').first().fill('6');
+  await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(page.locator('#notice')).toContainText('« pion » ne donne plus aucune matière');
+});
