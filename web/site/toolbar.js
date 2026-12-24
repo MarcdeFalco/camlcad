@@ -16,7 +16,7 @@ export function groupMenus() {
       for (const m of document.querySelectorAll('.more-menu')) if (m !== menu) m.hidden = true;
       menu.hidden = !menu.hidden;
       const r = toggle.getBoundingClientRect();
-      menu.style.left = `${r.left}px`; menu.style.top = `${r.bottom + 2}px`;
+      menu.style.left = `${Math.max(0, Math.min(r.left, innerWidth - menu.offsetWidth - 4))}px`; menu.style.top = `${r.bottom + 2}px`; // jamais hors de l'écran (▾ du bout de la barre)
     };
     tools.append(toggle);
     document.body.append(menu);
