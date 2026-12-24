@@ -58,7 +58,23 @@ export function snapPoint(ed, q) {
   if (hits.length) return hits[0];
   const f = faceVertex(ed, q);
   if (f) return { ...f, kind: 'face', cons: [] };
-  // Dans le vide, près d'un axe du plan : posé dessus (sans contrainte : une cote peut l'en écarter).
+  if (ed.nearest(q)) return null;
+  // Dans le vide, près d'un axe du repère : tenu dessus si l'esquisse a son origine, sinon posé (une cote peut l'en écarter).
+  const a = axisSnap(ed, q);
+  if (a) return { ...a, kind: 'axis' };
   const ax = Math.abs(q.x) < t / 2, ay = Math.abs(q.y) < t / 2;
-  return (ax || ay) && !ed.nearest(q) ? { x: ax ? 0 : q.x, y: ay ? 0 : q.y, kind: 'axis', cons: [] } : null;
+  return ax || ay ? { x: ax ? 0 : q.x, y: ay ? 0 : q.y, kind: 'axis', cons: [] } : null;
+}
+
+// Axes du repère (le x et le y projetés d'un modeleur), en dernier recours (rien d'autre sous le
+// curseur), et seulement si l'esquisse a déjà son point fixe à l'origine : le point posé garde
+// le y (axe x) ou le x (axe y) de l'origine. Rend { x, y, cons: [[kind, origine, 0]] } ou null.
+export function axisSnap(ed, q) {
+  if (!q) return null;
+  const o = ed.pts.findIndex((p) => p.fixed && Math.hypot(p.x, p.y) < 1e-9);
+  if (o < 0) return null;
+  const t = ed.tol() * 0.6, ax = Math.abs(q.x), ay = Math.abs(q.y);
+  if (ay < t && ay <= ax) return { x: q.x, y: 0, cons: [['vdistance', o, 0]] };
+  if (ax < t) return { x: 0, y: q.y, cons: [['hdistance', o, 0]] };
+  return null;
 }

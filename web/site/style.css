@@ -233,3 +233,6 @@ ol.picklist { counter-reset:p; }
 .picklist li span { flex:1; overflow:hidden; text-overflow:ellipsis; }
 ol.picklist li:not(.hint) span::before { counter-increment:p; content:counter(p) '. '; color:var(--muted); }
 .picklist button { padding:0 5px; border:1px solid var(--line); border-radius:3px; background:var(--panel); cursor:pointer; font-size:11px; }
+/* Sélection par fenêtre en esquisse : trait plein (entièrement dedans), pointillé (touché). */
+#sketch-box { position:absolute; z-index:3; pointer-events:none; border:1px solid #1f6feb; background:rgba(31,111,235,.08); }
+#sketch-box.cross { border-style:dashed; background:rgba(46,204,113,.08); }

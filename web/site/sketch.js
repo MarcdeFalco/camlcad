@@ -1,21 +1,17 @@
 // Édition d'esquisse sur un plan (plans et faces : planes.js ; cotes, symboles et
 // élastique : sketch_marks.js). Le solveur est celui d'OCaml (worker, message
 // "sketch") ; « Terminer l'esquisse » passe la main à la boîte d'extrusion, qui écrit le code.
-import * as THREE from 'three';
-import { SketchMarks } from './sketch_marks.js';
-import { snapPoint } from './sketch_snap.js';
+import * as THREE from 'three'; import { SketchMarks } from './sketch_marks.js';
 import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick, ellipseClick, ellipseOutline } from './sketch_tools.js';
 import { parseDim } from './expr.js'; import { splitIntoFaces } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo } from './sketch_history.js';
-import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js';
-import { deleteSelection } from './sketch_delete.js';
-import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js';
+import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js'; import { snapPoint } from './sketch_snap.js';
+import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { rayFlip, drawnAngle } from './sketch_angle.js';
+import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
 import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf } from './sketch_parse.js';
-export { toggleConstruction };
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
 import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc, fillet } from './sketch_arcs.js';
 
-const $ = (id) => document.getElementById(id);
-const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
+const $ = (id) => document.getElementById(id); const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
 
 export { planarFace, basePlanes, frameCode } from './planes.js';
 
@@ -24,7 +20,7 @@ export class SketchEditor extends SketchMarks {
   constructor(ctx) {
     super();
     this.ctx = ctx; // { scene, camera, controls, renderer, solve(desc), mode(on), finish(data), done() }
-    this.group = null;
+    this.group = null; boxSelect(this); // sélection par fenêtre
   }
 
   // data : esquisse relue du code (sketch_parse.js) ; editing : { name } pour la réécrire.
@@ -206,6 +202,8 @@ export class SketchEditor extends SketchMarks {
   onSolved(m) {
     this.solving = Math.max(0, (this.solving ?? 0) - 1);
     if (!this.active) return;
+    const auto = this.autoCons; this.autoCons = null; // H/V déduite au tracé qui rend l'esquisse redondante ou incompatible : retirée
+    if (auto && (!m.ok || m.redundant > (this.redundant ?? 0)) && this.cons.includes(auto)) { this.cons.splice(this.cons.indexOf(auto), 1); this.changed(); return; }
     if (m.ok) {
       m.points.forEach(([x, y], i) => { if (this.pts[i]) { this.pts[i].x = x; this.pts[i].y = y; } });
       m.radii.forEach((r, i) => { if (this.circles[i]) this.circles[i].r = r; });
@@ -226,7 +224,7 @@ export class SketchEditor extends SketchMarks {
       out.push(['horizontal', 'Horizontale', L('l')], ['vertical', 'Verticale', L('l')], ['length', 'Longueur', L('l'), len(L('l')[0])]);
     }
     if (kinds === 'll') {
-      out.push(['parallel', 'Parallèles', L('l')], ['perpendicular', 'Perpendiculaires', L('l')], ['equal_length', 'Même longueur', L('l')], ['angle', 'Angle', L('l'), 90]);
+      out.push(['parallel', 'Parallèles', L('l')], ['perpendicular', 'Perpendiculaires', L('l')], ['equal_length', 'Même longueur', L('l')], ['angle', 'Angle', L('l'), drawnAngle(this, L('l'))]);
     }
     if (kinds === 'pp') {
       const [a, b] = L('p'), A = this.pts[a], B = this.pts[b];
@@ -240,7 +238,7 @@ export class SketchEditor extends SketchMarks {
     if (kinds === 'la' || kinds === 'al') out.push(['tangent_arc', 'Tangente', [L('l')[0], L('a')[0]]]);
     if (kinds === 'cc') out.push(['equal_radius', 'Même rayon', L('c')], ['concentric', 'Concentriques', L('c')]);
     if (kinds === 'lc' || kinds === 'cl') out.push(['tangent', 'Tangente', [L('l')[0], L('c')[0]]]);
-    if (kinds === 'pl' || kinds === 'lp') out.push(['on_line', 'Sur la droite', [L('p')[0], L('l')[0]]], ['midpoint', 'Milieu', [L('p')[0], L('l')[0]]]);
+    if (kinds === 'pl' || kinds === 'lp') out.push(['on_line', 'Sur la droite', [L('p')[0], L('l')[0]]], ['midpoint', 'Milieu', [L('p')[0], L('l')[0]]], ['point_line_distance', 'Distance au côté', [L('p')[0], L('l')[0]], this.pointLine(L('p')[0], L('l')[0])]);
     // Copies : réseau des éléments choisis, symétrie (la dernière ligne choisie est l'axe).
     if (s.length >= 1) out.push(['patternx', 'Réseau x', s.slice(), 3]);
     // Réseau circulaire : le dernier élément choisi est le centre (un point).
@@ -284,9 +282,10 @@ export class SketchEditor extends SketchMarks {
     this.asking = null;
     if (dflt !== undefined && !Number.isFinite(value)) { this.redraw(); return; }
     const ex = this.asked?.expr; this.asked = null; // cote en expression (paramètres)
-    if (kind === 'angle' && value != null) refs = orientAngle(this, refs, value); // angle orienté : du côté où il est déjà
+    const ray = kind === 'angle' && rayFlip(this.lines, refs); // angle dessiné entre demi-droites : supplément pour le solveur
+    if (kind === 'angle' && value != null) refs = orientAngle(this, refs, ray ? 180 - value : value); // angle orienté : du côté où il est déjà
     if (SketchMarks.REFS[kind] === 'pp') { const a = refs.map((i) => this.pts[i]); if (a.every((p) => p.fixed)) for (const p of a) if (p.auto) p.fixed = false; } // premier point, tenu faute de mieux : la cote à l'origine le place
-    this.cons.push(value === undefined ? { kind, refs } : { kind, refs, value: kind === 'radius' ? value / 2 : value, ...(ex ? { expr: kind === 'radius' ? `(${ex}) /. 2.` : ex } : {}) });
+    this.cons.push(value === undefined ? { kind, refs } : { kind, refs, value: kind === 'radius' ? value / 2 : value, ...(ray ? { ray } : {}), ...(ex ? { expr: kind === 'radius' ? `(${ex}) /. 2.` : ex } : {}) });
     this.sel = []; this.changed();
   }
 

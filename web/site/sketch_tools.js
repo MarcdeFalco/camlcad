@@ -70,6 +70,7 @@ function circle(ed, c, q) {
 import { slot } from './sketch_arcs.js';
 import { ellipseGeo, angleAt, pointOn, tangentPoints } from './sketch_curves.js';
 import { closeOpenProfile } from './sketch_trim.js';
+import { tangentArc } from './sketch_tangent.js';
 
 // Inférence (comme un modeleur) : un point posé sur une ligne y est contraint (au milieu s'il
 // en est proche), posé sur un cercle aussi ; n : élément le plus proche (SketchEditor.nearest).
@@ -168,6 +169,7 @@ export const TWO_CLICK = {
   slot: [slot, (A, q) => `entraxe ${fmt(Math.hypot(q.x - A.x, q.y - A.y))} mm`],
   polygon: [polygon, (A, q) => `R ${fmt(Math.hypot(q.x - A.x, q.y - A.y))} mm`],
   cpolygon: [cpolygon, (A, q) => `apothème ${fmt(Math.hypot(q.x - A.x, q.y - A.y))} mm`],
+  tarc: [(ed, a, q) => tangentArc(ed, a, q) >= 0, () => 'arc tangent'], // départ : le bout d'une ligne ou d'un arc
 };
 
 // Contour élastique (pointillés) de l'outil en cours, en coordonnées du plan.
@@ -229,8 +231,7 @@ export function polyClick(ed, q, at = null) {
     ed.lines.push([prev, i]);
     // Contrainte implicite : ligne presque horizontale ou verticale (à 3° près).
     const A = ed.pts[prev], B = ed.pts[i], ang = Math.abs(Math.atan2(B.y - A.y, B.x - A.x) * 180 / Math.PI) % 180, l = ed.lines.length - 1;
-    if (ang < 3 || ang > 177) cons(ed, 'horizontal', [l]);
-    else if (Math.abs(ang - 90) < 3) cons(ed, 'vertical', [l]);
+    if (ang < 3 || ang > 177 || Math.abs(ang - 90) < 3) { cons(ed, ang < 3 || ang > 177 ? 'horizontal' : 'vertical', [l]); ed.autoCons = ed.cons[ed.cons.length - 1]; } // retirée si elle rend l'esquisse redondante (sketch.js)
     // Bout accroché au point de tangence d'une ellipse : la ligne lui reste tangente.
     const on = ed.cons.find((c) => c.kind === 'on_ellipse' && c.refs[0] === i);
     if (on && tangentPoints(ellipseGeo(ed, on.refs[1]), A).some((X) => Math.hypot(X.x - B.x, X.y - B.y) < 1e-6)) cons(ed, 'tangent_ellipse', [l, on.refs[1], i]);
