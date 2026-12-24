@@ -115,3 +115,4 @@ sur macOS, Chromium ne démarre pas : lancer hors bac à sable.
 | `tuto_humain_ch6_crochet.spec.js` | Black Book ch. 6, Practical 1 (crochet) au clic humain : ligne partie du quadrant du Ø120, arc 3 points, ajuster sans éclat d'arc, congé R20 entre la ligne et le cercle, tuyau Ø25 balayé d'un seul tenant |
 | `tuto_humain_ch6_ecrou.spec.js` | Black Book ch. 6, Practical 2 (écrou papillon) au clic humain : paramètre D, trapèze accroché à l'axe x et coté en expressions de D, révolution, aile symétrique de 2, symétrie ; D = 14 fait suivre la base |
 | `tuto_regions_clic.spec.js` | Comme dans Fusion : pendant l'extrusion, régions choisies d'un clic dans la vue (anneau seul, puis la couronne ajoutée) |
+| `robustesse.spec.js` | Chasse aux bugs : Échap dans le champ de distance, paramètre hors plage refusé, annuler arrêté au document ouvert, fenêtre étroite, annuler / rétablir en esquisse |
