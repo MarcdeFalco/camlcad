@@ -135,13 +135,39 @@ export function faceLoops(mesh, face) {
 
 // Sommets de la pièce projetés sur le plan d'esquisse (repère f), sans doublons : ils
 // accrochent le curseur comme les arêtes projetées d'un modeleur (esquisse sur un plan milieu).
+// Les facettes d'un bord rond n'en sont pas : seuls comptent ses deux bouts vus de profil.
 export function modelPoints(mesh, f) {
   const V = mesh?.vertices; if (!V || V.length > 3 * 20000) return [];
-  const seen = new Set(), out = [];
+  const seen = new Set(), out = [], round = roundVertices(mesh, f);
   for (let i = 0; i < V.length; i += 3) {
+    if (round.has(i / 3)) continue;
     const dx = V[i] - f.origin.x, dy = V[i + 1] - f.origin.y, dz = V[i + 2] - f.origin.z;
     const x = Math.round((dx * f.x.x + dy * f.x.y + dz * f.x.z) * 100) / 100, y = Math.round((dx * f.y.x + dy * f.y.y + dz * f.y.z) * 100) / 100, k = `${x},${y}`;
     if (!seen.has(k)) { seen.add(k); out.push({ x, y }); }
+  }
+  return out;
+}
+
+// Sommets courants d'un bord rond : deux arêtes vives (dièdre de plus de 25°) presque dans le
+// prolongement l'une de l'autre, et dont les projections sur le plan ne reviennent pas en arrière.
+function roundVertices(mesh, f) {
+  const V = mesh.vertices, T = mesh.triangles, n = V.length / 3, at = (i) => [V[3 * i], V[3 * i + 1], V[3 * i + 2]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const unit = (a) => { const L = Math.hypot(...a) || 1; return [a[0] / L, a[1] / L, a[2] / L]; };
+  const edges = new Map(), sharp = new Map(), out = new Set();
+  for (let t = 0; t < T.length; t += 3) {
+    const P = at(T[t]), u = sub(at(T[t + 1]), P), v = sub(at(T[t + 2]), P);
+    const N = unit([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]);
+    for (let k = 0; k < 3; k++) {
+      const a = T[t + k], b = T[t + ((k + 1) % 3)], key = Math.min(a, b) * n + Math.max(a, b), M = edges.get(key);
+      if (!M) edges.set(key, N);
+      else if (dot(M, N) < 0.906) for (const [i, j] of [[a, b], [b, a]]) (sharp.get(i) ?? sharp.set(i, []).get(i)).push(unit(sub(at(j), at(i))));
+    }
+  }
+  const ex = [f.x.x, f.x.y, f.x.z], ey = [f.y.x, f.y.y, f.y.z];
+  for (const [i, ds] of sharp) {
+    if (ds.length !== 2 || dot(ds[0], ds[1]) > -0.94 || dot(ds[0], ds[1]) < -0.999999) continue;
+    if (dot(ds[0], ex) * dot(ds[1], ex) + dot(ds[0], ey) * dot(ds[1], ey) < -1e-6) out.add(i);
   }
   return out;
 }
