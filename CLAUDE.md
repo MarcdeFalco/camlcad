@@ -66,6 +66,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `rib_plane.js` : nervure dans le plan, jusqu'à la pièce.
   - `dialogs_text.js` : texte.
   - `sketch.js` : éditeur d'esquisse.
+  - `sketch_constraints.js` : contraintes et cotes proposées pour la sélection.
   - `sketch_marks.js` : cotes, symboles, élastique.
   - `sketch_tools.js` : outils à deux clics.
   - `sketch_arcs.js` : arcs, oblong, congé.
