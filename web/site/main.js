@@ -123,7 +123,7 @@ function gotoLine(n) {
 }
 const panel = codePanel({ code: () => view.state.doc.toString() });
 const { resultExpr, deleteSketch, deletePlane, insertFeature, insertLets, insertResult, insertParam, insertPlane, constructionPlanes, allPlanes, nextIndex, sketchesInCode } = codeEdits({
-  view, notify, changed: () => { clearTimeout(debounce); evalCode(); }, journal: () => journal, component: () => asm.comps.target(), region: () => asm.comps.region(),
+  view, notify, changed: () => { clearTimeout(debounce); evalCode(); }, journal: () => journal, component: () => asm.comps.target(), region: () => asm.comps.region(), newBody: (c, f) => asm.comps.addBody(c, f),
   beforeInsert: () => { if (selected != null) selectFeature(null, false); showFace(null); if (rollbackAt != null) { timeline.setMarker(null); notify('Retour arrière quitté : la nouvelle étape s’ajoute à la fin de l’historique.'); } }, // sinon elle partait, invisible, après le marqueur
 });
 // ---------- Vue 3D ----------
@@ -368,11 +368,11 @@ let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résul
 }
 // Maillage à modeler (pièce, ou composant ouvert) ; null : l'assemblage entier est affiché.
 function showMesh(m) {
-  lastMesh = m; const none = !m?.triangles.length; $('export-stl').disabled = none; $('drawing').disabled = none && !mech.active; $('print3d').disabled = none && !(mech.active && !asm.comps.active); $('export-3mf').disabled = none && !mech.active; // pièce vide : rien à exporter
+  lastMesh = m; const none = !m?.triangles.length; $('export-stl').disabled = $('export-3mf').disabled = none && !mech.active; $('drawing').disabled = none && !mech.active; $('print3d').disabled = none && !(mech.active && !asm.comps.active); // pièce vide : rien à exporter
   if (!m) vp.clearPart(); else if (rollbackAt == null) vp.setPart(m); else timeline.setMarker(rollbackAt);
 }
 // ---------- Export ----------
-const exporter = new Exporter({ worker, viewport: vp, dialogs, notify, mesh: () => lastMesh, name: () => docName(), download: (b, ext, name) => download(b, ext, name), highlight: () => { if (selected != null) featureMesh(selected, 0); } });
+const exporter = new Exporter({ worker, viewport: vp, dialogs, notify, mesh: () => lastMesh ?? mech.mesh(), parts: () => (mech.active ? mech.placed() : null), name: () => docName(), download: (b, ext, name) => download(b, ext, name), highlight: () => { if (selected != null) featureMesh(selected, 0); } });
 $('export-stl').onclick = () => exporter.stl(); $('export-3mf').onclick = () => exporter.threemf();
 $('print3d').onclick = () => print.open(); $('undo').onclick = () => (sketch.active ? sketchUndo(sketch) : undo(view)); $('redo').onclick = () => (sketch.active ? sketchRedo(sketch) : redo(view)); // en esquisse : ses propres tracés
 const drawingWs = new DrawingWorkspace({ notify, mesh: () => lastMesh ?? mech.assemblyMesh(), name: () => docName(), download: (b, ext, name) => download(b, ext, name) }); $('drawing').onclick = () => drawingWs.open();

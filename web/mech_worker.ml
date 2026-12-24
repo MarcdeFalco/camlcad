@@ -66,13 +66,7 @@ let reply cache ~fail id json timings (a : A.t) =
           (fun (j : Cad_mech.Joint.t) ->
             if j.kind = Fixed then None
             else
-              let lo, hi =
-                match (j.limits, j.kind) with
-                | Some r, _ -> r
-                | None, Revolute -> (-180., 180.)
-                | None, Screw _ -> (-1080., 1080.)
-                | None, _ -> (j.init -. 50., j.init +. 50.)
-              in
+              let lo, hi = A.travel a j.name in
               Some (jsobj [ ("name", str j.name); ("lo", num lo); ("hi", num hi); ("unit", str (if j.kind = Prismatic then "mm" else "°")) ]))
           (A.joints a)
       in

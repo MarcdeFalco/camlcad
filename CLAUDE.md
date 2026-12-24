@@ -132,7 +132,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `drawing_bom.js` : nomenclature et bulles d'un assemblage.
   - `drawing_pdf.js` : PDF vectoriel à l'échelle.
   - `assembly.js` : branchement de l'éditeur d'assemblage.
-  - `components.js` : composant ouvert, copie, dossiers.
+  - `components.js` : composant ouvert, nouveau corps, copie, dossiers.
   - `assembly_code.js` : réécritures de `Assembly.assemble` et `Part.make`.
   - `joint_snap.js` : accroches cliquées.
   - `mech_drag.js` : pièce tirée.
@@ -142,7 +142,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `cylinder_face.js` : axe et rayon d'une face cylindrique.
   - `dim_input.js` : champ de cote : nombre, calcul ou expression de paramètres.
   - `sketch_fillet.js` : outil Congé : sommet, ou deux courbes sans sommet commun.
-  - `export.js` : export STL et 3MF, corps séparés compris.
+  - `export.js` : export STL et 3MF, corps séparés et pièces d'un assemblage compris.
   - `dialogs_fasten.js` : bossages de vissage, clips.
   - `dialogs_grid.js` : motif de trous sur une région.
   - `dialogs_pattern.js` : réseau.
@@ -152,12 +152,13 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `dialogs_spring.js` : ressort.
   - `recents.js` : documents récents.
 - `web/gen_api` : `api.json` tiré des `.mli` ; après avoir changé un `.mli` visible des modèles, `dune build @web/gen_api/runtest` puis `dune promote`.
+- `skills/camlcad/` : skill Claude « écrire un fichier camlcad » (SKILL.md, `references/`, `examples/` ; les mécanismes y sont des liens vers `examples/`). `test/skill_doc` compile tous ses blocs ```` ```ocaml ```` et compare ses signatures au code : une API visible des modèles qui change ou s'ajoute fait échouer `dune test` tant que `references/` (ou `omissions.expected`, pour ce qui n'intéresse pas un modèle) ne suit pas. Géométrie des montages décrits : `test/suites/skill_geom.ml`. Archive à installer : `scripts/skill-zip.sh FICHIER.zip`.
+- `src/check` (`Cad_check`), `scripts/verifier-modele.sh FICHIER.ml…` : vérifie un modèle comme l'éditeur l'ouvrirait (noyau natif) : solides fermés, plateau, course sans contact, chaque paramètre à ses deux bornes.
 - `src/parts/boss` (`Cad_parts.Boss`) : bossages de vissage ; `web/site/dialogs_fasten.js` : leur dialogue ; `test/suites/parts_geom.ml` : géométrie des pièces de `Cad_parts` sur les deux noyaux (`test_js/parts.expected`).
 - `src/parts/snap` (`Cad_parts.Snap`) : clip d’assemblage, crochet et logement (retenue et passage vérifiés dans `parts_geom.ml`).
 - `src/parts/grid` (`Cad_parts.Grid`) : motif de trous réparti sur une région (hexagones, ronds, carrés) ; `web/site/dialogs_grid.js` : son dialogue.
 - `src/parts/repeat` (`Cad_parts.Repeat`) : copies autour d’un axe quelconque ou le long d’un chemin ; `web/site/dialogs_pattern.js` : dialogue Réseau, `dialogs_mirror.js` : Symétrie (plan ou face), `repeat.js` : aperçu, `cylinder_face.js` : axe d’un cylindre cliqué.
 - `src/parts/swept` (`Cad_parts.Swept`) : balayage vrillé, réduit ou partiel, ressort, pointe d’un lissage ; `web/site/dialogs_spring.js` : dialogue Ressort.
-- `skills/camlcad/` : skill Claude « écrire un fichier camlcad » (SKILL.md, `references/`, `examples/` compilés en bibliothèque, testés par `test/test_skill.ml`, `test_js/skill*.ml|mjs`). Toute évolution d'API visible des modèles se reporte dans `references/api.md`.
 - `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/`.
 - `docs/couverture-ch3-ch4.md` : outils des chapitres 3 et 4 du Black Book, présents, testés, à faire ou écartés ; à tenir à jour.
 - Suivi du sprint : `SPRINT.md`.

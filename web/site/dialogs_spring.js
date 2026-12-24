@@ -2,7 +2,7 @@
 // conique, donné par ses tours ou sa hauteur (Cad_parts.Swept.spring).
 import * as THREE from 'three';
 import { el } from './timeline.js';
-import { num, choice, row, OPS } from './dialogs.js';
+import { num, choice, row, BODY_OPS } from './dialogs.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
@@ -39,7 +39,7 @@ export function springDialog(d) {
     row('Sens', choice({ right: 'À droite', left: 'À gauche' }, 'right', (v) => { P.left = v === 'left'; preview(); })),
     row('Axe', choice({ z: 'Z', x: 'X', y: 'Y' }, P.axis, set('axis'))),
     row('Position', el('span', { className: 'xyz' }, ...['x', 'y', 'z'].map((k) => num(P.pos[k], (v) => { P.pos[k] = v; preview(); })))),
-    row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, set('op'))),
+    row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, set('op'))),
   ], {
     key: 'coil',
     ok: () => {

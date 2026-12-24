@@ -3,140 +3,110 @@ name: camlcad
 description: Écrire un fichier de modèle camlcad (.ml, CAO paramétrique en OCaml pour l'impression 3D et les mécanismes) qui s'ouvre tel quel dans l'éditeur camlcad. À utiliser quand on demande une pièce, un boîtier, un support, un engrenage, une charnière ou un mécanisme « pour camlcad » ou en OCaml paramétrique.
 ---
 
-# Produire un fichier camlcad
+# Écrire un fichier camlcad
 
-camlcad est une CAO paramétrique où **le code OCaml est la seule source de vérité** :
-l'éditeur web (façon Fusion 360) compile le fichier dans un toplevel OCaml avec le ppx
-`ppx_cad`, affiche la pièce, une frise des features et un curseur par paramètre. Le
-livrable de cette skill est **un seul fichier `.ml`** que l'utilisateur ouvre par
-*Fichier > Ouvrir…* (ou colle dans le panneau Code).
+camlcad est une CAO paramétrique où **le code OCaml est la seule source de vérité**. L'éditeur
+(https://marcdefalco.github.io/camlcad/) compile le fichier, affiche la pièce ou anime le mécanisme,
+montre une étape par `let%feat` et un curseur par `let%param`. Livrable : **un seul fichier `.ml`
+complet**, que l'utilisateur ouvre par *Fichier > Ouvrir…* ou colle dans le panneau Code.
 
-Avant d'écrire : lire `references/api.md` (signatures exactes) ; pour un mécanisme,
-`references/mecanismes.md` ; pour les cotes d'impression, `references/impression-3d.md`.
-Partir de l'exemple le plus proche dans `examples/` (tous vérifiés : ils compilent, leurs
-solides sont fermés, le mécanisme n'a pas d'interférence sur sa course).
+Avant d'écrire, lire `references/api.md` (signatures exactes ; ce qui n'y est pas n'existe pas),
+`references/mecanismes.md` si quelque chose bouge ou se clipse, `references/impression-3d.md` pour les cotes. Puis
+partir de l'exemple le plus proche : tous compilent et sont vérifiés (solides fermés, course sans
+contact).
 
 | Exemple | Montre |
 |---|---|
-| `examples/boite.ml` | boîte + couvercle emboîté, coins arrondis (`Profile.offset`), garde-fou `Doc.fail`, deux corps |
+| `examples/boitier.ml` | boîtier de carte électronique : coins arrondis, bossages de vis, grille d'aération, ouverture de connecteur, couvercle vissé |
 | `examples/equerre.ml` | esquisse contrainte `let%sketch` sur `Plane.xz`, gousset, trous fraisés |
-| `examples/molette.ml` | révolution, réseau circulaire, taraudage ISO (`Cad_parts.Thread`), texte gravé |
-| `examples/cremaillere.ml` | mécanisme : pignon (`Cad_parts.Gear`), crémaillère, pivot, glissière, couplage |
+| `examples/molette.ml` | révolution, réseau circulaire, taraudage ISO, texte gravé |
+| `examples/boite_clipsee.ml` | couvercle à crochets (`Snap`), retourné par son port, texte gravé sous une pièce |
+| `examples/reducteur.ml` | engrenages : phase, couplages, roues clipsées sur leurs axes |
+| `examples/coffret.ml` | charnière imprimée en place, deux coques |
+| `examples/boite_vissee.ml` | filets imprimés, liaison vis, pièce retournée pour l'impression |
+| `examples/quatre_barres.ml` | boucle fermée, poses de départ, bras superposés |
+| `examples/came.ml` | loi de mouvement, glissière en queue d'aronde |
 
-## Structure obligatoire
+## Structure
 
 ```ocaml
-(* Une ligne : ce qu'est la pièce et comment elle s'imprime. *)
+(* Plaque percée. S'imprime à plat, sans support. *)
 open Cad
-open Geom                      (* V2, V3, Frame, Plane sans préfixe *)
+open Geom
 
-let model : Shape.t Doc.t =    (* mécanisme : Cad_mech.Assembly.t Doc.t *)
+let model : Shape.t Doc.t =
   let%param longueur = 60. [@range 20., 150.] [@unit "mm"] in
   let%param epaisseur = 4. [@range 2., 10.] [@unit "mm"] in
   let%param diametre = 5. [@range 2., 10.] [@unit "mm"] in
-  let%feat plaque = Shape.cube (V3.v longueur 20. epaisseur) in
-  let%feat trou =
-    Shape.(cylinder ~r:(diametre /. 2.) ~h:(epaisseur +. 2.) () |> translate (V3.v (longueur /. 2.) 10. (-1.)))
-  in
-  let%feat piece = Shape.(plaque - trou) in
-  Doc.return piece
+  let%param trous = 3 [@range 1, 6] in
+  let pas = longueur /. float trous in
+  if pas < diametre +. 2. then Doc.fail "trous trop serrés : allongez la plaque ou réduisez leur nombre"
+  else
+    let%feat plaque = Shape.cube (V3.v longueur 20. epaisseur) in
+    let%feat percages =
+      let trou i =
+        Shape.(cylinder ~r:(diametre /. 2.) ~h:(epaisseur +. 2.) () |> translate (V3.v ((float i +. 0.5) *. pas) 10. (-1.)))
+      in
+      Shape.union (List.init trous trou)
+    in
+    let%feat piece = Shape.(plaque - percages) in
+    Doc.return piece
 ```
 
-- `open Cad` en tête ; une valeur **`model`** au niveau supérieur, annotée de son type
-  (`Shape.t Doc.t` ou `Cad_mech.Assembly.t Doc.t`) ; c'est elle que l'éditeur cherche.
-- `let%param` : toutes les cotes qu'on voudrait régler, valeur **littérale**,
-  flottante pour une cote (`5.`), entière pour un compte (`let%param dents = 24 [@range 8, 120]` rend un `int`), `[@range lo, hi]` (le défaut dedans) et `[@unit "mm"]` / `[@unit "°"]`.
-- `let%feat` : chaque étape de construction nommée (elle apparaît dans la frise, se
-  sélectionne, se supprime temporairement) ; le résultat final aussi, puis `Doc.return`.
-- Les calculs intermédiaires (`let r = d /. 2. in`, fonctions locales) sont du simple
-  OCaml entre les `let%`.
-- Les profils esquissés vont dans une fonction qui rend `Sketch.region Sketch.t`, liée par
-  `let%sketch p = profil ~cote1 ~cote2 in` (voir `examples/equerre.ml`).
-- Bibliothèques disponibles sans `open` : `Cad_parts` (Gear, Thread, Text), `Cad_mech`
-  (Part, Joint, Assembly), `Cad_export`. Rien d'autre (pas de bibliothèque tierce).
+- Une valeur **`model`** au niveau supérieur, annotée `Shape.t Doc.t` (une pièce, ou plusieurs corps
+  posés côte à côte) ou `Assembly.t Doc.t` (mécanisme, avec `open Cad_mech`).
+- `let%param nom = valeur [@range min, max] [@unit "mm"] in` : la valeur est un **littéral**, seul dans
+  l'expression. Flottant pour une cote (`5.`, bornes flottantes), entier pour un compte (`3`, bornes
+  entières, rend un `int`). Unités : `"mm"`, `"°"` ; aucune pour un compte ou un rapport. `let%param f = 0.4` sans
+  bornes n'a pas de curseur. Pas de booléen : un entier 0/1, et `Shape.empty` si l'option est absente.
+- `let%feat nom = solide in` : une étape de la frise, au nom parlant et unique. Le résultat final en est
+  une aussi. Noms en minuscules sans accent, hors mots-clés OCaml (`module_` et non `module`).
+- `let%sketch p = profil ~cote in` : résout une fonction qui rend `Sketch.region Sketch.t`, et donne un
+  `Profile.t`.
+- Le reste est de l'OCaml ordinaire entre les `let%` : calculs, fonctions locales ou de niveau
+  supérieur, `if … then Doc.fail "message" else` suivi de la suite. Le `let%` ne s'emploie que dans
+  `model` (ou une fonction qui rend un `Doc.t`), jamais dans l'expression d'un `let%feat`.
+- Bibliothèque standard OCaml, `Cad`, `Geom`, `Cad_parts`, `Cad_mech` ; aucune autre.
 
-## Conventions géométriques (sources d'erreurs fréquentes)
+## Ce qui fait échouer
 
-- Unités : **mm et degrés**. Arithmétique flottante : `+.` `-.` `*.` `/.`, `float i`,
-  `Float.pi`, `Float.round`. Paramètre entier : `int_of_float (Float.round p)`.
-- `Shape.cube (V3.v x y z)` : coin à l'origine (`~center:true` pour centrer).
-  `Shape.cylinder ~r ~h ()` : axe Z, de z = 0 à h (**le `()` est obligatoire**).
-  `Profile.rect ~w ~h ()` aussi. `Shape.sphere ~r` centrée.
-- `Shape.extrude ~h p` : le profil (plan XY) monte de z = 0 à h. Sur un autre plan :
-  `Shape.(extrude ~h p |> place Plane.xz)` ; `Plane.xz` = vue de face (x = X, y = Z),
-  extrusion vers **−Y** ; `Plane.yz` extrude vers +X ; `Plane.offset d plan` le décale.
-- `Shape.revolve p` : x du profil = rayon (≥ 0), y = hauteur ; l'axe devient Z.
-- `Shape.rotate ~axis ~deg` tourne autour d'un axe passant par **l'origine** : tourner
-  d'abord, translater ensuite. Rotation de +90° autour de Y : l'axe Z devient +X.
-- `Profile.polygon` : sommets dans l'ordre du contour, un sens ou l'autre, sans
-  auto-intersection. `Profile.offset` arrondit les coins.
-- Dans `Shape.( … )`, `+ - *` sont union, différence, intersection : y écrire les
-  opérations sur les formes, et faire l'arithmétique entière en dehors.
-- Les outils de coupe **dépassent** des faces (≥ 0,01 mm, typiquement 1 mm).
-- Aucune fonction de congé ou de chanfrein 3D : un chanfrein se fait par le profil
-  (révolution, extrusion d'un polygone) ou `~scale_top` / `~taper` d'une extrusion ; un
-  arrondi vertical par `Profile.offset`.
-- **Fonctions courtes.** Le toplevel de l'éditeur (OCaml 5) refuse une fonction dont la
-  pile dépasse un seuil (erreur « The external function caml_ensure_stack_capacity is not
-  available ») : au-delà d'une dizaine de `let` locaux ou d'expressions très imbriquées
-  dans une même fonction, découper (une fonction par pièce ou sous-ensemble, comme
-  `examples/cremaillere.ml`). Les `let%param` / `let%feat` de `model` ne comptent pas :
-  chacun ouvre sa propre fonction.
-- Pas d'exception : les fonctions qui lèvent `Invalid_argument` (`Thread.pitch` hors
-  M2–M24, `Gear.spur` avec moins de 4 dents, `Text.profile ~size:0.`…) se protègent
-  par les `[@range]` ou par un garde-fou :
-  ```ocaml
-  let open Doc.Syntax in
-  let* () = if rayon <= paroi then Doc.fail ~loc:(Loc.of_pos __POS__) "rayon trop petit" else Doc.return () in
-  ```
+- **Arithmétique flottante** : `+. -. *. /.`, `float i`, `2. *. r`, et parenthèses autour d'un argument
+  négatif : `V3.v (-1.) 0. (-.h)`.
+- Le `()` final de `Shape.cylinder ~r ~h ()`, `Profile.rect ~w ~h ()` et des fonctions de `Cad_parts` à
+  arguments optionnels.
+- `Shape.rotate` tourne autour de **l'origine** : tourner d'abord, translater ensuite. +90° autour de Y
+  amène l'axe Z sur +X ; −90° autour de X l'amène sur +Y.
+- Un profil extrudé monte de z = 0 à h. `|> place Plane.xz` le met debout, face à soi, et l'extrude vers
+  **−Y** : le décaler par `Plane.offset`.
+- Un outil de coupe **dépasse** la matière de 1 mm ; deux corps à réunir **se pénètrent** (0,01 mm au
+  moins) : des faces seulement confondues laissent une peau ou deux morceaux.
+- Pas de congé ni de chanfrein 3D : arrondi vertical par `Profile.offset`, chanfrein par le profil d'une
+  révolution, `~scale_top` ou `~taper`.
+- **Les bornes des paramètres** : l'utilisateur ira aux deux bouts de chaque curseur. Lier les cotes
+  dépendantes par le calcul, resserrer les `[@range]`, et pour les combinaisons impossibles,
+  `Doc.fail` avec un message qui dit quoi changer, **avant** la construction. Une fonction de
+  bibliothèque qui refuse une cote lève `Invalid_argument` : l'éditeur l'affiche, mais moins clairement.
 
-## Impression 3D (résumé ; détails dans `references/impression-3d.md`)
+## Impression 3D
 
-- Pièce posée sur le plateau : boîte englobante à **z = 0**, plus grande face plane en bas.
-  Plusieurs corps : côte à côte, tous à z = 0, séparés de 5 à 10 mm, réunis par `+`.
-- Parois ≥ 1,2 mm (2 mm pour un boîtier) ; surplombs ≤ 45° ; chanfreins dessous.
-- Jeux : glissant 0,2–0,3 ; imprimé en place 0,3–0,5 ; engrenage `~backlash:0.15` ;
-  trou de vis + 0,2 au rayon. Le jeu est toujours un `let%param jeu`.
-- Orienter pour que l'effort ne sépare pas les couches ; le dire dans le commentaire de tête.
+- Pièce (`Shape.t`) posée à **z = 0**, plus grande face plane en bas, dessinée dans sa position d'impression.
+  Plusieurs corps : côte à côte, tous à z = 0, écartés de 5 mm au moins.
+- Parois ≥ 1,2 mm (2 mm pour un boîtier), surplombs ≤ 45°, ponts courts.
+- Jeu : un `let%param` par usage ; 0,2 mm pour un emboîtement, 0,3 pour ce qui bouge ou se visse,
+  0,15 à 0,2 entre dents d'engrenage, 0,5 autour d'une carte ou d'un objet du commerce.
+- L'éditeur contrôle surplombs, épaisseurs, corps que la hauteur de couche souderait et interférences :
+  *Impression 3D* et *Interférences*.
 
 ## Démarche
 
-1. Reformuler la pièce : fonction, encombrement, interfaces (vis, axes, pièces voisines),
-   imprimante si connue. Choisir l'exemple le plus proche.
-2. Lister les paramètres (noms français en minuscules, sans accent ni mot-clé OCaml :
-   `module_` et non `module`) avec défaut, bornes, unité.
-3. Écrire les features dans l'ordre de modélisation : corps de base, ajouts, enlèvements,
-   résultat. Chaque `let%feat` a un nom parlant, unique.
-4. Relire avec la checklist ci-dessous, en calculant à la main au moins l'encombrement
-   et une cote critique (ex. jeu réel entre deux pièces).
-5. Livrer le fichier `nom_de_piece.ml` complet (jamais un extrait), puis en quelques lignes :
-   paramètres principaux, orientation d'impression, points à vérifier à la première
-   impression (jeux).
+1. Fixer la fonction, l'encombrement, les interfaces (vis, axes, carte, pièces voisines) et
+   l'orientation d'impression. Si une cote manque, en choisir une plausible et le dire.
+2. Écrire les paramètres, puis les étapes dans l'ordre : corps, ajouts, enlèvements, résultat.
+3. Relire en calculant à la main : l'encombrement, le z minimal de chaque corps, un jeu réel, et chaque
+   paramètre à ses deux bornes.
+4. Vérifier chaque appel dans `references/api.md` (labels, `()`, ordre des arguments).
+5. Livrer le fichier, puis en quelques lignes : paramètres principaux, orientation d'impression, ce qui
+   est à mesurer au premier essai (jeux).
 
-## Checklist de validation
-
-- [ ] `open Cad` en tête ; `open Geom` si `V3`, `V2`, `Frame`, `Plane` sont sans préfixe ;
-      `open Cad_mech` pour un mécanisme.
-- [ ] `let model : Shape.t Doc.t =` (ou `Cad_mech.Assembly.t Doc.t`) au niveau supérieur ;
-      la dernière expression est `Doc.return …`.
-- [ ] Chaque `let%param` : littéral (flottant, ou entier pour un compte), `[@range]` qui contient le défaut, unité ;
-      noms uniques. Chaque `let%feat` : nom unique ; le motif est une variable.
-- [ ] Toutes les fonctions et arguments existent dans `references/api.md` (labels exacts :
-      `~r ~h ()`, `~w ~h ()`, `~axis ~deg`, `~normal`, `~module_ ~teeth ()`).
-- [ ] Aucune fonction ordinaire avec plus d'une dizaine de `let` locaux (découper).
-- [ ] Arithmétique flottante partout (`2. *. r`, pas `2 * r`) ; pas d'entier dans `Shape.( )`.
-- [ ] Polygones sans auto-intersection ; esquisses à 0 degré de liberté.
-- [ ] Outils de coupe qui dépassent ; pièces jointes qui se chevauchent.
-- [ ] Encombrement calculé ; z min = 0 ; tient sur le plateau (≈ 200 × 200 mm par défaut).
-- [ ] Jeux et parois conformes ; le jeu est un paramètre.
-- [ ] Aucun `[@range]` extrême ne rend un profil vide ou ne déclenche `Invalid_argument`
-      (sinon garde-fou `Doc.fail`).
-- [ ] Mécanisme : ports nommés, axes z des ports = axes des liaisons, liaisons en arbre
-      depuis `~ground`, noms de liaisons donnés, couplages en bonnes unités.
-
-## Si un dépôt camlcad et OCaml sont disponibles
-
-Le fichier se vérifie pour de vrai : le copier dans `skills/camlcad/examples/`, puis
-`dune build @check 2>&1 | head -50` (compilation avec le ppx, avertissements stricts), et
-`Doc.run` du `model` dans un test (voir `test/test_skill.ml`). Sans dépôt, la checklist
-ci-dessus tient lieu de compilation : la parcourir ligne à ligne.
+Avec le dépôt camlcad sous la main, `scripts/verifier-modele.sh fichier.ml` compile le modèle, contrôle
+chaque solide, la course du mécanisme et tous les paramètres à leurs bornes.
