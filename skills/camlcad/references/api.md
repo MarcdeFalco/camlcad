@@ -289,7 +289,7 @@ module Thread : sig
   val rod : ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t
   val tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Shape.t   (* à SOUSTRAIRE ; dépasse déjà un peu *)
 end
-(* Texte à traits : A-Z avec accents, 0-9 espace - . , : / + = ? ! ' " ( ) _ & ; minuscules prises en capitales. *)
+(* Texte à traits : A-Z avec accents, 0-9 espace - . , : / + = ? ! ( ) _ & , apostrophe et guillemet droits ; minuscules prises en capitales. *)
 module Text : sig
   val width : size:float -> string -> float
   val profile : ?center:bool -> ?stroke:float -> size:float -> string -> Profile.t
