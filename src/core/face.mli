@@ -11,12 +11,14 @@
     - [Extrude] : bas, haut ; puis, sans torsion, ni dépouille, ni échelle du haut, un flanc
       par côté des polygones du profil (dans l'ordre de [Profile.view], unions et
       différences parcourues) ;
+    - [Revolve] : un disque ou une couronne par côté du profil perpendiculaire à l'axe (dans
+      l'ordre de [Profile.view]) ; puis, si l'angle est inférieur à 360°, les deux bouts ;
     - [Loft] : le premier profil (vers l'arrière), le dernier (vers l'avant) ;
     - [Cavity] : celles du corps, rentrées de l'épaisseur (ouvertures : juste au-dehors) ;
     - [Union], [Intersection] : celles de gauche puis de droite ; [Difference] : de même,
       celles de droite retournées (une face de l'outil devient une paroi du trou) ;
     - [Place], [Mirror], [Scale] : celles de l'enfant, transformées.
-    Les autres (sphère, révolution, balayage, maillage) n'en ont pas.
+    Les autres (sphère, balayage, maillage) n'en ont pas.
 
     Une face est un plan orienté : sa normale sort de la matière. Rien n'est découpé : une
     face recouverte par une union reste dans la liste. *)

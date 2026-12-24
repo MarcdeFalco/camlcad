@@ -301,7 +301,7 @@ export class SketchEditor extends SketchMarks {
   finish(kind = 'extrude') {
     if (this.solving && !this.pendingFinish) { this.waitFinish = kind; return true; } // cote tapée puis Entrée aussitôt : fin après la résolution
     if (this.pendingFinish) { this.pendingFinish = kind; return true; } // Terminer puis E aussitôt : la dernière demande l'emporte
-    if (['extrude', 'revolve', 'keep'].includes(kind) && !this.error && !this.split && splitIntoFaces(this)) { this.pendingFinish = kind; this.changed(); return true; } // régions du dessin, puis fin après résolution
+    if (['extrude', 'revolve', 'loft', 'keep'].includes(kind) && !this.error && !this.split && splitIntoFaces(this)) { this.pendingFinish = kind; this.changed(); return true; } // régions du dessin, puis fin après résolution
     const rib = (['rib', 'pipe', 'sweep'].includes(kind) && (this.openLines().length || (kind !== 'rib' && this.pipeSegments().length)) && !this.error) || (kind === 'holes' && this.freePoints().length && !this.error);
     if (!rib && !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length || (kind === 'keep' && (this.pts.length > 1 || this.circles.length))))) return false; // Terminer : toute esquisse dessinée
     const data = {
@@ -388,7 +388,7 @@ export class SketchEditor extends SketchMarks {
     $('sketch-rib').disabled = !(this.openLines().length && !this.error);
     $('sketch-pipe').disabled = $('sketch-sweep').disabled = !(this.pipeSegments().length && !this.error); // tuyau, balayage : coudes en arc, contours fermés aussi
     $('sketch-finish').disabled = !(this.code && !this.error && (this.pts.length > 1 || this.circles.length));
-    $('sketch-revolve').disabled = $('sketch-loft').disabled = $('sketch-extrude').disabled = !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length));
+    $('sketch-revolve').disabled = $('sketch-loft').disabled = $('sketch-extrude').disabled = !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length || this.arcs.length || this.lines.length > 2)); // contour de lignes et d'arcs : reconnu à la fin (finish)
     this.rubber = null; this.drawRubber(); this.drawLabels();
   }
 }

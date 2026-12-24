@@ -41,6 +41,15 @@ let rec planes (s : Shape.t) =
       let ends = [ pl (V3.neg V3.ez) V3.zero; pl V3.ez (V3.v 0. 0. h) ] in
       if twist <> 0. || scale_top <> 1. || taper <> 0. then ends
       else ends @ List.map (fun ((m : V2.t), (u : V2.t)) -> pl (V3.v m.x m.y 0.) (V3.v u.x u.y 0.)) (sides 1. profile)
+  | Revolve { profile; deg } ->
+      (* Le profil (x, y) tourne autour de z : un côté parallèle à x balaie un plan z = y. *)
+      let flat ((m : V2.t), (u : V2.t)) =
+        if Float.abs m.x < 1e-9 *. Float.abs m.y then Some (pl (V3.v 0. 0. m.y) (V3.v 0. 0. u.y)) else None
+      in
+      let a = deg *. Float.pi /. 180. in
+      List.filter_map flat (sides 1. profile)
+      @ (if Float.abs deg >= 360. then []
+         else [ pl (V3.neg V3.ey) V3.zero; pl (V3.v (-.sin a) (cos a) 0.) V3.zero ])
   | Loft { sections = (f0, _) :: _ as l; _ } ->
       let n = List.length l in
       let org i = Frame.origin (fst (List.nth l i)) in
@@ -71,7 +80,7 @@ let rec planes (s : Shape.t) =
         let div (v : V3.t) = V3.v (v.x /. k.x) (v.y /. k.y) (v.z /. k.z) in
         (* normale : par la transposée inverse ; elle reste sortante, même retournée *)
         List.map (fun p -> { normal = V3.normalize (div p.normal); point = mul p.point }) (planes c)
-  | Empty | Sphere _ | Revolve _ | Loft { sections = []; _ } | Sweep _ | Mesh _ -> []
+  | Empty | Sphere _ | Loft { sections = []; _ } | Sweep _ | Mesh _ -> []
 
 let frame_of_plane p =
   let n = V3.normalize p.normal in

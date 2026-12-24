@@ -51,3 +51,21 @@ let%expect_test "distance à une face : suit la hauteur, signée selon le repèr
     10 25 -20
     Face.distance : pas de face 99
     |}]
+
+let%expect_test "révolution : fond et dessus plats, bouts si l'angle est partiel" =
+  (* demi-profil d'un gobelet : fond de rayon 14, dessus de rayon 9 à la hauteur h *)
+  let gobelet ?deg h = Shape.revolve ?deg (Profile.polygon Geom.V2.[ v 0. 0.; v 14. 0.; v 14. 40.; v 9. h; v 0. h ]) in
+  let r x = Float.round x +. 0. in
+  let pp s = List.iter (fun (p : Face.plane) -> Printf.printf "n (%g %g %g) z %g\n" (r p.normal.x) (r p.normal.y) (r p.normal.z) p.point.z) (Face.planes s) in
+  pp (gobelet 73.);
+  pp_frame (Face.frame (gobelet 80.) 1);
+  pp (gobelet ~deg:180. 73.);
+  [%expect {|
+    n (0 0 -1) z 0
+    n (0 0 1) z 73
+    origine (0 0 80) x (1 0 0) z (0 0 1)
+    n (0 0 -1) z 0
+    n (0 0 1) z 73
+    n (0 -1 0) z 0
+    n (0 -1 0) z 0
+    |}]
