@@ -9,6 +9,14 @@ val polygon : Geom.V2.t list -> t
 (** Contour fermé, sans auto-intersection ; le dernier point est relié au premier. Le sens
     de parcours est indifférent. *)
 
+val path : string -> t
+(** Contours écrits comme un tracé SVG à commandes absolues, en mm, y vers le haut :
+    ["M 0 0 L 10 0 10 5 0 5 Z M 2 2 L 4 2 4 4 Z"]. [M] commence un contour, [L] (facultatif) ajoute des
+    points, [Z] ferme (tout contour l'est). Un contour dans un autre est un trou, un contour dans un trou
+    est plein (règle pair-impair), quel que soit leur sens ; les contours ne doivent pas se croiser. Pour un dessin importé trop
+    gros pour une esquisse : une chaîne se compile sans coût, même de milliers de points. Lève
+    [Invalid_argument] si le tracé est mal écrit ou vide. *)
+
 val rect : ?center:bool -> w:float -> h:float -> unit -> t
 val circle : r:float -> t
 val union : t -> t -> t
