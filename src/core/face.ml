@@ -89,6 +89,11 @@ let frame s k =
   | Some p when k >= 0 -> frame_of_plane p
   | _ -> invalid_arg (Printf.sprintf "Face.frame : pas de face %d" k)
 
+let distance f s k =
+  match List.nth_opt (planes s) k with
+  | Some p when k >= 0 -> V3.dot (V3.sub p.point (Frame.origin f)) (Frame.z_axis f)
+  | _ -> invalid_arg (Printf.sprintf "Face.distance : pas de face %d" k)
+
 let find ?(eps = 1e-4) s q =
   let n = V3.normalize q.normal in
   let rec go i = function

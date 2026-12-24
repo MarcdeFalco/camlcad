@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { el, fmt } from './timeline.js';
 import { num, choice, row, OPS } from './dialogs.js';
-import { distanceHandle } from './gizmo.js';
+import { distanceHandle } from './gizmo.js'; import { faceRepere } from './planes.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
@@ -17,8 +17,9 @@ const METRIC_LABELS = Object.fromEntries(Object.keys(METRIC).map((k) => [k, k.re
 const AXIS_CODE = { X: 'Geom.V3.ex', Y: 'Geom.V3.ey', Z: 'Geom.V3.ez' };
 
 // Perçage au point `p` d'une face plane de repère `frame` (z = normale sortante).
-// through : profondeur pour « traversant » (diagonale de la pièce).
-export function hole(d, p, frame, through) {
+// through : profondeur pour « traversant » (diagonale de la pièce). fs : face de la pièce
+// (faceSketch) : le perçage est posé dans « Face.frame feature k » et suit la face.
+export function hole(d, p, frame, through, fs = {}) {
   const P = { type: 'simple', dia: 5, depth: 10, thru: true, cbDia: 9, cbDepth: 3, csDia: 10, size: 'M5' };
   const depth = () => (P.thru ? through : P.depth);
   const preview = () => {
@@ -49,13 +50,15 @@ export function hole(d, p, frame, through) {
     key: 'hole',
     ok: () => {
       if (!(P.dia > 0 && depth() > 0)) return false;
-      const n = d.ctx.nextIndex(), name = `percage${n}`, h = depth(), e = 0.01; // dépasse un peu de la face
+      const F = fs.ref && fs.frame; // traversant sur une face qui suit : assez long pour que la pièce grandisse (sauf taraudage, coûteux)
+      const n = d.ctx.nextIndex(), name = `percage${n}`, h = F && P.thru && P.type !== 'tap' ? Math.max(depth(), 1000) : depth(), e = 0.01; // dépasse un peu de la face
       const cyl = (r, hh) => `cylinder ~r:${lit(r)} ~h:${lit(hh + e)} () |> translate (Geom.V3.v 0. 0. ${litp(-hh)})`;
       let tool = cyl(P.dia / 2, h);
       if (P.type === 'tap') { const [dm, pas] = METRIC[P.size]; tool = `Cad_parts.Thread.tap ~d:${lit(dm)} ~pitch:${lit(pas)} ~h:${lit(h)} () |> translate (Geom.V3.v 0. 0. ${litp(-h)})`; }
       if (P.type === 'cb') tool = `(${tool}) + (${cyl(P.cbDia / 2, P.cbDepth)})`;
       if (P.type === 'cs') { const hc = (P.csDia - P.dia) / 2; tool = `(${tool}) + (extrude ~h:${lit(hc + e)} ~scale_top:${lit((P.csDia / 2 + e) / (P.dia / 2))} (Profile.circle ~r:${lit(P.dia / 2)}) |> translate (Geom.V3.v 0. 0. ${litp(-hc)}))`; }
-      const code = `  let%feat ${name} =\n    let repere = Geom.Frame.make ~origin:${v3(p)} ~x:${v3n(frame.x)} ~z:${v3n(frame.z)} in\n    Shape.((${tool}) |> place repere)\n  in\n`;
+      const o = F && p.clone().sub(F.origin), at = F ? ` |> translate ${v3({ x: o.dot(F.x), y: o.dot(F.y), z: 0 })}` : '';
+      const code = `  let%feat ${name} =\n    let repere = ${F ? fs.code : `Geom.Frame.make ~origin:${v3(p)} ~x:${v3n(frame.x)} ~z:${v3n(frame.z)}`} in\n    Shape.((${tool})${at} |> place repere)\n  in\n`;
       d.ctx.insert(code, name, 'cut', n);
     },
   });
@@ -260,7 +263,7 @@ export function threadRod(d) {
 // extrudée le long de sa normale ; distance > 0 : vers l'extérieur, < 0 : dans la matière.
 // Pousser/tirer en déduit l'opération (Joindre ou Couper) ; l'Extrusion la laisse choisir,
 // et passe d'elle-même à Couper quand on tire la flèche dans la matière.
-export function pressPull(d, face, loops, extrude = false) {
+export function pressPull(d, face, loops, extrude = false, fs = null) {
   if (!loops.length) { d.ctx.notify('Face sans contour lisible.', true); return; }
   const P = { dist: 10, op: 'join' };
   if (!extrude) P.dist = 5;
@@ -287,11 +290,11 @@ export function pressPull(d, face, loops, extrude = false) {
     key: extrude ? 'extrude' : 'presspull',
     ok: () => {
       if (!P.dist) return false;
-      const n = d.ctx.nextIndex(), name = extrude ? `${op() === 'cut' ? 'poche' : 'extrusion'}${n}` : `poussee${n}`, h = Math.abs(P.dist), e = 0.01, f = face.frame;
-      const poly = (l) => `Profile.polygon [ ${l.map((p) => `Geom.V2.v ${litp(Math.round(p.x * 1e4) / 1e4 + 0)} ${litp(Math.round(p.y * 1e4) / 1e4 + 0)}`).join('; ')} ]`;
+      const n = d.ctx.nextIndex(), name = extrude ? `${op() === 'cut' ? 'poche' : 'extrusion'}${n}` : `poussee${n}`, h = Math.abs(P.dist), e = 0.01, R = faceRepere(face, fs); // Face.frame : suit la face
+      const poly = (l) => `Profile.polygon [ ${l.map(R.to).map((p) => `Geom.V2.v ${litp(Math.round(p.x * 1e4) / 1e4 + 0)} ${litp(Math.round(p.y * 1e4) / 1e4 + 0)}`).join('; ')} ]`;
       const prof = loops.slice(1).reduce((acc, l) => `Profile.difference (${acc}) (${poly(l)})`, poly(loops[0]));
       const z = P.dist > 0 ? -e : -h; // recouvre la face de 0,01 mm (pas de faces confondues)
-      const code = `  let%feat ${name} =\n    let repere = Geom.Frame.make ~origin:${v3(f.origin)} ~x:${v3n(f.x)} ~z:${v3n(f.z)} in\n    Shape.(extrude ~h:${lit(h + e)} (${prof}) |> translate (Geom.V3.v 0. 0. ${litp(z)}) |> place repere)\n  in\n`;
+      const code = `  let%feat ${name} =\n    let repere = ${R.code} in\n    Shape.(extrude ~h:${lit(h + e)} (${prof}) |> translate (Geom.V3.v 0. 0. ${litp(z)}) |> place repere)\n  in\n`;
       d.ctx.insert(code, name, op(), n);
     },
   });

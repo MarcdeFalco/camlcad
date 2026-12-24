@@ -75,6 +75,14 @@ export function faceSketch(journal, f) {
   }
   return { frame: f.frame, code: frameCode(f.frame) };
 }
+// Repère écrit pour une commande sur la face f : « Face.frame feature k » si elle est reconnue
+// (fs = faceSketch : la commande suit la face), sinon littéral ; to(p) : point (x, y) du repère
+// de la face cliquée → repère écrit.
+export function faceRepere(f, fs) {
+  if (!fs?.ref) return { code: frameCode(f.frame), to: (p) => p };
+  const F = fs.frame, o = f.frame.origin;
+  return { code: fs.code, to: (p) => { const w = o.clone().addScaledVector(f.frame.x, p.x).addScaledVector(f.frame.y, p.y).sub(F.origin); return { x: w.dot(F.x), y: w.dot(F.y) }; } };
+}
 // Plans « let planN = Face.frame feature k in » du code, repères pris dans le journal.
 export function facePlanes(code, journal) {
   const out = {};

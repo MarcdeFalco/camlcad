@@ -130,6 +130,8 @@ des parenthèses) ; l'arithmétique flottante `+.` `-.` `*.` `/.` reste disponib
 - Ordre des faces : cube −z, +z, −y, +y, −x, +x ; cylindre bas, haut ; extrusion bas, haut, puis un flanc
   par côté des polygones du profil ; union / différence : gauche puis droite (droite retournée) ;
   placements traversés. `Face.planes s` les liste, `Face.find s plan` retrouve un numéro.
+- `Face.distance f s k : float` : distance signée, le long de z du repère `f`, jusqu'au plan de la face `k` ;
+  `extrude ~h:(Float.abs (Face.distance plan boite 1))` monte « jusqu'à » la face et la suit.
 
 ## Profile (2D, purs)
 

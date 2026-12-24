@@ -35,6 +35,12 @@ val frame : Shape.t -> int -> Geom.Frame.t
 (** [frame s k] : repère d'esquisse de la face [k] (à partir de 0) de [planes s].
     Lève [Invalid_argument] si [s] a moins de [k + 1] faces. *)
 
+val distance : Geom.Frame.t -> Shape.t -> int -> float
+(** [distance f s k] : distance signée, le long de l'axe z de [f], de l'origine de [f] au
+    plan de la face [k] de [s]. Sert à l'extrusion « jusqu'à une face » (Black Book ch. 3,
+    Extent « To ») : la hauteur suit la face quand un paramètre la déplace. Lève
+    [Invalid_argument] comme {!frame}. *)
+
 val find : ?eps:float -> Shape.t -> plane -> int option
 (** Numéro de la première face de [s] qui porte ce plan (même normale, même plan, à [eps]
     près ; défaut 1e-4). *)
