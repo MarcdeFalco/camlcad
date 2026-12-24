@@ -68,7 +68,7 @@ export class Section {
 
   open() {
     if (!this.ctx.targets().length) { this.ctx.notify('Pas de pièce à couper.', true); return; }
-    const d = this.ctx.dialogs, vp = this.ctx.viewport;
+    const d = this.ctx.dialogs;
     if (!this.P) { this.P = { plane: 'XZ', d: 0, flip: false, keep: false }; this.orient(new THREE.Vector3(...AXES.XZ)); }
     const P = this.P, input = el('input', { type: 'number', step: 'any', value: String(P.d), className: 'noenter' }), flip = el('input', { type: 'checkbox', checked: P.flip }), keep = el('input', { type: 'checkbox', checked: P.keep });
     const sync = () => { input.value = String(P.d); flip.checked = P.flip; this.handle(input); this.apply(); };
