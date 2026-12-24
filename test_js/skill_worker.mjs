@@ -5,7 +5,9 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const [top, dir, police, ...docs] = process.argv.slice(2);
+const [top, dir, police, ...docs] = process.argv.slice(2).map((f) => path.resolve(f));
+// Sous Node, le toplevel lit les vrais fichiers : la police que l'éditeur fournit (web/site/fonts.js) est dans le dossier courant.
+process.chdir(path.dirname(police));
 const wasm = await Module(); wasm.setup(); globalThis.__manifold = wasm;
 let resolve;
 globalThis.postMessage = (m) => resolve(m);
@@ -13,8 +15,6 @@ const ask = (msg) => new Promise((r) => { resolve = r; if (msg) globalThis.onmes
 const readyP = ask(null);
 createRequire(import.meta.url)(path.resolve(top));
 await readyP;
-// La police que l'éditeur fournit au worker (web/site/fonts.js).
-globalThis.onmessage({ data: { kind: 'file', name: path.basename(police), data: new Uint8Array(fs.readFileSync(police)) } });
 const read = (f) => fs.readFileSync(f, 'utf8');
 // Les .pp.ml sont les sorties du ppx, déposées là par dune.
 const exemples = fs.readdirSync(dir).filter((f) => /^\w+\.ml$/.test(f)).sort().map((f) => [path.basename(f, '.ml'), read(path.join(dir, f))]);
