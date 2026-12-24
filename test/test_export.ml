@@ -94,3 +94,12 @@ let%expect_test "triangle réduit à une arête : hors du STL, et sans effet sur
   Printf.printf "%b %d -> %b %d ; distance %.3f" (Cad.Mesh.is_closed m) (Cad.Mesh.n_triangles m) (Cad.Mesh.is_closed back)
     (Cad.Mesh.n_triangles back) (Cad.Mesh.distance m (Geom.V3.v 3. 3. (-2.)));
   [%expect {| true 6 -> true 4 ; distance 2.000 |}]
+
+let%expect_test "3MF : un objet par corps séparé" =
+  let two =
+    { Mesh.vertices = Array.append tetra.vertices (Array.map (( +. ) 5.) tetra.vertices);
+      triangles = Array.append tetra.triangles (Array.map (( + ) 4) tetra.triangles) }
+  in
+  let names m = String.concat ", " (List.map (fun (o : Cad_export.Threemf.obj) -> o.name) (Cad_export.Threemf.bodies "piece" m)) in
+  Printf.printf "%s | %s | %s" (names tetra) (names two) (names Mesh.empty);
+  [%expect {| piece | piece-1, piece-2 | piece |}]

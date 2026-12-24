@@ -142,6 +142,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `cylinder_face.js` : axe et rayon d'une face cylindrique.
   - `dim_input.js` : champ de cote : nombre, calcul ou expression de paramètres.
   - `sketch_fillet.js` : outil Congé : sommet, ou deux courbes sans sommet commun.
+  - `export.js` : export STL et 3MF, corps séparés compris.
 - `web/gen_api` : `api.json` tiré des `.mli` ; après avoir changé un `.mli` visible des modèles, `dune build @web/gen_api/runtest` puis `dune promote`.
 - `skills/camlcad/` : skill Claude « écrire un fichier camlcad » (SKILL.md, `references/`, `examples/` compilés en bibliothèque, testés par `test/test_skill.ml`, `test_js/skill*.ml|mjs`). Toute évolution d'API visible des modèles se reporte dans `references/api.md`.
 - `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/`.

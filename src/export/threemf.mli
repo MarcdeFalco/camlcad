@@ -14,6 +14,10 @@ type obj = {
 
 val obj : ?color:int * int * int -> ?transform:Geom.Frame.t -> string -> Cad.Mesh.t -> obj
 
+val bodies : ?color:int * int * int -> string -> Cad.Mesh.t -> obj list
+(** Un objet par corps séparé ({!Cad.Mesh.split}), à sa place ({!flat} les pose côte à côte) : [nom] s'il n'y en a qu'un,
+    sinon [nom-1], [nom-2]… du plus gros au plus petit. *)
+
 val flat : ?gap:float -> ?width:float -> obj list -> obj list
 (** Pièces à imprimer séparément : chacune dans l'orientation où elle a été dessinée, posée à
     z = 0, en rangées de [width] mm au plus (défaut 200), écartées de [gap] mm (défaut 5).
