@@ -18,6 +18,15 @@ manifold-3d viennent des CDN. `CAMLCAD_CHROMIUM` choisit un autre exécutable Ch
 (sur le Mac : celui du cache Playwright déjà présent). Sous le bac à sable de Claude Code
 sur macOS, Chromium ne démarre pas : lancer hors bac à sable.
 
+## En CI
+
+Le job `site` construit l'éditeur une fois ; `plan` répartit les fichiers `*.spec.js` entre
+les jobs `ui (1)` à `ui (6)`, équilibrés par les durées des exécutions précédentes
+(`ci_plan.mjs`) ; `bilan` (`ci_bilan.mjs`) échoue si un scénario n'a pas tourné, a été sauté ou
+a échoué. **`bilan` vert = tout est vert.** Un nouveau fichier `*.spec.js` est pris en compte
+sans rien déclarer. Les scénarios ne sont pas lancés quand une PR ne modifie que des `.md`.
+Un échec se relance seul (« Re-run failed jobs »), sans refaire le reste.
+
 | Scénario | Parcours |
 |---|---|
 | `esquisse.spec.js` | Esquisse sur le plan XY, rectangle et cercle (élastique), longueur et rayon, cote modifiée par double-clic sur le dessin, extrusion Joindre ; esquisse sur la face du dessus, cercle, extrusion Couper |
@@ -127,5 +136,6 @@ sur macOS, Chromium ne démarre pas : lancer hors bac à sable.
 | `tuto_humain_ch2_practice2.spec.js` | Black Book ch. 2, Practice 2 au clic humain : contour de onze lignes tapées, Arc tangent R20 concave dont la fin tombe sur le bout d'une ligne existante, carré et trous |
 | `tuto_humain_ch2_practice3.spec.js` | Black Book ch. 2, Practice 3 au clic humain : contour de douze lignes tapées, séparations, cercles concentriques et quatre trous |
 | `tuto_humain_ch2_practice4.spec.js` | Black Book ch. 2, Practice 4 au clic humain : profil de chape en U de vingt-quatre lignes tapées, congés R15 et R6 ; entièrement contraint |
+| `tuto_coin_de_face.spec.js` | Point accroché à un coin de la face d'appui : écrit `Face.corner_x/y boite1 1 i`, il suit la face ; la largeur (paramètre) double, le bossage reste dans le coin ; l'esquisse se rouvre |
 | `tuto_regions_clic.spec.js` | Comme dans Fusion : pendant l'extrusion, régions choisies d'un clic dans la vue (anneau seul, puis la couronne ajoutée) |
 | `robustesse.spec.js` | Chasse aux bugs : Échap dans le champ de distance, paramètre hors plage refusé, annuler arrêté au document ouvert, fenêtre étroite, annuler / rétablir en esquisse, renommer avec un nom libre, perçage et pousser/tirer qui suivent leur face, menu d’une esquisse du navigateur, esquisse en cours reprise après rechargement, exception du modèle affichée, modifications enchaînées vite, valeurs impossibles refusées, pièce devenue vide signalée, étape ajoutée pendant un retour arrière, touche effacer du Mac, commande de pièce refusée dans un mécanisme, exports désactivés sous un code en erreur, abandon d’esquisse confirmé |
