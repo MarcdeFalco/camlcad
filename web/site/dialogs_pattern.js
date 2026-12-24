@@ -9,9 +9,8 @@ import { cylinderFace } from './cylinder_face.js';
 import { faceLoops, faceRepere, faceSketch } from './planes.js';
 import { readPaths } from './sketch_read.js';
 import { along, around } from './repeat.js';
+import { lit, litp } from './code_text.js';
 
-const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
-const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
 const at = (x, k) => litp(Math.round(x * k) / k + 0);
 const v3 = (v, k = 1e4) => `(Geom.V3.v ${at(v.x, k)} ${at(v.y, k)} ${at(v.z, k)})`;
 const v2 = (p) => `Geom.V2.v ${at(p.x, 1e4)} ${at(p.y, 1e4)}`;

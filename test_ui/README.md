@@ -162,6 +162,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `tuto_humain_practice9.spec.js` | Black Book ch. 5, Practice 9 (levier) au clic humain : deux cercles et leurs tangentes, bossages par les régions de l'esquisse reprise, nervure de paroi à paroi, trous au centre des bords ronds (volume, hauteurs) |
 | `tuto_humain_practice10.spec.js` | Black Book ch. 5, Practice 10 (vis à tête conique) au clic humain : révolution puis filetage M50 × 4 sur 60 d'une face cylindrique (volume) |
 | `tuto_humain_ch6_practice1.spec.js` | Black Book ch. 6, Practice 1 (bielle) au clic humain : plaques à oreilles (R13, cinq R72), corps (R83, R35), dessus en R78 et pente, rainure à âme, alésages (volume à chaque étape, boîte, trous) |
+| `pliage.spec.js` | cube imprimé à plat : cinq charnières « en place » au clic, étapes, pliage, contrôle (serré, collision), dépliage, plaque tirée ; groupe articulé renommé, déplacé, copié |
 | `esquisse_touche_e.spec.js` | E en esquisse ouvre l'extrusion sans s'écrire dans le champ Distance |
 | `esquisse_conge_courbes.spec.js` | congé entre deux cercles, un cercle et une ligne, rayon impossible refusé ; angle tapé de 1,5° gardé ; côté de contour symétrisé resté du profil |
 | `tuto_humain_ch6_practice2.spec.js` | Black Book ch. 6, Practice 2 (écrou annulaire) au clic humain : plan décalé, extrusions et cotes en expressions de D ; D = 5, 6, 8, 10 (boîte, volume en D³) |
@@ -186,7 +187,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `tuto_humain_ch2_practice4.spec.js` | Black Book ch. 2, Practice 4 au clic humain : profil de chape en U de vingt-quatre lignes tapées, congés R15 et R6 ; entièrement contraint |
 | `tuto_coin_de_face.spec.js` | Point accroché à un coin de la face d'appui : écrit `Face.corner_x/y boite1 1 i`, il suit la face ; la largeur (paramètre) double, le bossage reste dans le coin ; l'esquisse se rouvre |
 | `tuto_regions_clic.spec.js` | Comme dans Fusion : pendant l'extrusion, régions choisies d'un clic dans la vue (anneau seul, puis la couronne ajoutée) |
-| `robustesse_*.spec.js` | Chasse aux bugs (gestes hors des tutoriels, pertes de travail, résultats faux), un fichier par thème (dialogues, valeurs tapées, fichiers et feuilles, travail gardé, faces, évaluation, affichage) : un test par défaut corrigé, rouge avant sa correction. |
+| `robustesse_*.spec.js` | Chasse aux bugs (gestes hors des tutoriels, pertes de travail, résultats faux), un fichier par thème (dialogues, valeurs tapées, fichiers et feuilles, dessins et polices lus, travail gardé, faces, évaluation, affichage) : un test par défaut corrigé, rouge avant sa correction. |
 | `securite.spec.js` | Site public : un modèle reçu n’envoie rien sur le réseau et ne lit pas les fichiers gardés ; 3MF piégé refusé. |
 | `frise_ordre.spec.js` | Frise réordonnée par glisser : poche passée avant la seconde boîte (volume), base immobile, Ctrl+Z |
 | `ch3_extrusion_options.spec.js` | Black Book ch. 3 (Extrude) au clic humain : deux côtés, découpe traversante, paroi mince, départ sur une face qui suit la hauteur (volumes du STL) ; tableau des outils : `docs/couverture-ch3-ch4.md` |

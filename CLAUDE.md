@@ -46,8 +46,8 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `web/live` (`Cad_live`), `web/live_compile.ml` : changer un nombre du code sans recompiler (littéraux lus dans une table) ; `Cad_steps`, `web/step_compile.ml` : modèle découpé en étapes, seules les nouvelles sont compilées ; toute erreur repasse par la compilation ordinaire.
 - `src/core/journal_json` : arbre de features en JSON (format dans le `.mli`).
 - `src/core/source_edit` : réécritures du source depuis la frise (cotes, → paramètre, `[@@suppress]`, renommer, supprimer), lexicales.
-- `src/parts` (`Cad_parts`) : pièces paramétriques réutilisables (`Gear` : développante, roues droites et coniques ; `Thread` : filetages ISO ; `Edge_band` : chanfrein ou congé de tout le bord d'une face ; `Text` : police à traits ; `Font` : texte dans un fichier .ttf, contre fontTools dans `test/test_font.ml` ; `Gearing` : couronne, crémaillère, chevrons, mise en phase ; `Worm` : vis sans fin et roue ; `Pivot` : axe clipsé, pointes captives ; `Cam` : lois et profils de came ; `Slide` : queue d'aronde ; `Snap` : languettes à clip).
-- `src/mech` (`Cad_mech`) : `Part` (solide + ports), `Joint` (encastrement, pivot, glissière, vis, cylindrique, rainure, plane, rotule : zéro à trois coordonnées chacune), `Assembly` (arbre + boucles + couplages + lois de transmission résolus par `Nlsolve`, balayage, interférences, jeux ; `assemble` : liaisons dans n'importe quel ordre), `Rigid` (groupes de pièces encastrées), `Contact` (recouvrements et jeux ; deux pièces encastrées ensemble se comparent dans leur propre repère).
+- `src/parts` (`Cad_parts`) : pièces paramétriques réutilisables (`Gear` : développante, roues droites et coniques ; `Thread` : filetages ISO ; `Text` : police à traits ; `Font` : texte dans un fichier .ttf, contre fontTools dans `test/test_font.ml` ; `Gearing` : couronne, crémaillère, chevrons, mise en phase ; `Worm` : vis sans fin et roue ; `Pivot` : axe clipsé, pointes captives ; `Cam` : lois et profils de came ; `Slide` : queue d'aronde ; `Snap` : languettes à clip).
+- `src/mech` (`Cad_mech`) : `Part` (solide + ports), `Joint` (encastrement, pivot, glissière, vis, cylindrique, rainure, plane, rotule : zéro à trois coordonnées chacune), `Assembly` (arbre + boucles + couplages + lois de transmission résolus par `Nlsolve`, balayage, interférences, jeux ; `assemble` : liaisons dans n'importe quel ordre), `Rigid` (groupes de pièces encastrées), `Clash` (recouvrements et jeux ; deux pièces encastrées ensemble se comparent dans leur propre repère), `Stages` et `Folding` (pliage par étapes : trajet contrôlé, ordre sans collision), `Closure` (écart d'une boucle).
 - `ppx/` (`ppx_cad`) : `let%feat`, `let%param`, `let%sketch` ; positions au format `__POS__` (voir `Loc`).
 - `examples/` (`Cad_examples`) : pièces de référence (support, engrenage, charnière, patte esquissée, bielle-manivelle), `all` ; `mechanisms` : bibliothèque de mécanismes imprimables, vérifiée par `test/suites/library_geom.ml` (solides fermés, course sans contact, variantes). Un exemple ajouté va aussi dans `web/site/documents.js` et `web/site/examples/dune`.
 - `bin/cad` : CLI natif (résumé, export STL/3MF, mécanismes à la pose de repos).
@@ -101,16 +101,19 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `sketch_cycles.js` : contours fermés.
   - `sketch_curves.js` : cercles, ellipses et leurs arcs : intersections, tangentes.
   - `code_edit.js` : insertions dans le code.
+  - `code_text.js` : nombres écrits en OCaml (`lit`, `litp`) ; ne pas les recopier.
+  - `polygon.js` : point dans un polygone (`inside`).
   - `bodies.js` : corps au retour arrière.
   - `inspect.js` : propriétés : masse par matière, centre de gravité.
   - `section.js` : coupe : plan tiré, faces tranchées, aires.
   - `exploded.js` : vue éclatée, images ZIP.
   - `print.js` : impression 3D : orientation, surplombs ; dialogue de mise en plan.
+  - `print_beds.js` : pièces à plat : face posée d'un clic ou proposée, écrite dans le code (`Part.make ~bed`).
+  - `print_plate.js` : le plateau de l'export 3MF (mêmes rotation et rangées que `Threemf`), meilleure face.
   - `print_layers.js` : aperçu des couches.
   - `print_fusion.js` : corps que la hauteur de couche souderait, corps en l'air.
   - `drawing.js` : mise en plan SVG.
   - `face_commands.js` : commandes sur une face cliquée.
-  - `dialogs_edge_loop.js` : chanfrein ou congé de tout un bord lisse (Cad_parts.Edge_band).
   - `imports.js` : STL et 3MF insérés.
   - `appearance.js` : apparence.
   - `thickness.js` : analyse d'épaisseur.
@@ -126,6 +129,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `mech_study.js` : étude de mouvement.
   - `dialogs_edge.js` : congé et chanfrein, arête cliquée, aperçu.
   - `dialogs_edge_round.js` : congé et chanfrein d'un bord rond entier.
+  - `dialogs_edge_loop.js` : congé et chanfrein de tout le tour d'une face, coins arrondis compris.
   - `dialog_drag.js` : dialogue déplacé par son titre.
   - `cote_labels.js` : noms des cotes du dialogue « Modifier », valeurs techniques repliées.
   - `sketch_grid.js` : quadrillage du plan d'esquisse et son pas.
@@ -139,6 +143,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `mesh_repair.js` : soudure, orientation, trous.
   - `import_store.js` : fichiers gardés, IndexedDB.
   - `sketch_import.js` : SVG, DXF dans l'esquisse.
+  - `sketch_place.js` : largeur, centre et rotation du dessin inséré.
   - `svg_read.js`, `dxf_read.js`, `drawing_curves.js` : lecture des dessins.
   - `dialogs_drawing.js` : gros dessin extrudé d'un bloc, `Profile.path`.
   - `extrude_more.js` : étendue de l'extrusion (départ, second côté, traversant, décalage du contour, paroi mince).
@@ -181,6 +186,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/parts/snap` (`Cad_parts.Snap`) : clip d’assemblage, crochet et logement (retenue et passage vérifiés dans `parts_geom.ml`).
 - `src/parts/grid` (`Cad_parts.Grid`) : motif de trous réparti sur une région (hexagones, ronds, carrés) ; `web/site/dialogs_grid.js` : son dialogue.
 - `src/parts/repeat` (`Cad_parts.Repeat`) : copies autour d’un axe quelconque ou le long d’un chemin ; `web/site/dialogs_pattern.js` : dialogue Réseau, `dialogs_mirror.js` : Symétrie (plan ou face), `repeat.js` : aperçu, `cylinder_face.js` : axe d’un cylindre cliqué.
+- `src/parts/edges` (`Cad_parts.Edges`) : congé et chanfrein de tout un contour de face (`Face.outline`) ; `web/site/dialogs_edge_loop.js` : son dialogue.
 - `src/parts/swept` (`Cad_parts.Swept`) : balayage vrillé, réduit ou partiel, ressort, pointe d’un lissage ; `web/site/dialogs_spring.js` : dialogue Ressort.
 - `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/` ; `pieces_*.spec.js` : dix objets utiles aux cotes fixées d'avance, gestes communs dans `atelier.js` ; `cube_pliant_*.spec.js` : cube pliant refait au clic (`cube_pliant.js`).
 - `docs/couverture-ch3-ch4.md` : outils des chapitres 3 et 4 du Black Book, présents, testés, à faire ou écartés ; à tenir à jour.

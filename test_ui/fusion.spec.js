@@ -43,7 +43,7 @@ test('mécanisme : pièces posées sur le bâti signalées, 3MF en place ou à p
   const flat = await xml('3MF, pièces à plat'), placed = await xml('3MF, pièces en place');
   expect([n(flat, /<item /g), n(flat, /<volume /g)]).toEqual([3, 3]); // un volume par objet : il porte le numéro du filament
   expect([n(placed, /<item /g), n(placed, /<volume /g)]).toEqual([1, 3]);
-  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
   expect(await page.evaluate(() => { let n = 0; window.camlcadMech.group.traverseVisible((o) => { if (o.isMesh) n++; }); return window.camlcadMech.group.parent === window.camlcadView.scene ? n : 0; })).toBeGreaterThanOrEqual(3);
 });
 
@@ -67,7 +67,7 @@ test('corps en l’air : la bielle-manivelle oui, la charnière non', async ({ p
   await open(page, 'bielle');
   await page.getByRole('button', { name: 'Impression 3D' }).click();
   await expect(page.locator('#print-floating')).toContainText('« bielle » (à 8,5 mm)');
-  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
   await open(page, 'charniere');
   await page.getByRole('button', { name: 'Impression 3D' }).click();
   await expect(page.locator('#print-fusion')).toContainText('2 corps');

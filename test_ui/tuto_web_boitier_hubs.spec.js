@@ -37,10 +37,10 @@ test('boîtier Hubs : deux moitiés aux coins arrondis, chanfreinées, en coque'
   await edge('Congé', [-50, 30, 4], 5, 5); await home();
   await shot(page, 'web-hubs-1-conges');
   await cmd(page, 'Chanfrein'); await humanClick(page, await worldPoint(page, [0, -30, 8]));
-  await expect(page.locator('#dialog')).toContainText('bord entier de la face');
+  await expect(page.locator('#dialog')).toContainText('tour de la face');
   await shot(page, 'web-hubs-2-chanfrein');
   await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type('3'); await page.keyboard.press('Enter'); await feats(6); await settle();
-  expect(await code(page)).toContain('Cad_parts.Edge_band.chamfer ~d:3.');
+  expect(await code(page)).toMatch(/Cad_parts\.Edges\.chamfer ~d:/);
   await home(); await shot(page, 'web-hubs-3-haut');
   const top = await exportStl(page);
   expect(top.closed).toBe(true);
@@ -56,7 +56,7 @@ test('boîtier Hubs : deux moitiés aux coins arrondis, chanfreinées, en coque'
   await page.locator('#dialog .drow input:not([type=checkbox])').first().fill('8'); await page.keyboard.press('Enter'); await settle();
   await expect(page.locator('#tree')).toContainText('corps 2'); await fit(); await shot(page, 'web-hubs-4-bas');
   await cmd(page, 'Chanfrein'); await humanClick(page, await worldPoint(page, [0, -30, -8]));
-  await expect(page.locator('#dialog')).toContainText('bord entier de la face');
+  await expect(page.locator('#dialog')).toContainText('tour de la face');
   await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type('1'); await page.keyboard.press('Enter'); await settle();
   await home(); await shot(page, 'web-hubs-5-deux-moities');
   // 5. Coque de 2,4 : moitié basse ouverte par le haut (la moitié haute, transparente, laisse cliquer).

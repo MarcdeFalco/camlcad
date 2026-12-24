@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { el } from './timeline.js';
 import { row, num as numField } from './dialogs.js';
-import { partDefs, original, assemblyCall, regionOf, toAssembly, addParts, addJoints, applyChanges, nextColor, removePart, removeItem, setArg, parseJoint, jointCode, num, relink, follow } from './assembly_code.js';
+import { partDefs, original, assemblyCall, regionOf, toAssembly, addParts, addJoints, applyChanges, nextColor, removePart, removeItem, setArg, parseJoint, jointCode, num, relink, follow, seated } from './assembly_code.js';
 import { inlayCode } from './inlay.js';
 
 const KEYWORDS = /^(and|as|assert|begin|class|constraint|do|done|downto|else|end|exception|external|false|for|fun|function|functor|if|in|include|inherit|initializer|lazy|let|match|method|module|mutable|new|nonrec|object|of|open|or|private|rec|sig|struct|then|to|true|try|type|val|virtual|when|while|with|mod|land|lor|lxor|lsl|lsr|asr|model|not|ignore)$/;
@@ -136,12 +136,15 @@ export class Components {
         const inner = call.jointItems.map((it) => parseJoint(it.text)).filter((j) => j && src.some((d) => d.id === j.a) && src.some((d) => d.id === j.b));
         let c = code; const taken = new Set([...defs.map((d) => d.name)]), jn = new Set([...code.matchAll(/~name:"([^"]+)"/g)].map((m) => m[1])), made = [];
         const free = (set, x) => { const b = x.replace(/[ _]\d+$/, ''), sep = /\s|^[^_]*$/.test(x) ? ' ' : '_'; let k = 2; while (set.has(`${b}${sep}${k}`)) k++; set.add(`${b}${sep}${k}`); return `${b}${sep}${k}`; };
+        const seats = seated(code), drawn = (d) => new THREE.Matrix4().fromArray(s.parts[mech.index(d.name)].at);
         for (let q = 0; q < P.n; q++) {
+          let lead = null; // déplacement de la pièce menante du groupe, pour celles qu'une liaison « en place » tient à leur place dessinée
           const dx = Math.ceil(box.max.x - sel.min.x + 10 + q * (sel.max.x - sel.min.x + 10)), ids = new Map(), out = [], done = new Set();
           for (const d of src) {
             const nm = free(taken, d.name), id = identFor(`${c} ${[...ids.values()].join(' ')}`, nm); ids.set(d.id, id); made.push(nm);
             // La première pièce de chaque groupe relié mène les autres : elle seule a une place.
-            let at = ''; if (!done.has(d.id)) { const g = new Set([d.id]); for (let z = -1; z !== g.size;) { z = g.size; for (const j of inner) if (g.has(j.a) || g.has(j.b)) { g.add(j.a); g.add(j.b); } } g.forEach((x) => done.add(x)); at = ` ~at:${atCode(s.base[mech.index(d.name)].clone().premultiply(new THREE.Matrix4().makeTranslation(dx, 0, 0)))}`; }
+            let at = ''; if (!done.has(d.id)) { const g = new Set([d.id]); for (let z = -1; z !== g.size;) { z = g.size; for (const j of inner) if (g.has(j.a) || g.has(j.b)) { g.add(j.a); g.add(j.b); } } g.forEach((x) => done.add(x)); const m = s.base[mech.index(d.name)].clone().premultiply(new THREE.Matrix4().makeTranslation(dx, 0, 0)); lead ??= new Map(); g.forEach((x) => lead.set(x, m.clone().multiply(drawn(d).invert()))); at = ` ~at:${atCode(m)}`; }
+            else if (seats.has(d.id)) at = ` ~at:${atCode(lead.get(d.id).clone().multiply(drawn(d)))}`;
             out.push({ id, def: `Part.copy${at} ${JSON.stringify(nm)} ${original(defs, d).id}` });
           }
           c = applyChanges(c, addParts(c, out));
@@ -196,7 +199,8 @@ export class Components {
         cls: act && act.name === p.name ? 'open-comp' : mech.selected.has(p.name) ? 'sel' : '', sub: act && act.name === p.name ? 'ouvert' : i === fixed ? 'fixe' : mech.grounded(i) ? '' : 'libre',
         title: 'Clic : choisir (Ctrl : plusieurs) · double-clic : ouvrir pour modéliser dedans · clic droit : actions',
         onclick: (e) => this.select(p.name, e.ctrlKey || e.metaKey), ondblclick: () => (d ? this.open(d.id) : this.ctx.notify('Pièce écrite à la main : modifiez-la dans le code.', true)) });
-      if (d) li.firstChild.oncontextmenu = (e) => { e.preventDefault(); if (!mech.selected.has(p.name)) this.select(p.name); tl.menuAt([['Ouvrir', () => this.open(d.id)], ['Copier…', () => this.copy()], ['Renommer…', () => this.rename(d)], ['Couleur…', () => this.color(d)], ...(i === fixed ? [] : [['Rendre fixe', () => this.ground(d)]]), ['Supprimer', () => this.remove(d)]], e.clientX, e.clientY); };
+      if (!d) li.firstChild.oncontextmenu = (e) => { e.preventDefault(); this.ctx.notify('Pièce écrite à la main : son nom et sa couleur (~color:(r, g, b)) se modifient dans le code.', true); };
+      else li.firstChild.oncontextmenu = (e) => { e.preventDefault(); if (!mech.selected.has(p.name)) this.select(p.name); tl.menuAt([['Ouvrir', () => this.open(d.id)], ['Copier…', () => this.copy()], ['Renommer…', () => this.rename(d)], ['Couleur…', () => this.color(d)], ...(i === fixed ? [] : [['Rendre fixe', () => this.ground(d)]]), ['Supprimer', () => this.remove(d)]], e.clientX, e.clientY); };
       return li;
     });
     const js = (c?.jointItems ?? []).map((it, k) => ({ k, j: parseJoint(it.text) })).filter(({ j }) => j?.name).map(({ j, k }) => {

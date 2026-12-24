@@ -34,7 +34,7 @@ test('chanfrein : arête de silhouette cliquée juste à côté de la pièce', a
   await expect(page.locator('#dialog')).toBeHidden();
 });
 
-test('bord courbe incomplet : refus expliqué, la commande reste active', async ({ page }) => {
+test('coin arrondi : le tour de la face ; bord déjà arrondi : refus expliqué, la commande reste active', async ({ page }) => {
   await boite(page);
   await cmd(page, 'Congé');
   await clickAt(page, await worldPoint(page, [30, 0, 5])); // arête verticale arrondie
@@ -43,7 +43,14 @@ test('bord courbe incomplet : refus expliqué, la commande reste active', async 
   await cmd(page, 'Congé');
   const k = 6 * (1 - Math.SQRT1_2);
   await clickAt(page, await worldPoint(page, [30 - k, k, 10]));
-  await expect(page.locator('#notice')).toContainText('bords ronds entiers seulement');
+  await expect(page.locator('#dialog')).toContainText('tour de la face');
+  const n = await triangles(page);
+  await page.keyboard.type('2'); await page.keyboard.press('Enter');
+  await expect.poll(() => triangles(page)).toBeGreaterThan(n);
+  // Le contour du dessus, rentré de 2, est maintenant bordé par l'arrondi : plus de paroi droite.
+  await cmd(page, 'Congé');
+  await clickAt(page, await worldPoint(page, [24 + 4 * Math.SQRT1_2, 6 - 4 * Math.SQRT1_2, 10]));
+  await expect(page.locator('#notice')).toContainText('tours de faces planes seulement');
   await expect(page.locator('#hint')).toContainText('Cliquez une arête');
 });
 

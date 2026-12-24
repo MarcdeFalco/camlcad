@@ -153,6 +153,41 @@ module Make (K : Cad.Kernel.S) = struct
     let base = Shape.loft [ (Geom.Plane.xy, Profile.circle ~r:12.); (plan, rect) ] in
     check "lissage terminé en pointe : un seul corps" (let s = Shape.(base + pointe) in one s && near 0.01 (vol s) (vol base +. vol pointe))
 
+  (* Congé et chanfrein de tout un contour : volume retiré comparé à l'aire du contour rentré de u,
+     A - P u + k u² (k = 4 pour quatre coins vifs, π pour des coins arrondis). *)
+  let () =
+    let open Cad_parts in
+    let open Cad in
+    let retire ~p ~k ~r u_of = (* ∫ (P u - k u²) dz sur la hauteur r *)
+      let n = 2000 in
+      let dz = r /. float n in
+      List.fold_left (fun acc i -> let u = u_of ((float i +. 0.5) *. dz) in acc +. (((p *. u) -. (k *. u *. u)) *. dz)) 0. (List.init n Fun.id)
+    in
+    let rond r z = r -. sqrt ((r *. r) -. ((r -. z) *. (r -. z))) and biais r z = r -. z in
+    let pave = Shape.cube (Geom.V3.v 30. 20. 10.) in
+    let haut s c = (Face.on s "haut", Face.outline s "haut" c) in
+    let f, o = haut pave "0" in
+    let boite = Shape.(pave - Edges.fillet ~r:3. f o) in
+    check "congé du tour d'une boîte : volume, coins en onglet"
+      (K.genus (solid boite) = 0 && near 1. (6000. -. vol boite) (retire ~p:100. ~k:4. ~r:3. (rond 3.)));
+    check "congé du tour : pièce de même encombrement" (let b = bbox boite in near 1e-6 b.max.z 10. && near 1e-6 b.min.x 0. && near 1e-6 b.max.y 20.);
+    check "chanfrein du tour d'une boîte : volume" (near 0.05 (6000. -. vol Shape.(pave - Edges.chamfer ~d:2. f o)) (retire ~p:100. ~k:4. ~r:2. (biais 2.)));
+    (* Coins arrondis de 4, en facettes comme ceux d'une esquisse. *)
+    let coins = List.concat_map (fun (x, y, a) -> List.init 25 (fun i -> let t = (a +. (90. *. float i /. 24.)) *. Float.pi /. 180. in Geom.V2.v (x +. (4. *. cos t)) (y +. (4. *. sin t))))
+      [ (26., 16., 0.); (4., 16., 90.); (4., 4., 180.); (26., 4., 270.) ] in
+    let plaque = Shape.extrude ~h:10. (Profile.polygon coins) in
+    let f, o = haut plaque "0" in
+    let lisse = Shape.(plaque - Edges.fillet ~r:3.5 f o) in
+    check "congé 3,5 sur des coins de rayon 4"
+      (K.genus (solid lisse) = 0 && near 1.5 (vol plaque -. vol lisse) (retire ~p:(68. +. (8. *. Float.pi)) ~k:Float.pi ~r:3.5 (rond 3.5)));
+    check "congé plus grand que l'arrondi du coin : refusé" (match Edges.fillet ~r:4.5 f o with _ -> false | exception Invalid_argument _ -> true);
+    (* Bord d'une poche, sur une face inclinée : la matière est autour du contour. *)
+    let repere = Geom.Frame.make ~origin:(Geom.V3.v 5. 6. 7.) ~x:Geom.V3.ex ~z:(Geom.V3.v 0. 1. 2.) in
+    let bloc = Shape.(place repere (translate (Geom.V3.v (-20.) (-20.) (-10.)) (cube (Geom.V3.v 40. 40. 10.)) - translate (Geom.V3.v (-5.) (-5.) (-5.)) (cube (Geom.V3.v 10. 10. 6.)))) in
+    let carre = List.map (fun (x, y) -> Geom.V2.v x y) [ (-5., -5.); (-5., 5.); (5., 5.); (5., -5.) ] in
+    check "chanfrein du bord d'une poche, face inclinée"
+      (near 0.05 (vol bloc -. vol Shape.(bloc - Edges.chamfer ~hole:true ~d:1. repere carre)) (retire ~p:40. ~k:(-4.) ~r:1. (biais 1.)))
+
   (* Texte sur un arbre : même volume qu'à plat au rayon moyen, place et sens. *)
   let () =
     let open Cad_parts in
@@ -171,23 +206,6 @@ module Make (K : Cad.Kernel.S) = struct
     check "texte sur un arbre : se lit de l'extérieur" (dans l (-2.1) 2. && dans l 1.8 (-3.) && not (dans l 2.1 2.));
     let couche = Text.on_cylinder ~turn:90. ~r:10. ~depth:1. ~size:6. "L" in
     check "texte couché le long de l'axe" (dans couche (-2.) (-2.) && dans couche 3. 1.8 && not (dans couche (-2.) 2.1))
-
-  (* Chanfrein et congé de tout le bord d'une face : rectangle 40 × 20 à coins de rayon 5. *)
-  let () =
-    let open Cad in
-    let v = Geom.V3.v in
-    let coin cx cy a0 = List.init 9 (fun k -> let a = (a0 +. (90. *. float_of_int k /. 8.)) *. Float.pi /. 180. in Geom.V2.v (cx +. (5. *. cos a)) (cy +. (5. *. sin a))) in
-    let c = coin 15. 5. 0. @ coin (-15.) 5. 90. @ coin (-15.) (-5.) 180. @ coin 15. (-5.) 270. in
-    let per = (2. *. (30. +. 10.)) +. (2. *. Float.pi *. 5.) and bloc = Shape.(translate (v 0. 0. (-10.)) (extrude ~h:10. (Profile.polygon c))) in
-    let ch = Cad_parts.Edge_band.chamfer ~d:2. c and cg = Cad_parts.Edge_band.fillet ~r:2. c in
-    let bb = bbox ch in
-    check "chanfrein du bord : outil entre z = -2 et 0, au bord du contour" (near 0.02 bb.min.z (-2.) && near 0.02 bb.max.z 0. && near 0.05 bb.max.x 20.);
-    (* Matière retirée d'un bloc à ce contour : triangle 2 × 2 le long du bord (coins arrondis : un peu moins). *)
-    let pris t = vol bloc -. vol Shape.(bloc - t) in
-    check "chanfrein du bord : volume du triangle 2 × 2 sur le tour, à 4 %" (near (0.04 *. per *. 2.) (pris ch) (per *. 2.));
-    check "congé du bord : volume du coin de 2 moins le quart de disque, à 6 %" (near (0.06 *. per *. 0.858) (pris cg) (per *. 4. *. (1. -. (Float.pi /. 4.))));
-    check "chanfrein retiré d'un bloc : une seule pièce" (K.genus (solid Shape.(bloc - ch)) = 0);
-    check "chanfrein trop grand (plus que le demi-côté) : outil vide" (vol (Cad_parts.Edge_band.chamfer ~d:11. c) = 0.)
 
   (* Filet taillé sur une face de la pièce : il suit le diamètre, la hauteur, la plaque. *)
   let () =

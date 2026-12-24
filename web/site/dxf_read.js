@@ -46,6 +46,7 @@ export function readDxf(source) {
   const draw = (list, m0, depth) => {
     let poly = null;
     for (const e of list) {
+      g.step();
       const m = e.g(230, 1) < 0 && !['LINE', 'ELLIPSE', 'SPLINE'].includes(e.type) ? mul(m0, [-1, 0, 0, 1, 0, 0]) : m0; // normale vers le bas : x retourné
       const c = { x: e.g(10), y: e.g(20) }, r = e.g(40);
       switch (e.type) {

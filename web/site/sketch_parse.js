@@ -20,6 +20,15 @@ export function findSketch(code, name) {
   return { name, from, to: from + e.index, text: rest.slice(0, e.index), header: m.index };
 }
 
+// Courbes lisses qui ne bordent aucun contour : la région n'en dit rien, un commentaire les garde
+// avant elle, « (* courbes ouvertes : p0 p1 p2 ; p5 p6 *) », et la relecture les rend.
+const OPEN = /^ *\(\* courbes ouvertes : (.*) \*\)\n/m;
+export function withOpenCurves(code, curves) {
+  if (!code || !curves.length) return code;
+  const at = code.lastIndexOf('\n', code.trimEnd().length - 1) + 1, pad = /^ */.exec(code.slice(at))[0]; // la région est la dernière ligne
+  return `${code.slice(0, at)}${pad}(* courbes ouvertes : ${curves.map((s) => s.map((i) => `p${i}`).join(' ')).join(' ; ')} *)\n${code.slice(at)}`;
+}
+
 // Texte → structures de l'éditeur (pts, lines, circles, arcs, cons, loops) ; null si illisible.
 export function parseSketch(text, params = []) {
   const pts = [], lines = [], circles = [], arcs = [], ellipses = [], cons = [], loops = [];
@@ -63,7 +72,10 @@ export function parseSketch(text, params = []) {
   }
   const dense = (a) => a.length === [...a].filter(Boolean).length;
   if (![pts, lines, circles, arcs, ellipses].every(dense)) return null;
-  return { pts, lines, circles, arcs, ellipses, cons, loops };
+  const open = OPEN.exec(text)?.[1].split(';').map((s) => s.trim().split(/\s+/).map(idx)) ?? [];
+  if (open.flat().some((i) => !pts[i])) return null;
+  const splines = open.length ? { splines: [...loops.flatMap((l) => l.filter((it) => it.s).map((it) => [...it.s])), ...open] } : {};
+  return { pts, lines, circles, arcs, ellipses, cons, loops, ...splines };
 }
 
 // Plan d'une esquisse : le repère placé par la feature qui l'utilise (« place X »), avec X
@@ -95,7 +107,7 @@ export function prepareEdit(code, name, planes, params = []) {
 }
 // Même esquisse au sens de la structure : les positions et rayons initiaux (valeurs de départ
 // du solveur, qui bougent quand un paramètre change) ne comptent pas.
-const shape = (c) => c.replace(/(Sketch\.point(?: ~fixed:true)?) \(?-?[\d.]+\)? \(?-?[\d.]+\)?/g, '$1 _ _')
+const shape = (c) => c.replace(OPEN, '').replace(/(Sketch\.point(?: ~fixed:true)?) \(?-?[\d.]+\)? \(?-?[\d.]+\)?/g, '$1 _ _')
   .replace(/(Sketch\.circle p\d+) \(?-?[\d.]+\)?/g, '$1 _').replace(/\s+/g, ' ').trim();
 export const sameCode = (a, b) => shape(a) === shape(b);
 // Esquisse utilisée par une feature (extrusion, révolution…) : le premier nom esquisseN de sa définition.

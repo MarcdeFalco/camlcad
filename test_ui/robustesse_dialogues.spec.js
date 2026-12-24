@@ -155,7 +155,7 @@ test('congé, chanfrein et décalage d’esquisse trop grands : refusés, le des
   await expect(page.locator('#sketch-status')).toContainText('rayon trop grand, au plus 20 mm');
   await page.locator('[data-tool=chamfer]').click();
   await clickSketch(page, 10, 10); await ask('25');
-  await expect(page.locator('#sketch-status')).toContainText('longueur trop grand, au plus 20 mm');
+  await expect(page.locator('#sketch-status')).toContainText('longueur trop grande, au plus 20 mm');
   await page.locator('[data-tool=offset]').click();
   await clickSketch(page, -5, -10); await ask('15'); // vers l'intérieur : la demi-hauteur n'est que de 10
   await expect(page.locator('#sketch-status')).toContainText('Décalage trop grand');
@@ -181,4 +181,35 @@ test('cote qui contredit les autres : refusée, l’esquisse reste résolue et s
   await expect(page.locator('#sketch-status')).not.toContainText('incompatibles');
   await page.locator('#sketch-extrude').click(); // l'esquisse se termine
   await expect(page.locator('#dialog')).toContainText('EXTRUSION');
+});
+
+test('texte vide : le message dit de taper le texte', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click(); await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  await cmd(page, 'Texte');
+  await clickAt(page, await worldPoint(page, [10, 10, 10]));
+  await page.locator('#dialog .drow', { hasText: 'Texte' }).locator('input, textarea').first().fill('  ');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('Texte vide');
+  await expect(page.locator('#dialog')).toBeVisible();
+});
+
+test('décalage du contour qui fait disparaître le dessin : refusé, avec la valeur possible', async ({ page }) => {
+  await open(page, 'nouveau');
+  await cmd(page, 'Esquisse'); await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, 0, 0); await clickSketch(page, 10, 20); // 10 × 20 : réduit de 5, il n'en reste rien
+  await page.locator('#sketch-extrude').click();
+  await page.locator('#dialog .drow', { hasText: 'Distance' }).locator('input').first().fill('5');
+  await page.locator('#extrude-more summary').click(); await page.locator('#extrude-offset').fill('-6');
+  await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(page.locator('#notice')).toContainText('le contour disparaît');
+  await expect(page.locator('#notice')).toContainText('moins de 5 mm');
+  await expect(page.locator('#dialog')).toBeVisible(); // rien n'est écrit, la valeur se corrige
+  await page.locator('#extrude-offset').fill('-4');
+  const t = await triangles(page); await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(page.locator('#dialog')).toBeHidden();
+  await expect.poll(() => page.locator('#status').innerText()).toMatch(/^2 × 12 × 5 mm/);
+  expect(t).toBe(0);
 });

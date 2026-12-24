@@ -67,8 +67,10 @@ const faceVec = (a, i) => new THREE.Vector3(a[i], a[i + 1], a[i + 2]);
 // Plan d'esquisse paramétrique d'une face cliquée : la première feature du journal qui porte ce
 // plan (faces de Cad.Face.planes) → « Face.on feature "haut" », qui suit les paramètres (par numéro,
 // « Face.frame feature k », si son nom est ambigu). Sinon (face hors de l'arbre, facette d'arc, ou origine ramenée au centre d'une face lointaine) : le repère littéral.
-export function faceSketch(journal, f) {
-  return (!f.far && f.plane && faceRef(journal?.features ?? [], f.plane)) || { frame: f.frame, code: frameCode(f.frame) };
+// far : accepter aussi une petite face loin de l'origine (son repère est l'origine projetée : gênant
+// pour y dessiner, sans effet pour une commande qui y reporte ses points, voir faceRepere).
+export function faceSketch(journal, f, far = false) {
+  return ((far || !f.far) && f.plane && faceRef(journal?.features ?? [], f.plane)) || { frame: f.frame, code: frameCode(f.frame) };
 }
 export function faceRef(features, plane) {
   for (const ft of features) {

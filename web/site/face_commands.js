@@ -7,7 +7,8 @@ import { hole } from './dialogs_hole.js';
 import { threadRod, threadFace } from './dialogs_thread.js';
 import { cylinderFace } from './cylinder_face.js';
 import { edgeFinish, edgeUnder, edgeMark, sharedEdge } from './dialogs_edge.js';
-import { roundEdge, roundFinish, roundMark } from './dialogs_edge_round.js'; import { loopEdge, loopFinish } from './dialogs_edge_loop.js';
+import { roundEdge, roundFinish, roundMark } from './dialogs_edge_round.js';
+import { loopEdge, loopFinish, loopMark } from './dialogs_edge_loop.js';
 import { textDialog, cylinderText } from './dialogs_text.js';
 import { bossDialog, snapDialog } from './dialogs_fasten.js';
 import { gridDialog } from './dialogs_grid.js';
@@ -29,15 +30,20 @@ export class FaceCommands {
     // Congé, chanfrein : un clic sur l'arête ; sinon une face, puis l'autre.
     const edge = (kind) => {
       const finish = (f1, f2, picked) => {
-        const l1 = faceLoops(mesh(), f1), e = !picked && sharedEdge(f1, l1, f2), round = picked || (e && roundEdge(mesh(), f1, f2, e.p0.clone().addScaledVector(e.e, e.len / 2)));
-        if (round) roundFinish(dialogs, kind, round);
-        else edgeFinish(dialogs, kind, f1, l1, f2, faceLoops(mesh(), f2), mesh());
+        const l1 = faceLoops(mesh(), f1), e = sharedEdge(f1, l1, f2), mid = e && e.p0.clone().addScaledVector(e.e, e.len / 2);
+        const round = picked?.round ?? (!picked && e && roundEdge(mesh(), f1, f2, mid));
+        if (round) { roundFinish(dialogs, kind, round); return; }
+        // Le tour entier de la face : d'office s'il n'a pas de coin vif, ou sur un arc ; sinon au choix.
+        const loop = picked?.loop ?? (e && loopEdge(mesh(), f1, f2, mid));
+        const whole = loop && (() => loopFinish(dialogs, kind, loop, picked?.curved ? null : single));
+        const single = () => edgeFinish(dialogs, kind, f1, l1, f2, faceLoops(mesh(), f2), mesh(), whole);
+        if (loop?.smooth || picked?.curved) whole(); else single();
       };
       this.start('Cliquez une arête, ou l’une de ses deux faces', (h1, f1) => setTimeout(() => {
         ctx.showFace?.(f1);
         this.start('Cliquez la seconde face de l’arête', (h2, f2) => { ctx.showFace?.(null); finish(f1, f2); });
       }));
-      if (this.act) { this.edge = finish; this.edgeKind = kind; }
+      if (this.act) this.edge = finish;
     };
     // Clic près du centre d'un bord rond, ou du centre de la face : perçage centré (accroche de 12 pixels).
     const centred = (hit, f) => {
@@ -48,7 +54,7 @@ export class FaceCommands {
     this.commands = {
       hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => { const p = centred(hit, f); hole(dialogs, p, f.frame, through(p, f.frame.z), faceLoops(mesh(), f), sketchOf(f), !p.equals(hit.point)); }),
       // Face d'un cylindre : ses facettes ne sont pas des faces ; en tirer une ferait une ailette.
-      presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => (cylinderFace(mesh(), hit.faceIndex) ? ctx.notify('Pousser/tirer : cette face est courbe (cylindre). Pour changer son rayon, modifiez l’étape qui la crée (double-clic dans la frise).', true) : feats.pressPull(dialogs, f, faceLoops(mesh(), f), false, sketchOf(f)))),
+      presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => (cylinderFace(mesh(), hit.faceIndex) ? ctx.notify('Pousser/tirer : cette face est courbe (cylindre). Pour changer son rayon, modifiez l’étape qui la crée (double-clic dans la frise).', true) : feats.pressPull(dialogs, f, faceLoops(mesh(), f), false, faceSketch(dialogs.ctx.journal(), f, true)))),
       fillet: () => edge('fillet'), chamfer: () => edge('chamfer'),
       // Filetage d'une face cylindrique (arbre ou trou) ; tige seule : « Tige filetée ».
       thread: () => this.start('Cliquez la face cylindrique à fileter (arbre ou trou)', (hit) => {
@@ -89,32 +95,35 @@ export class FaceCommands {
     };
   }
   // Extrusion d'une face plane (sans esquisse), même dialogue que Pousser/tirer.
-  extrude(f) { this.ctx.clearFace?.(); feats.pressPull(this.ctx.dialogs, f, faceLoops(this.ctx.mesh(), f), true, faceSketch(this.ctx.dialogs.ctx.journal(), f)); }
+  extrude(f) { this.ctx.clearFace?.(); feats.pressPull(this.ctx.dialogs, f, faceLoops(this.ctx.mesh(), f), true, faceSketch(this.ctx.dialogs.ctx.journal(), f, true)); }
   get active() { return this.act != null; }
   // Arête survolée pendant Congé ou Chanfrein : montrée avant le clic.
   hover(e) {
     if (!this.edge) return;
     const { viewport: vp } = this.ctx, u = e.buttons ? null : edgeUnder(vp, this.ctx.mesh(), e, (this.cache ??= {}));
     this.unmark();
-    const round = u?.curved && this.roundOf(u);
+    const { round, loop } = u ? this.contourOf(u) : {};
     if (round) vp.scene.add((this.mark = roundMark(vp, round)));
+    else if (loop && (loop.smooth || u.curved)) vp.scene.add((this.mark = loopMark(loop)));
     else if (u && !u.curved) vp.scene.add((this.mark = edgeMark(vp, u.a, u.b)));
   }
-  // Bord rond entier sous la souris (gardé tant qu'on reste sur la même facette).
-  roundOf(u) {
-    const k = this.cache, mid = u.a.clone().add(u.b).multiplyScalar(0.5);
-    if (k.round?.f1 !== u.f1 || k.round.mid.distanceTo(mid) > 1e-6) k.round = { f1: u.f1, mid, edge: roundEdge(this.ctx.mesh(), u.f1, u.f2, mid) };
-    return k.round.edge;
+  // Bord rond entier, ou tour de face, sous la souris (gardé tant qu'on reste sur la même facette).
+  contourOf(u) {
+    const k = this.cache, { mid } = u;
+    if (k.at?.f1 !== u.f1 || k.at.mid.distanceTo(mid) > 1e-6) {
+      const round = u.curved ? roundEdge(this.ctx.mesh(), u.f1, u.f2, mid) : null;
+      k.at = { f1: u.f1, mid, round, loop: round ? null : loopEdge(this.ctx.mesh(), u.f1, u.f2, mid) };
+    }
+    return k.at;
   }
   unmark() { if (this.mark) { this.ctx.viewport.scene.remove(this.mark); this.mark.geometry.dispose(); this.mark = null; } }
   // Clic pendant Congé ou Chanfrein : vrai s'il a pris une arête.
   pickEdge(e) {
     const u = this.edge && edgeUnder(this.ctx.viewport, this.ctx.mesh(), e, (this.cache ??= {}));
     if (!u) return false;
-    const round = u.curved && this.roundOf(u), chain = !round && loopEdge(this.ctx.mesh(), u);
-    if (chain) { const k = this.edgeKind; this.cancel(); loopFinish(this.ctx.dialogs, k, chain); return true; } // bord lisse : tout le contour
-    if (u.curved && !round) { this.ctx.notify('Congé et chanfrein : arêtes droites et bords ronds entiers seulement.', true); return true; }
-    const finish = this.edge; this.cancel(); finish(u.f1, u.f2, round);
+    const { round, loop } = this.contourOf(u);
+    if (u.curved && !round && !loop) { this.ctx.notify('Congé et chanfrein : arêtes droites, bords ronds et tours de faces planes seulement.', true); return true; }
+    const finish = this.edge; this.cancel(); finish(u.f1, u.f2, { round, loop, curved: u.curved });
     return true;
   }
   start(text, act) {

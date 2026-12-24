@@ -6,10 +6,10 @@ import { choice, num, row, BODY_OPS } from './dialogs.js';
 import { readSketch, pickSketch } from './sketch_read.js';
 import * as THREE from 'three';
 import { loftPreview, pointPreview } from './loft_preview.js';
+import { litp as lit } from './code_text.js';
 
 // Raccord d'un bout (Takeoff du livre) : libre, ou perpendiculaire au profil (tangent à l'extrusion
 // qu'il termine), avec une étendue et un angle d'évasement.
-const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(), t = /[.e]/.test(s) ? s : s + '.'; return Number(x) < 0 ? `(${t})` : t; };
 const takeoffCode = (name, t) => (t ? ` ~${name}:(Shape.takeoff${t.weight !== 1 ? ` ~weight:${lit(t.weight)}` : ''}${t.angle ? ` ~angle:${lit(t.angle)}` : ''} ())` : '');
 function takeoffRow(label, set) {
   const t = { weight: 1, angle: 0 };

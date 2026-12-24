@@ -14,6 +14,20 @@ let usage () =
     ^ String.concat ", " (List.map fst Cad_examples.all @ List.map fst Cad_examples.mechanisms));
   exit 2
 
+(* Mouvement par étapes : les paires de pièces qui se touchent en route, et les jeux serrés. *)
+let pliage cache a =
+  let module C = Cad_mech.Folding.Make (K) in
+  match C.along ~solid:(E.solid cache) ~search:0.2 a with
+  | Error e -> Printf.printf "étapes : %s\n" e
+  | Ok [] -> print_endline "étapes : aucun contact, au moins 0,2 mm de jeu"
+  | Ok l ->
+      List.iter
+        (fun (p : Cad_mech.Clash.pass) ->
+          let x, y = p.pair in
+          if p.volume > 0. then Printf.printf "étapes : %s et %s se recouvrent de %.2f à %.2f, au pire %.2f mm3, %.2f mm d'épaisseur à %.2f\n" x y p.first p.last p.volume p.thickness p.worst
+          else Printf.printf "étapes : %s et %s à %.2f mm (avancement %.2f)\n" x y p.gap p.worst)
+        l
+
 let () =
   let ov = ref [] and json = ref false and stl = ref None and tmf = ref None and name = ref None and layout = ref Cad_export.Threemf.In_place and slicer = ref Cad_export.Threemf.Prusa in
   let rec parse = function
@@ -56,7 +70,8 @@ let () =
         match Cad_mech.Assembly.solve a [] with
         | Error e -> prerr_endline ("erreur : " ^ e); exit 1
         | Ok pose ->
-            let obj ((p : Cad_mech.Part.t), f) = Cad_export.Threemf.obj ?color:p.color ~transform:f p.name (E.mesh cache p.shape) in
+            if Cad_mech.Assembly.stages a <> [] && not !json then pliage cache a;
+            let obj ((p : Cad_mech.Part.t), f) = Cad_export.Threemf.obj ?color:p.color ~transform:f ?down:(Cad_mech.Part.down p) p.name (E.mesh cache p.shape) in
             ( List.map (List.map obj) (Cad_mech.Rigid.placed a pose),
               E.mesh cache (Shape.union (List.map snd (Cad_mech.Assembly.shapes a pose))) ))
     | None, None -> usage ()

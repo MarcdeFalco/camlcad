@@ -31,9 +31,11 @@ export function closesByEnds(ed) {
   const join = (a, b) => { const r = root(a), s = root(b); up[r] = s; return r === s; };
   return ed.lines.some(([a, b]) => lines.has(key(a, b)) && join(a, b)) || [...arcs].some((k) => ed.arcs[k] && join(ed.arcs[k].a, ed.arcs[k].b)) || openSplines(ed).some((s) => join(s[0], s.at(-1)));
 }
-// Point d'intersection : un point existant s'il est là, sinon un nouveau.
+// Point d'intersection : le point existant le plus proche s'il est là (un dessin inséré peut avoir
+// des sommets à quelques centièmes l'un de l'autre), sinon un nouveau.
 function pointAtXY(ed, P) {
-  const i = ed.pts.findIndex((o) => near(o, P));
+  const far = (i) => Math.hypot(ed.pts[i].x - P.x, ed.pts[i].y - P.y);
+  const i = ed.pts.reduce((b, o, k) => (near(o, P) && (b < 0 || far(k) < far(b)) ? k : b), -1);
   return i >= 0 ? i : ed.pts.push({ x: P.x, y: P.y, fixed: false }) - 1;
 }
 // La ligne j est coupée en n (si n n'en est pas une extrémité) ; une cote de longueur devient

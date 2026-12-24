@@ -269,3 +269,18 @@ let%expect_test "profil décalé : flancs nommés, déplacés, numéros des autr
   let paroi = Shape.extrude ~h:3. (Profile.difference carre (Profile.offset (-2.) carre)) in
   Printf.printf "%g %d" (Geom.Frame.origin (Face.on paroi "c1")).x (List.length (Face.corners paroi 9));
   [%expect{| 10 0 |}]
+
+(* Le contour d'une face par un de ses sommets : extérieur ou trou, dans le repère de la face. *)
+let%expect_test "contour d'une face" =
+  let v = Geom.V2.v in
+  let plaque = Profile.(difference (rect ~w:20. ~h:10. ()) (translate (v 5. 3.) (rect ~w:4. ~h:2. ()))) in
+  let s = Shape.(translate (Geom.V3.v 1. 2. 3.) (extrude ~h:5. plaque) - cube (Geom.V3.v 1. 1. 1.)) in
+  let show face c = List.iter (fun (p : Geom.V2.t) -> Printf.printf "(%g %g) " p.x p.y) (Face.outline s face c); print_newline () in
+  show "g/haut" "0"; show "g/haut" "6"; show "g/bas" "5"; show "d/haut" "1";
+  (match Face.outline s "g/haut" "p9" with _ -> () | exception Invalid_argument m -> print_endline m);
+  [%expect{|
+    (1 2) (21 2) (21 12) (1 12)
+    (6 5) (10 5) (10 7) (6 7)
+    (6 -5) (10 -5) (10 -7) (6 -7)
+    (0 0) (1 0) (1 -1) (0 -1)
+    Face.outline : pas de sommet « p9 » sur la face « g/haut » (sommets : 0, 1, 2, 3, 4, 5, 6, 7) |}]

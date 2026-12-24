@@ -4,9 +4,8 @@ import { el } from './timeline.js';
 import { num, choice, row } from './dialogs.js';
 import { basePlanes, faceLoops, faceSketch } from './planes.js';
 import { distanceHandle } from './gizmo.js'; import { dimInput } from './dim_input.js';
+import { litp } from './code_text.js';
 
-const lit = (x) => { const s = Number(Number(x).toPrecision(12)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
-const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
 const NAMES = { XY: 'Plan XY', XZ: 'Plan XZ', YZ: 'Plan YZ' };
 
 // Plan décalé : la référence est un plan d'origine, un plan de construction ou une face plane,

@@ -188,7 +188,7 @@ export class Viewport extends withStyles(withCamera(class {})) {
         new THREE.MeshBasicMaterial({ color: colors[name] ?? 0xe0a030, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
       m.matrixAutoUpdate = false;
       m.matrix.makeBasis(f.x, f.y, f.z).setPosition(f.origin.clone().addScaledVector(f.x.clone().add(f.y), 20));
-      m.userData.plane = name;
+      m.userData.plane = name; m.userData.face = p.face;
       this.planes.add(m);
     }
     this.scene.add(this.planes);
@@ -201,8 +201,9 @@ export class Viewport extends withStyles(withCamera(class {})) {
     // du carré du plan voulu, pas le bord d'un autre qui passe devant).
     // Un plan caché derrière la pièce ne se prend pas : on vise la face qui est devant. Si le
     // plan visé est confondu avec elle (dessous d'une pièce posée sur XY), c'est la face, qu'on voit.
+    // Le plan d'une face déjà utilisée ne passe pas devant la face visée (petite pièce posée dessous).
     const r = this.ray(e), front = (this.part && r.intersectObject(this.part)[0]?.distance) ?? Infinity;
-    const hits = r.intersectObjects(this.planes.children).filter((h) => h.distance <= front + 0.01);
+    const hits = r.intersectObjects(this.planes.children).filter((h) => h.distance <= front + 0.01 && !(h.object.userData.face && front < Infinity));
     const inner = (h) => { const u = h.uv ?? { x: 0.5, y: 0.5 }; return Math.min(u.x, 1 - u.x, u.y, 1 - u.y); };
     hits.sort((a, b) => inner(b) - inner(a));
     return hits.length && hits[0].distance < front - 0.01 ? hits[0].object.userData.plane : null;

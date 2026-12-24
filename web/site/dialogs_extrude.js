@@ -6,6 +6,7 @@ import { faceSketch, openAt, overFace } from './planes.js';
 import { distanceHandle } from './gizmo.js'; import { dimInput } from './dim_input.js';
 import { extrudeMore } from './extrude_more.js';
 import { dimCode, litp, named, planDecl, BODY_OPS, contents, OP_COLOR, choice, row } from './dialog_controls.js';
+import { inside } from './polygon.js';
 
 export const withExtrude = (Base) => class extends Base {
   // ---------- Extrusion d'une esquisse ----------
@@ -18,7 +19,6 @@ export const withExtrude = (Base) => class extends Base {
     // directement, par profondeur d'imbrication puis ordre (contours, puis cercles). Cochées par
     // défaut : profondeur paire (le profil de l'esquisse) ; on en choisit d'autres comme on
     // clique des régions dans un modeleur (l'anneau entre deux cercles, par exemple).
-    const inside = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) c = !c; } return c; };
     // Point témoin d'un contour : juste à l'intérieur, au milieu de son premier côté (deux faces
     // voisines partagent des sommets ; un sommet ne dirait pas laquelle contient l'autre).
     const probe = (l) => { const a = l[0], b = l.find((p) => Math.hypot(p.x - a.x, p.y - a.y) > 1e-6) ?? a, ar = l.reduce((s, p, i) => { const q = l[(i + 1) % l.length]; return s + p.x * q.y - q.x * p.y; }, 0), d = Math.hypot(b.x - a.x, b.y - a.y) || 1, e = Math.min(1e-3, d * 1e-3) * Math.sign(ar || 1); return { x: (a.x + b.x) / 2 - ((b.y - a.y) / d) * e, y: (a.y + b.y) / 2 + ((b.x - a.x) / d) * e }; };
@@ -102,7 +102,7 @@ export const withExtrude = (Base) => class extends Base {
       ok: () => {
         if (!(P.h > 0) || (regs.length && !sel.some(Boolean))) return false; // ellipses seules : pas de région à choisir
         if (P.taper && sk.loops.length + sk.circles.length + (sk.ellipses?.length ?? 0) > 1) { this.ctx.notify('Dépouille : un seul contour simple (sans trou).', true); return false; }
-        const bad = more.error(); if (bad) { this.ctx.notify(bad, true); return false; }
+        const bad = more.error(shapes()); if (bad) { this.ctx.notify(bad, true); return false; }
         // Esquisse déjà dans le code (sk.existing) : réutilisée, pas réécrite.
         const n = this.ctx.nextIndex(), plan = `plan${n}`, sname = sk.existing ?? `esquisse${n}`;
         const esq = sel.every((x, i) => x === dflt[i]) ? sname
@@ -111,12 +111,12 @@ export const withExtrude = (Base) => class extends Base {
         const eps = P.op === 'cut' && P.dir !== 'sym' && openAt(this.ctx.mesh?.(), sk.frame, P.dir === 'flip' ? 1 : -1); // l'outil dépasse d'une face, jamais d'un plan dans la matière
         let shape; const PL = named(sk.planeCode) ? sk.planeCode : plan;
         const hc = P.to && P.h === P.to.h ? `(Float.abs (${P.to.upto(PL)}))` : dimCode(P.hx, P.h);
-        const tp = P.taper ? `~taper:${P.tx ? `(${P.tx})` : litp(P.taper)} ` : '';
-        if (more.active()) shape = more.code({ hc, esq, tp, PL, eps });
-        else if (P.dir === 'one' && !eps) shape = `Shape.(extrude ${tp}~h:${hc} ${esq} |> place ${PL})`;
+        const tp = P.taper ? `~taper:${P.tx ? 'depouille' : litp(P.taper)} ` : '', tx = P.taper && P.tx; // nommée avec h : un paramètre appelé h garde sa valeur
+        if (more.active()) shape = more.code({ hc, esq, tx, tp, PL, eps });
+        else if (P.dir === 'one' && !eps) shape = `Shape.(extrude ${tx ? `~taper:(${tx}) ` : tp}~h:${hc} ${esq} |> place ${PL})`;
         else {
           const off = P.dir === 'sym' ? '(-. h /. 2.)' : P.dir === 'flip' ? '(-. h)' : eps ? '(-0.01)' : '0.';
-          shape = `let h = ${hc} in\n    Shape.(extrude ${tp}~h:${eps ? '(h +. 0.01)' : 'h'} ${esq} |> translate (Geom.V3.v 0. 0. ${off}) |> place ${PL})`;
+          shape = `let h = ${hc}${tx ? ` and depouille = ${tx}` : ''} in\n    Shape.(extrude ${tp}~h:${eps ? '(h +. 0.01)' : 'h'} ${esq} |> translate (Geom.V3.v 0. 0. ${off}) |> place ${PL})`;
         }
         const code = `${planDecl(plan, sk.planeCode)}${sk.existing ? '' : `  let%sketch ${sname} =\n${sk.code}  in\n`}  let%feat ${name} =\n    ${shape}\n  in\n`;
         this.ctx.insert(code, name, P.op, n);

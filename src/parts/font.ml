@@ -100,16 +100,20 @@ let simple s o n =
       let first = if k = 0 then 0 else ends.(k - 1) + 1 in
       List.init (ends.(k) - first + 1) (fun j -> let q = first + j in { on = flags.(q) land 1 <> 0; p = V2.v xs.(q) ys.(q) }))
 
-let rec contours ?(depth = 0) f g =
+(* [parts] : morceaux encore permis. Des glyphes composés les uns des autres, à quelques étages,
+   en demanderaient des milliards ; un vrai glyphe en a moins de dix. *)
+let rec contours ?(depth = 0) ?(parts = ref 1000) f g =
   let s = f.data in
   if g < 0 || g >= f.glyphs || f.loca g = f.loca (g + 1) then []
   else
     let o = f.glyf + f.loca g in
     let n = i16 s o in
-    if n > 0 then simple s o n else if n = 0 then [] else if depth > 8 then fail "glyphe composé de lui-même" else composite f depth (o + 10)
+    if n > 0 then simple s o n else if n = 0 then [] else if depth > 8 then fail "glyphe composé de lui-même" else composite f depth parts (o + 10)
 
 (* Une lettre et son accent : d'autres glyphes, déplacés et mis à l'échelle. *)
-and composite f depth o =
+and composite f depth parts o =
+  decr parts;
+  if !parts < 0 then fail "glyphe composé de trop de morceaux";
   let s = f.data in
   let flags = u16 s o and g = u16 s (o + 2) in
   let has b = flags land b <> 0 in
@@ -124,8 +128,8 @@ and composite f depth o =
     else ((1., 0., 0., 1.), o)
   in
   let move q = { q with p = V2.v ((a *. q.p.V2.x) +. (c *. q.p.V2.y) +. dx) ((b *. q.p.V2.x) +. (d *. q.p.V2.y) +. dy) } in
-  let part = List.map (List.map move) (contours ~depth:(depth + 1) f g) in
-  if has 0x20 then part @ composite f depth o else part
+  let part = List.map (List.map move) (contours ~depth:(depth + 1) ~parts f g) in
+  if has 0x20 then part @ composite f depth parts o else part
 
 let top f g = List.fold_left (List.fold_left (fun m q -> Float.max m q.p.V2.y)) 0. (contours f g)
 
