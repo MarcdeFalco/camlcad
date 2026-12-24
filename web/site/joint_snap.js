@@ -99,10 +99,11 @@ export class JointSnap {
       const m = toMatrix(frameOfPlane(c.normal, c.center), c.center), code = `Rim.frame ${c.feature} ${c.index}${c.dz ? ` |> Geom.Frame.shift ~z:${num(c.dz)}` : ''}`, back = Math.abs(c.normal.dot(n)) > 0.9 && Math.abs(P.clone().sub(c.center).dot(c.normal)) < 0.02 ? c.normal.dot(n) < 0 : c.flip;
       return { code: back ? flipCode(code) : code, matrix: back ? flipMatrix(m) : m, r: c.r, label: `cercle ⌀${num(2 * c.r).replace(/\.$/, '')} de ${c.feature}` };
     };
-    const at = (X, label) => () => {
+    const at = (X, label, dir) => () => {
       const ref = faceRef(this.ctx.features(mesh.name), f.plane), fr = ref?.frame ?? frameOfPlane(n, f.plane.p), d = X.clone().sub(fr.origin), x = d.dot(fr.x), y = d.dot(fr.y), m = toMatrix(fr, X.clone());
       const sh = [['x', x], ['y', y]].filter(([, v]) => Math.abs(v) > 5e-5).map(([k, v]) => ` ~${k}:${num(v)}`).join('');
-      return { code: ref ? ref.code + (sh ? ` |> Geom.Frame.shift${sh}` : '') : atCode(m).slice(1, -1), matrix: m, label };
+      const code = ref ? ref.code + (sh ? ` |> Geom.Frame.shift${sh}` : '') : atCode(m).slice(1, -1);
+      return { code, matrix: m, label, edge: dir && along(fr, X, dir, code) };
     };
     // Bord rond plus près de la caméra que le point visé (bouche d'un alésage vu en enfilade) :
     // c'est lui qu'on montre, à l'écran, même si le rayon finit au fond du trou.
@@ -127,7 +128,7 @@ export class JointSnap {
       const flat = !curved(mesh, f);
       if (flat) {
         const loops = faceLoops(mesh, f), W = (p) => f.frame.origin.clone().addScaledVector(f.frame.x, p.x).addScaledVector(f.frame.y, p.y), round = loops.map(loopCircle);
-        loops.forEach((l, k) => { if (!round[k]) for (const { a, m } of corners(l.map(W))) { if (a) offer(1 + P.distanceTo(a) * pxmm, at(a, 'sommet')); if (m) offer(1 + P.distanceTo(m) * pxmm, at(m, 'milieu d’arête')); } });
+        loops.forEach((l, k) => { if (!round[k]) for (const { a, m, d } of corners(l.map(W))) { if (a) offer(1 + P.distanceTo(a) * pxmm, at(a, 'sommet')); if (m) offer(1 + P.distanceTo(m) * pxmm, at(m, 'milieu d’arête', d)); } });
         if (best && best.score > NEAR) best = null;
         // Ailleurs sur la face : son centre (celui du cercle si elle est ronde).
         if (!best && loops.length) {
@@ -168,7 +169,16 @@ function corners(all) {
   const tour = all.reduce((s, p, i) => s + p.distanceTo(all[(i + 1) % all.length]), 0), l = all.filter((p, i) => p.distanceTo(all[(i + all.length - 1) % all.length]) > tour / 100); if (l.length < 3) return [];
   const n = l.length, e = l.map((p, i) => l[(i + 1) % n].clone().sub(p)), len = e.map((v) => v.length());
   const sharp = l.map((_, i) => e[i].angleTo(e[(i + n - 1) % n]) > (35 * Math.PI) / 180);
-  return l.map((p, i) => { const real = (sharp[i] && sharp[(i + 1) % n]) || len[i] > 3 * Math.max(len[(i + 1) % n], len[(i + n - 1) % n]); return { a: sharp[i] && p, m: real && p.clone().addScaledVector(e[i], 0.5) }; });
+  return l.map((p, i) => { const real = (sharp[i] && sharp[(i + 1) % n]) || len[i] > 3 * Math.max(len[(i + 1) % n], len[(i + n - 1) % n]); return { a: sharp[i] && p, m: real && p.clone().addScaledVector(e[i], 0.5), d: e[i].clone().normalize() }; });
+}
+// Milieu d'arête vu comme axe de charnière (Fusion : « Rotate » autour de l'arête) : même origine,
+// z le long de l'arête, x sur la normale de la face. Écrit avec Frame.make sur le repère de la face,
+// pour qu'il suive les paramètres.
+function along(fr, X, dir, code) {
+  const t = Math.round((Math.atan2(dir.dot(fr.y), dir.dot(fr.x)) * 180) / Math.PI * 1000) / 1000 + 0, r = (t * Math.PI) / 180;
+  const z = fr.x.clone().multiplyScalar(Math.cos(r)).addScaledVector(fr.y, Math.sin(r)).normalize(), x = fr.z.clone(), y = z.clone().cross(x);
+  const f = t ? `${code} |> shift ~deg:${num(t)}` : code;
+  return { code: `Geom.Frame.(let f = ${f} in make ~origin:(origin f) ~x:(z_axis f) ~z:(x_axis f))`, matrix: new THREE.Matrix4().makeBasis(x, y, z).setPosition(X), label: 'arête (axe)' };
 }
 // Centre calculé sur des facettes : au centième, sans poussière dans le code.
 const tidy = (p) => p.set(...p.toArray().map((x) => Math.round(x * 100) / 100 + 0));
