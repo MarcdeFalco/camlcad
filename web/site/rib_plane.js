@@ -20,13 +20,33 @@ export function section(part, f) {
     const cut = [];
     for (let k = 0; k < 3; k++) {
       const a = ds[k], b = ds[(k + 1) % 3];
-      if ((a < 0 && b > 0) || (a > 0 && b < 0)) cut.push(loc(vs[k].clone().lerp(vs[(k + 1) % 3], a / (a - b))));
-      else if (Math.abs(a) < 1e-9) cut.push(loc(vs[k]));
+      // Un sommet dans le plan compte comme au-dessus : la coupe se referme toujours. Interpolée du
+      // dessous vers le dessus, une arête donne le même point dans ses deux triangles.
+      if (a < 0 !== b < 0) { const [i, j] = a < 0 ? [k, (k + 1) % 3] : [(k + 1) % 3, k]; cut.push(loc(vs[i].clone().lerp(vs[j], ds[i] / (ds[i] - ds[j])))); }
     }
     const u = cut.filter((p, i) => cut.findIndex((q) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-9) === i);
     if (u.length === 2) segs.push(u);
   }
   return segs;
+}
+
+// La même coupe en contours fermés : segments mis bout à bout, points alignés retirés.
+export function sectionLoops(part, f) {
+  const key = (p) => `${Math.round(p.x * 1e3)},${Math.round(p.y * 1e3)}`, at = new Map(), out = [];
+  const segs = section(part, f).filter(([a, b]) => key(a) !== key(b)).map((s) => ({ s, used: false }));
+  for (const g of segs) for (const p of g.s) { const k = key(p); if (!at.has(k)) at.set(k, []); at.get(k).push(g); }
+  for (const g of segs) {
+    if (g.used) continue;
+    g.used = true; const l = [g.s[0]], end = key(g.s[0]); let cur = g.s[1];
+    for (;;) {
+      if (key(cur) === end) break;
+      l.push(cur); const n = at.get(key(cur)).find((h) => !h.used); if (!n) { l.length = 0; break; }
+      n.used = true; cur = key(n.s[0]) === key(cur) ? n.s[1] : n.s[0];
+    }
+    const flat = l.filter((p, i) => { const a = l[(i + l.length - 1) % l.length], b = l[(i + 1) % l.length], L = Math.hypot(b.x - a.x, b.y - a.y); return L < 1e-9 || Math.abs((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / L > 1e-3; });
+    if (flat.length > 2) out.push(flat);
+  }
+  return out;
 }
 
 // Coins de la coupe : sommets où son bord tourne de plus de 15° (les facettes d'un cylindre n'en

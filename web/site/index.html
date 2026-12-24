@@ -59,9 +59,12 @@
         <button data-more data-cmd="text" title="Texte en relief ou gravé sur une face plane (police à traits)"><i>A</i>Texte</button>
         <button data-more data-cmd="thread" title="Filetage d'une face cylindrique : cliquez l'arbre ou le trou (diamètre lu, pas et longueur réglables)"><i>⌇</i>Filetage</button>
         <button data-more data-cmd="rod" title="Tige filetée ISO (M2 à M12), pour visser des pièces imprimées"><i>🔩</i>Tige filetée</button>
+        <button data-more data-cmd="boss" title="Bossage de vissage sur une face plane : vis dans le plastique, insert posé à chaud, nervures"><i>⌾</i>Bossage</button>
+        <button data-more data-cmd="snap" title="Clip d’assemblage sur une face plane : crochet, ou logement dans l’autre pièce"><i>⮌</i>Clip</button>
         <button data-more data-cmd="gear" title="Engrenage à développante : roue droite, ou conique pour un renvoi d'angle"><i>⚙</i>Engrenage</button>
         <button data-cmd="pattern" title="Réseau rectangulaire ou circulaire de la feature sélectionnée"><i>⁙</i>Réseau</button>
-        <button data-more data-cmd="mirror" title="Symétrie de la feature sélectionnée, ou de toute la pièce, par rapport à un plan d'origine"><i>⇋</i>Symétrie</button>
+        <button data-more data-cmd="grid" title="Motif de trous sur une face : grille d’aération, allègement (hexagones, ronds, carrés)"><i>⬡</i>Motif de trous</button>
+        <button data-more data-cmd="mirror" title="Symétrie de la feature sélectionnée, ou de toute la pièce, par rapport à un plan ou à une face"><i>⇋</i>Symétrie</button>
       </div><span>FEATURES</span></div>
       <div class="group"><div class="tools">
         <button data-cmd="fillet" title="Congé d'arête : cliquez les deux faces de l'arête"><i>◟</i>Congé</button>
@@ -78,7 +81,9 @@
         <button data-cmd="offsetplane" title="Plan décalé d'un plan d'origine (construction)"><i>▱</i>Plan décalé</button>
         <button data-more data-cmd="midplane" title="Plan milieu entre deux faces planes parallèles"><i>▤</i>Plan milieu</button>
         <button data-more data-cmd="plane3" title="Plan passant par trois points de la pièce (sommets accrochés)"><i>△</i>Plan par 3 points</button>
-        <button data-more data-cmd="angleplane" title="Plan d'origine tourné d'un angle autour d'un de ses axes"><i>◿</i>Plan à un angle</button>
+        <button data-more data-cmd="angleplane" title="Plan d'origine tourné autour d'un de ses axes, ou face tournée autour d'une arête"><i>◿</i>Plan à un angle</button>
+        <button data-more data-cmd="tangentplane" title="Plan tangent à un cylindre, au point cliqué : percer ou écrire sur un arbre"><i>⌓</i>Plan tangent</button>
+        <button data-more data-cmd="pathplane" title="Plan perpendiculaire à un chemin dessiné en esquisse"><i>⟂</i>Plan sur un chemin</button>
       </div><span>CONSTRUIRE</span></div>
       <div class="group"><div class="tools">
         <button data-cmd="component" title="Nouveau composant : une autre pièce, modélisée à part puis assemblée par des liaisons"><i>⧇</i>Composant</button>
@@ -125,7 +130,7 @@
       </div><span>CRÉER</span></div>
       <div class="group"><div class="tools">
         <button data-tool="offset" title="Décalage : cliquez une ligne d'un contour fermé, puis la distance (paroi)"><i>⧈</i>Décalage</button>
-        <button id="sketch-project" title="Projeter le contour de la face d'appui (points fixes, construction)"><i>⤓</i>Projeter</button>
+        <button id="sketch-project" title="Projeter le contour de la face d'appui, ou la coupe de la pièce par le plan d'esquisse (points fixes)"><i>⤓</i>Projeter</button>
         <button id="sketch-import" title="Insérer un dessin SVG ou DXF dans l'esquisse, à sa taille réelle"><i>⇩</i>Insérer SVG / DXF</button>
         <button id="sketch-construct" title="Construction : les lignes sélectionnées passent de profil à construction ou l'inverse (X)"><i>┄</i>Construction</button>
         <button id="sketch-delete" title="Supprimer les éléments sélectionnés (Suppr)"><i>✕</i>Supprimer</button>

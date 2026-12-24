@@ -181,6 +181,17 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `robustesse_*.spec.js` | Chasse aux bugs (gestes hors des tutoriels, pertes de travail, résultats faux), un fichier par thème (dialogues, travail gardé, faces, évaluation, affichage) : un test par défaut corrigé, rouge avant sa correction. |
 | `frise_ordre.spec.js` | Frise réordonnée par glisser : poche passée avant la seconde boîte (volume), base immobile, Ctrl+Z |
 | `ch3_extrusion_options.spec.js` | Black Book ch. 3 (Extrude) au clic humain : deux côtés, découpe traversante, paroi mince, départ sur une face qui suit la hauteur (volumes du STL) ; tableau des outils : `docs/couverture-ch3-ch4.md` |
+| `ch4_bossage.spec.js` | Black Book ch. 4 (Boss) au clic humain : quatre fûts M3 à insert nervurés aux coins d’une plaque, trous borgnes relus dans le STL, qui suivent l’épaisseur ; taille sans insert refusée |
+| `ch4_clip.spec.js` | Black Book ch. 4 (Snap Fit) au clic humain : couvercle à deux crochets, corps à deux logements ; jeu de 0,2 et recul de la lame relus dans les deux STL ; clip trop court refusé |
+| `ch4_motif.spec.js` | Black Book ch. 4 (Geometric Pattern) au clic humain : paroi d’un bac ajourée d’hexagones sans toucher celle du fond, ronds dans la zone d’une esquisse et recalculés quand sa cote change (nombre de trous lu dans le STL) |
+| `ch4_reseaux.spec.js` | Black Book ch. 4 (Circular Pattern, Pattern on Path) au clic humain : trous autour d’un moyeu décentré dont on clique le flanc, une copie omise dans la vue ; trous le long du contour d’une face, à 5 mm du bord ; étendue totale ; chemin ouvert dessiné en esquisse |
+| `ch4_symetrie.spec.js` | Black Book ch. 4 (Mirror) au clic humain : pièce complétée par symétrie sur une de ses faces, qui suit sa longueur ; feature en miroir d’un plan de construction (positions et volume du STL) |
+| `ch3_plans.spec.js` | Black Book ch. 3 (Tangent Plane, Plane at Angle, Plane Along Path) au clic humain : trou borgne sur un plan tangent à un arbre, fût sur une face tournée autour de son arête, fût au bout d’un chemin en L (positions relues dans le STL) |
+| `ch3_ressort_balayage.spec.js` | Black Book ch. 3 (Coil, Sweep, Loft) au clic humain : ressort conique à gauche de section carrée, balayage vrillé, réduit et partiel, lissage d’un profil jusqu’à une pointe (volumes du STL) |
+| `ch3_texte_arbre.spec.js` | Black Book ch. 3 (Emboss) au clic humain : texte gravé autour d’un arbre, puis en relief le long de son axe (profondeur et longueur relues dans le STL) |
+| `ch3_intersection.spec.js` | Black Book ch. 3 (Intersect, extrusion en intersection) au clic humain : la coupe d’un arbre par le plan d’esquisse devient un profil, prolongé puis intersecté |
+| `ch3_lissage_regle.spec.js` | Black Book ch. 3 (Loft) au clic humain : trois carrés empilés, flancs réglés, volume des deux troncs de pyramide |
+| `ch4_percage_types.spec.js` | Black Book ch. 4 (Hole) au clic humain : perçage borgne à fond plat, fraisure à 90° traversante (cotes et volumes du STL) |
 
 ## Longs exercices en étapes
 

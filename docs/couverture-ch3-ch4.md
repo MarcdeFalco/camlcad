@@ -24,25 +24,25 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Extrusion | départ décalé, ou depuis une face (qui suit) | testé | `ch3_extrusion_options` |
 | Extrusion | paroi mince (intérieure, extérieure, centrée) | testé | `ch3_extrusion_options` (intérieure) |
 | Extrusion | joindre, couper | testé | `esquisse` |
-| Extrusion | intersection | non testé | |
+| Extrusion | intersection | testé | `ch3_intersection` |
 | Extrusion | préréglages de dialogue | sans intérêt | les paramètres du document jouent ce rôle |
 | Révolution | axe de l'esquisse ou ligne, angle, symétrique | testé | `construction`, `tuto_axe`, `revolution_sym` |
 | Révolution | deux angles différents, jusqu'à un objet | sans intérêt | rare ; symétrique et Déplacer couvrent le besoin |
 | Balayage | profil le long d'un chemin plan | testé | `balayage`, `tuto_coude` |
-| Balayage | torsion, longueur partielle, dépouille | à faire | torsion : poignées, vis d'Archimède |
+| Balayage | torsion, longueur partielle, échelle à l'arrivée | testé | `ch3_ressort_balayage`, `parts_geom.ml` |
 | Balayage | rail ou surface guide | sans intérêt | le lissage à plusieurs profils donne ces formes |
 | Plan | décalé (plan ou face, chaîné) | testé | `construction`, `tuto_humain_ch9_cruche` |
 | Plan | à un angle, autour d'un axe d'origine | testé | `construction2` |
-| Plan | à un angle, autour d'une arête de la pièce | à faire | |
-| Plan | tangent à un cylindre, en un point | à faire | percer ou écrire sur un arbre |
+| Plan | à un angle, autour d'une arête de la pièce | testé | `ch3_plans` |
+| Plan | tangent à un cylindre, en un point | testé | `ch3_plans` |
 | Plan | milieu | testé | `construction2`, `tuto_nervure_milieu` |
 | Plan | par trois points | testé | `plan3` |
 | Plan | par deux arêtes | sans intérêt | trois points donnent le même plan |
-| Plan | le long d'un chemin | à faire | profil perpendiculaire à un chemin |
-| Axe | cylindre, arête, deux points, deux plans, normale à une face | à faire | pas comme objets : choisis d'un clic là où un axe sert (réseau circulaire) |
+| Plan | le long d'un chemin | testé | `ch3_plans` |
+| Axe | cylindre, arête, deux points, deux plans, normale à une face | sans intérêt | pas comme objets : cylindre et arête se cliquent là où un axe sert (réseau, plan à un angle) |
 | Point | sommet, centre, intersections | testé | accroches de l'esquisse et clics sur la pièce : `tuto_accroches`, `plan3` |
 | Projeter | contour d'une face sur l'esquisse | testé | `esquisse_supprimer` |
-| Intersection | coupe de la pièce par le plan d'esquisse | à faire | dessiner au ras d'une paroi |
+| Intersection | coupe de la pièce par le plan d'esquisse | testé | `ch3_intersection` |
 | Projeter | géométrie 3D incluse, sur une surface, courbe d'intersection | sans intérêt | suppose des courbes 3D |
 
 ## Chapitre 4 : modélisation avancée
@@ -50,37 +50,39 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Outil | Option | État | Scénario ou raison |
 |---|---|---|---|
 | Lissage | deux ou plusieurs profils, flancs lisses | testé | `lissage`, `tuto_humain_ch9_cruche` |
-| Lissage | flancs réglés à plusieurs profils | non testé | |
-| Lissage | jusqu'à une pointe | à faire | |
+| Lissage | flancs réglés à plusieurs profils | testé | `ch3_lissage_regle` |
+| Lissage | jusqu'à une pointe | testé | `ch3_ressort_balayage`, `parts_geom.ml` |
 | Lissage | rails, ligne centrale, conditions de tangence | sans intérêt | des profils intermédiaires suffisent |
 | Nervure | mur sur le plan ; dans le plan jusqu'à la pièce | testé | `nervure`, `tuto_humain_practical2` |
 | Âme (Web) | plusieurs lignes d'un coup | testé | `nervure` (deux lignes en croix) |
 | Relief (Emboss) | texte sur une face plane, en relief ou gravé | testé | `texte` |
 | Relief (Emboss) | dessin quelconque sur une face plane | testé | c'est une extrusion : `tuto_extrusion_face` |
-| Relief (Emboss) | sur une face cylindrique | à faire | marquer un bouton, un bouchon |
+| Relief (Emboss) | sur une face cylindrique | testé | `ch3_texte_arbre`, `parts_geom.ml` |
 | Perçage | simple, lamage, traversant | testé | `features` |
 | Perçage | taraudé | testé | `filetage` |
-| Perçage | fraisure, borgne | non testé | |
+| Perçage | fraisure, borgne | testé | `ch4_percage_types` |
 | Perçage | plusieurs, aux points d'une esquisse | testé | `percages_points` |
 | Perçage | cotes depuis les bords | en cours | PR 70 |
 | Filetage | tige ISO | testé | `filetage` |
 | Filetage | face cylindrique cliquée | en cours | PR 70 |
 | Boîte, cylindre, sphère, tore | dimensions, position | testé | `features`, `edition`, `tuto_cendrier`, `pousser` |
 | Ressort | rayon, fil, pas, tours | testé | `pousser` |
-| Ressort | hauteur, sens à gauche, conique, section carrée | à faire | |
+| Ressort | hauteur, sens à gauche, conique, section carrée | testé | `ch3_ressort_balayage`, `parts_geom.ml` |
 | Tuyau | plein, creux, chemin ouvert ou fermé | testé | `tuyau`, `tuto_coude`, `tuto_chaine` |
 | Tuyau | section carrée ou triangulaire | sans intérêt | c'est un balayage |
 | Réseau | rectangulaire, deux directions, symétrique | testé | `features`, `reseau_sym` |
 | Réseau | circulaire autour d'un axe d'origine | testé | `tuto_cendrier`, `reseau_circ_sym` |
-| Réseau | circulaire autour d'un axe de la pièce | à faire | trous autour d'un moyeu qui n'est pas à l'origine |
-| Réseau | étendue totale au lieu du pas ; copies supprimées | à faire | |
-| Réseau | le long d'un chemin | à faire | |
-| Réseau | géométrique : trous répartis sur une face | à faire | grilles d'aération, allègement |
+| Réseau | circulaire autour d'un cylindre de la pièce, cliqué | testé | `ch4_reseaux`, `parts_geom.ml` |
+| Réseau | étendue totale au lieu du pas ; copies omises d’un clic | testé | `ch4_reseaux` |
+| Réseau | le long du contour d'une face ou d'une esquisse, d'un chemin ouvert | testé | `ch4_reseaux`, `parts_geom.ml` |
+| Réseau | géométrique : trous répartis sur une face ou dans une esquisse | testé | `ch4_motif`, `parts_geom.ml` |
 | Symétrie | plan d'origine | testé | `features` |
-| Symétrie | plan de construction ou face de la pièce | à faire | |
+| Symétrie | plan de construction ou face de la pièce | testé | `ch4_symetrie` |
 | Épaissir, remplissage de frontière | | sans intérêt | supposent des surfaces ; paroi mince et coque les remplacent |
 | Forme libre, feature de base, circuit imprimé | | sans intérêt | hors du modèle paramétrique en code |
 | Règles plastiques | | sans intérêt | propres au moulage par injection |
-| Clip (Snap Fit) | crochet et logement | à faire | assembler deux pièces imprimées sans vis |
-| Bossage (Boss) | fût de vissage, trou, nervures | à faire | boîtiers |
+| Clip (Snap Fit) | crochet et logement assortis, démontable ou définitif, allongement affiché | testé | `ch4_clip`, `parts_geom.ml` |
+| Clip (Snap Fit) | crochet et boucle, choix des deux corps en une fois | sans intérêt | un document camlcad porte une pièce : le logement se pose dans l’autre |
+| Bossage (Boss) | fût de vissage (vis, insert, passage), borgne, nervures, aux quatre coins | testé | `ch4_bossage`, `parts_geom.ml` |
+| Bossage (Boss) | visserie dessinée, demi-emboîtement des deux côtés | sans intérêt | la vis ne s’imprime pas ; un lamage fait l’autre côté |
 | Appui (Rest) | méplat sur une surface | sans intérêt | une extrusion coupée le fait |
