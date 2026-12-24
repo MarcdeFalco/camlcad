@@ -6,13 +6,15 @@ import { dims } from './dim_input.js';
 import { sketchPlane, prepareEdit } from './sketch_parse.js';
 import { readSketch } from './sketch_read.js';
 import { loftPreview, sweepSections, sweptPreview } from './loft_preview.js';
-import { section, sweptRegion, ribSide } from './rib_plane.js';
+import { section, sweptRegion, ribSide, touches } from './rib_plane.js';
+import { bodyFeature, meetRef } from './round_names.js';
 import { lit, litp } from './code_text.js';
 
 
 // Nervure (ch. 4, Rib) : chaque ligne ouverte de l'esquisse, épaissie de t (centrée sur la
 // ligne) et extrudée de h le long de la normale du plan ; Joindre par défaut. Si le plan coupe
-// la pièce : d'office, la région entre la ligne et la pièce, épaissie de part et d'autre du plan.
+// la pièce : d'office, la région entre la ligne et la pièce, épaissie de part et d'autre du plan
+// (Shape.rib, recalculée quand la pièce change).
 export function rib(d, sk, back) {
   const P = { t: 2, h: 5, flip: false, op: 'join' }, C = dims(P, () => preview());
   const f = sk.frame;
@@ -52,13 +54,43 @@ export function rib(d, sk, back) {
       if (!(P.t > 0 && (P.mode === 'plane' || P.h > 0))) return false;
       if (P.mode === 'plane' && !inPlane()) { d.ctx.notify?.('Nervure : la ligne et la pièce ne ferment pas de région de ce côté.', true); return false; }
       const n = d.ctx.nextIndex(), name = `nervure${n}`, r = (x) => litp(Math.round(x * 100) / 100 + 0);
-      const segs3 = P.mode === 'plane'
-        ? regions(P.flip).map((poly) => `extrude ~h:${C.code('t')} (Profile.polygon [ ${poly.map((p) => `Geom.V2.v ${r(p.x)} ${r(p.y)}`).join('; ')} ]) |> translate (Geom.V3.v 0. 0. ${C.of('t', (t) => -t / 2, (t) => `-. ${t} /. 2.`)})`)
-        : sk.ribs.map(([a, b]) => {
-          const L = Math.hypot(b.x - a.x, b.y - a.y), deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-          return `cube (Geom.V3.v ${r(L)} ${C.code('t')} ${C.code('h')}) |> translate (Geom.V3.v 0. ${C.of('t', (t) => -t / 2, (t) => `-. ${t} /. 2.`)} ${P.flip ? C.of('h', (h) => -h, (h) => `-. ${h}`) : '0.'}) |> rotate ~axis:Geom.V3.ez ~deg:${r(deg)} |> translate (Geom.V3.v ${r(a.x)} ${r(a.y)} 0.)`;
-        });
       const pl = /^[a-z_][\w']*$/.test(sk.planeCode) ? sk.planeCode : `(${sk.planeCode})`;
+      if (P.mode === 'plane') {
+        const all = d.ctx.resultExpr(), body = /^[a-z_][\w']*$/.test(all) ? all : `(${all})`, ft = bodyFeature(d.ctx);
+        // Bouts : coin de la coupe (croisement de deux faces), point coté de l'esquisse, sinon nombres.
+        const dimmed = sk.desc?.constraints.some((k) => k.expr), index = (p) => sk.desc.points.findIndex((q) => Math.hypot(q[0] - p.x, q[1] - p.y) < 1e-6);
+        let used = false;
+        const end = (p) => {
+          const m = meetRef(ft, f, p), i = dimmed ? index(p) : -1;
+          if (m) return `(Face.meet ${pl} ${ft.name} ${m})`;
+          if (i >= 0 && !sk.desc.points[i][2]) { used = true; return `p.(${i})`; }
+          return `(Geom.V2.v ${r(p.x)} ${r(p.y)})`;
+        };
+        const code = sk.ribs.map(([a, b]) => {
+          const [from, upto] = ribSide(segs, a, b) * (P.flip ? -1 : 1) > 0 ? [a, b] : [b, a], ends = [end(from), end(upto)]; // la pièce est à gauche
+          const extend = touches(segs, a, b) && touches(segs, b, a) && !ends.every((e) => e.startsWith('(Face.meet')) ? '~extend:true ' : '';
+          return `rib ${extend}~t:${C.code('t')} ~on:${pl} ~from:${ends[0]} ~upto:${ends[1]} ${body}`;
+        });
+        // Points fixes de l'esquisse posés sur un coin de la pièce : ils le suivent. S'il n'y a pas d'autre
+        // appui, les points libres partent aussi de ce coin (une direction non cotée reste celle du dessin).
+        const drawn = () => {
+          const pts = sk.desc.points, coins = new Map(pts.flatMap(([x, y, fixed], i) => { const m = fixed && meetRef(ft, f, { x, y }); return m ? [[i, m]] : []; }));
+          const base = coins.size && pts.every((q, i) => !q[2] || coins.has(i)) ? [...coins.keys()][0] : -1;
+          const put = (c, i, x, y) => c.replace(new RegExp(`(\\bp${i} = Sketch\\.point(?: ~fixed:true)?) \\S+ \\S+`), `$1 ${x} ${y}`);
+          const from = (axis, v, v0) => `(coin${base}.Geom.V2.${axis} +. ${r(v - v0)})`;
+          const code = pts.reduce((c, [x, y], i) => (coins.has(i) ? put(c, i, `coin${i}.Geom.V2.x`, `coin${i}.Geom.V2.y`)
+            : base >= 0 ? put(c, i, from('x', x, pts[base][0]), from('y', y, pts[base][1])) : c), sk.code.trimEnd());
+          return { code, coins: [...coins].map(([i, m]) => `    let coin${i} = Face.meet ${pl} ${ft.name} ${m} in\n`).join('') };
+        };
+        const w = used && drawn();
+        const points = used ? `${w.coins}    let p = Sketch.points (\n${w.code}) in\n` : '';
+        d.ctx.insert(`  let%feat ${name} =\n${points}    Shape.(${code.length > 1 ? `union [ ${code.join(';\n      ')} ]` : code[0]})\n  in\n`, name, P.op, n);
+        return;
+      }
+      const segs3 = sk.ribs.map(([a, b]) => {
+        const L = Math.hypot(b.x - a.x, b.y - a.y), deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+        return `cube (Geom.V3.v ${r(L)} ${C.code('t')} ${C.code('h')}) |> translate (Geom.V3.v 0. ${C.of('t', (t) => -t / 2, (t) => `-. ${t} /. 2.`)} ${P.flip ? C.of('h', (h) => -h, (h) => `-. ${h}`) : '0.'}) |> rotate ~axis:Geom.V3.ez ~deg:${r(deg)} |> translate (Geom.V3.v ${r(a.x)} ${r(a.y)} 0.)`;
+      });
       d.ctx.insert(`  let%feat ${name} =\n    Shape.(union [ ${segs3.join(';\n      ')} ] |> place ${pl})\n  in\n`, name, P.op, n);
     },
   });

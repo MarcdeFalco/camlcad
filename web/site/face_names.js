@@ -2,7 +2,7 @@
 // Le nom d'un flanc vient des points de l'esquisse ; quand on modifie l'esquisse et que ses
 // points sont renumérotés (suppression, congé, encoche), les références du code sont réécrites.
 
-const REF = /Face\.(on|at|upto|point_[xy]|outline)\b|Edge\.(between|length)\b/;
+const REF = /Face\.(on|at|upto|point_[xy]|outline|meet)\b|Edge\.(between|length)\b|Thread\.cut\b/;
 export const FACE_REF = String.raw`Face\.(?:frame [a-z_][\w']* \d+|on [a-z_][\w']* "[^"]*")`; // repère de face dans le code
 
 // Étape et numéro de la face désignée par « Face.frame f k » ou « Face.on f "nom" », ou null.
@@ -79,6 +79,9 @@ export function renameSides(code, sketch, trace, lines) {
   return code
     // Arête de deux faces : « Edge.between extrusion1 "haut" "p3-p7" ».
     .replace(/(Edge\.(?:between(?: ~concave:true)?|length)\s+([a-z_][\w']*)\s+)"((?:[gd]\/)*(?:decale:)*)([^"/:]*)"\s+"((?:[gd]\/)*(?:decale:)*)([^"/:]*)"/g, (_, head, f, p1, n1, p2, n2) => `${head}"${face(f, p1, n1)}" "${face(f, p2, n2)}"`)
+    // Face ronde à fileter, coin d'une coupe : « Thread.cut tour1 "p3-p7" », « Face.meet plan1 extrusion1 "haut" "p3-p7" ».
+    .replace(/(Thread\.cut\b[^"\n]*?\b([a-z_][\w']*)\s+)"((?:[gd]\/)*)(p\d+-p\d+)"/g, (_, head, f, path, n) => `${head}"${face(f, path, n)}"`)
+    .replace(/(Face\.meet\s+(?:[a-z_][\w']*|\([^)]*\))\s+([a-z_][\w']*)\s+)"((?:[gd]\/)*(?:decale:)*)([^"/:]*)"\s+"((?:[gd]\/)*(?:decale:)*)([^"/:]*)"/g, (_, head, f, p1, n1, p2, n2) => `${head}"${face(f, p1, n1)}" "${face(f, p2, n2)}"`)
     .replace(/(Face\.(?:on|at|upto\s+\S+)\s+([a-z_][\w']*)\s+)"([^"]*)"/g, (_, head, f, n) => `${head}"${oriented(f, n)}"`)
     .replace(/(Face\.(?:point_[xy]|outline)\s+([a-z_][\w']*)\s+)"([^"]*)"\s+"([^"]*)"/g, (_, head, f, n, c) =>
       `${head}"${oriented(f, n)}" "${drawnBy(code, f, dirs(/^(?:[gd]\/)*/.exec(n)[0]), sketch) ? point(c) : c}"`);

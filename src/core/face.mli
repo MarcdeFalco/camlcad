@@ -113,6 +113,13 @@ val upto : Geom.Frame.t -> Shape.t -> string -> float
 (** [upto f s nom] : distance signée, le long de l'axe z de [f], de l'origine de [f] à la face
     nommée de [s]. 0 pour le solide vide. Lève [Invalid_argument] comme {!on}. *)
 
+val meet : Geom.Frame.t -> Shape.t -> string -> string -> Geom.V2.t
+(** [meet f s a b] : le point du plan xy de [f] où se croisent les faces [a] et [b] de [s], en
+    coordonnées de [f]. C'est un coin de la coupe de la pièce par ce plan : une ligne tracée dans
+    un plan milieu y accroche ses bouts, et les suit. Rien n'est découpé : les deux plans sont
+    prolongés. [V2.zero] pour le solide vide. Lève [Invalid_argument] comme {!on}, ou si les deux
+    faces et le plan n'ont pas un point commun unique. *)
+
 val names : Shape.t -> string option list
 (** Nom complet de chaque face de {!planes}, dans le même ordre : [Some ""] pour une facette
     sans nom, [None] si le nom désigne plusieurs plans. *)

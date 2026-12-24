@@ -1,6 +1,8 @@
 open Cad
 open Geom
 
+let r x = (Float.round (x *. 1000.) /. 1000.) +. 0.
+
 (* Coupe d'une équerre par son plan milieu : base de b x 4, montant de 4 x h ; en contours. *)
 let equerre b h = let p = V2.[| v 0. 0.; v b 0.; v b 4.; v 4. 4.; v 4. h; v 0. h |] in List.init 6 (fun i -> (p.(i), p.((i + 1) mod 6)))
 
@@ -54,3 +56,31 @@ let%expect_test "faces de la nervure : deux joues et la ligne" =
     haut n (0.00 0.00 1.00) z 11.5
     ligne n (-0.71 -0.71 0.00) z 10
     |}]
+
+let%expect_test "coin de la coupe : croisement de deux faces, il suit la pièce" =
+  let v = V3.v in
+  let equerre ep h = Shape.(cube (v 40. 30. ep) + cube (v 4. 30. h)) in
+  let plan = Frame.make ~origin:(v 0. 15. 0.) ~x:V3.ex ~z:(v 0. (-1.) 0.) in
+  let pp f = try let p : V2.t = f () in Printf.printf "%g %g\n" p.x p.y with Invalid_argument m -> print_endline m in
+  List.iter (fun (ep, h) -> pp (fun () -> Face.meet plan (equerre ep h) "d/droite" "d/haut"); pp (fun () -> Face.meet plan (equerre ep h) "g/haut" "g/droite")) [ (4., 30.); (6., 50.) ];
+  pp (fun () -> Face.meet plan (equerre 4. 30.) "g/haut" "d/haut");
+  pp (fun () -> Face.meet plan Shape.empty "g/haut" "d/haut");
+  [%expect {|
+    4 30
+    40 4
+    4 50
+    40 6
+    Face.meet : les faces « g/haut » et « d/haut » ne se croisent pas dans ce plan
+    0 0
+    |}]
+
+let%expect_test "points d'une esquisse ouverte" =
+  let open Sketch.Syntax in
+  let ligne l =
+    let* a = Sketch.point ~fixed:true 0. 0. and* b = Sketch.point 9. 1. in
+    let* ab = Sketch.line a b in
+    let+ () = Sketch.constrain Sketch.[ horizontal ab; length ab l ] in
+    Sketch.loop []
+  in
+  Array.iter (fun (p : V2.t) -> Printf.printf "(%g %g) " (r p.x) (r p.y)) (Sketch.points (ligne 25.));
+  [%expect {| (0 0) (25 0) |}]

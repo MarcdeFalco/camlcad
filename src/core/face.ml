@@ -334,6 +334,19 @@ let at s name v =
 let upto f s name =
   if gone s then 0. else V3.dot (V3.sub (locate "upto" s (fst (split_up name))).point (Frame.origin f)) (Frame.z_axis f)
 
+let meet f s a b =
+  if gone s then V2.zero
+  else
+    let inv = Frame.inverse f in
+    let line name =
+      let p = transform inv (locate "meet" s (fst (split_up name))) in
+      (p.normal.x, p.normal.y, V3.dot p.normal p.point)
+    in
+    let ax, ay, ad = line a and bx, by, bd = line b in
+    let det = (ax *. by) -. (ay *. bx) in
+    if Float.abs det < 1e-9 then invalid_arg (Printf.sprintf "Face.meet : les faces « %s » et « %s » ne se croisent pas dans ce plan" a b)
+    else V2.v (((ad *. by) -. (ay *. bd)) /. det) (((ax *. bd) -. (ad *. bx)) /. det)
+
 let point fn s name corner =
   let face = fst (split_up name) in
   let p = locate fn s face in

@@ -186,5 +186,9 @@ val solve : region t -> (solved, string) result
 
 val pos : solved -> point -> Geom.V2.t
 
+val points : region t -> Geom.V2.t array
+(** Positions résolues des points, dans l'ordre de création, pour ce qui s'appuie sur une ligne
+    ouverte ([Shape.rib]). Lève [Invalid_argument] si l'esquisse ne se résout pas. *)
+
 val to_doc : ?loc:Loc.t -> region t -> Profile.t Doc.t
 (** Résout ; un échec devient [Doc.fail ~loc]. *)
