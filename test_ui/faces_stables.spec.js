@@ -92,3 +92,12 @@ let model : Shape.t Doc.t =
 `);
   await expect(page.locator('#notice')).toContainText('pas de face « p3-p7 » (faces : arriere, avant, bas');
 });
+
+test('E en esquisse ouvre l’extrusion sans s’écrire dans le champ de distance', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Esquisse' }).click(); await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click(); await clickSketch(page, -20, -10); await clickSketch(page, 20, 10);
+  // Le dialogue s'ouvre parfois pendant la touche même : elle ne doit plus rien écrire ensuite.
+  expect(await page.evaluate(() => { const e = new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented; })).toBe(true);
+  await expect(page.locator('#dialog')).toContainText('EXTRUSION');
+});

@@ -35,6 +35,7 @@ export class Mech {
       o.add(Viewport.edges(g)); o.children[0].material.transparent = true;
       o.matrixAutoUpdate = false; o.userData.part = i; o.userData.source = { name: p.name, mesh: { vertices: p.vertices, triangles: p.triangles } }; this.group.add(o); return o;
     });
+    const same = JSON.stringify(this.lastCoords) === JSON.stringify(m.coords); this.lastCoords = m.coords;
     this.state = { meshes, coords: m.coords, links: m.links ?? [], parts: m.parts, pose: new Map(), inter: [] };
     const known = new Set(m.coords.map((c) => c.name)), names = new Set(m.parts.map((p) => p.name));
     for (const k of [...this.drivers.keys()]) if (!known.has(k)) this.drivers.delete(k);
@@ -43,6 +44,7 @@ export class Mech {
     const late = this.inflight && this.drivers.size > 0; this.inflight = false; this.next = null;
     this.onPose(m);
     if (late) this.send(this.drivers); // geste fait pendant l'évaluation : il compte
+    if (!same && this.ctx.dialogs?.key === 'motion') this.panel(); // liaison changée panneau ouvert : ses curseurs aussi
     if (!vp.fitted && !this.only) { this.fit(); vp.fitted = true; }
   }
   // Ouvre un composant (ou revient à l'assemblage : null) sans réévaluer.
@@ -164,7 +166,9 @@ export class Mech {
     const rows = s.coords.map((c) => {
       const v = s.pose.get(c.name) ?? 0;
       const out = el('span', { className: 'unit', textContent: `${fmt(v)} ${c.unit}` });
-      const input = el('input', { type: 'range', min: c.lo, max: c.hi, step: (c.hi - c.lo) / 360, value: v });
+      const input = el('input', { type: 'range', min: c.lo, max: c.hi, step: (c.hi - c.lo) / 360, value: c.hi });
+      if (Number(input.value) !== c.hi) input.step = ((c.hi - c.lo) / 360) * (1 - 1e-9); // l'arrondi du pas interdisait le dernier cran
+      input.value = v;
       input.dataset.name = c.name;
       input.oninput = () => {
         this.stop();

@@ -123,6 +123,7 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 .drow > label { width:96px; flex:none; color:var(--muted); }
 .dctrl { display:flex; align-items:center; gap:4px; flex:1; min-width:0; }
 .dctrl input[type=number], .dctrl input.dimfield, .dctrl select, .dctrl input:not([type]) { flex:1; min-width:0; padding:2px 4px; border:1px solid var(--line); border-radius:3px; background:var(--panel2); color:var(--text); font:inherit; }
+.dctrl .cell { display:flex; align-items:center; gap:4px; flex:1; min-width:0; }
 .dctrl input[type=range] { flex:1; min-width:0; }
 .dctrl button { padding:1px 6px; border:1px solid var(--line); border-radius:3px; background:var(--panel); cursor:pointer; font-size:11px; }
 .xyz { display:flex; gap:3px; flex:1; min-width:0; }
@@ -306,3 +307,4 @@ body.pick-face #dialog { opacity:0.35; pointer-events:none; }
 .chips { display:flex; flex-wrap:wrap; gap:3px; max-height:84px; overflow:auto; }
 .chips button { min-width:22px; padding:1px 4px; font-size:11px; }
 .chips button.off { opacity:.45; text-decoration:line-through; }
+#tool-help { white-space:pre-line; }

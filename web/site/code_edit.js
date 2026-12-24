@@ -6,7 +6,7 @@ import { isolateHistory } from '@codemirror/commands';
 import { findSketch } from './sketch_parse.js';
 
 // Chaque commande de l'éditeur est une étape d'annulation à part (même rapprochée de la précédente).
-const step = isolateHistory.of('full');
+export const step = isolateHistory.of('full');
 
 // ctx : view (CodeMirror), notify(texte, erreur?), changed() (réévaluer tout de suite),
 // beforeInsert() (fin de commande : sélection effacée), component() (définition du composant actif d'un

@@ -1,14 +1,14 @@
-Assembly : clamp coordinates driver_of gaps interferences joints loops parts placements pull roots shapes solve sweep travel
+Assembly : clamp coordinates coords driver_of gaps interferences joints loops parts placements pull roots shapes solve sweep travel
 Cam : point
 Doc : ( and* ) ( and+ ) ( let* ) ( let+ ) both feature param param_int run
 Face : corner_x corner_y corners distance find frame frame_of_plane named_corners names planes
 Frame : apply_dir equal pp to_matrix
 Gear : tooth_half_angle
 Gearing : twist
-Joint : motion
+Joint : motion span
 Plane : normal
 Profile : equal id named_polygon sides view
-Rim : all frame_of
+Rim : all balls frame_of
 Shape : equal id of_mesh on subterms view
 Sketch : bind map pos return solve to_doc
 Snap : free_length
@@ -18,4 +18,4 @@ Thread : section
 V2 : cross equal pp
 V3 : equal pp
 Worm : lead lead_angle
-Modules sans documentation : Axis Bbox Contour Eval Hollow Journal_json Kernel Loc Loft Loft_smooth Mesh Nlsolve Sketch_desc Source_edit Table
+Modules sans documentation : Axis Bbox Common_frame Contour Eval Hollow Journal_json Kernel Loc Loft Loft_smooth Mesh Nlsolve Sketch_desc Source_edit Table

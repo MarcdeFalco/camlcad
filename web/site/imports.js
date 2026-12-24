@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { el, fmt } from './timeline.js';
 import { readMesh } from './mesh_read.js';
 import { repairMesh, toStl } from './mesh_repair.js';
-import { keep, kept } from './import_store.js';
+import { keep, kept, freeName } from './import_store.js';
 
 // Au démarrage du worker : tous les maillages gardés lui sont redonnés (avant la première évaluation).
 export async function sendImports(worker) { for (const [name, data] of await kept()) worker.postMessage({ kind: 'file', name, data }); }
@@ -19,17 +19,21 @@ function fileNames(base, meshes) {
   return meshes.map((m) => { let name = meshes.length > 1 ? `${base}-${slug(m.name)}` : base; while (used.has(name)) name += '_'; used.add(name); return `${name}.stl`; });
 }
 // Garde un maillage et le donne au worker ; faux si le navigateur n'a pas pu le garder.
-async function store(worker, name, m) {
-  const data = toStl(m); let ok = true;
+async function store(worker, name, data) {
+  let ok = true;
   try { await keep(name, data); } catch { ok = false; }
   worker.postMessage({ kind: 'file', name, data });
   return ok;
 }
 
 async function insert(d, worker, base, meshes) {
-  const n = d.ctx.nextIndex(), files = fileNames(base, meshes); let code = '', lost = false;
-  for (const [i, m] of meshes.entries()) {
-    if (!await store(worker, files[i], m)) lost = true;
+  const files = []; let code = '', lost = false;
+  for (const [i, name] of fileNames(base, meshes).entries()) {
+    const data = toStl(meshes[i]); files[i] = await freeName(name, data);
+    if (!await store(worker, files[i], data)) lost = true;
+  }
+  const n = d.ctx.nextIndex(); // après les attentes : une étape a pu s'ajouter entre-temps
+  for (const i of files.keys()) {
     code += `  let%feat import${n + i} = Shape.of_mesh (Cad_export.Stl.of_file "${files[i]}") in\n`;
   }
   const last = n + meshes.length, names = meshes.map((_, i) => `import${n + i}`);
@@ -91,8 +95,8 @@ export function missingFile(d, worker, error, reeval) {
     ], { key: 'missing', okLabel: 'Choisir le fichier…', cancelLabel: 'Plus tard', ok: () => choose(d, async (base, raw) => {
       const meshes = raw.map((m) => ({ name: m.name, ...repairMesh(m, true) })), files = fileNames(base, meshes);
       if (meshes.some((m) => m.T.length < 12 || m.edges.length)) throw new Error('ce maillage n’est pas un volume fermé.');
-      if (files.includes(name)) for (const [i, m] of meshes.entries()) await store(worker, files[i], m); // les autres pièces du même 3MF servent sans doute aussi
-      else if (meshes.length === 1) await store(worker, name, meshes[0]);
+      if (files.includes(name)) for (const [i, m] of meshes.entries()) { const data = toStl(m); if (files[i] === name || await freeName(files[i], data) === files[i]) await store(worker, files[i], data); } // les autres pièces du même 3MF servent sans doute aussi, sauf si un autre fichier a pris leur nom
+      else if (meshes.length === 1) await store(worker, name, toStl(meshes[0]));
       else throw new Error(`aucune de ses pièces ne s’appelle « ${name} ».`);
       reeval();
     }) });

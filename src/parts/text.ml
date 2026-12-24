@@ -8,7 +8,7 @@ let pb = [ p 0. 0.; p 0. 6.; p 3. 6.; p 4. 5.; p 4. 4.; p 3. 3.; p 0. 3. ]
 let qmark = [ [ p 0. 5.; p 1. 6.; p 3. 6.; p 4. 5.; p 4. 4.; p 2. 2.5; p 2. 1.5 ]; [ p 2. 0. ] ]
 
 let glyph = function
-  | 'A' -> [ [ p 0. 0.; p 0. 4.; p 2. 6.; p 4. 4.; p 4. 0. ]; [ p 0. 3.; p 4. 3. ] ]
+  | 'A' -> [ [ p 0. 0.; p 2. 6.; p 4. 0. ]; [ p (2. /. 3.) 2.; p (10. /. 3.) 2. ] ]
   | 'B' -> [ pb; [ p 3. 3.; p 4. 2.; p 4. 1.; p 3. 0.; p 0. 0. ] ]
   | 'C' -> [ [ p 4. 5.; p 3. 6.; p 1. 6.; p 0. 5.; p 0. 1.; p 1. 0.; p 3. 0.; p 4. 1. ] ]
   | 'D' -> [ [ p 0. 0.; p 0. 6.; p 2. 6.; p 4. 4.; p 4. 2.; p 2. 0.; p 0. 0. ] ]
@@ -51,34 +51,80 @@ let glyph = function
   | '.' -> [ [ p 2. 0. ] ]
   | ':' -> [ [ p 2. 1. ]; [ p 2. 5. ] ]
   | '/' -> [ [ p 0. 0.; p 4. 6. ] ]
+  | '\'' -> [ [ p 2. 6.; p 2. 4.8 ] ]
+  | '"' -> [ [ p 1.2 6.; p 1.2 4.8 ]; [ p 2.8 6.; p 2.8 4.8 ] ]
+  | ',' -> [ [ p 2. 0.; p 1.4 (-1.2) ] ]
+  | '!' -> [ [ p 2. 6.; p 2. 2. ]; [ p 2. 0. ] ]
+  | '(' -> [ [ p 3. 6.; p 1.5 4.5; p 1.5 1.5; p 3. 0. ] ]
+  | ')' -> [ [ p 1. 6.; p 2.5 4.5; p 2.5 1.5; p 1. 0. ] ]
+  | '_' -> [ [ p 0. 0.; p 4. 0. ] ]
+  | '&' -> [ [ p 4. 0.; p 1. 4.; p 1. 5.; p 2. 6.; p 3. 5.; p 3. 4.; p 0. 2.; p 0. 1.; p 1. 0.; p 2. 0.; p 4. 2. ] ]
   | _ -> qmark
 
-(* Caractère (UTF-8) vers la grille : minuscules et accents ramenés aux majuscules. *)
-let base u =
-  match Uchar.to_int u with
-  | c when c < 128 -> Char.uppercase_ascii (Char.chr c)
-  | 0xE0 | 0xE1 | 0xE2 | 0xE4 | 0xC0 | 0xC1 | 0xC2 | 0xC4 -> 'A'
-  | 0xE7 | 0xC7 -> 'C'
-  | 0xE8 | 0xE9 | 0xEA | 0xEB | 0xC8 | 0xC9 | 0xCA | 0xCB -> 'E'
-  | 0xEE | 0xEF | 0xCE | 0xCF -> 'I'
-  | 0xF4 | 0xF6 | 0xD4 | 0xD6 -> 'O'
-  | 0xF9 | 0xFA | 0xFB | 0xFC | 0xD9 | 0xDA | 0xDB | 0xDC -> 'U'
-  | _ -> '?'
+(* Accents, au-dessus (ou dessous) d'une capitale. *)
+let grave = [ [ p 1.5 8.4; p 2.5 7.4 ] ]
+let aigu = [ [ p 1.5 7.4; p 2.5 8.4 ] ]
+let circonflexe = [ [ p 1. 7.4; p 2. 8.4; p 3. 7.4 ] ]
+let trema = [ [ p 1. 7.6 ]; [ p 3. 7.6 ] ]
+let tilde = [ [ p 0.8 7.4; p 1.6 8.; p 2.4 7.4; p 3.2 8. ] ]
+let cedille = [ [ p 2. 0.; p 2. (-1.); p 1.2 (-1.6) ] ]
+
+(* Caractère (UTF-8) vers la grille : minuscules prises en majuscules, accents gardés. *)
+let glyphs u =
+  let c = Uchar.to_int u in
+  (* Latin-1 : les minuscules accentuées suivent leurs majuscules de 0x20. *)
+  let c = if c >= 0xE0 && c <= 0xFE && c <> 0xF7 then c - 0x20 else c in
+  let latin letter accents = Some (glyph letter @ accents) in
+  let accented =
+    match c with
+    | 0xC0 -> latin 'A' grave
+    | 0xC1 -> latin 'A' aigu
+    | 0xC2 -> latin 'A' circonflexe
+    | 0xC3 -> latin 'A' tilde
+    | 0xC4 -> latin 'A' trema
+    | 0xC7 -> latin 'C' cedille
+    | 0xC8 -> latin 'E' grave
+    | 0xC9 -> latin 'E' aigu
+    | 0xCA -> latin 'E' circonflexe
+    | 0xCB -> latin 'E' trema
+    | 0xCC -> latin 'I' grave
+    | 0xCD -> latin 'I' aigu
+    | 0xCE -> latin 'I' circonflexe
+    | 0xCF -> latin 'I' trema
+    | 0xD1 -> latin 'N' tilde
+    | 0xD2 -> latin 'O' grave
+    | 0xD3 -> latin 'O' aigu
+    | 0xD4 -> latin 'O' circonflexe
+    | 0xD5 -> latin 'O' tilde
+    | 0xD6 -> latin 'O' trema
+    | 0xD9 -> latin 'U' grave
+    | 0xDA -> latin 'U' aigu
+    | 0xDB -> latin 'U' circonflexe
+    | 0xDC -> latin 'U' trema
+    | 0x2019 -> latin '\'' []
+    | _ -> None
+  in
+  match accented with
+  | Some g -> g
+  | None -> glyph (if c < 128 then Char.uppercase_ascii (Char.chr c) else '?')
 
 let chars s =
   let rec go i acc =
     if i >= String.length s then List.rev acc
     else
       let d = String.get_utf_8_uchar s i in
-      go (i + Uchar.utf_decode_length d) (base (Uchar.utf_decode_uchar d) :: acc)
+      go (i + Uchar.utf_decode_length d) (glyphs (Uchar.utf_decode_uchar d) :: acc)
   in
   go 0 []
 
-let strokes s =
-  List.concat
-    (List.mapi (fun i c -> List.map (List.map (fun q -> V2.add q (V2.v (5. *. float i) 0.))) (glyph c)) (chars s))
+(* Avance de 6 pour des lettres larges de 4 : à 5, les traits de deux voisines se touchaient presque
+   (0,2 mm à 10 mm de haut) et se soudaient à l'impression. *)
+let advance = 6.
 
-let width ~size s = match chars s with [] -> 0. | l -> (5. *. float (List.length l) -. 1.) *. size /. 6.
+let strokes s =
+  List.concat (List.mapi (fun i g -> List.map (List.map (fun q -> V2.add q (V2.v (advance *. float i) 0.))) g) (chars s))
+
+let width ~size s = match chars s with [] -> 0. | l -> ((advance *. float (List.length l)) -. 2.) *. size /. 6.
 
 (* Rectangle d'épaisseur w autour du segment [a, b], bouts carrés (sens direct). *)
 let bar w a b =

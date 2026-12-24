@@ -9,6 +9,7 @@ import { distanceHandle } from './gizmo.js'; import { faceRepere } from './plane
 
 export const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 export const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
+export const v3x = (v) => `(Geom.V3.v ${litp(v.x)} ${litp(v.y)} ${litp(v.z)})`; // valeurs tapées : telles quelles ; v3, au centième, pour les points lus sur le maillage
 export const v3 = (v) => `(Geom.V3.v ${litp(Math.round(v.x * 100) / 100 + 0)} ${litp(Math.round(v.y * 100) / 100 + 0)} ${litp(Math.round(v.z * 100) / 100 + 0)})`;
 export const v3n = (v) => `(Geom.V3.v ${litp(Math.round(v.x * 1e6) / 1e6 + 0)} ${litp(Math.round(v.y * 1e6) / 1e6 + 0)} ${litp(Math.round(v.z * 1e6) / 1e6 + 0)})`;
 const AXES = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] };
@@ -92,7 +93,7 @@ export function move(d) {
     ok: () => {
       const n = d.ctx.nextIndex(), name = `${P.copy ? 'copie' : 'deplacement'}${n}`;
       const rot = P.deg ? ` |> rotate ~axis:${AXIS_CODE[P.axis]} ~deg:${litp(P.deg)}` : '';
-      const tr = P.dx || P.dy || P.dz ? ` |> translate ${v3({ x: P.dx, y: P.dy, z: P.dz })}` : '';
+      const tr = P.dx || P.dy || P.dz ? ` |> translate ${v3x({ x: P.dx, y: P.dy, z: P.dz })}` : '';
       if (!rot && !tr) return false;
       d.ctx.insertResult(name, (x) => (P.copy ? `Shape.(${x} + (${x}${rot}${tr}))` : `Shape.(${x}${rot}${tr})`));
     },

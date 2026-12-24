@@ -1,4 +1,4 @@
-// Black Book ch. 7, Practice 2 (vilebrequin quatre cylindres), suite de tuto_humain_ch7_vilebrequin_6_pistons :
+// Black Book ch. 7, Practice 2 (vilebrequin quatre cylindres), suite de tuto_humain_ch7_vilebrequin_6b_pistons :
 // mouvement des quatre pistons, collisions sur un tour, jeux d'impression, export.
 import { test, expect } from './fixtures.js';
 import { open, shot, step, sel, where, inter, turn, reprendre } from './lib7.js';

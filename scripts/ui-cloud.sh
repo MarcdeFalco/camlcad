@@ -61,9 +61,11 @@ fi
 "$ROOT/scripts/cdn-local.sh" "$OUT/cdn"
 
 export CAMLCAD_SITE="$OUT/site" CAMLCAD_CDN="$OUT/cdn"
+# Sans locale UTF-8, Chromium ne lit pas un fichier dont le chemin a un accent (dossiers des scénarios).
+export LC_ALL=C.UTF-8
 if [ -z "${CAMLCAD_CHROMIUM:-}" ] && [ -x /opt/pw-browsers/chromium ]; then export CAMLCAD_CHROMIUM=/opt/pw-browsers/chromium; fi
 if [ $run = 0 ]; then
-  echo "cd test_ui && ${CAMLCAD_CHROMIUM:+CAMLCAD_CHROMIUM=$CAMLCAD_CHROMIUM }CAMLCAD_SITE=$CAMLCAD_SITE CAMLCAD_CDN=$CAMLCAD_CDN npx playwright test --trace off"
+  echo "cd test_ui && LC_ALL=C.UTF-8 ${CAMLCAD_CHROMIUM:+CAMLCAD_CHROMIUM=$CAMLCAD_CHROMIUM }CAMLCAD_SITE=$CAMLCAD_SITE CAMLCAD_CDN=$CAMLCAD_CDN npx playwright test --trace off"
   exit 0
 fi
 cd "$ROOT/test_ui"

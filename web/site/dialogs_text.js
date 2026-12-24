@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { el } from './timeline.js';
 import { num, choice, row } from './dialogs.js';
 import { frameCode } from './planes.js';
+import { textMesh, textWidth } from './text_strokes.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
@@ -17,10 +18,8 @@ export function textDialog(d, p, face, fs = {}) {
   const x = ref.clone().addScaledVector(z, -ref.dot(z)).normalize(), frame = { origin: p, x, y: z.clone().cross(x), z };
   const P = { text: 'CAMLCAD', size: 6, depth: 1, angle: 0, op: 'join' };
   const preview = () => {
-    const n = [...P.text].length, w = Math.max(0, (5 * n - 1) * P.size / 6) + P.size / 7, h = P.size + P.size / 7;
-    const g = new THREE.Mesh(new THREE.BoxGeometry(w, h, P.depth));
+    const down = P.op === 'cut' ? -P.depth : 0, g = textMesh(P.text, P.size, (x, y, t) => new THREE.Vector3(x, y, down + t * P.depth));
     g.geometry.rotateZ((P.angle * Math.PI) / 180);
-    g.geometry.translate(0, 0, P.op === 'cut' ? -P.depth / 2 : P.depth / 2);
     g.matrixAutoUpdate = false; g.matrix.makeBasis(frame.x, frame.y, frame.z).setPosition(p);
     d.setPreview(g, P.op === 'cut' ? 0xe74c3c : 0x2ecc71);
   };
@@ -61,11 +60,15 @@ export function cylinderText(d, p, c) {
   const round = (v) => v.set(...v.toArray().map((q) => Math.round(q * 100) / 100 + 0));
   const frame = { origin: round(c.center.clone().addScaledVector(z, pos)), x, y: z.clone().cross(x), z };
   const P = { text: 'CAMLCAD', size: Math.max(1, Math.round(Math.min(6, c.h * 0.6))), depth: 0.6, turn: 0, op: 'join' };
-  const width = () => Math.max(0, (5 * [...P.text].length - 1) * P.size / 6) + P.size / 7;
+  const width = () => textWidth(P.text, P.size);
   const preview = () => {
-    const w = width(), H = P.size * 8 / 7, [a, b] = P.turn % 180 ? [H, w] : [w, H], r = c.r + (P.op === 'cut' ? 0.05 : P.depth), t = Math.min(2 * Math.PI, a / c.r);
-    const g = new THREE.CylinderGeometry(r, r, b, 48, 1, true, Math.PI / 2 - t / 2, t); g.rotateX(Math.PI / 2); // axe z, texte centré sur x
-    const m = new THREE.Mesh(g); m.matrixAutoUpdate = false; m.matrix.makeBasis(frame.x, frame.y, frame.z).setPosition(frame.origin);
+    // Même enroulement que Text.on_cylinder : x le long du tour, y selon l'axe, tourné de `turn`.
+    const [r0, r1] = P.op === 'cut' ? [c.r - P.depth, c.r + 0.05] : [c.r, c.r + P.depth], a = (P.turn * Math.PI) / 180;
+    const m = textMesh(P.text, P.size, (x, y, t) => {
+      const u = (x * Math.cos(a) - y * Math.sin(a)) / c.r, v = x * Math.sin(a) + y * Math.cos(a), r = r0 + t * (r1 - r0);
+      return new THREE.Vector3(r * Math.cos(u), r * Math.sin(u), v);
+    });
+    m.matrixAutoUpdate = false; m.matrix.makeBasis(frame.x, frame.y, frame.z).setPosition(frame.origin);
     d.setPreview(m, P.op === 'cut' ? 0xe74c3c : 0x2ecc71);
   };
   const mm = () => el('span', { className: 'unit', textContent: 'mm' });

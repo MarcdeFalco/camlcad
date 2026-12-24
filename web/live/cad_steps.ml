@@ -26,21 +26,6 @@ let variables =
       super#pattern p acc
   end
 
-(* Annotation d'une définition ([let x : t = …]) : dans le motif, ou à côté ([pvb_constraint])
-   quand ppxlib suit l'AST d'OCaml 5.1 et plus. *)
-let annotation vb =
-  let first =
-    object
-      inherit [core_type option] Ast_traverse.fold
-
-      method! core_type t acc =
-        match (acc, t.ptyp_desc) with Some _, _ -> acc | None, Ptyp_poly ([], t) -> Some t | None, _ -> Some t
-
-      method! expression _ acc = acc
-    end
-  in
-  first#value_binding vb None
-
 let simple x = x <> "" && match x.[0] with 'a' .. 'z' | '_' -> true | _ -> false
 let slice code (a : int) b = if a < 0 || b > String.length code || a > b then "" else String.sub code a (b - a)
 let from l = l.loc_start.pos_cnum
@@ -90,15 +75,20 @@ let split code =
       let opens, rest = List.partition (fun i -> match i.pstr_desc with Pstr_open _ -> true | _ -> false) str in
       let first = match rest with i :: _ -> from i.pstr_loc | [] -> 0 in
       match helpers code [] rest with
-      | Some (before, { pstr_desc = Pstr_value (Nonrecursive, [ ({ pvb_pat; pvb_expr; pvb_attributes = []; _ } as vb) ]); _ })
+      | Some (before, { pstr_desc = Pstr_value (Nonrecursive, [ { pvb_pat; pvb_expr; pvb_attributes = []; _ } ]); _ })
         when List.for_all (fun o -> from o.pstr_loc < first) opens -> (
           let ty t = Some (slice code (from t.ptyp_loc) (upto t.ptyp_loc)) in
           let named p = match p.ppat_desc with Ppat_var { txt = "model"; _ } -> true | _ -> false in
           let ty, e =
-            match (annotation vb, pvb_expr.pexp_desc) with
+            match (pvb_pat.ppat_desc, pvb_expr.pexp_desc) with
             | _, Pexp_constraint (e, t) -> (ty t, e)
-            | Some t, _ -> (ty t, pvb_expr)
-            | None, _ -> (None, pvb_expr)
+            | Ppat_constraint (_, { ptyp_desc = Ptyp_poly ([], t); _ }), _ | Ppat_constraint (_, t), _ -> (ty t, pvb_expr)
+            | _ -> (
+                (* ppxlib récent range l'annotation hors du motif, dans un champ absent des versions
+                   d'avant : on la lit dans le texte, entre le nom et le « = ». *)
+                let gap = String.trim (slice code (upto pvb_pat.ppat_loc) (from pvb_expr.pexp_loc)) in
+                let n = String.length gap in
+                if n > 2 && gap.[0] = ':' && gap.[n - 1] = '=' then (Some (String.trim (String.sub gap 1 (n - 2))), pvb_expr) else (None, pvb_expr))
           in
           let is_model = match pvb_pat.ppat_desc with Ppat_constraint (p, _) -> named p | _ -> named pvb_pat in
           match steps code ty before e with

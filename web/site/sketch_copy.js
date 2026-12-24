@@ -100,11 +100,14 @@ export function offsetLoop(ed, line, d) {
     return { li, nx: (-sgn * (B.y - A.y)) / L, ny: (sgn * (B.x - A.x)) / L };
   });
   if (edges.some((e) => e.li < 0)) return 'Décalage : contour sans ses lignes.';
-  const q = loop.map((p, k) => {
+  const Q = loop.map((p, k) => {
     const e0 = edges[(k - 1 + n) % n], e1 = edges[k], c = 1 + e0.nx * e1.nx + e0.ny * e1.ny;
-    ed.pts.push({ x: P[k].x + (d * (e0.nx + e1.nx)) / c, y: P[k].y + (d * (e0.ny + e1.ny)) / c, fixed: false });
-    return ed.pts.length - 1;
+    return { x: P[k].x + (d * (e0.nx + e1.nx)) / c, y: P[k].y + (d * (e0.ny + e1.ny)) / c, fixed: false };
   });
+  // Vers l'intérieur, au-delà de la demi-largeur : des côtés se retourneraient (contour croisé).
+  const flips = Q.some((A, k) => { const B = Q[(k + 1) % n], a = P[k], b = P[(k + 1) % n]; return (B.x - A.x) * (b.x - a.x) + (B.y - A.y) * (b.y - a.y) <= 1e-9; });
+  if (flips) return 'Décalage trop grand vers l’intérieur : le contour se retournerait.';
+  const q = Q.map((X) => ed.pts.push(X) - 1);
   const l0 = ed.lines.length;
   q.forEach((p, k) => ed.lines.push([p, q[(k + 1) % n]]));
   edges.forEach((e, k) => { cons(ed, 'parallel', [l0 + k, e.li]); cons(ed, 'point_line_distance', [q[k], e.li], Math.abs(d)); });
@@ -169,5 +172,9 @@ export function scaleSketch(ed, k) {
   for (const c of ed.circles) c.r *= k;
   for (const e of ed.ellipses ?? []) e.ry *= k;
   const LEN = ['length', 'distance', 'hdistance', 'vdistance', 'radius', 'arc_radius', 'point_line_distance'];
-  for (const c of ed.cons) if (c.value != null && LEN.includes(c.kind)) c.value *= k;
+  for (const c of ed.cons) if (c.value != null && LEN.includes(c.kind)) {
+    c.value *= k;
+    if (c.expr?.startsWith('Face.')) delete c.expr; // un sommet de la face, lui, n'a pas bougé
+    else if (c.expr) c.expr = `(${c.expr}) *. ${/\./.test(String(k)) ? k : `${k}.`}`; // cote en expression : elle suit encore son paramètre
+  }
 }

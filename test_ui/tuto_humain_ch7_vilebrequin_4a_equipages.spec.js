@@ -1,10 +1,10 @@
 // Black Book ch. 7, Practice 2 (vilebrequin quatre cylindres), suite de tuto_humain_ch7_vilebrequin_3_equipage :
-// bielle, axe et piston liés puis copiés trois fois ; les quatre bielles sur leurs manetons.
+// bielle, axe et piston liés puis copiés trois fois.
 import { test, expect } from './fixtures.js';
 import { where, open, shot, step, joint, turn, ok, inter, etape, reprendre } from './lib7.js';
 import { joints, at } from './vilebrequin7.js';
 
-test('ch. 7 Practice 2 : vilebrequin (4) équipages mobiles', async ({ page }) => {
+test('ch. 7 Practice 2 : vilebrequin (4a) équipages mobiles', async ({ page }) => {
   test.setTimeout(600000);
   await open(page); await reprendre(page, 'ch7_vilebrequin_3'); const pivot = 'Pivot (rotation)';
   await step('axe dans la bielle, puis dans le piston', async () => {
@@ -19,13 +19,5 @@ test('ch. 7 Practice 2 : vilebrequin (4) équipages mobiles', async ({ page }) =
     }
     await turn(page, 'iso'); await page.keyboard.press('f'); await page.waitForTimeout(400); await shot(page, 'ch7-e2-copies');
   });
-  await step('bielles sur les manetons', async () => {
-    const pins = [['bielle', 16, 10.5], ['bielle 2', -16, 42.5], ['bielle 3', -16, 74.5], ['bielle 4', 16, 106.5]];
-    for (const [i, [name, y, z]] of pins.entries()) {
-      await joint(page, pivot, { part: 'vilebrequin', at: [0, y, z + 0.4], view: y < 0 ? 'Avant' : 'Arrière' }, { part: name, at: [0, -8, 0], view: 'Dessous' }, { offset: 2, look: `ch7-e2-m${i + 1}` }); await joints(page, 9 + i);
-      await at(page, name, [159, y < 0 ? -10 : 10, z + 2]); // au milieu du maneton
-    }
-  });
-  await expect.poll(() => inter(page)).toEqual([]); await turn(page, 'iso'); await shot(page, 'ch7-e2-equipages');
-  await etape(page, 'ch7_vilebrequin_4');
+  await etape(page, 'ch7_vilebrequin_4a');
 });

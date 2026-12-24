@@ -18,7 +18,8 @@ type t = {
 let pname ((p : Part.t), _) = p.name
 let above e = if e.rev then e.j.Joint.child else e.j.Joint.parent
 let below e = if e.rev then e.j.Joint.parent else e.j.Joint.child
-let moving (j : Joint.t) = j.kind <> Joint.Fixed
+let moving (j : Joint.t) = j.coords <> []
+let names_of (j : Joint.t) = List.map (fun (c : Joint.coord) -> c.coord) j.coords
 
 (* BFS : arêtes atteintes depuis [placed], dans l'ordre, et celles qui restent. *)
 let rec bfs placed acc todo =
@@ -28,7 +29,7 @@ let rec bfs placed acc todo =
 let linear (c : coupling) = { input = c.driver; output = c.driven; f = (fun q -> c.ratio *. q) }
 
 let check_laws who tree laws =
-  let coords = List.filter_map (fun e -> if moving e.j then Some e.j.Joint.name else None) tree in
+  let coords = List.concat_map (fun e -> names_of e.j) tree in
   List.iter
     (fun c ->
       if not (List.mem c.input coords && List.mem c.output coords) then
@@ -42,7 +43,7 @@ let make ?(loops = []) ?(couplings = []) ?(laws = []) ~(ground : Part.t) joints 
       match j.kind with
       | Prismatic -> invalid_arg ("Assembly.make : boucle prismatique non gérée : " ^ j.name)
       | Screw _ -> invalid_arg ("Assembly.make : boucle hélicoïdale non gérée : " ^ j.name)
-      | Fixed | Revolute -> ())
+      | Fixed | Revolute | Cylindrical | Pin_slot | Planar | Ball -> ())
     loops;
   let children = List.map (fun (j : Joint.t) -> pname j.child) joints in
   let rec dup = function [] -> () | x :: r -> if List.mem x r then invalid_arg ("Assembly.make : " ^ x ^ " a deux parents") else dup r in
@@ -89,9 +90,10 @@ let assemble ?(couplings = []) ?(laws = []) ?ground (parts : Part.t list) (joint
     match j.kind with
     | Fixed -> 0
     | Screw _ -> 1
-    | _ when coupled j.name -> 2
+    | _ when List.exists coupled (names_of j) -> 2
     | Prismatic -> 3
-    | Revolute -> if List.mem (pname j.parent) held || List.mem (pname j.child) held then 4 else if j.limits <> None then 5 else 6
+    | Revolute -> if List.mem (pname j.parent) held || List.mem (pname j.child) held then 4 else if List.exists (fun (c : Joint.coord) -> c.limits <> None) j.coords then 5 else 6
+    | Cylindrical | Pin_slot | Planar | Ball -> 7
   in
   (* Forêt couvrante : groupes de pièces déjà reliées, fusionnés liaison après liaison. *)
   let group = Hashtbl.create 16 in
@@ -130,21 +132,22 @@ let parts a = a.parts
 let joints a = List.map (fun e -> e.j) a.tree
 let loops a = a.loops
 let roots a = List.map (fun (p : Part.t) -> p.name) a.roots
-let coordinates a = List.filter_map (fun (j : Joint.t) -> if moving j then Some j.name else None) (joints a)
+let coords a = List.concat_map (fun (j : Joint.t) -> j.coords) (joints a)
+let coordinates a = List.map (fun (c : Joint.coord) -> c.coord) (coords a)
 
 let rec driver_of a name =
   match List.find_opt (fun e -> pname (below e) = name) a.tree with
   | None -> None
   | Some e -> if moving e.j then Some e.j.name else driver_of a (pname (above e))
 
-let value pose (j : Joint.t) = match List.assoc_opt j.name pose with Some q -> q | None -> j.init
+let value pose (c : Joint.coord) = Option.value (List.assoc_opt c.coord pose) ~default:c.init
 
 let world_frames a pose =
   List.fold_left
     (fun acc e ->
       let (p : Part.t), pp = above e and (c : Part.t), cp = below e in
-      let q = value pose e.j in
-      let m = Joint.motion e.j.kind (if e.rev then -.q else q) in
+      let m = Joint.motion e.j.kind (List.map (value pose) e.j.coords) in
+      let m = if e.rev then Frame.inverse m else m in
       let cw = Frame.compose (List.assoc p.name acc) (Frame.compose (Part.port p pp) (Frame.compose m (Frame.inverse (Part.port c cp)))) in
       (c.name, cw) :: acc)
     (List.map (fun (p : Part.t) -> (p.name, p.at)) a.roots)
@@ -166,6 +169,10 @@ let loop_residual w (j : Joint.t) =
   | Revolute -> v3 d @ v3 (V3.cross (Frame.z_axis fp) (Frame.z_axis fc))
   | Fixed -> v3 d @ same_axes
   | Prismatic -> v3 (V3.sub d (V3.scale (V3.dot d (Frame.z_axis fp)) (Frame.z_axis fp))) @ same_axes
+  | Cylindrical -> v3 (V3.cross d (Frame.z_axis fp)) @ v3 (V3.cross (Frame.z_axis fp) (Frame.z_axis fc))
+  | Pin_slot -> [ V3.dot d (Frame.y_axis fp); V3.dot d (Frame.z_axis fp) ] @ v3 (V3.cross (Frame.z_axis fp) (Frame.z_axis fc))
+  | Planar -> V3.dot d (Frame.z_axis fp) :: v3 (V3.cross (Frame.z_axis fp) (Frame.z_axis fc))
+  | Ball -> v3 d
   | Screw _ -> assert false (* refusée à la construction *)
 
 let law_residuals a pose =
@@ -194,21 +201,61 @@ let residuals a pose =
   let w = if a.loops = [] then [] else world_frames a pose in
   List.concat_map (loop_residual w) a.loops @ law_residuals a pose
 
-let start a from =
+let start a from = List.map (fun (c : Joint.coord) -> (c.coord, value from c)) (coords a)
+
+(* Rotules à débattement borné : leur nom, leurs deux inclinaisons, la borne de l'angle du cône. *)
+let cones a =
   List.filter_map
-    (fun (j : Joint.t) -> if moving j then Some (j.name, Option.value (List.assoc_opt j.name from) ~default:j.init) else None)
+    (fun (j : Joint.t) ->
+      match (j.kind, j.coords) with
+      | Ball, [ _; { coord = x; limits = Some (_, t); _ }; { coord = y; _ } ] -> Some (j.name, x, y, t)
+      | _ -> None)
     (joints a)
 
+let rad d = d *. Float.pi /. 180.
+let deg r = r *. 180. /. Float.pi
+let lean x y = deg (Float.acos (Float.max (-1.) (Float.min 1. (cos (rad x) *. cos (rad y)))))
+
+(* Bras ramené dans le cône de sa rotule : dans sa direction, ou le long du bord si l'une des
+   inclinaisons est imposée ([keep]). *)
+let within ?(keep = []) a pose =
+  List.fold_left
+    (fun pose (_, x, y, t) ->
+      match (List.assoc_opt x pose, List.assoc_opt y pose) with
+      | Some u, Some v when lean u v > t ->
+          let set l = List.map (fun (n, q) -> (n, Option.value (List.assoc_opt n l) ~default:q)) pose in
+          let edge q other = Float.copy_sign (deg (Float.acos (Float.min 1. (cos (rad t) /. cos (rad other))))) q in
+          let kx = List.mem_assoc x keep and ky = List.mem_assoc y keep in
+          if kx && ky then pose
+          else if kx then set [ (y, if Float.abs u >= t then 0. else edge v u) ]
+          else if ky then set [ (x, if Float.abs v >= t then 0. else edge u v) ]
+          else
+            let rec cut lo hi n = if n = 0 then lo else let k = (lo +. hi) /. 2. in if lean (k *. u) (k *. v) > t then cut lo k (n - 1) else cut k hi (n - 1) in
+            let k = cut 0. 1. 50 in
+            set [ (x, k *. u); (y, k *. v) ]
+      | _ -> pose)
+    pose (cones a)
+
 let solve ?(from = []) a drivers =
-  let coords = coordinates a in
-  List.iter (fun (n, _) -> if not (List.mem n coords) then invalid_arg ("Assembly.solve : coordonnée inconnue " ^ n)) drivers;
-  let init = propagate a drivers (start a from) in
-  let unknowns = List.filter (fun n -> not (List.mem_assoc n drivers)) coords in
+  let all = coordinates a in
+  List.iter (fun (n, _) -> if not (List.mem n all) then invalid_arg ("Assembly.solve : coordonnée inconnue " ^ n)) drivers;
+  let init = within ~keep:drivers a (propagate a drivers (start a from)) in
+  let unknowns = List.filter (fun n -> not (List.mem_assoc n drivers)) all in
   let pose_of x = drivers @ List.mapi (fun i n -> (n, x.(i))) unknowns in
   let f x = Array.of_list (residuals a (pose_of x)) in
   let x0 = Array.of_list (List.map (fun n -> List.assoc n init) unknowns) in
   let m = Array.length (f x0) in
-  let x, rep = Cad.Nlsolve.solve ~tol:1e-7 ~n:(List.length unknowns) ~m f x0 in
+  let run x0 = Cad.Nlsolve.solve ~tol:1e-7 ~n:(List.length unknowns) ~m f x0 in
+  (* Première pose, sans mouvement à prolonger : un départ symétrique (pièces alignées) peut être
+     un point mort du solveur ; on l'en écarte un peu, d'un côté puis de l'autre. *)
+  let rec retry first = function
+    | [] -> first
+    | d :: rest ->
+        let x, rep = run (Array.mapi (fun i q -> q +. (d *. (1. +. (0.37 *. float i)))) x0) in
+        if rep.Cad.Nlsolve.converged then (x, rep) else retry first rest
+  in
+  let first = run x0 in
+  let x, rep = if (snd first).converged || from <> [] || unknowns = [] then first else retry first [ 5.; -5.; 20. ] in
   if not rep.converged then
     (* La boucle la plus ouverte dit où chercher. *)
     let w = world_frames a (pose_of x) in
@@ -221,54 +268,47 @@ let solve ?(from = []) a drivers =
     in
     Error (Printf.sprintf "pose inaccessible (résidu %.3g)%s" rep.residual (fst worst))
   else
-    let pose = List.map (fun n -> (n, List.assoc n (pose_of x))) coords in
+    let pose = List.map (fun n -> (n, List.assoc n (pose_of x))) all in
     let out =
       List.find_opt
-        (fun (j : Joint.t) ->
-          match (j.limits, List.assoc_opt j.name pose) with
+        (fun (c : Joint.coord) ->
+          match (c.limits, List.assoc_opt c.coord pose) with
           | Some (lo, hi), Some q -> q < lo -. 1e-5 || q > hi +. 1e-5 (* une coordonnée couplée est résolue à 1e-7 près *)
           | _ -> false)
-        (joints a)
+        (coords a)
     in
-    match out with
-    | Some j -> Error (Printf.sprintf "%s hors butée (%g)" j.name (List.assoc j.name pose))
-    | None -> Ok pose
+    let wide = List.find_opt (fun (_, x, y, t) -> lean (List.assoc x pose) (List.assoc y pose) > t +. 1e-5) (cones a) in
+    match (out, wide) with
+    | Some c, _ -> Error (Printf.sprintf "%s hors butée (%g)" c.coord (List.assoc c.coord pose))
+    | None, Some (n, x, y, _) -> Error (Printf.sprintf "%s hors butée (inclinée de %g)" n (lean (List.assoc x pose) (List.assoc y pose)))
+    | None, None -> Ok pose
 
 let clamp a pose =
   List.map
     (fun (n, q) ->
-      match List.find_opt (fun (j : Joint.t) -> j.name = n) (joints a) with
+      match List.find_opt (fun (c : Joint.coord) -> c.coord = n) (coords a) with
       | Some { limits = Some (lo, hi); _ } -> (n, Float.min hi (Float.max lo q))
       | _ -> (n, q))
     pose
+  |> within a
 
 let travel a name =
-  match List.find_opt (fun (j : Joint.t) -> j.name = name && moving j) (joints a) with
+  let all = List.concat_map (fun (j : Joint.t) -> List.map (fun c -> (c, Joint.span j.kind c)) j.coords) (joints a) in
+  match List.find_opt (fun ((c : Joint.coord), _) -> c.coord = name) all with
   | None -> invalid_arg ("Assembly.travel : coordonnée inconnue " ^ name)
-  | Some j ->
-      let lo, hi =
-        match (j.limits, j.kind) with
-        | Some r, _ -> r
-        | None, Revolute -> (-180., 180.)
-        | None, Screw _ -> (-1080., 1080.)
-        | None, _ -> (j.init -. 50., j.init +. 50.)
-      in
-      let limited = List.filter_map (fun (j : Joint.t) -> Option.map (fun r -> (j.name, r)) j.limits) (joints a) in
+  | Some (c, (lo, hi)) ->
+      let limited = List.filter_map (fun ((c : Joint.coord), _) -> Option.map (fun r -> (c.coord, r)) c.limits) all in
       let free q =
-        List.for_all
-          (fun (n, v) -> match List.assoc_opt n limited with Some (lo, hi) -> v >= lo -. 1e-9 && v <= hi +. 1e-9 | None -> true)
-          (propagate a [ (name, q) ] [])
+        propagate a [ (name, q) ] []
+        |> List.for_all (fun (n, v) -> match List.assoc_opt n limited with Some (lo, hi) -> v >= lo -. 1e-9 && v <= hi +. 1e-9 | None -> true)
       in
-      let start = Float.min hi (Float.max lo j.init) in
-      (* De proche en proche jusqu'au premier refus, puis par dichotomie. *)
-      let reach stop =
-        let n = 180 in
-        let at k = start +. ((stop -. start) *. float k /. float n) in
+      let start = Float.min hi (Float.max lo c.init) in
+      let reach stop = (* de proche en proche jusqu'au premier refus, puis par dichotomie *)
+        let at k = start +. ((stop -. start) *. float k /. 180.) in
         let rec edge ok bad k = if k = 0 then ok else let m = (ok +. bad) /. 2. in if free m then edge m bad (k - 1) else edge ok m (k - 1) in
-        let rec go k = if k > n then stop else if free (at k) then go (k + 1) else edge (at (k - 1)) (at k) 30 in
-        go 1
-      in
-      if start = lo && start = hi || not (free start) then (lo, hi) else (reach lo, reach hi)
+        let rec go k = if k > 180 then stop else if free (at k) then go (k + 1) else edge (at (k - 1)) (at k) 30 in
+        go 1 in
+      if (start = lo && start = hi) || not (free start) then (lo, hi) else (reach lo, reach hi)
 
 let pull ?(from = []) a ~part ~point ~ray:(o, d) =
   let p0 = start a from in

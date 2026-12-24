@@ -206,6 +206,99 @@ let%expect_test "liaisons couplées, butée atteinte en même temps" =
   Printf.printf "%d refus\n" !refus;
   [%expect {| 0 refus |}]
 
+let pt (v : Geom.V3.t) = Printf.sprintf "(%.3f, %.3f, %.3f)" (v.x +. 0.) (v.y +. 0.) (v.z +. 0.)
+
+let%expect_test "liaisons à plusieurs coordonnées : noms, départ, position" =
+  let port = [ ("p", Geom.Frame.world) ] in
+  let b = Part.make "bati" cube1 ~ports:port and v = Part.make "v" cube1 ~ports:port in
+  let p = Part.(b @: "p") and c = Part.(v @: "p") in
+  let essai j pose =
+    (* Dans les deux sens : la même pose doit donner la position inverse. *)
+    let where parts name =
+      let a = Assembly.assemble parts [ j ] in
+      if name = "v" then show_pose (Assembly.solve a []);
+      match Assembly.solve a pose with
+      | Error e -> e
+      | Ok q ->
+          let f = snd (List.find (fun ((x : Part.t), _) -> x.name = name) (Assembly.placements a q)) in
+          pt (Geom.Frame.apply (if name = "v" then f else Geom.Frame.inverse f) (Geom.V3.v 10. 0. 5.))
+    in
+    Printf.printf "  %s ; %s\n" (where [ b; v ] "v") (where [ v; b ] "bati")
+  in
+  essai (Joint.cylindrical ~name:"j" ~travel:(3., 20.) p c) [ ("j", 90.); ("j.z", 7.) ];
+  essai (Joint.pin_slot ~name:"j" p c) [ ("j", 90.); ("j.x", 7.) ];
+  essai (Joint.planar ~name:"j" p c) [ ("j", 90.); ("j.x", 7.); ("j.y", -2.) ];
+  essai (Joint.ball ~name:"j" ~tilt:30. p c) [ ("j", 90.); ("j.x", 30.) ];
+  essai (Joint.ball ~name:"j" ~tilt:30. p c) [ ("j.y", 31.) ];
+  (match Joint.ball ~tilt:0. p c with _ -> () | exception Invalid_argument e -> print_endline e);
+  [%expect {|
+    j=0 j.z=3
+      (0.000, 10.000, 12.000) ; (0.000, 10.000, 12.000)
+    j=0 j.x=0
+      (7.000, 10.000, 5.000) ; (7.000, 10.000, 5.000)
+    j=0 j.x=0 j.y=0
+      (7.000, 8.000, 5.000) ; (7.000, 8.000, 5.000)
+    j=0 j.x=0 j.y=0
+      (0.000, 6.160, 9.330) ; (0.000, 6.160, 9.330)
+    j=0 j.x=0 j.y=0
+      j.y hors butée (31) ; j.y hors butée (31)
+    Joint.ball : débattement négatif ou nul
+    |}]
+
+let%expect_test "rotule tirée à la souris : débattement respecté" =
+  let port = [ ("p", Geom.Frame.world) ] in
+  let b = Part.make "bati" cube1 ~ports:port and v = Part.make "v" cube1 ~ports:port in
+  let a = Assembly.assemble [ b; v ] [ Joint.ball ~name:"j" ~tilt:25. Part.(b @: "p") Part.(v @: "p") ] in
+  let down x y = (Geom.V3.v x y 100., Geom.V3.v 0. 0. (-1.)) in
+  let bout ~tx =
+    let p = Assembly.pull a ~part:"v" ~point:(Geom.V3.v 0. 0. 10.) ~ray:(down tx 0.) in
+    print_endline (pt (Geom.Frame.apply (snd (List.nth (Assembly.placements a p) 1)) (Geom.V3.v 0. 0. 10.)))
+  in
+  bout ~tx:3.; bout ~tx:9.;
+  (* Une inclinaison imposée : l'autre suit le bord du cône ; les deux imposées trop loin : refus. *)
+  show_pose (Assembly.solve ~from:[ ("j.y", 25.) ] a [ ("j.x", 15.) ]);
+  show_pose (Assembly.solve a [ ("j.x", 20.); ("j.y", 20.) ]);
+  [%expect {|
+    (3.000, 0.000, 9.539)
+    (4.226, 0.000, 9.063)
+    j=0 j.x=15 j.y=20.24
+    j hors butée (inclinée de 27.9909)
+    |}]
+
+let%expect_test "mécanisme dans l'espace : manivelle, bielle à deux rotules, balancier" =
+  let open Geom in
+  let axe_x = Frame.make ~origin:(V3.v 60. 0. (-40.)) ~x:V3.ey ~z:V3.ex in
+  let bati = Part.make "bati" cube1 ~ports:[ ("a", Frame.world); ("b", axe_x) ] in
+  let manivelle = Part.make "manivelle" cube1 ~ports:[ ("axe", Frame.world); ("boule", Frame.at 10. 0. 0.) ] in
+  let l = 80. in
+  let bielle = Part.make "bielle" cube1 ~ports:[ ("p", Frame.world); ("q", Frame.at l 0. 0.) ] in
+  let balancier = Part.make "balancier" cube1 ~ports:[ ("axe", Frame.world); ("boule", Frame.at 0. 30. 0.) ] in
+  let a =
+    Assembly.assemble [ bati; manivelle; bielle; balancier ]
+      Part.[ Joint.ball ~name:"r1" (manivelle @: "boule") (bielle @: "p"); Joint.ball ~name:"r2" (balancier @: "boule") (bielle @: "q");
+             Joint.revolute ~name:"moteur" (bati @: "a") (manivelle @: "axe"); Joint.revolute ~name:"sortie" (bati @: "b") (balancier @: "axe") ]
+  in
+  Printf.printf "coordonnées %s ; boucles %s\n" (String.concat " " (Assembly.coordinates a))
+    (String.concat " " (List.map (fun (j : Joint.t) -> j.name) (Assembly.loops a)));
+  let ecart = ref 0. and course = ref [] in
+  List.iter
+    (function
+      | Error e -> print_endline e
+      | Ok (_, pose) ->
+          let pl = Assembly.placements a pose in
+          let at n port = let p, f = List.find (fun ((p : Part.t), _) -> p.name = n) pl in Frame.origin (Frame.compose f (Part.port p port)) in
+          let d = V3.sub (at "manivelle" "boule") (at "balancier" "boule") in
+          ecart := Float.max !ecart (Float.abs (sqrt (V3.dot d d) -. l));
+          course := List.assoc "sortie" pose :: !course)
+    (Assembly.sweep a ~driver:"moteur" (0., 360.));
+  Printf.printf "longueur de bielle tenue : %b ; balancier de %.1f à %.1f°, revenu : %b\n" (!ecart < 1e-5)
+    (List.fold_left Float.min infinity !course) (List.fold_left Float.max neg_infinity !course)
+    (Float.abs (List.hd !course -. List.nth !course 36) < 1e-3);
+  [%expect {|
+    coordonnées moteur sortie r1 r1.x r1.y ; boucles r2
+    longueur de bielle tenue : true ; balancier de -128.3 à -62.5°, revenu : true
+    |}]
+
 let%expect_test "course : réduite par les butées de ce qu'on entraîne" =
   let port = [ ("p", Geom.Frame.world) ] in
   let part n = Part.make n cube1 ~ports:port in

@@ -28,7 +28,7 @@ let model : Cad_mech.Assembly.t Doc.t =
         ("glissiere_piston", Rim.frame resultat2 1 |> Geom.Frame.shift ~z:(-1.) ~deg:180.);
         ("glissiere_piston_2", Rim.frame resultat3 9 |> Geom.Frame.shift ~z:(-21.) ~deg:180.);
         ("glissiere_piston_3", Rim.frame resultat3 13 |> Geom.Frame.shift ~z:(-21.) ~deg:180.);
-        ("glissiere_piston_4", Rim.frame resultat3 17 |> Geom.Frame.shift ~z:(-4.) ~deg:180.);
+        ("glissiere_piston_4", Rim.frame resultat3 17 |> Geom.Frame.shift ~z:(-1.) ~deg:180.);
         ("encastrement_semelle", Face.on boite4 "bas" |> Geom.Frame.shift ~x:(-4.) ~y:17.) ] in
   let%feat boite7 = Shape.(cube (Geom.V3.v 136. 34. 6.) |> translate (Geom.V3.v (-4.) (-17.) (-33.))) in
   let%feat boite8 = Shape.(cube (Geom.V3.v 8. 34. 28.) |> translate (Geom.V3.v (-4.) (-17.) (-28.))) in
@@ -230,8 +230,7 @@ let model : Cad_mech.Assembly.t Doc.t =
   let%feat resultat39 = Shape.(resultat38 - boite39) in
   let bielle = Part.make ~at:(Geom.Frame.at 229. 0. 0.) ~color:(200, 70, 70) "bielle" resultat39
       ~ports:[ ("pivot_axe", Rim.frame resultat36 13 |> Geom.Frame.shift ~z:5.);
-        ("pivot_bielle", Geom.Frame.flip (Rim.frame resultat35 4));
-        ("pivot_bielle_4", Geom.Frame.flip (Rim.frame cylindre33 0)) ] in
+        ("pivot_bielle", Geom.Frame.flip (Rim.frame resultat35 4)) ] in
   let plan40 = Geom.Plane.xz in
   let%sketch esquisse40 =
     let open Sketch.Syntax in
@@ -305,8 +304,7 @@ let model : Cad_mech.Assembly.t Doc.t =
   let%feat resultat45 = Shape.(resultat44 - cylindre45) in
   let piston = Part.make ~at:(Geom.Frame.at 265. 0. 0.) ~color:(150, 100, 190) "piston" resultat45
       ~ports:[ ("encastrement_axe", Rim.frame resultat45 16 |> Geom.Frame.shift ~z:(-0.5) ~deg:180.);
-        ("glissiere_piston", Rim.frame revolution40 13);
-        ("glissiere_piston_4", Rim.frame revolution40 9) ] in
+        ("glissiere_piston", Rim.frame revolution40 13) ] in
   let%feat cylindre46 = Shape.(cylinder ~r:3. ~h:17. ()) in
   let%feat cylindre47 = Shape.(cylinder ~r:1.5 ~h:19. () |> translate (Geom.V3.v 0. 0. (-1.))) in
   let%feat resultat47 = Shape.(cylindre46 - cylindre47) in
@@ -340,7 +338,7 @@ let model : Cad_mech.Assembly.t Doc.t =
          Joint.revolute ~name:"pivot_bielle" Part.(vilebrequin @: "pivot_bielle") Part.(bielle @: "pivot_bielle");
          Joint.revolute ~name:"pivot_bielle 2" Part.(vilebrequin @: "pivot_bielle_2") Part.(bielle_2 @: "pivot_bielle");
          Joint.revolute ~name:"pivot_bielle 3" Part.(vilebrequin @: "pivot_bielle_3") Part.(bielle_3 @: "pivot_bielle");
-         Joint.revolute ~name:"pivot_bielle 4" Part.(vilebrequin @: "pivot_bielle_4") Part.(bielle_4 @: "pivot_bielle_4");
+         Joint.revolute ~name:"pivot_bielle 4" Part.(vilebrequin @: "pivot_bielle_4") Part.(bielle_4 @: "pivot_bielle");
          Joint.fixed ~name:"encastrement_coussinet" Part.(bati @: "encastrement_coussinet") Part.(coussinet @: "encastrement_coussinet");
          Joint.fixed ~name:"encastrement_coussinet 2" Part.(bati @: "encastrement_coussinet_2") Part.(coussinet_2 @: "encastrement_coussinet");
          Joint.fixed ~name:"encastrement_coussinet 3" Part.(bati @: "encastrement_coussinet_3") Part.(coussinet_3 @: "encastrement_coussinet");
@@ -350,5 +348,5 @@ let model : Cad_mech.Assembly.t Doc.t =
          Joint.prismatic ~name:"glissiere_piston" ~limits:((-21.), 1.) Part.(bati @: "glissiere_piston") Part.(piston @: "glissiere_piston");
          Joint.prismatic ~name:"glissiere_piston 2" ~limits:((-1.), 21.) Part.(bati @: "glissiere_piston_2") Part.(piston_2 @: "glissiere_piston");
          Joint.prismatic ~name:"glissiere_piston 3" ~limits:((-1.), 21.) Part.(bati @: "glissiere_piston_3") Part.(piston_3 @: "glissiere_piston");
-         Joint.prismatic ~name:"glissiere_piston 4" ~limits:((-21.), 1.) Part.(bati @: "glissiere_piston_4") Part.(piston_4 @: "glissiere_piston_4");
+         Joint.prismatic ~name:"glissiere_piston 4" ~limits:((-21.), 1.) Part.(bati @: "glissiere_piston_4") Part.(piston_4 @: "glissiere_piston");
          Joint.fixed ~name:"encastrement_semelle" Part.(bati @: "encastrement_semelle") Part.(semelle @: "encastrement_semelle") ])

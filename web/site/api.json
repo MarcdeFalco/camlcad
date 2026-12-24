@@ -120,7 +120,9 @@
   "Rim": [
     { "n": "all", "t": "Shape.t -> t list", "d": "" },
     { "n": "frame_of", "t": "t -> Geom.Frame.t", "d": "Origine au centre, z = normal, x choisi comme Face.frame_of_plane." },
-    { "n": "frame", "t": "Shape.t -> int -> Geom.Frame.t", "d": "frame s k : repère du cercle k (à partir de 0) de all s." }
+    { "n": "frame", "t": "Shape.t -> int -> Geom.Frame.t", "d": "frame s k : repère du cercle k (à partir de 0) de all s." },
+    { "n": "balls", "t": "Shape.t -> t list", "d": "Chaque Sphere de l'arbre, dans l'ordre (gauche puis droite, outils retranchés compris) : son centre, son rayon, et pour normal l'axe z du repère où elle est dessinée." },
+    { "n": "ball", "t": "Shape.t -> int -> Geom.Frame.t", "d": "ball s k : repère au centre de la sphère k de balls s." }
   ],
   "Geom.V2": [
     { "n": "v", "t": "float -> float -> t", "d": "" },
@@ -262,8 +264,8 @@
     { "n": "skin", "t": "first:Geom.V2.t array -> last:Geom.V2.t array -> Geom.V3.t array list -> Cad.Shape.t", "d": "Peau tendue sur des anneaux successifs, tous du même nombre de sommets et joints sommet à sommet, fermée aux deux bouts." }
   ],
   "Cad_parts.Text": [
-    { "n": "strokes", "t": "string -> Geom.V2.t list list", "d": "Traits du texte en unités de la grille (ligne brisée ; un seul point : un point carré), lettre i décalée de 5 i en x, ligne de base en y = 0." },
-    { "n": "width", "t": "size:float -> string -> float", "d": "Largeur du texte (mm), hors épaisseur de trait : (5 n - 1) × size / 6 pour n caractères (0 si vide)." },
+    { "n": "strokes", "t": "string -> Geom.V2.t list list", "d": "Traits du texte en unités de la grille (ligne brisée ; un seul point : un point carré), lettre i décalée de 6 i en x, ligne de base en y = 0." },
+    { "n": "width", "t": "size:float -> string -> float", "d": "Largeur du texte (mm), hors épaisseur de trait : (6 n - 2) × size / 6 pour n caractères (0 si vide)." },
     { "n": "profile", "t": "?center:bool -> ?stroke:float -> size:float -> string -> Cad.Profile.t", "d": "Profil du texte de hauteur de capitale size (mm), trait stroke (défaut size / 7)." },
     { "n": "on_cylinder", "t": "?stroke:float -> ?cut:bool -> ?turn:float -> r:float -> depth:float -> size:float -> string -> Cad.Shape.t", "d": "Texte enroulé sur le flanc d'un arbre de rayon r et d'axe Z, centré au point (r, 0, 0) : il se lit de l'extérieur, en tournant dans le sens direct, le haut des lettres vers +z." }
   ],
@@ -293,7 +295,12 @@
     { "n": "revolute", "t": "?name:string -> ?limits:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "" },
     { "n": "prismatic", "t": "?name:string -> ?limits:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "" },
     { "n": "screw", "t": "?name:string -> ?limits:float * float -> ?init:float -> pitch:float -> Part.t * string -> Part.t * string -> t", "d": "Liaison hélicoïdale : une seule coordonnée, l'angle en degrés." },
-    { "n": "motion", "t": "kind -> float -> Geom.Frame.t", "d": "" }
+    { "n": "cylindrical", "t": "?name:string -> ?limits:float * float -> ?travel:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "" },
+    { "n": "pin_slot", "t": "?name:string -> ?limits:float * float -> ?travel:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "Un axe dans une rainure dirigée selon l'axe x du port parent." },
+    { "n": "planar", "t": "?name:string -> ?limits:float * float -> ?travel:float * float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "travel borne chacune des deux translations." },
+    { "n": "ball", "t": "?name:string -> ?limits:float * float -> ?tilt:float -> ?init:float -> Part.t * string -> Part.t * string -> t", "d": "tilt borne l'angle entre les axes z des deux ports, donc un cône de demi-angle tilt degrés." },
+    { "n": "motion", "t": "kind -> float list -> Geom.Frame.t", "d": "Position relative pour les valeurs des coordonnées, dans l'ordre de coords." },
+    { "n": "span", "t": "kind -> coord -> float * float", "d": "Course à proposer : les butées, ou à défaut ±180° pour un angle, ±3 tours pour une vis, init ± 50 mm pour une translation." }
   ],
   "Cad_mech.Assembly": [
     { "n": "make", "t": "?loops:Joint.t list -> ?couplings:coupling list -> ?laws:law list -> ground:Part.t -> Joint.t list -> t", "d": "joints doit former un arbre couvrant enraciné en ground (chaque autre pièce est l'enfant d'exactement une liaison, sans cycle)." },
@@ -301,12 +308,13 @@
     { "n": "parts", "t": "t -> Part.t list", "d": "make : ground d'abord, puis dans l'ordre de l'arbre ; assemble : l'ordre donné." },
     { "n": "loops", "t": "t -> Joint.t list", "d": "Liaisons qui ferment une boucle." },
     { "n": "roots", "t": "t -> string list", "d": "La pièce fixe, puis la pièce menante de chaque groupe que rien ne relie à elle." },
-    { "n": "driver_of", "t": "t -> string -> string option", "d": "driver_of a pièce : la coordonnée la plus proche en remontant l'arbre depuis la pièce ; None si elle ne bouge pas." },
+    { "n": "driver_of", "t": "t -> string -> string option", "d": "driver_of a pièce : la coordonnée la plus proche en remontant l'arbre depuis la pièce ; la première de sa liaison ; None si elle ne bouge pas." },
     { "n": "joints", "t": "t -> Joint.t list", "d": "Liaisons de l'arbre, dans l'ordre de parcours depuis la pièce fixe." },
-    { "n": "coordinates", "t": "t -> string list", "d": "Noms des liaisons non encastrées de l'arbre." },
+    { "n": "coordinates", "t": "t -> string list", "d": "Noms des coordonnées de l'arbre : celui de la liaison, plus \".x\", \".y\", \".z\" pour les suivantes." },
+    { "n": "coords", "t": "t -> Joint.coord list", "d": "Les mêmes, avec unité, butées et valeur initiale." },
     { "n": "solve", "t": "?from:pose -> t -> (string * float) list -> (pose, string) result", "d": "solve asm pilotes : complète les pilotes en une pose qui ferme les boucles et respecte les couplages." },
-    { "n": "clamp", "t": "t -> pose -> pose", "d": "Chaque coordonnée ramenée dans ses butées." },
-    { "n": "travel", "t": "t -> string -> float * float", "d": "Course à proposer pour une coordonnée : ses butées, ou à défaut ±180° (pivot), ±3 tours (vis), init ± 50 mm (glissière), réduites à ce que permettent les butées des coordonnées qu'elle entraîne par couplages et lois (un pignon s'arrête quand sa crémaillère est au bout)." },
+    { "n": "clamp", "t": "t -> pose -> pose", "d": "Chaque coordonnée ramenée dans ses butées, chaque bras de rotule dans son cône." },
+    { "n": "travel", "t": "t -> string -> float * float", "d": "Course à proposer pour une coordonnée : ses butées, ou à défaut Joint.span, réduites à ce que permettent les butées des coordonnées qu'elle entraîne par couplages et lois (un pignon s'arrête quand sa crémaillère est au bout)." },
     { "n": "pull", "t": "?from:pose -> t -> part:string -> point:Geom.V3.t -> ray:Geom.V3.t * Geom.V3.t -> pose", "d": "Tirer une pièce à la souris : la pose la plus proche de from qui amène le point point (repère de la pièce) au plus près de la droite ray (origine, direction, repère du monde), boucles et couplages fermés, butées respectées." },
     { "n": "placements", "t": "t -> pose -> (Part.t * Geom.Frame.t) list", "d": "Repère monde de chaque pièce pour une pose (coordonnées absentes : init)." },
     { "n": "shapes", "t": "t -> pose -> (Part.t * Cad.Shape.t) list", "d": "Solides placés." },
