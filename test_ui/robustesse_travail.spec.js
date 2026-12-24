@@ -178,3 +178,19 @@ test('Ctrl+S enregistre le document (.ml), même depuis le code ; Ctrl+O reste d
   await page.keyboard.press('Escape');
   await expect(page.locator('#docname')).toHaveValue('sans titre'); // toujours dans l'éditeur
 });
+
+test('deux onglets : chacun retrouve son document, celui qu’on ferme reste dans les récents', async ({ page, context }) => {
+  const box = async (p, n) => {
+    await p.locator('#docname').fill(n); await p.locator('#docname').press('Tab');
+    await p.getByRole('button', { name: 'Boîte' }).click(); await p.getByRole('button', { name: 'OK' }).click();
+    await expect.poll(() => triangles(p)).toBe(12);
+    await p.waitForTimeout(600); // sauvegarde différée
+  };
+  await open(page, 'nouveau'); await box(page, 'premier');
+  const other = await context.newPage(); await open(other); await other.locator('#file-new').click(); // l'onglet neuf reprend le dernier document
+  await expect.poll(() => triangles(other)).toBe(0); await box(other, 'second');
+  await page.reload();
+  await expect(page.locator('#docname')).toHaveValue('premier');
+  await page.close({ runBeforeUnload: true });
+  await expect.poll(() => other.evaluate(() => JSON.parse(localStorage.getItem('camlcad.recents') ?? '[]').map((r) => r.name))).toContain('premier');
+});

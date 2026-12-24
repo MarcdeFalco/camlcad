@@ -182,6 +182,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `tuto_coin_de_face.spec.js` | Point accroché à un coin de la face d'appui : écrit `Face.corner_x/y boite1 1 i`, il suit la face ; la largeur (paramètre) double, le bossage reste dans le coin ; l'esquisse se rouvre |
 | `tuto_regions_clic.spec.js` | Comme dans Fusion : pendant l'extrusion, régions choisies d'un clic dans la vue (anneau seul, puis la couronne ajoutée) |
 | `robustesse_*.spec.js` | Chasse aux bugs (gestes hors des tutoriels, pertes de travail, résultats faux), un fichier par thème (dialogues, valeurs tapées, fichiers et feuilles, travail gardé, faces, évaluation, affichage) : un test par défaut corrigé, rouge avant sa correction. |
+| `securite.spec.js` | Site public : un modèle reçu n’envoie rien sur le réseau et ne lit pas les fichiers gardés ; 3MF piégé refusé. |
 | `frise_ordre.spec.js` | Frise réordonnée par glisser : poche passée avant la seconde boîte (volume), base immobile, Ctrl+Z |
 | `ch3_extrusion_options.spec.js` | Black Book ch. 3 (Extrude) au clic humain : deux côtés, découpe traversante, paroi mince, départ sur une face qui suit la hauteur (volumes du STL) ; tableau des outils : `docs/couverture-ch3-ch4.md` |
 | `ch4_bossage.spec.js` | Black Book ch. 4 (Boss) au clic humain : quatre fûts M3 à insert nervurés aux coins d’une plaque, trous borgnes relus dans le STL, qui suivent l’épaisseur ; taille sans insert refusée |

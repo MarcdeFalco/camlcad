@@ -3,7 +3,7 @@
 // paramètres. Un OK écrit le code ; l'aperçu est dessiné par three.js en attendant.
 import * as THREE from 'three';
 import { el, digits, KIND } from './timeline.js';
-import { basePlanes, faceSketch, openAt } from './planes.js';
+import { faceSketch, openAt } from './planes.js';
 import { distanceHandle } from './gizmo.js'; import { dimInput } from './dim_input.js'; import { draggable } from './dialog_drag.js';
 import { paramName } from './params.js'; import { extrudeMore } from './extrude_more.js'; import { coteLabels, stepKind } from './cote_labels.js';
 
@@ -26,6 +26,7 @@ const OP_COLOR = { join: 0x2ecc71, cut: 0xe74c3c, intersect: 0x3d8bff, new: 0xe6
 export function num(value, onchange, { step = 'any', min } = {}) {
   const i = el('input', { type: 'number', value: digits(value), step });
   if (min != null) i.min = min;
+  if (i.value !== '') i.classList.add('numfield'); // vidé ou illisible : OK refusé (il écrirait l'ancienne valeur)
   i.oninput = () => { const v = Number(i.value); if (i.value !== '' && Number.isFinite(v)) onchange(v); };
   return i;
 }
@@ -61,7 +62,18 @@ export class Dialogs {
     first?.focus(); first?.select?.(); // la frappe remplace la valeur proposée
   }
   get key() { return this.box.hidden ? null : this.current?.key; }
-  ok() { const c = this.current, bad = this.box.querySelector('.dimfield.bad:not([hidden])'); if (bad && !bad.disabled) { bad.focus(); bad.select(); this.ctx.notify('Cote illisible : un nombre, un calcul ou une expression de paramètres.', true); return; } if (c?.ok && c.ok() === false) return; this.close(); }
+  ok() {
+    const c = this.current, fields = [...this.box.querySelectorAll('.dimfield, .numfield')].filter((i) => !i.disabled && i.offsetParent);
+    const show = (i) => { i.focus(); i.select(); };
+    const bad = fields.find((i) => i.classList.contains('bad') || (i.classList.contains('numfield') && i.value === ''));
+    if (bad) { show(bad); this.ctx.notify(bad.classList.contains('dimfield') ? 'Cote illisible : un nombre, un calcul ou une expression de paramètres.' : 'Champ vide ou illisible : tapez un nombre.', true); return; }
+    // Refus sans message du dialogue : on dit au moins pourquoi rien ne se passe.
+    const say = this.ctx.notify; let said = false, r;
+    this.ctx.notify = (...a) => { said = true; say(...a); };
+    try { r = c?.ok?.(); } finally { this.ctx.notify = say; }
+    if (r !== false) { this.close(); return; }
+    if (!said) { const z = fields.find((i) => Number(i.value) <= 0); if (z) show(z); say('Rien à créer avec ces valeurs : une cote est nulle, négative ou hors limites, ou rien n’est choisi.', true); }
+  }
   cancel() { const c = this.current; if (typeof c?.cancel === 'function') c.cancel(); this.close(); }
   close(silent) {
     this.setPreview(null);

@@ -1,10 +1,15 @@
 // Lecture des maillages importés : STL binaire ou texte, 3MF (archive ZIP, objets composés,
 // transformations, unités). Rend [{ name, V (x, y, z… en mm), T (indices) }] ; lève une Error dont
 // le message se montre tel quel.
+const MAX = 512 * 2 ** 20; // octets décompressés d'un 3MF : au-delà, l'onglet tomberait
 const text = (u8) => new TextDecoder().decode(u8);
 
 export async function readMesh(name, data) {
-  if (data[0] === 0x50 && data[1] === 0x4b) return read3mf(await unzip(data));
+  if (data[0] === 0x50 && data[1] === 0x4b) {
+    // Archive coupée ou retouchée : ses tailles et décalages mènent hors du fichier (RangeError, erreur de décompression).
+    let files; try { files = await unzip(data); } catch (e) { throw e.message.startsWith('3MF') ? e : new Error('3MF abîmé : l’archive est illisible.'); }
+    return read3mf(files);
+  }
   return [{ name: name.replace(/\.[^.]*$/, ''), ...readStl(data) }];
 }
 
@@ -23,6 +28,15 @@ export function readStl(data) {
 }
 
 // ---------- 3MF ----------
+async function inflate(raw) {
+  const parts = []; let n = 0;
+  for (const r = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(); ;) {
+    const { done, value } = await r.read(); if (done) break;
+    if ((n += value.length) > MAX) { r.cancel(); throw new Error(`3MF trop gros : plus de ${MAX / 2 ** 20} Mo une fois décompressé.`); }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n); let i = 0; for (const p of parts) { out.set(p, i); i += p.length; } return out;
+}
 async function unzip(data) {
   const dv = new DataView(data.buffer, data.byteOffset, data.byteLength), files = new Map();
   let e = data.length - 22;
@@ -34,7 +48,7 @@ async function unzip(data) {
     const name = text(data.subarray(p + 46, p + 46 + nl)), from = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), raw = data.subarray(from, from + size);
     if (/\.(model|rels)$/i.test(name)) {
       if (method !== 0 && method !== 8) throw new Error('3MF compressé par une méthode inconnue.');
-      files.set(`/${name.replace(/^\//, '')}`, method ? new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()) : raw);
+      files.set(`/${name.replace(/^\//, '')}`, method ? await inflate(raw) : raw);
     }
     p += 46 + nl + xl + cl;
   }

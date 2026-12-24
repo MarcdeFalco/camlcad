@@ -81,8 +81,6 @@ export function assemblyCall(code) {
   return { kind: m[1], head: m.index + m[0].length, end, parts, joints, ground: lab('ground'), couplings: lab('couplings'), line,
     partIds: parts ? listItems(code, parts.from, parts.to) : null, jointItems: listItems(code, joints.from, joints.to) };
 }
-// Position du « ] » qui ferme la liste des liaisons (ou -1).
-export function jointsListEnd(code) { const c = assemblyCall(code); return c ? c.joints.to - 1 : -1; }
 
 // Liaison écrite « Joint.genre ~name:… Part.(a @: "p") Part.(b @: "q") » → champs ; null si autrement.
 export function parseJoint(text) {
