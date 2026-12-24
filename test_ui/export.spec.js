@@ -43,7 +43,7 @@ let model : Shape.t Doc.t =
   await page.locator('#export-bodies li').nth(1).hover(); await shot(page, '430-export-corps');
   await page.getByRole('button', { name: 'Exporter' }).click();
   await expect.poll(() => got.length).toBe(2);
-  expect(got.map((d) => d.suggestedFilename())).toEqual(['nouveau-corps1.stl', 'nouveau-corps2.stl']);
+  expect(got.map((d) => d.suggestedFilename())).toEqual(['sans titre-corps1.stl', 'sans titre-corps2.stl']);
   const [a, b] = await Promise.all(got.map(async (d) => stlOf(await readFile(await d.path()))));
   expect([a.closed, b.closed]).toEqual([true, true]);
   expect(a.volume).toBeCloseTo(8000 - 4096, 1); expect(a.max[0]).toBeCloseTo(20, 3);
@@ -51,7 +51,7 @@ let model : Shape.t Doc.t =
   // Un seul fichier : les deux corps, comme avant.
   await page.locator('#export-stl').click(); await page.locator('#export-files').selectOption('one');
   await page.getByRole('button', { name: 'Exporter' }).click(); await expect.poll(() => got.length).toBe(3);
-  expect(got[2].suggestedFilename()).toBe('nouveau.stl');
+  expect(got[2].suggestedFilename()).toBe('sans titre.stl');
   expect(stlOf(await readFile(await got[2].path())).volume).toBeCloseTo(a.volume + b.volume, 1);
   // 3MF : un objet par corps.
   await page.locator('#export-3mf').click(); await expect.poll(() => got.length).toBe(4);

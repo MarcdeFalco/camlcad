@@ -109,10 +109,10 @@ module Make (K : Kernel.S) = struct
           | Mirror (n, a) -> K.mirror ~normal:n (solid c a)
           | Scale (f, a) -> K.scale f (solid c a)
           | Cavity { t; openings; body } -> K.of_mesh (Hollow.cavity ~t ~openings (K.to_mesh (solid c body)))
-          | Loft { sections = l; smooth } ->
+          | Loft { sections = l; smooth; start; finish } ->
               let outline p = Loft.outline ~segments:(segments q ~r:(radius p) ~deg:360.) p in
               let ls = List.filter_map (fun (f, p) -> Option.map (fun o -> (f, o)) (outline p)) l in
-              if List.length ls <> List.length l then K.empty else K.of_mesh (if smooth then Loft_smooth.mesh ls else Loft.mesh ls)
+              if List.length ls <> List.length l then K.empty else K.of_mesh (if smooth then Loft_smooth.mesh ?start ?finish ls else Loft.mesh ls)
           | Sweep (p, path) -> (
               match Loft.outline ~segments:(segments q ~r:(radius p) ~deg:360.) p with
               | None -> K.empty

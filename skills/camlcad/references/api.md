@@ -107,7 +107,11 @@ val translate : Geom.V3.t -> t -> t
 val rotate : axis:Geom.V3.t -> deg:float -> t -> t  (* autour d'un axe passant par l'ORIGINE *)
 val mirror : normal:Geom.V3.t -> t -> t             (* plan par l'origine, de normale donnée *)
 val scale : ?about:Geom.V3.t -> Geom.V3.t -> t -> t
-val loft : ?smooth:bool -> (Geom.Plane.t * Profile.t) list -> t  (* profils simples ; ~smooth:true : flancs lisses par tous les profils *)
+val loft : ?smooth:bool -> ?start:takeoff -> ?finish:takeoff -> (Geom.Plane.t * Profile.t) list -> t
+  (* profils simples ; ~smooth:true : flancs lisses par tous les profils ;
+     ~start:(Shape.takeoff ()) : flancs perpendiculaires au premier profil, donc tangents à l'extrusion qu'il
+     termine ; ~finish : de même au dernier *)
+val takeoff : ?weight:float -> ?angle:float -> unit -> takeoff  (* étendue du raccord (1.), évasement en degrés (0.) *)
 val sweep : Profile.t -> Geom.V3.t list -> t        (* profil simple le long d'une ligne brisée *)
 val shell : t:float -> openings:Geom.Frame.t list -> t -> t   (* coque : paroi t, faces planes ouvertes (Face.frame feature k) *)
 val cavity : t:float -> openings:Geom.Frame.t list -> t -> t  (* le vide seul, à retrancher : Shape.(corps + anse - cavity ~t:1. ~openings corps) *)

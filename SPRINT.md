@@ -251,8 +251,7 @@ du cache Playwright).
   qui choisissait tout le corps (triangle nul, distance `nan`), triangles nuls retirés du STL,
   accroches sur les sommets de découpage des surfaces courbes, distance tapée après « Couper »
   qui repartait hors de la matière. Écarts assumés : solides joints au lieu de surfaces cousues
-  (Patch, Reverse Normal et Trim n'ont pas d'objet) ; raccord tangent de la queue et de la dérive
-  (Takeoff) absent, flancs réglés ; profil de queue redessiné au lieu de prendre l'arête du
+  (Patch, Reverse Normal et Trim n'ont pas d'objet) ; profil de queue redessiné au lieu de prendre l'arête du
   fuselage. Scénario `tuto_humain_ch9_avion.spec.js`.
 - **Black Book ch. 9, Practice 1 (souris) et Practice 2 (bouteille)** au clic humain. Outils : axe X
   ou Y des cylindres, tores et ressorts ; `Face.planes` connaît les faces plates d'une révolution
@@ -260,10 +259,15 @@ du cache Playwright).
   les cotes ; Révolution, Extruder et Lissage actifs dès qu'un contour d'arcs et de lignes se
   referme ; S tapé juste après un plan décalé. Corrigés : esquisse rouverte sur Sélection, pas de
   forme de taille nulle au double-clic, cote gardée pendant la frappe, clic sur la flèche de distance
-  transmis à la région dessous. Écarts assumés : une seule couleur ; bouchon et bouteille dans un même
-  STL (deux morceaux séparés, le bouchon se retire du modèle pour l'imprimer à part). Attention :
+  transmis à la région dessous. Écarts assumés : une seule couleur. Attention :
   dans un ancien document, les numéros `Face.frame` d'un résultat qui contient une révolution changent.
   Limite : la face k d'une extrusion à arcs dépend du découpage de l'arc.
+- **Export séparé des corps** (bouteille et bouchon) : le bouton STL propose un fichier par corps ou un
+  seul pour tout, avec les dimensions et le volume de chacun ; en 3MF, un objet par corps, à sa place.
+  `Mesh.split` garde une cavité fermée avec le corps qui l'entoure. Scénario `export.spec.js`.
+- **Raccord tangent d'un lissage** (Takeoff, ch. 9) : `Shape.loft ~start:(Shape.takeoff ())`, réglé au
+  dialogue Lissage (Départ, Arrivée : Libre ou Tangent, étendue, angle). La queue et la dérive de l'avion
+  l'utilisent. Scénario `lissage_raccord.spec.js`.
 
 ## En cours
 - Fin du sprint (27/11, 6 h) : les lots 44 à 65 partent en PR groupées de 2 à 6 lots (la CI
