@@ -117,7 +117,7 @@ test('groupe articulé en place : renommé, déplacé et copié d’un bloc', as
 test('cube à chiffres incrustés : « Replier » en un clic trouve l’ordre, plie, conclut ; OK le garde dans le code', async ({ page }) => {
   await open(page, 'cube_pliant'); await expect(page.locator('#status')).toContainText('12 pièces', { timeout: 60000 });
   const ordre = async () => { for (const [n, k] of [['gauche', 1], ['arriere', 2], ['avant', 2], ['droite', 3], ['couvercle', 4]]) await expect(line(page, n).locator('select')).toHaveValue(String(k)); };
-  const free = 'Se replie sans collision, sans forcer.', verdict = page.locator('#fold-verdict');
+  const free = /^Se replie sans collision ; ça risque de frotter à 5 endroits, surtout entre \S+ et \S+ \(0\.02 mm de jeu\)\.$/, verdict = page.locator('#fold-verdict');
   await step('un clic', async () => {
     expect(await code(page)).not.toContain('~stages'); await mechTab(page); await cmd(page, 'Replier'); await expect(page.locator('#fold-table .fold')).toHaveCount(5);
     await page.locator('#fold-close').click(); await expect(verdict).toHaveText(free, { timeout: 90000 }); await expect(page.locator('#fold-at')).toHaveText('replié'); await ordre();
