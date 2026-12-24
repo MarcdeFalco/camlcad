@@ -121,7 +121,7 @@ export class JointSnap {
       const flat = !curved(mesh, f);
       if (flat) {
         const loops = faceLoops(mesh, f), W = (p) => f.frame.origin.clone().addScaledVector(f.frame.x, p.x).addScaledVector(f.frame.y, p.y), round = loops.map(loopCircle);
-        loops.forEach((l, k) => { if (!round[k]) l.forEach((p, q) => { const a = W(p), b = W(l[(q + 1) % l.length]), m = a.clone().add(b).multiplyScalar(0.5); offer(1 + P.distanceTo(a) * pxmm, at(a, 'sommet')); offer(1 + P.distanceTo(m) * pxmm, at(m, 'milieu d’arête')); }); });
+        loops.forEach((l, k) => { if (!round[k]) for (const { a, m } of corners(l.map(W))) { if (a) offer(1 + P.distanceTo(a) * pxmm, at(a, 'sommet')); if (m) offer(1 + P.distanceTo(m) * pxmm, at(m, 'milieu d’arête')); } });
         if (best && best.score > NEAR) best = null;
         // Ailleurs sur la face : son centre (celui du cercle si elle est ronde).
         if (!best && loops.length) {
@@ -149,6 +149,13 @@ export class JointSnap {
   show(p) { this.drop(this.glyph); this.glyph = p ? this.draw(p, 0xff7a00) : null; this.hover = p; }
   clearMarks() { this.marks.forEach((g) => this.drop(g)); this.marks = []; }
   mark(ps) { this.clearMarks(); this.marks = ps.filter(Boolean).map((p) => this.draw(p, 0x1f6feb)); }
+}
+// Vrais sommets d'un contour (il y tourne de plus de 25°) et milieux de ses vraies arêtes : les
+// petits segments qui suivent une courbe (filet coupé, arrondi) n'en sont pas.
+function corners(l) {
+  const n = l.length, e = l.map((p, i) => l[(i + 1) % n].clone().sub(p)), len = e.map((v) => v.length());
+  const sharp = l.map((_, i) => e[i].angleTo(e[(i + n - 1) % n]) > (25 * Math.PI) / 180);
+  return l.map((p, i) => { const real = (sharp[i] && sharp[(i + 1) % n]) || len[i] > 3 * Math.max(len[(i + 1) % n], len[(i + n - 1) % n]); return { a: sharp[i] && p, m: real && p.clone().addScaledVector(e[i], 0.5) }; });
 }
 // Centre calculé sur des facettes : au centième, sans poussière dans le code.
 const tidy = (p) => p.set(...p.toArray().map((x) => Math.round(x * 100) / 100 + 0));

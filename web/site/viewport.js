@@ -42,6 +42,7 @@ export class Viewport {
     // (la racine ou le corps, défilés par CodeMirror malgré overflow:hidden).
     addEventListener('scroll', () => { for (const e of [document.documentElement, document.body]) if (e.scrollTop || e.scrollLeft) { e.scrollTop = 0; e.scrollLeft = 0; } }, true);
     this.initCube();
+    for (const t of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'keydown', 'input', 'click']) addEventListener(t, () => this.wake(), { capture: true, passive: true });
     renderer.setAnimationLoop(() => this.frame());
   }
 
@@ -57,7 +58,7 @@ export class Viewport {
   resize() {
     const r = this.el.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    this.renderer.setSize(r.width, r.height); this.camera.aspect = r.width / r.height; this.setInset(this.inset ?? 0);
+    this.wake(); this.renderer.setSize(r.width, r.height); this.camera.aspect = r.width / r.height; this.setInset(this.inset ?? 0);
   }
   // Bande de droite couverte par un dialogue (pixels) : l'image est recentrée dans ce qui reste.
   setInset(px) {
@@ -73,9 +74,15 @@ export class Viewport {
     return [0, 1, 2, 3, 4, 5, 6, 7].every((k) => { const p = new THREE.Vector3(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).project(this.camera); return Math.abs(p.y) < 1 && p.x > -1 && p.x < w; });
   }
 
+  // La vue n'est redessinée en continu que s'il se passe quelque chose : [wake] (un geste, un résultat
+  // du calcul) pour une demi-seconde, caméra ou taille qui change ; sinon quatre images par seconde.
+  wake() { this.awake = performance.now() + 500; }
   frame() {
     if (this.anim) this.anim();
-    this.controls.update();
+    this.controls.update(); this.camera.updateMatrixWorld();
+    const t = performance.now(), key = [...this.camera.matrixWorld.elements, ...this.camera.projectionMatrix.elements, this.renderer.domElement.width, this.renderer.domElement.height].join();
+    if (!this.anim && key === this.drawn && t > (this.awake ?? 0) && t < (this.last ?? 0) + 250) return;
+    this.drawn = key; this.last = t;
     this.renderer.render(this.scene, this.camera);
     // Cube de vue : même orientation que la caméra principale.
     const d = this.camera.position.clone().sub(this.controls.target).normalize();
