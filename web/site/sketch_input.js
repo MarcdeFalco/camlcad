@@ -78,7 +78,8 @@ export function typedDims(ed, e) {
 function typedLine(ed, s, L, ang, [eL, eA]) {
   const A = ed.pts[s], q = ed.hover ?? { x: A.x + 1, y: A.y }, phi = deg(Math.atan2(q.y - A.y, q.x - A.x));
   const ref = ang != null ? lineRef(ed, s, phi) : null, base = ref ? ref.dir : 0;
-  const th = ang == null ? phi : [base + ang, base - ang].sort((u, v) => Math.abs(norm(u - phi)) - Math.abs(norm(v - phi)))[0];
+  const near = (a) => Math.abs(norm(phi - a)) < 6; // sans angle tapé : la direction du curseur, calée sur l'horizontale ou la verticale si elle en est à moins de 6°
+  const th = ang == null ? ([0, 90, 180, -90].find(near) ?? phi) : [base + ang, base - ang].sort((u, v) => Math.abs(norm(u - phi)) - Math.abs(norm(v - phi)))[0];
   const i = ed.pts.push({ x: A.x + L * Math.cos((th * Math.PI) / 180), y: A.y + L * Math.sin((th * Math.PI) / 180) }) - 1, l = ed.lines.length;
   polyClick(ed, null, i);
   if (ed.lines.length === l) { ed.redraw(); return; }

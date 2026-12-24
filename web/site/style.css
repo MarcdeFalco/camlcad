@@ -86,10 +86,10 @@ button { font:inherit; color:inherit; }
 #navbar button:hover { background:var(--accent-soft); }
 #navbar button.on { background:var(--accent-soft); border-color:var(--accent); }
 #navbar .sep { width:1px; background:var(--line); margin:2px 3px; }
-#notice { position:absolute; top:10px; left:50%; transform:translateX(-50%); max-width:70%; padding:6px 12px; border-radius:6px; z-index:5;
+#notice { position:absolute; top:10px; left:50%; transform:translateX(-50%); max-width:70%; padding:6px 12px; border-radius:6px; z-index:5; pointer-events:none; /* un message ne prend pas les clics destinés à la vue */
   background:var(--panel2); border:1px solid var(--line); box-shadow:var(--shadow); white-space:pre-wrap; }
 #notice.err { color:var(--err); border-color:var(--err); }
-#hint { position:absolute; top:10px; left:12px; max-width:50%; padding:5px 10px; border-radius:6px; z-index:4; background:var(--accent); color:#fff; }
+#hint { position:absolute; top:10px; left:12px; max-width:50%; padding:5px 10px; border-radius:6px; z-index:4; background:var(--accent); color:#fff; pointer-events:none; }
 
 /* Dialogues de commande et palette d'esquisse (à droite de la vue) */
 #dialog, #palette { position:absolute; right:14px; top:116px; width:300px; max-height:calc(100% - 170px); display:flex; flex-direction:column; z-index:4;
