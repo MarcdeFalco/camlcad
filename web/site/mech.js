@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Viewport } from './viewport.js';
 import { el, fmt } from './timeline.js';
+import { explodeOffsets } from './exploded.js';
 
 export class Mech {
   // ctx : viewport, pose(drivers Map, check) et pull(message) (envoient au worker), dialogs
@@ -13,6 +14,8 @@ export class Mech {
   }
   // Assemblage affiché et piloté (faux quand un composant est ouvert : la vue est à lui).
   get active() { return this.state != null && this.only == null; }
+  // Pièces affichées, avec leur nom et leur maillage (mesurer).
+  targets() { return this.state.meshes.map((o) => ({ object: o, ...o.userData.source })); }
 
   clear() {
     if (!this.state) return;
@@ -30,7 +33,7 @@ export class Mech {
       const g = Viewport.geometry(p);
       const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, flatShading: true, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
       o.add(Viewport.edges(g)); o.children[0].material.transparent = true;
-      o.matrixAutoUpdate = false; o.userData.part = i; this.group.add(o); return o;
+      o.matrixAutoUpdate = false; o.userData.part = i; o.userData.source = { name: p.name, mesh: { vertices: p.vertices, triangles: p.triangles } }; this.group.add(o); return o;
     });
     this.state = { meshes, coords: m.coords, links: m.links ?? [], parts: m.parts, pose: new Map(), inter: [] };
     const known = new Set(m.coords.map((c) => c.name)), names = new Set(m.parts.map((p) => p.name));
@@ -84,7 +87,7 @@ export class Mech {
   visible(on) { for (const o of this.state?.meshes ?? []) o.visible = on; }
 
   onPose(m) {
-    this.inflight = false;
+    this.inflight = false; const posed = this.posed; this.posed = null; if (posed) setTimeout(posed); // pièces placées
     if (this.next) { const f = this.next; this.next = null; this.post(f); }
     const w = this.waiting ?? []; this.waiting = []; setTimeout(() => w.forEach((f) => f(m)));
     const s = this.state;
@@ -99,31 +102,29 @@ export class Mech {
     this.refresh(); this.paint(); this.onMove?.();
   }
 
-  // Vue éclatée (Black Book ch. 10, Auto Explode) : chaque pièce s'écarte du centre de
-  // l'assemblage, le long de la direction de son propre centre, d'un facteur f (0 : assemblé).
+  // Pièces à leur pose, écartées d'un facteur f par la vue éclatée (exploded.js ; 0 : assemblé).
   place() {
     const s = this.state;
     if (!s?.base) return;
-    const centers = s.meshes.map((o, i) => { o.geometry.computeBoundingBox(); return o.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(s.base[i]); });
-    const mid = centers.reduce((a, c) => a.add(c), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, centers.length));
+    const f = this.explode ?? 0, offsets = f ? explodeOffsets(s.meshes.map((o, i) => { o.geometry.computeBoundingBox(); return o.geometry.boundingBox.clone().applyMatrix4(s.base[i]); }), this.explodeMode) : null;
     s.meshes.forEach((o, i) => {
-      const off = centers[i].clone().sub(mid).multiplyScalar(this.explode ?? 0);
+      const off = offsets ? offsets[i].multiplyScalar(f) : { x: 0, y: 0, z: 0 };
       o.matrix.copy(s.base[i]); if (s.extra?.has(i)) o.matrix.premultiply(s.extra.get(i));
       o.matrix.premultiply(new THREE.Matrix4().makeTranslation(off.x, off.y, off.z));
       o.matrixWorldNeedsUpdate = true;
     });
   }
-  setExplode(f) { this.explode = f; this.place(); }
+  setExplode(f) { this.explode = f; this.place(); this.ctx.viewport.wake(); }
   // Vidéo de l'animation (Black Book ch. 10, Publish Video) : un cycle de la première
-  // liaison (4 s), enregistré depuis la vue en WebM. done(blob) à la fin.
-  record(done) {
-    if (!this.state?.coords.length || this.recording) return false;
+  // liaison (4 s), ou l'animation lancée par start, enregistrée depuis la vue en WebM. done(blob) à la fin.
+  record(done, start) {
+    if (!this.state || (!start && !this.state.coords.length) || this.recording) return false;
     const canvas = this.ctx.viewport.renderer.domElement, stream = canvas.captureStream(30), chunks = [];
     const rec = new MediaRecorder(stream, { mimeType: 'video/webm' });
     this.recording = true;
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     rec.onstop = () => { this.recording = false; done(new Blob(chunks, { type: 'video/webm' })); };
-    if (!this.anim) this.toggle();
+    if (start) start(); else if (!this.anim) this.toggle();
     rec.start(250);
     setTimeout(() => { this.stop(); rec.stop(); }, 4000);
     return true;
@@ -137,21 +138,14 @@ export class Mech {
     const ul = document.getElementById('inter-list');
     if (ul) ul.replaceChildren(...(pairs.length ? pairs.map((m) => el('li', { textContent: `${m[1]} et ${m[2]} : ${m[3]} mm³` })) : [el('li', { textContent: 'Aucune interférence.' })]));
   }
-  explodePanel() {
-    if (!this.state) return;
-    const input = el('input', { type: 'range', min: 0, max: 2, step: 0.05, value: this.explode ?? 0, id: 'explode' });
-    const out = el('span', { className: 'unit', textContent: `${fmt(this.explode ?? 0)} ×` });
-    input.oninput = () => { this.setExplode(Number(input.value)); out.textContent = `${fmt(Number(input.value))} ×`; };
-    this.ctx.dialogs.open('VUE ÉCLATÉE', [el('div', { className: 'drow' }, el('label', { textContent: 'Écartement' }), el('div', { className: 'dctrl' }, input, out)),
-      el('div', { className: 'hint', textContent: 'Fermer rassemble les pièces.' })], { key: 'explode', okLabel: 'Fermer', cancel: false });
-    this.ctx.dialogs.ctx.onCloseExtra = () => this.setExplode(0);
-  }
-
   // Un seul message en route : le dernier demandé remplace celui qui attend.
   post(f) { if (this.inflight) { this.next = f; return; } this.inflight = true; f(); }
   send(d, check = false) { this.post(() => this.ctx.pose(d, check)); }
   // Pose demandée avec contrôle ; promesse de la réponse (ou du prochain résultat d'évaluation).
   ask(d = new Map()) { return new Promise((ok) => { (this.waiting ??= []).push(ok); this.send(d, true); }); }
+
+  // Pose demandée ; promesse tenue quand les pièces y sont.
+  async settle(d) { while (this.inflight) await new Promise((ok) => setTimeout(ok, 5)); return new Promise((ok) => { this.posed = ok; this.send(d); }); }
 
   // Panneau « Mouvement » (dialogue de droite).
   panel() {

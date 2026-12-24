@@ -19,8 +19,7 @@ let translate d f = { f with origin = V3.add f.origin d }
 (* Formule de Rodrigues, axe passant par l'origine du monde. *)
 let rot_vec ~axis ~deg p =
   let k = V3.normalize axis in
-  let t = deg *. Float.pi /. 180. in
-  let c = Float.cos t and s = Float.sin t in
+  let c, s = V2.cos_sin deg in
   V3.add
     (V3.add (V3.scale c p) (V3.scale s (V3.cross k p)))
     (V3.scale (V3.dot k p *. (1. -. c)) k)

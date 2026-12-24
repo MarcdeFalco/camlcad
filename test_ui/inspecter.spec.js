@@ -31,10 +31,10 @@ test('mesurer, coupe, propriétés', async ({ page }) => {
   await expect(page.locator('#measure-out')).toContainText('Angle entre les faces : 90°');
   await page.getByRole('button', { name: 'Fermer' }).click();
 
-  // Coupe par le plan XZ décalé de 12 mm : plan de découpe actif, retiré à la fermeture.
+  // Coupe par le plan XZ décalé de 12 mm : plan de découpe actif (la moitié avant, côté œil, est retirée), ôté à la fermeture.
   await page.getByRole('button', { name: 'Coupe' }).click();
   await page.locator('#dialog .drow', { hasText: 'Décalage' }).locator('input').fill('12');
-  await expect.poll(() => page.evaluate(() => window.camlcadView.clip?.constant)).toBe(12);
+  await expect.poll(() => page.evaluate(() => [window.camlcadView.clip?.normal.y, window.camlcadView.clip?.constant])).toEqual([1, -12]);
   await shot(page, '82-coupe');
   await page.getByRole('button', { name: 'Fermer' }).click();
   await expect.poll(() => page.evaluate(() => window.camlcadView.clip ?? null)).toBe(null);

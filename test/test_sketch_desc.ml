@@ -342,3 +342,26 @@ let%expect_test "arc d'ellipse : quart, tangentes" =
         Sketch.(path [ pt p0; along a0 ])
     aire 71.43, ddl 0, redondantes 0 (50.000, 0.000) (40.000, 0.000) (67.000, 0.000) (55.882, 1.617) (55.882, -1.617)
     |}]
+
+let%expect_test "Profile.path : tracé, trous (pair-impair), erreurs" =
+  let rec show q = match Profile.view q with
+    | Profile.Polygon ps -> Printf.sprintf "%d pts" (List.length ps)
+    | Union (a, b) -> Printf.sprintf "(%s + %s)" (show a) (show b)
+    | Difference (a, b) -> Printf.sprintf "(%s - %s)" (show a) (show b)
+    | _ -> "?" in
+  let p s = match Profile.path s with q -> print_endline (show q) | exception Invalid_argument m -> print_endline m in
+  p "M0 0L10,0 10 10 0 10Z";
+  (* cadre (5 points), îlot dans le trou, et un triangle à part *)
+  p "M 0 0 L 20 0 20 20 10 25 0 20 Z M 5 5 L 15 5 15 15 5 15 Z M 8 8 L 12 8 10 12 Z M 30 0 40 0 35 -1.5e1";
+  assert (Profile.equal (Profile.path "M0 0 1 0 0 1") (Profile.polygon Geom.V2.[ v 0. 0.; v 1. 0.; v 0. 1. ]));
+  let ccw s = match Profile.view (Profile.path s) with Polygon (a :: b :: c :: _) -> Geom.V2.(cross (sub b a) (sub c b)) > 0. | _ -> false in
+  assert (ccw "M 0 0 1 0 0 1" && ccw "M 0 0 0 1 1 0");
+  List.iter p [ ""; "M 0 0 L 1 0 Z"; "L 0 0 1 1 2 2"; "M 0 0 C 1 1 2 2 3 3"; "M 0 0 1 0 0 1 5" ];
+  [%expect {|
+    4 pts
+    (((5 pts - 4 pts) + 3 pts) + 3 pts)
+    Profile.path : aucun contour
+    Profile.path : un contour a moins de trois points
+    Profile.path : M ou L sans point, ou L avant M
+    Profile.path : « C » n'est ni un nombre, ni M, L ou Z
+    Profile.path : point incomplet, ou qui ne suit pas M : « 5 » |}]

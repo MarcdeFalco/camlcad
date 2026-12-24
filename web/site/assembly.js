@@ -6,10 +6,11 @@ import { mechDrag } from './mech_drag.js';
 import { jointDialog, linkDialog } from './mech_joint.js';
 import { interPanel, gapsPanel } from './mech_check.js';
 import { motionStudy } from './mech_study.js';
+import { explodePanel } from './exploded.js';
 import { el } from './timeline.js';
 import { original, partDefs } from './assembly_code.js';
 
-// ctx : viewport, dialogs, notify, worker, code(), write(code), docName(), journal(),
+// ctx : viewport, dialogs, notify, worker, code(), write(code), docName(), download(blob, ext, nom), journal(),
 // opened() (le composant ouvert a changé), rerender() (navigateur)
 export function initAssembly(ctx) {
   const { viewport: vp, dialogs, notify, worker } = ctx, post = (m) => worker.postMessage({ id: 0, overrides: [], ...m });
@@ -21,7 +22,7 @@ export function initAssembly(ctx) {
     const defs = partDefs(ctx.code()), o = original(defs, defs.find((d) => d.name === name)), was = comps.active; comps.active = o?.id ?? null;
     const f = o ? comps.scope(ctx.journal())?.features ?? [] : []; comps.active = was; return f;
   } }); window.camlcadSnap = snap; // inspection (tests)
-  mechDrag({ mech, viewport: vp, comps, code: ctx.code, write: ctx.write, pull: (m) => post({ kind: 'pull', ...m }), busy: () => dialogs.key === 'joint' });
+  mechDrag({ mech, viewport: vp, comps, code: ctx.code, write: ctx.write, pull: (m) => post({ kind: 'pull', ...m }), busy: () => ['joint', 'measure', 'section'].includes(dialogs.key) });
   const shared = { dialogs, notify, code: ctx.code, write: ctx.write, mech, snap };
   const joint = (k) => { if (comps.active) comps.finish(); jointDialog(shared, k); };
 
@@ -32,10 +33,10 @@ export function initAssembly(ctx) {
 
   const canvas = vp.renderer.domElement;
   canvas.addEventListener('pointermove', (e) => { if (snap.active && mech.active && !e.buttons) snap.move(e); });
-  canvas.addEventListener('dblclick', (e) => { if (!mech.active || dialogs.key === 'joint') return; const i = under(e); const d = i != null && comps.byName(mech.state.parts[i].name); if (d) comps.open(d.id); });
+  canvas.addEventListener('dblclick', (e) => { if (!mech.active || ['joint', 'measure'].includes(dialogs.key)) return; const i = under(e); const d = i != null && comps.byName(mech.state.parts[i].name); if (d) comps.open(d.id); });
   const under = (e) => vp.ray(e).intersectObjects(mech.state.meshes, false)[0]?.object.userData.part;
   // Commandes qui modèlent : dans un assemblage, il faut un composant ouvert.
-  const free = new Set(['component', 'copycomp', 'params', 'fit', 'help', 'joint', 'appearance']);
+  const free = new Set(['component', 'copycomp', 'params', 'fit', 'help', 'joint', 'appearance', 'look', 'measure', 'section', 'props']);
   const solid = new Set([...document.querySelectorAll('[data-panel=solid] [data-cmd]')].map((b) => b.dataset.cmd).filter((k) => !free.has(k)));
   return {
     mech, comps,
@@ -43,7 +44,7 @@ export function initAssembly(ctx) {
     blocked(cmd) { const t = solid.has(cmd) && comps.target(); if (t?.error) notify(t.error, true); return !!t?.error; },
     commands: {
       component: () => comps.create(), copycomp: () => comps.copy(), joint: () => joint(), link: () => linkDialog(shared, mech.state?.coords ?? []),
-      motion: () => mech.panel(), study: () => motionStudy(mech, dialogs), explode: () => mech.explodePanel(), interference: () => interPanel(mech, dialogs), gaps: () => gapsPanel(mech, dialogs, (search) => post({ kind: 'gaps', search })),
+      motion: () => mech.panel(), study: () => motionStudy(mech, dialogs), explode: () => explodePanel(mech, { viewport: vp, dialogs, notify, name: ctx.docName, download: ctx.download }), interference: () => interPanel(mech, dialogs), gaps: () => gapsPanel(mech, dialogs, (search) => post({ kind: 'gaps', search })),
     },
     onMessage(m) { if (m.kind === 'pose') mech.onPose(m); else if (m.kind === 'rims') snap.onRims(m); else if (m.kind === 'gaps') mech.onGaps?.(m); else return false; return true; },
     // Résultat d'évaluation : rend le maillage du composant ouvert, ou null (assemblage).
