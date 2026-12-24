@@ -86,7 +86,7 @@ menu circulaire au clic droit dans la vue, frise en bas, annuler / rétablir (�
   en un seul objet pour que le trancheur garde leurs places : impression en place ; ou un objet par corps, posés côte à côte).
 
 Fichiers : `toplevel.ml` (worker, protocole en tête), `js_msg.ml` (messages JS), `hook/` (rendez-vous
-`model`), `site/` (HTML ; `main.js` : worker, code, résultats, commandes ; `viewport.js` : vue three.js, cube de vue ;
+`model`), `site/` (HTML ; `main.js` : worker, code, résultats, commandes ; `viewport.js`, `view_*.js` : vue three.js, cube de vue ;
 `timeline.js` : frise, navigateur, menu ; `dialogs.js` : dialogues de commande ; `sketch.js` ; `mech.js` ;
 `worker.js` qui charge manifold-3d puis le toplevel).
 
