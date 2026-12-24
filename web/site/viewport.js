@@ -163,18 +163,17 @@ export class Viewport {
     this.camera.position.copy(s.center).addScaledVector(dir, dist);
   }
 
-  // La pièce tient-elle entière à l'écran ? (vrai s'il n'y en a pas, ou vide)
-  partVisible() {
-    if (!this.part) return true;
-    this.camera.updateMatrixWorld(); this.part.updateMatrixWorld(true);
-    const b = new THREE.Box3().setFromObject(this.part);
+  // La pièce (ou `o`) tient-elle entière à l'écran ? (vrai s'il n'y en a pas, ou vide)
+  partVisible(o = this.part) {
+    if (!o) return true;
+    this.camera.updateMatrixWorld(); o.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(o);
     return b.isEmpty() || [0, 1, 2, 3, 4, 5, 6, 7].every((i) => {
       const p = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).project(this.camera);
       return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z <= 1;
     });
   }
 
-  // ---------- Navigation ----------
   setMode(mode) {
     this.controls.mouseButtons.LEFT = mode === 'pan' ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
   }

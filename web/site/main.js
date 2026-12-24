@@ -219,7 +219,8 @@ function startPicking(extrude = false) {
   if (fp) { stopPicking(); startSketch(fp.frame, fp.code); return; } // plan qu'on vient de créer : l'esquisse s'y pose
   const empty = !lastMesh || !lastMesh.triangles.length;
   picking = true; extrudePick = extrude && !empty; vp.showPlanes(allPlanes());
-  if (!lastMesh || !lastMesh.triangles.length) { vp.planes.updateMatrixWorld(true); vp.fit([vp.planes]); } // document vide : les trois plans entiers à l'écran
+  if (empty) { vp.planes.updateMatrixWorld(true); vp.fit([vp.planes]); } // document vide : les trois plans entiers à l'écran
+  else if (vp.partVisible() && !vp.partVisible(vp.planes)) vp.fit([vp.part, vp.planes]); // les plans à choisir se voient aussi, sauf vue rapprochée exprès
   hint(extrudePick ? 'Cliquez la face plane à extruder, une esquisse du navigateur, ou un plan pour y esquisser le profil (Échap pour annuler).' : `Choisissez un plan d’origine : XY à plat, XZ de face, YZ de côté${empty ? '' : ' ou une face plane de la pièce'}${extrude ? ' pour esquisser le profil à extruder' : ''} (Échap pour annuler).`);
 }
 // Perçage : un clic sur une face plane donne la position et la direction (Black Book ch. 4).
