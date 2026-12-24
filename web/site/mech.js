@@ -167,8 +167,14 @@ export class Mech {
   send(d, check = false) { this.post(() => this.ctx.pose(d, check)); }
   // Pose demandée avec contrôle ; promesse de la réponse (ou du prochain résultat d'évaluation).
   ask(d = new Map()) { return new Promise((ok) => { (this.waiting ??= []).push(ok); this.send(d, true); }); }
-  // Demande quelconque (f envoie le message) ; promesse de SA réponse : rien d'autre n'est en route.
-  async ask2(f) { while (this.inflight) await new Promise((ok) => setTimeout(ok, 2)); return new Promise((ok) => { (this.waiting ??= []).push(ok); this.post(f); }); }
+  // Demande quelconque (f envoie le message, numéroté id) ; promesse de SA réponse, ou du résultat d'une
+  // évaluation. La réponse à une demande d'avant une évaluation peut arriver après elle : on la passe.
+  async ask2(id, f) {
+    while (this.inflight) await new Promise((ok) => setTimeout(ok, 2));
+    const next = () => new Promise((ok) => (this.waiting ??= []).push(ok)), first = next(); this.post(f);
+    let m = await first; while (m.kind === 'pose' && m.id !== id) m = await next();
+    return m;
+  }
 
   // Pose demandée ; promesse tenue quand les pièces y sont.
   async settle(d) { while (this.inflight) await new Promise((ok) => setTimeout(ok, 5)); return new Promise((ok) => { this.posed = ok; this.send(d); }); }
