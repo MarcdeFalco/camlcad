@@ -19,11 +19,11 @@ import { jointDialog, linkDialog } from './mech_joint.js'; import { motionStudy 
 import { Timeline, replaceCode, clearKept, notify, stlBlob, fmt } from './timeline.js';
 import { Viewport } from './viewport.js'; import { showStatus } from './status.js'; import { apiHelp, explain } from './api.js'; import { codePanel } from './code_panel.js';
 import { Dialogs } from './dialogs.js';
-import { Mech } from './mech.js';
+import { Mech } from './mech.js'; import { explodePanel, cycleImages } from './exploded.js';
 import { loftProfiles } from './dialogs_loft.js'; import { shellDialog } from './dialogs_shell.js'; import { offsetPlane, anglePlane } from './dialogs_planes.js';
 import { codeEdits, locRangeIn } from './code_edit.js';
 import { Bodies } from './bodies.js';
-import { Inspect } from './inspect.js'; import { Measure } from './measure.js';
+import { Inspect } from './inspect.js'; import { Measure } from './measure.js'; import { Section } from './section.js';
 import { Print3D, drawingDialog } from './print.js';
 import { prepareEdit, sameCode, sketchOf, findSketch, descOf } from './sketch_parse.js';
 import * as feats from './dialogs_features.js';
@@ -140,10 +140,10 @@ const dialogs = new Dialogs({
   run: (msg, done) => timeline.run(msg, done), isEmpty: () => !journal || journal.features.length === 0,
   onClose: () => { if (picking) stopPicking(); },
 });
-const inspect = new Inspect({ viewport: vp, dialogs, notify, mesh: () => (rollbackAt == null ? lastMesh : null) });
 const print = new Print3D({ viewport: vp, dialogs, notify, mesh: () => lastMesh ?? mech.mesh(), show: (on) => mech.visible(on), export3mf, name: () => docName(), download: (b, ext, name) => download(b, ext, name) });
 const mech = new Mech({ viewport: vp, dialogs, pose: (d) => worker.postMessage({ kind: 'pose', id: 0, overrides: [...d] }) });
-const measure = new Measure({ viewport: vp, dialogs, notify, targets: () => (mech.active ? mech.targets() : rollbackAt == null && lastMesh?.triangles.length && vp.part ? [{ object: vp.part, mesh: lastMesh }] : []) });
+const shown = () => (mech.active ? mech.targets() : rollbackAt == null && lastMesh?.triangles.length && vp.part ? [{ object: vp.part, mesh: lastMesh }] : []); // pièces affichées, à inspecter
+const inspect = new Inspect({ viewport: vp, dialogs, notify, targets: shown }); const section = new Section({ viewport: vp, dialogs, notify, targets: shown, measure: (done) => measure.start(done) }); const measure = new Measure({ viewport: vp, dialogs, notify, targets: () => [...shown(), ...section.targets()], visible: (p) => section.visible(p) });
 // Clic (sans glisser) : plan d'esquisse, face plane, ou feature sous la souris.
 let down = null, face = null, faceMesh = null, picking = false, extrudePick = false;
 const canvas = vp.renderer.domElement;
@@ -252,7 +252,7 @@ const COMMANDS = {
   torus: () => dialogs.primitive('torus'), coil: () => dialogs.primitive('coil'), thread: () => feats.threadRod(dialogs),
   pattern: () => needSel('pattern') && feats.pattern(dialogs, journal.features[selected], selGeo(), usedAsCut(selected)),
   mirror: () => needSel('mirror') && feats.mirror(dialogs, journal.features[selected], selGeo(), usedAsCut(selected)),
-  measure: () => measure.start(), zebra: () => notify(vp.toggleZebra() ? 'Analyse zébrée : bandes réfléchies.' : 'Analyse zébrée retirée.'), draft: () => notify(vp.toggleDraft() ? 'Dépouille (démoulage selon +z) : vert en dépouille, jaune vertical, rouge en contre-dépouille.' : 'Analyse de dépouille retirée.'), section: () => inspect.section(), props: () => inspect.properties(),
+  measure: () => measure.start(), zebra: () => notify(vp.toggleZebra() ? 'Analyse zébrée : bandes réfléchies.' : 'Analyse zébrée retirée.'), draft: () => notify(vp.toggleDraft() ? 'Dépouille (démoulage selon +z) : vert en dépouille, jaune vertical, rouge en contre-dépouille.' : 'Analyse de dépouille retirée.'), section: () => section.open(), props: () => inspect.properties(),
   help: () => shortcutsHelp(dialogs), shell: () => { const f = face; showFace(null); shellDialog(dialogs, { face: f, feat: f || selected == null ? null : journal.features[selected] }); }, loft: () => (sketch.active ? sketch.finish('loft') : loftProfiles(dialogs)), split: () => feats.split(dialogs, allPlanes()), combine: () => feats.combine(dialogs, journal), move: () => feats.move(dialogs), scale: () => feats.scale(dialogs),
   offsetplane: () => { const f = face; showFace(null); offsetPlane(dialogs, newPlane, f); }, angleplane: () => anglePlane(dialogs, (f) => newPlane(`(* construction *) ${frameCode(f)}`)),
   box: () => dialogs.primitive('box'), cylinder: () => dialogs.primitive('cylinder'), sphere: () => dialogs.primitive('sphere'),
@@ -262,7 +262,7 @@ const COMMANDS = {
   delete: () => needSel('delete') && timeline.remove(selected),
   look: () => (face ? vp.lookAt(face.frame) : notify('Cliquez d’abord une face plane de la pièce.', true)),
   fit: () => vp.fit(sketch.active ? [sketch.group] : mech.active ? mech.state.meshes : undefined), // en esquisse : le dessin
-  motion: () => mech.panel(), study: () => motionStudy(mech, dialogs), importstl: () => importStl(dialogs, worker), appearance: () => appearanceDialog(dialogs, vp), thickness: () => thicknessDialog(dialogs, vp), video: () => mech.record((b) => download(b, 'webm')) && notify('Enregistrement d’un cycle (4 s)…'), explode: () => mech.explodePanel(), interference: () => mech.interPanel(),
+  motion: () => mech.panel(), study: () => motionStudy(mech, dialogs), importstl: () => importStl(dialogs, worker), appearance: () => appearanceDialog(dialogs, vp), thickness: () => thicknessDialog(dialogs, vp), video: () => mech.record((b) => download(b, 'webm')) && notify('Enregistrement d’un cycle (4 s)…'), images: async () => { if (mech.state?.coords.length) { notify('Une course en images…'); download(await cycleImages(mech, vp, docName()), 'zip'); } }, explode: () => explodePanel(mech, { viewport: vp, dialogs, notify, name: docName, download }), interference: () => mech.interPanel(),
   joint: () => jointDialog(dialogs, view, () => { clearTimeout(debounce); evalCode(); }), link: () => linkDialog(dialogs, view, mech.state?.coords ?? [], () => { clearTimeout(debounce); evalCode(); }),
 };
 for (const b of document.querySelectorAll('[data-cmd]')) b.onclick = () => COMMANDS[b.dataset.cmd]();
@@ -305,7 +305,7 @@ const timeline = new Timeline({
     $('status').textContent = k == null ? lastStatus : `retour à l’étape ${b.indexOf(k)} / ${b.length - 1}`;
   },
 });
-window.camlcadTimeline = timeline; // inspection (tests)
+window.camlcadDialogs = dialogs; window.camlcadSection = section; window.camlcadTimeline = timeline; // inspection (tests)
 function selectFeature(fid, moveCursor) {
   selected = fid;
   renderTimeline();
@@ -379,7 +379,7 @@ function export3mf(flat) { worker.postMessage({ kind: 'export3mf', id: 0, flat, 
 // ---------- Documents ----------
 async function loadDoc(name, code) {
   if (sketch.active) sketch.stop();
-  dialogs.close(true); stopPicking();
+  dialogs.close(true); section.stop(); stopPicking();
   $("status").textContent = lastStatus = `ouverture de « ${name} »…`; $('status').classList.remove('err');
   $('export-stl').disabled = $('export-3mf').disabled = $('print3d').disabled = $('drawing').disabled = true; // rien à exporter avant le premier résultat
   if (journal) selectFeature(null, false);

@@ -19,7 +19,7 @@ val spur :
 (** Contour direct centré à l'origine, une dent centrée sur l'axe x.
     [backlash] (mm, défaut 0) est retiré de l'épaisseur au primitif, pour le
     jeu d'impression. [flank_points] : points par flanc (défaut 8).
-    Lève [Invalid_argument] si [teeth < 4] ou [module_ <= 0]. *)
+    Lève [Invalid_argument] si [teeth < 4], [module_ <= 0] ou [flank_points < 1]. *)
 
 val tooth_half_angle : ?pressure_angle:float -> ?backlash:float -> module_:float -> teeth:int -> float -> float
 (** Demi-épaisseur angulaire (radians) d'une dent au rayon donné, entre le

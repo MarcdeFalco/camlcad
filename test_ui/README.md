@@ -14,7 +14,7 @@ npx playwright test                                     # captures dans test_ui/
 
 Le site est servi depuis `_build/default/web/site` par interception des requêtes
 (`fixtures.js`, hôte `http://camlcad.test`), sans serveur ; three, CodeMirror et
-manifold-3d viennent des CDN. `CAMLCAD_CHROMIUM` choisit un autre exécutable Chromium
+manifold-3d viennent des CDN, ou de npm (`scripts/cdn-local.sh`, CAMLCAD_CDN) comme en CI. `CAMLCAD_CHROMIUM` choisit un autre exécutable Chromium
 (sur le Mac : celui du cache Playwright déjà présent). Sous le bac à sable de Claude Code
 sur macOS, Chromium ne démarre pas : lancer hors bac à sable.
 
@@ -97,6 +97,8 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `couches.spec.js` | Impression 3D : 150 couches de 0,2 mm sur l'équerre, première couche (contour), couche du milieu au clavier, couches de 0,3 mm |
 | `esquisse_construction.spec.js` | Black Book ch. 2 : hexagone circonscrit (apothème), rectangle passé en construction (X) puis rétabli, seul l'hexagone extrudé |
 | `importer.spec.js` | Black Book ch. 1 : STL binaire choisi au sélecteur de fichiers, corps importé (volume), revenu après rechargement |
+| `coupe.spec.js` | Black Book ch. 8 (Section Analysis) : flèche tirée, aire tranchée, plan sur une face cliquée, épaisseur mesurée dans la coupe ; mécanisme coupé en mouvement, masse et centre de gravité par matière |
+| `eclater_images.spec.js` | Black Book ch. 10 : vue éclatée le long d'un axe (pièces disjointes), animée, exportée en images et en vidéo ; course du mécanisme en 24 images |
 | `importer_maillage.spec.js` | 3MF exporté puis réinséré (volume), 3MF compressé en pouces à objet composé et symétrique, STL abîmé réparé, maillage ouvert montré, refusé, bouché sur demande, fichier tronqué |
 | `importer_maillage.spec.js` | 3MF exporté puis réinséré (volume), 3MF compressé en pouces à objet composé et symétrique, STL abîmé réparé, maillage ouvert montré, refusé, bouché sur demande, fichier tronqué |
 | `importer_dessin.spec.js` | Black Book ch. 2 (Insert SVG, DXF) : plaque SVG à coins ronds, trou et lumière en Béziers, oblong DXF en pouces avec blocs, extrudés (volumes calculés) ; gros dessin extrudé d'un bloc ; dessin sans trait refusé |
@@ -157,3 +159,4 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `tuto_coin_de_face.spec.js` | Point accroché à un coin de la face d'appui : écrit `Face.corner_x/y boite1 1 i`, il suit la face ; la largeur (paramètre) double, le bossage reste dans le coin ; l'esquisse se rouvre |
 | `tuto_regions_clic.spec.js` | Comme dans Fusion : pendant l'extrusion, régions choisies d'un clic dans la vue (anneau seul, puis la couronne ajoutée) |
 | `robustesse.spec.js` | Chasse aux bugs : Échap dans le champ de distance, paramètre hors plage refusé, annuler arrêté au document ouvert, fenêtre étroite, annuler / rétablir en esquisse, renommer avec un nom libre, perçage et pousser/tirer qui suivent leur face, menu d’une esquisse du navigateur, esquisse en cours reprise après rechargement, exception du modèle affichée, modifications enchaînées vite, valeurs impossibles refusées, pièce devenue vide signalée, étape ajoutée pendant un retour arrière, touche effacer du Mac, commande de pièce refusée dans un mécanisme, exports désactivés sous un code en erreur, abandon d’esquisse confirmé |
+| `ch3_extrusion_options.spec.js` | Black Book ch. 3 (Extrude) au clic humain : deux côtés, découpe traversante, paroi mince, départ sur une face qui suit la hauteur (volumes du STL) ; tableau des outils : `docs/couverture-ch3-ch4.md` |

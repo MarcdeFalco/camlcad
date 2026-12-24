@@ -20,7 +20,7 @@
     { "n": "of_mesh", "t": "Mesh.t -> t", "d": "Solide d'un maillage fermé et orienté, par exemple un STL importé (Cad_export.Stl.of_file) ; solide vide si ce n'est pas une variété close." }
   ],
   "Profile": [
-    { "n": "polygon", "t": "Geom.V2.t list -> t", "d": "Contour fermé ; le dernier point est relié au premier." },
+    { "n": "polygon", "t": "Geom.V2.t list -> t", "d": "Contour fermé, sans auto-intersection ; le dernier point est relié au premier." },
     { "n": "path", "t": "string -> t", "d": "Contours écrits comme un tracé SVG à commandes absolues, en mm, y vers le haut : \"M 0 0 L 10 0 10 5 0 5 Z M 2 2 L 4 2 4 4 Z\"." },
     { "n": "rect", "t": "?center:bool -> w:float -> h:float -> unit -> t", "d": "Rectangle, un coin à l'origine ; ~center:true le centre." },
     { "n": "circle", "t": "r:float -> t", "d": "Disque centré à l'origine." },

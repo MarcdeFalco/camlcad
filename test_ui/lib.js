@@ -37,8 +37,8 @@ export function sketchPoint(page, x, y) {
     return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
   }, [x, y]);
 }
-// Point du monde (mm) → pixels, une fois la vue immobile (la caméra tourne 250 ms après une esquisse :
-// qui clique attend de voir où).
+// Point du monde (mm) → pixels, une fois la vue arrêtée : en sortie d'esquisse elle tourne encore,
+// et un clic visé pendant ce mouvement tombe à côté (échecs vus en CI, où les images sont lentes).
 export async function worldPoint(page, p) {
   await page.waitForFunction(() => !window.camlcadView?.anim);
   return page.evaluate((p) => {
