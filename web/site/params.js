@@ -48,7 +48,7 @@ export function openParams(ctx) {
   // Nouveau paramètre (« + ») : écrit en tête du modèle ; le dialogue se rouvre avec lui.
   const nName = el('input', { placeholder: 'nom', spellcheck: false, className: 'noenter', id: 'param-new-name' });
   const nVal = el('input', { type: 'number', step: 'any', value: '10', className: 'noenter', id: 'param-new-value' });
-  const nUnit = choice({ mm: 'mm', deg: '°', '': '—' }, 'mm', () => {});
+  const nUnit = choice({ mm: 'mm', deg: '°', int: 'entier', '': '—' }, 'mm', () => {});
   const err = el('div', { className: 'perr', id: 'param-error', hidden: true });
   const add = el('button', { textContent: '+ Ajouter' });
   add.onclick = () => {
