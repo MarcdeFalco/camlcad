@@ -62,7 +62,7 @@ export function partDefs(code) {
     const str = pos.find((a) => code[a.from] === '"'), val = pos.find((a) => a !== str), at = (l) => args.find((a) => a.label === l) ?? null, ports = at('ports');
     if (!str) continue;
     const list = ports && code[ports.from] === '[' ? listItems(code, ports.from, ports.to).map((x) => { const p = /^\(\s*"([^"]+)"\s*,\s*([\s\S]*)\)$/.exec(x.text); return p && { name: p[1], expr: p[2].trim() }; }).filter(Boolean) : [];
-    out.push({ id: m[2], kind: m[3], indent: m[1], name: unquote(code.slice(str.from, str.to)), nameArg: str, value: val ?? null, valueText: val ? code.slice(val.from, val.to) : '', portsArg: ports, ports: list, atArg: at('at'), colorArg: at('color'), start: m.index, head: m.index + m[0].length, end });
+    out.push({ id: m[2], kind: m[3], indent: m[1], name: unquote(code.slice(str.from, str.to)), nameArg: str, value: val ?? null, valueText: val ? code.slice(val.from, val.to) : '', portsArg: ports, ports: list, atArg: at('at'), colorArg: at('color'), bedArg: at('bed'), start: m.index, head: m.index + m[0].length, end });
   }
   return out;
 }
@@ -181,6 +181,31 @@ export const coordNames = (j) => (SUFFIXES[j.kind] ?? ['']).map((s) => j.name + 
 export const follow = (old, now) => (n) => { const k = coordNames(old).indexOf(n); if (k < 0) return n; const x = now && now.name + n.slice(old.name.length); return x != null && coordNames(now).includes(x) ? x : null; };
 // Argument étiqueté d'une définition : remplacé, ou ajouté juste après Part.make / Part.copy.
 export const setArg = (d, arg, label, text) => (arg ? { from: arg.from, to: arg.to, insert: arg.punned ? `${label}:${text}` : text } : { from: d.head, to: d.head, insert: ` ~${label}:${text}` });
+// Étapes (parmi names) dont dépend le solide de la pièce d, où qu'elles soient écrites avant elle.
+export function stepsOf(code, d, names) {
+  const own = original(partDefs(code), d), before = code.slice(0, own.start), seen = new Set(), todo = [own.valueText];
+  while (todo.length) for (const w of todo.pop().match(/[a-z_][\w']*/g) ?? []) if (names.includes(w) && !seen.has(w)) {
+    seen.add(w); const at = before.lastIndexOf(`let%feat ${w} =`); if (at < 0) continue;
+    const text = before.slice(at + 9 + w.length), end = text.search(/\n[ \t]*let\b/); todo.push(end < 0 ? text : text.slice(0, end));
+  }
+  return seen;
+}
+// Face d'impression de chaque pièce (Part.make ~bed) : beds, nom → code du repère, ou null pour la
+// retirer ; les définitions de part (« let x = Part.make ») absentes sont rendues dans lost.
+export function bedChanges(code, beds) {
+  const defs = partDefs(code), changes = [], lost = [];
+  for (const [name, bed] of beds) {
+    const d = defs.find((x) => x.name === name), a = d?.bedArg, own = d && original(defs, d), freed = own && beds.has(own.name) && !beds.get(own.name);
+    if (!d) lost.push(name);
+    else if (bed) changes.push(setArg(d, a, 'bed', `(${bed})`));
+    else if (a) changes.push({ from: a.start, to: skipBlank(code, a.to), insert: '' });
+    else if (d.kind === 'copy' && own?.bedArg && !freed) changes.push(setArg(d, null, 'bed', DRAWN)); // la copie ne suit plus son original
+  }
+  return { changes, lost };
+}
+// Copies qui n'ont pas leur propre face : elles suivent celle de l'original.
+export function bedFollowers(code, name) { const defs = partDefs(code), d = defs.find((x) => x.name === name); return d ? defs.filter((x) => x.kind === 'copy' && !x.bedArg && original(defs, x) === d).map((x) => x.name) : []; }
+const DRAWN = '(Geom.Frame.flip Geom.Frame.world)'; // z vers le bas : comme dessinée
 // Port d'expression [expr] sur la pièce [id] : un port identique est repris, sinon il est ajouté
 // à l'original (les ports d'une copie sont les siens). → { name, change }
 export function portFor(code, id, expr, wanted) {

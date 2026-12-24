@@ -100,6 +100,11 @@ export class Mech {
       return { name: p.name, color: p.color, fixed: this.state.links.some((l) => l.kind === 'fixed' && (l.a === i || l.b === i)), vertices, triangles: Uint32Array.from(p.triangles) };
     });
   }
+  // Pour le plateau d'impression : les pièces dans leur repère, leur place, leur face posée (direction) et leurs liaisons.
+  printable() {
+    const s = this.state; if (!s?.base || !this.active) return null;
+    return { links: s.links, parts: s.parts.map((p, i) => ({ name: p.name, vertices: p.vertices, triangles: p.triangles, matrix: s.base[i], bed: p.bed ? new THREE.Vector3(...p.bed) : null })) };
+  }
   visible(on) { for (const o of this.state?.meshes ?? []) o.visible = on; }
   // L'assemblage en un maillage pour la mise en plan : triangle → pièce, noms des pièces.
   assemblyMesh() { const m = this.mesh(); return m && { ...m, partOf: Int32Array.from(m.bodies.body), names: m.bodies.names }; }
