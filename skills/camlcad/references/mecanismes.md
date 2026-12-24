@@ -59,12 +59,18 @@ end
   n'est ni une glissière ni une vis ; donner alors aux autres un `~init` proche de la vraie pose de départ. Les angles non pilotés suivent
   au plus près la pose précédente ; s'il reste deux degrés de liberté, en lier un par une loi.
 - **Rotule imprimée en place** : boule R, logement R + 0,3, centre du logement sous le bord (sinon la boule
-  sort), `~tilt` tel que le bras ne touche pas ce bord ; port au centre d'une sphère : `Rim.ball s k`. Une
-  bielle entre deux rotules marche dans l'espace.
+  sort), `~tilt` tel que le bras ne touche pas ce bord. Avec b la hauteur du bord au-dessus du centre et o le
+  rayon de l'ouverture (o < R), le col a au plus pour rayon `o cos tilt - b sin tilt - jeu`. La boule se pose
+  sur un méplat à 0,7 R sous son centre, à travers un socle ouvert dessous ; inclinée, elle descend de
+  0,3 R de plus : prévoir des pieds collés ou une base qui déborde. Port : `Frame.at` au centre, ou
+  `Rim.ball s k`, k-ième sphère dans l'ordre d'écriture, outils retranchés compris.
+- `Joint.ball` : `limits` et `init` portent sur la rotation sur soi, `tilt` seul sur l'inclinaison ; au repos,
+  inclinaison nulle. Une bielle entre deux rotules marche dans l'espace.
 - La pièce `~ground` figure aussi dans la liste. Des pièces qui se touchent par une face, encastrées ou en
   butée, ne comptent pas comme interférence.
 - Course sans `~limits` : ±180° (pivot), ±3 tours (vis), `init` ± 50 mm (glissière) ; `~limits:(0., 720.)`
-  anime deux tours. Chaque liaison a son curseur, même entraînée ; l'animation pilote la première.
+  anime deux tours. Chaque liaison a son curseur, même entraînée ; l'animation pilote la première
+  (rotule : la rotation sur soi ; l'inclinaison se voit aux curseurs `nom.x` et `nom.y`).
 - **Toujours nommer les liaisons** : `~name` est le nom du curseur, et celui qu'emploient les
   couplages. Donner `~limits` à toute liaison qui a des butées ; la course d'un pignon s'arrête
   d'elle-même quand la crémaillère qu'il entraîne est au bout de la sienne.
