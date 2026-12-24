@@ -2,7 +2,7 @@
 
 Un fichier de mécanisme définit `let model : Cad_mech.Assembly.t Doc.t` (au lieu de
 `Shape.t Doc.t`). L'éditeur affiche alors une pièce par couleur, un curseur par
-coordonnée, l'animation, les interférences et exporte un 3MF des pièces placées.
+coordonnée, l'animation, les interférences et exporte un 3MF des pièces en place.
 
 ## API (signatures réelles)
 
