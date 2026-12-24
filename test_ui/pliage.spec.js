@@ -118,13 +118,18 @@ test('cube à chiffres incrustés : « Replier » en un clic trouve l’ordre, p
   await open(page, 'cube_pliant'); await expect(page.locator('#status')).toContainText('12 pièces', { timeout: 60000 });
   const ordre = async () => { for (const [n, k] of [['gauche', 1], ['arriere', 2], ['avant', 2], ['droite', 3], ['couvercle', 4]]) await expect(line(page, n).locator('select')).toHaveValue(String(k)); };
   const free = /^Se replie sans collision ; ça risque de frotter à 5 endroits, surtout entre \S+ et \S+ \(0\.02 mm de jeu\)\.$/, verdict = page.locator('#fold-verdict');
+  const steps = page.locator('#fold-table .fold select');
+  await step('étapes enregistrées dans l’exemple, retirées à la main', async () => {
+    await mechTab(page); await cmd(page, 'Replier'); await ordre(); for (let i = 0; i < 5; i++) await steps.nth(i).selectOption({ label: 'ne bouge pas' });
+    await ok(page); await expect.poll(() => code(page)).not.toContain('~stages'); await page.waitForTimeout(800);
+  });
   await step('un clic', async () => {
-    expect(await code(page)).not.toContain('~stages'); await mechTab(page); await cmd(page, 'Replier'); await expect(page.locator('#fold-table .fold')).toHaveCount(5);
+    await cmd(page, 'Replier'); await expect(steps).toHaveCount(5);
     await page.locator('#fold-close').click(); await expect(verdict).toHaveText(free, { timeout: 90000 }); await expect(page.locator('#fold-at')).toHaveText('replié'); await ordre();
     await page.keyboard.press('f'); await settle(page); await shot(page, 'pliage-chiffres');
   });
   await step('tout ensemble, à la main : bloqué ; l’ordre retrouvé au bouton', async () => {
-    const steps = page.locator('#fold-table .fold select'); for (let i = 0; i < 5; i++) await steps.nth(i).selectOption({ label: 'étape 1' });
+    for (let i = 0; i < 5; i++) await steps.nth(i).selectOption({ label: 'étape 1' });
     await page.locator('#fold-check').click(); await expect(verdict).toHaveText(/^Ne se replie pas librement : 5 collisions en route, la pire entre \S+ et \S+ \(0\.\d+ mm\)\.$/, { timeout: 60000 });
     await page.locator('#fold-order').click(); await expect(verdict).toHaveText(free, { timeout: 90000 }); await ordre();
   });
