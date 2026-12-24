@@ -1,0 +1,27 @@
+; Blocs ```ocaml de la documentation de la skill, extraits et compilés : les signatures
+; annoncées doivent être celles du code, les extraits et les modèles complets se compiler.
+; [omissions.txt] : ce que la documentation tait, à approuver à chaque ajout (dune promote).
+(executable
+ (name extraire)
+ (modules extraire))
+
+(rule
+ (targets blocs.ml)
+ (deps ../../skills/camlcad/SKILL.md (glob_files ../../skills/camlcad/references/*.md))
+ (action (with-stdout-to blocs.ml (run ./extraire.exe blocs %{deps}))))
+
+(library
+ (name camlcad_skill_doc)
+ (modules blocs)
+ (flags (:standard -w -a))
+ (libraries geom cad cad_parts cad_mech)
+ (preprocess (pps ppx_cad)))
+
+(rule
+ (alias runtest)
+ (deps (glob_files ../../skills/camlcad/references/*.md) (glob_files ../../src/geom/*.mli) (glob_files ../../src/core/*.mli)
+  (glob_files ../../src/parts/*.mli) (glob_files ../../src/mech/*.mli))
+ (action
+  (progn
+   (with-stdout-to omissions.output (run ./extraire.exe omissions %{deps}))
+   (diff omissions.expected omissions.output))))

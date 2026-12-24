@@ -7,6 +7,27 @@ let distinct ps =
   | p0 :: _ :: _ as l -> (match List.rev l with q :: r when same p0 q -> List.rev r | _ -> l)
   | l -> l
 
+(* Contour convexe élargi de [d], coins arrondis ; [None] s'il n'est pas convexe. *)
+let round ~segments d ps =
+  let a = Array.of_list ps in
+  let n = Array.length a in
+  let turn = Array.fold_left ( +. ) 0. (Array.mapi (fun i p -> V2.cross p a.((i + 1) mod n)) a) in
+  let a = if turn < 0. then Array.init n (fun i -> a.(n - 1 - i)) else a in
+  let dir i = V2.normalize (V2.sub a.((i + 1) mod n) a.(i)) in
+  let bend i = let u = dir ((i + n - 1) mod n) and v = dir i in Float.atan2 (V2.cross u v) (V2.dot u v) in
+  let bends = List.init (max n 0) (fun i -> if n < 3 then -1. else bend i) in
+  if n < 3 || List.exists (fun b -> b < -1e-9) bends || List.fold_left ( +. ) 0. bends > (2. *. Float.pi) +. 1e-6 then None
+  else
+    let corner i b =
+      let u = dir ((i + n - 1) mod n) in
+      let out = V2.v u.y (-.u.x) and k = max 1 (int_of_float (Float.ceil ((float segments *. b /. (2. *. Float.pi)) -. 1e-9))) in
+      let k = if b < 1e-9 then 0 else k in
+      List.init (k + 1) (fun j ->
+          let t = if k = 0 then 0. else b *. float j /. float k *. 180. /. Float.pi in
+          V2.add a.(i) (V2.scale d (V2.rotate ~deg:t out)))
+    in
+    Some (distinct (List.concat (List.mapi corner bends)))
+
 let rec outline ~segments p =
   let ( >>| ) o f = Option.map f o in
   match Profile.view p with
@@ -19,7 +40,14 @@ let rec outline ~segments p =
              V2.v (r *. Float.cos a) (r *. Float.sin a)))
   | Translate (v, a) -> outline ~segments a >>| List.map (V2.add v)
   | Rotate (d, a) -> outline ~segments a >>| List.map (V2.rotate ~deg:d)
-  | Union _ | Difference _ | Intersection _ | Offset _ -> None
+  | Offset (d, a) -> (
+      match Profile.view a with
+      | Offset (e, b) when e > 0. && d < 0. -> outline ~segments (Profile.offset (d +. e) b)
+      | Circle r -> outline ~segments (Profile.circle ~r:(r +. d))
+      | _ when d = 0. -> outline ~segments a
+      | _ when d > 0. -> Option.bind (outline ~segments a) (round ~segments d)
+      | _ -> None)
+  | Union _ | Difference _ | Intersection _ -> None
 
 let area (ps : V2.t array) =
   let n = Array.length ps in

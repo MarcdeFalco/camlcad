@@ -1,8 +1,37 @@
-boite : volume 31485 mm3, fermé true, genre -1, boîte 80.0 x 110.0 x 30.0, zmin 0.0
+boitier : volume 19614 mm3, fermé true, genre 28, boîte 81.4 x 78.0 x 18.0, zmin 0.0
+boitier haut, vis M4 : volume 31434 mm3, fermé true, genre 28, boîte 83.0 x 78.0 x 40.0, zmin 0.0
 equerre : volume 12933 mm3, fermé true, genre 4, boîte 50.0 x 30.0 x 40.0, zmin 0.0
 molette : volume 6355 mm3, fermé true, genre 1, boîte 29.9 x 30.0 x 10.0, zmin 0.0
 molette M8 : volume 6163 mm3, fermé true, genre 1, boîte 29.9 x 30.0 x 10.0, zmin 0.0
-pignon-crémaillère z20 : 25 poses, 0 interférences dont 0 entre les dentures
-pignon-crémaillère z18 : 25 poses, 0 interférences dont 0 entre les dentures
-pignon-crémaillère z23 : 25 poses, 0 interférences dont 0 entre les dentures
-pignon-crémaillère jeu -0.3 : 25 poses, 50 interférences dont 25 entre les dentures (ex. -60° pignon/cremaillere 14.1 mm3)
+SKILL.md, plaque : volume 4566 mm3, fermé true, genre 3, boîte 60.0 x 20.0 x 4.0, zmin 0.0
+boite_clipsee  : contact fermé false, soulevé de 1 mm true, ouvert false
+boite : volume 65557 mm3, fermé true, genre 0, boîte 70.8 x 27.9 x 53.5, zmin 0.0
+couvercle : volume 6159 mm3, fermé true, genre 0, boîte 70.8 x 27.9 x 15.0, zmin 0.0
+boite_clipsee piles=2 jeu_clip=0.35 paroi=1.2 : contact fermé false, soulevé de 1 mm true, ouvert false
+boite : volume 33425 mm3, fermé true, genre 0, boîte 36.6 x 27.7 x 53.5, zmin 0.0
+couvercle : volume 3273 mm3, fermé true, genre 0, boîte 36.6 x 27.7 x 15.0, zmin 0.0
+boite_clipsee piles=6 couvercle_e=2 jeu_clip=0.15 : contact fermé false, soulevé de 1 mm true, ouvert false
+boite : volume 96111 mm3, fermé true, genre 0, boîte 105.0 x 27.7 x 53.5, zmin 0.0
+couvercle : volume 6061 mm3, fermé true, genre 0, boîte 105.0 x 27.7 x 14.0, zmin 0.0
+arrondi : volume 1172 mm3, fermé true, genre 0, boîte 30.0 x 20.0 x 2.0, zmin 0.0
+oblong : volume 189 mm3, fermé true, genre 0, boîte 20.0 x 5.0 x 2.0, zmin 0.0
+hexagone : volume 52 mm3, fermé true, genre 0, boîte 6.4 x 5.5 x 2.0, zmin 0.0
+percage : volume 42 mm3, fermé true, genre 0, boîte 3.0 x 3.0 x 6.0, zmin -1.0
+fraise : volume 56 mm3, fermé true, genre 0, boîte 6.0 x 6.0 x 6.0, zmin -1.0
+tube_x : volume 125 mm3, fermé true, genre 0, boîte 10.0 x 4.0 x 4.0, zmin 0.0
+nervure : volume 450 mm3, fermé true, genre 0, boîte 20.0 x 3.0 x 15.0, zmin 0.0
+patte (dof 0, redondantes 0) : volume 1323 mm3, fermé true, genre 1, boîte 46.0 x 16.0 x 2.0, zmin 0.0
+entonnoir : volume 11023 mm3, fermé true, genre 1, boîte 60.0 x 60.0 x 40.0, zmin 0.0
+etiquette : volume 26 mm3, fermé true, genre 1, boîte 10.2 x 0.8 x 7.2, zmin 1.4
+joues : volume 600 mm3, fermé true, genre -1, boîte 30.0 x 14.6 x 5.0, zmin 0.0
+clip : en place 0.000 mm3, tiré de 1 mm true
+coniques : 0 poses en contact sur 11 ; roue décalée de 4° : true
+vis sans fin : 0 poses en contact sur 11 ; roue décalée de 4° : true
+vis sans fin dir 0, 1 filets, 24 dents, longueur 30 : 0.000 mm3
+vis sans fin dir 37, 2 filets, 25 dents, longueur 33 : 0.000 mm3
+vis sans fin dir 200, 3 filets, 30 dents, longueur 41 : 0.000 mm3
+coniques 15/15 dents : 0.000 mm3
+coniques 17/24 dents : 0.000 mm3
+coniques 30/13 dents : 0.000 mm3
+filet décalé de -7 mm : en phase 0.000 mm3, sans le tour true
+vase : volume 44645 mm3, fermé true, genre 0, boîte 81.2 x 81.2 x 80.0, zmin 0.0
