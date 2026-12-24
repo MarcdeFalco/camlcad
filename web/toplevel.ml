@@ -5,6 +5,8 @@
            {kind:"file", name, data}          (fichier importé ou police, data : Uint8Array ; sans réponse)
            {kind:"pose", id, overrides, check} (mécanisme : pilotes → pose résolue ; check : interférences même longues)
            {kind:"pull", id, part, point, origin, dir} (pièce tirée : point du repère de la pièce, rayon de la souris → "pose")
+           {kind:"fold", id, u, stages:[[[liaison, valeur]]], search, first} (pliage à l'avancement u → "pose" ; search : contrôle cumulé de pas step, dans passes ; around : avancements à regarder encore)
+           {kind:"order", id, goals:[[liaison, valeur]], grip, search} (ordre de pliage sans recouvrement plus épais que grip → {kind:"order", id, stages})
            {kind:"rims", id}                  (cercles de chaque pièce où accrocher une liaison)
            {kind:"gaps", id, search}          (jeux sous search mm entre pièces, à la pose courante)
            {kind:"pick", id, point:[x,y,z], only} (feature sous un point de la surface ; only : ids admis, ou null)
@@ -326,6 +328,8 @@ let () =
          | "eval" -> eval id (Js.to_string (Js.Unsafe.get d "code")) (overrides_of d)
          | "params" -> run id (overrides_of d) 0.
          | "pose" -> Mech_worker.pose cache id ~check:(Js.Unsafe.get d "check" != Js.Unsafe.inject Js._false) (overrides_of d)
+         | "fold" -> Mech_worker.fold cache id d
+         | "order" -> Mech_worker.fold_order cache id d
          | "pull" -> Mech_worker.pull cache id d
          | "rims" -> Mech_worker.rims id !last_journal
          | "gaps" -> Mech_worker.gaps cache id (Js.float_of_number (Js.Unsafe.get d "search"))

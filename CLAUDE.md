@@ -101,6 +101,8 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `sketch_cycles.js` : contours fermés.
   - `sketch_curves.js` : cercles, ellipses et leurs arcs : intersections, tangentes.
   - `code_edit.js` : insertions dans le code.
+  - `code_text.js` : nombres écrits en OCaml (`lit`, `litp`) ; ne pas les recopier.
+  - `polygon.js` : point dans un polygone (`inside`).
   - `bodies.js` : corps au retour arrière.
   - `inspect.js` : propriétés : masse par matière, centre de gravité.
   - `section.js` : coupe : plan tiré, faces tranchées, aires.

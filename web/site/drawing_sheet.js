@@ -3,14 +3,13 @@
 // cartouche ; rendu en SVG en mm (A4 ou A3 paysage), à l'échelle de la feuille.
 import { viewGeom, ORIENTS, camera, project, center, dot, sub, add, unit } from './drawing_geom.js';
 import { snaps, measure, drawDim } from './drawing_dims.js';
-import { bomItems, balloonsSVG, tableSVG } from './drawing_bom.js';
+import { bomItems, balloonsSVG, tableSVG, esc } from './drawing_bom.js';
 
 export const SCALES = [10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05];
 export const scaleText = (s) => (s >= 1 ? `${s}:1` : `1:${Math.round(1 / s)}`);
 export const SIZES = { A4: [297, 210], A3: [420, 297] };
 const r2 = (x) => Math.round(x * 100) / 100;
 const neg = (a) => a.map((x) => -x);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 export function newSheet(name) {
   const d = new Date();

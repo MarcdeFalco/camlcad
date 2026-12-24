@@ -7,7 +7,7 @@ import { draggable } from './dialog_drag.js';
 import { paramName } from './params.js'; import { coteLabels, stepKind } from './cote_labels.js';
 import { OP_COLOR, num, row } from './dialog_controls.js';
 import { withPrimitives } from './dialogs_primitives.js'; import { withExtrude } from './dialogs_extrude.js'; import { withRevolve } from './dialogs_revolve.js';
-export { dimCode, OPS, BODY_OPS, num, choice, row, xyz } from './dialog_controls.js';
+export { dimCode, OPS, BODY_OPS, num, choice, row, mm, xyz } from './dialog_controls.js';
 
 // ---------- Cadre de dialogue ----------
 export class Dialogs extends withRevolve(withExtrude(withPrimitives(class {}))) {

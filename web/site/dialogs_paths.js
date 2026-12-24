@@ -8,9 +8,8 @@ import { readSketch } from './sketch_read.js';
 import { loftPreview, sweepSections, sweptPreview } from './loft_preview.js';
 import { section, sweptRegion, ribSide, touches } from './rib_plane.js';
 import { bodyFeature, meetRef } from './round_names.js';
+import { lit, litp } from './code_text.js';
 
-const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
-const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
 
 // Nervure (ch. 4, Rib) : chaque ligne ouverte de l'esquisse, épaissie de t (centrée sur la
 // ligne) et extrudée de h le long de la normale du plan ; Joindre par défaut. Si le plan coupe
