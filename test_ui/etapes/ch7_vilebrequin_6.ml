@@ -29,7 +29,7 @@ let model : Cad_mech.Assembly.t Doc.t =
         ("glissiere_piston_2", Rim.frame resultat3 9 |> Geom.Frame.shift ~z:(-21.) ~deg:180.);
         ("glissiere_piston_3", Rim.frame resultat3 13 |> Geom.Frame.shift ~z:(-21.) ~deg:180.);
         ("glissiere_piston_4", Rim.frame resultat3 17 |> Geom.Frame.shift ~z:(-1.) ~deg:180.);
-        ("encastrement_semelle", Face.frame boite4 0 |> Geom.Frame.shift ~x:(-4.) ~y:17.) ] in
+        ("encastrement_semelle", Face.on boite4 "bas" |> Geom.Frame.shift ~x:(-4.) ~y:17.) ] in
   let%feat boite7 = Shape.(cube (Geom.V3.v 136. 34. 6.) |> translate (Geom.V3.v (-4.) (-17.) (-33.))) in
   let%feat boite8 = Shape.(cube (Geom.V3.v 8. 34. 28.) |> translate (Geom.V3.v (-4.) (-17.) (-28.))) in
   let%feat resultat8 = Shape.(boite7 + boite8) in
@@ -41,7 +41,7 @@ let model : Cad_mech.Assembly.t Doc.t =
   let%feat cylindre10 = Shape.(cylinder ~r:9.5 ~h:150. () |> rotate ~axis:Geom.V3.ey ~deg:90. |> translate (Geom.V3.v (-11.) 0. 0.)) in
   let%feat resultat10 = Shape.(resultat9 - cylindre10) in
   let semelle = Part.make ~at:(Geom.Frame.at 0. 80. 0.) ~color:(220, 120, 40) "semelle" resultat10
-      ~ports:[ ("encastrement_semelle", Geom.Frame.flip (Face.frame boite8 1 |> Geom.Frame.shift ~x:(-4.) ~y:(-17.))) ] in
+      ~ports:[ ("encastrement_semelle", Geom.Frame.flip (Face.on boite8 "haut" |> Geom.Frame.shift ~x:(-4.) ~y:(-17.))) ] in
   let%feat cylindre11 = Shape.(cylinder ~r:7. ~h:12. () |> translate (Geom.V3.v 0. 0. (-6.))) in
   let%feat reseau12 =
     Shape.(union (List.concat (List.init 5 (fun i -> List.init 1 (fun j ->

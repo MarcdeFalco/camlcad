@@ -4,6 +4,7 @@
 // contour), les contraintes concernées partent, et tout est renuméroté.
 import { SketchMarks } from './sketch_marks.js';
 import { loopPoints } from './sketch_arcs.js';
+import { traceDelete } from './face_names.js';
 
 export function deleteSelection(ed) {
   const del = { p: new Set(), l: new Set(), c: new Set(), a: new Set(), e: new Set() }, ovals = ed.ellipses ?? [];
@@ -58,6 +59,6 @@ export function deleteSelection(ed) {
   ed.arcs = ed.arcs.filter((_, i) => !del.a.has(i)).map((x) => ({ c: M.p.get(x.c), a: M.p.get(x.a), b: M.p.get(x.b), ...(x.e == null ? {} : { e: M.e.get(x.e) }) }));
   ed.ellipses = ovals.filter((_, i) => !del.e.has(i)).map((e) => ({ ...e, c: M.p.get(e.c), a: M.p.get(e.a) }));
   ed.pts = ed.pts.filter((_, i) => !del.p.has(i));
-  ed.sel = [];
+  ed.sel = []; traceDelete(ed, M);
   return M; // renumérotation (vraie) : { p, l, c, a } de Map ancien → nouveau
 }

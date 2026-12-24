@@ -3,6 +3,8 @@
 import { EditorView } from 'codemirror';
 import { StateEffect } from '@codemirror/state';
 
+import { remember } from './recents.js';
+
 const KEY = 'camlcad.document';
 
 // Téléchargement d'un fichier produit par l'éditeur.
@@ -27,20 +29,25 @@ export function initFiles(ctx) {
   document.getElementById('file-save').onclick = () =>
     ctx.download(new Blob([ctx.view.state.doc.toString()], { type: 'text/plain' }), 'ml', ctx.name());
   // Sauvegarde continue (à chaque modification, un peu différée).
-  let t = null;
-  const save = () => { clearTimeout(t); t = null; try { localStorage.setItem(KEY, JSON.stringify({ name: ctx.name(), code: ctx.view.state.doc.toString() })); } catch { /* stockage plein ou interdit */ } };
+  // sessionStorage : l'état de cet onglet, à qui un autre onglet ouvert ne prend pas la place.
+  let t = null, mine = null;
+  const save = () => { clearTimeout(t); t = null; mine = JSON.stringify({ name: ctx.name(), code: ctx.view.state.doc.toString() }); for (const s of ['localStorage', 'sessionStorage']) try { window[s].setItem(KEY, mine); } catch { /* stockage plein ou interdit */ } };
   ctx.view.dispatch({ effects: StateEffect.appendConfig.of(EditorView.updateListener.of((u) => {
     if (!u.docChanged) return;
     clearTimeout(t);
     t = setTimeout(save, 400);
   })) });
   // Page fermée ou rechargée avant la sauvegarde différée : on écrit tout de suite.
-  addEventListener('pagehide', () => { if (t) save(); });
+  addEventListener('pagehide', () => {
+    if (t) save();
+    // Un autre onglet a enregistré après nous : notre document reste dans les récents.
+    try { if (mine && localStorage.getItem(KEY) !== mine) { const d = JSON.parse(mine); remember(d.name, d.code); } } catch { /* stockage interdit */ }
+  });
   document.getElementById('docname')?.addEventListener('change', () => setTimeout(save)); // nom changé seul : gardé aussi
   // Reprise : rend vrai si un document a été rouvert.
   return function restore() {
     try {
-      const d = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+      const d = JSON.parse(sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? 'null');
       if (!d?.code) return false;
       ctx.load(d.name || 'document', d.code);
       ctx.notify(`Document « ${d.name} » repris dans l'état où vous l'aviez laissé.`);

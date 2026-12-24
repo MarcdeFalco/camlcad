@@ -12,6 +12,7 @@ import { deleteSelection } from './sketch_delete.js';
 import { SketchMarks } from './sketch_marks.js';
 import { loopPoints } from './sketch_arcs.js';
 import { cycles, key } from './sketch_cycles.js';
+import { carryToArc, reassignSplit, arcEndsOn, dropEndOnLine } from './sketch_curve_cons.js';
 import { TAU, ccwd, arcGeo, circleGeo, ellipseGeo, freeOvals, angleAt, pointOn, offCurve, lineTs, meet } from './sketch_curves.js';
 export { key };
 
@@ -39,6 +40,7 @@ export function split(ed, j, n) {
   ed.cons = ed.cons.filter((c) => !(DROP.has(c.kind) && onLine(c, j)));
   for (const c of [...ed.cons]) if (KEEP_DUP.has(c.kind) && c.refs[0] === j) { ed.cons.push({ kind: c.kind, refs: [j2] }); oriented = true; }
   if (!oriented) ed.cons.push({ kind: 'parallel', refs: [j, j2] }); // sommet commun + parallèles : alignées
+  reassignSplit(ed, j, j2, ed.pts[a], ed.pts[n]); // points posés et contacts tangents : sur leur morceau
   return j2;
 }
 
@@ -195,10 +197,12 @@ export function trimAt(ed, q) {
   // Cercles et ellipses qui coupent la ligne : sommet nouveau, tenu sur la courbe.
   ed.circles.forEach((_, k) => { for (const t of lineTs(P, Q, circleGeo(ed, k))) hits.push({ t, circle: k }); });
   for (const k of freeOvals(ed)) for (const t of lineTs(P, Q, ellipseGeo(ed, k))) hits.push({ t, oval: k });
+  hits.push(...arcEndsOn(ed, P, Q)); // départ d'un congé sur la ligne
   const lo = hits.filter((h) => h.t < tc).sort((x, y) => y.t - x.t)[0], hi = hits.filter((h) => h.t > tc).sort((x, y) => x.t - y.t)[0];
   const wasProfile = profile.has(key(p, q2));
   // Sommet à l'intersection : extrémité de l'autre ligne si elle y aboutit, sinon nouveau point qui la scinde.
   const vertex = (h) => {
+    if (h.pt != null) return h.pt;
     if (h.circle != null || h.oval != null) return closedVertex(ed, { ...h, P: { x: P.x + h.t * (Q.x - P.x), y: P.y + h.t * (Q.y - P.y) } });
     if (h.arc != null) { const n = ed.pts.push({ x: P.x + h.t * (Q.x - P.x), y: P.y + h.t * (Q.y - P.y), fixed: false }) - 1; splitArc(ed, h.arc, n, profile); return n; }
     const [a, b] = ed.lines[h.j];
@@ -224,6 +228,7 @@ export function trimAt(ed, q) {
       let oriented = false;
       for (const c of [...ed.cons]) if (KEEP_DUP.has(c.kind) && c.refs[0] === li) { ed.cons.push({ kind: c.kind, refs: [l2] }); oriented = true; }
       if (!oriented) ed.cons.push({ kind: 'parallel', refs: [li, l2] });
+      reassignSplit(ed, li, l2, P, { x: (ed.pts[n1].x + ed.pts[n2].x) / 2, y: (ed.pts[n1].y + ed.pts[n2].y) / 2 }); // posés sur la ligne, contacts tangents : sur leur morceau
       ed.cons.push({ kind: 'on_line', refs: [n2, li] }); // les deux morceaux restent alignés
     }
     if (wasProfile) pieces.forEach(([a, b]) => profile.add(key(a, b)));
@@ -231,6 +236,7 @@ export function trimAt(ed, q) {
     const used = (x) => ed.lines.some((l) => l.includes(x)) || ed.circles.some((c) => c.c === x) || ed.arcs.some((a) => [a.c, a.a, a.b].includes(x)) || (ed.ellipses ?? []).some((e) => e.c === x || e.a === x);
     ed.sel = [p, q2].filter((x) => !used(x)).map((i) => ({ kind: 'p', i }));
   }
+  dropEndOnLine(ed);
   return relink(ed, profile, li);
 }
 
@@ -294,6 +300,7 @@ function trimClosed(ed, ci, ei, q, profile) {
   if (oval) { ed.cons = ed.cons.filter((x) => !(x.kind === 'on_ellipse' && x.refs[1] === ei && [a, b].includes(x.refs[0]))); ed.sel = []; return relink(ed, profile); }
   const rad = ed.cons.find((x) => x.kind === 'radius' && x.refs[0] === ci);
   if (rad) ed.cons.push({ ...rad, kind: 'arc_radius', refs: [k], value: rad.value });
+  carryToArc(ed, ci, k); // tangences, concentricité
   ed.sel = [whole];
   return relink(ed, profile);
 }
@@ -302,15 +309,16 @@ function trimClosed(ed, ci, ei, q, profile) {
 // est retiré ; il reste un ou deux arcs. Sans intersection : l'arc entier part.
 function trimArc(ed, k, q, profile) {
   const g = arcGeo(ed, k), tq = ccwd(angleAt(g, q) - g.ta), cut = cutters(ed, profile, false), hits = [];
+  const E = [ed.pts[ed.arcs[k].a], ed.pts[ed.arcs[k].b]], inner = (th) => th > 1e-6 && th < g.span - 1e-6 && E.every((P) => { const X = pointOn(g, g.ta + th); return Math.hypot(X.x - P.x, X.y - P.y) > 1e-3; }); // pas aux extrémités (congé posé sur un cercle)
   ed.lines.forEach(([a, b], j) => {
     if (!cut[j]) return;
     const A = ed.pts[a], B = ed.pts[b];
     for (const t of lineTs(A, B, g, -1e-6, 1 + 1e-6)) {
       const th = ccwd(angleAt(g, { x: A.x + t * (B.x - A.x), y: A.y + t * (B.y - A.y) }) - g.ta);
-      if (th > 1e-6 && th < g.span - 1e-6) hits.push({ j, t, th });
+      if (inner(th)) hits.push({ j, t, th });
     }
   });
-  for (const h of [...arcCuts(ed, g, k), ...closedCuts(ed, g)]) { const th = ccwd(angleAt(g, h.P) - g.ta); if (th > 1e-6 && th < g.span - 1e-6) hits.push({ ...h, th }); }
+  for (const h of [...arcCuts(ed, g, k), ...closedCuts(ed, g)]) { const th = ccwd(angleAt(g, h.P) - g.ta); if (inner(th)) hits.push({ ...h, th }); }
   const lo = hits.filter((h) => h.th < tq).sort((u, v) => v.th - u.th)[0], hi = hits.filter((h) => h.th > tq).sort((u, v) => u.th - v.th)[0];
   dissolve(ed, k, profile);
   const { a, b, ...on } = ed.arcs[k];

@@ -87,7 +87,7 @@ test('paroi mince, puis couvercle posé sur la face du dessus', async ({ page })
   await shot(page, 'ch3-extrusion-depart');
   await ok(page);
   await waitEval(page, 32);
-  expect(await code(page)).toMatch(/Face\.distance plan\d+ extrusion\d+ 1/);
+  expect(await code(page)).toMatch(/Face\.upto plan\d+ extrusion\d+ "haut"/);
   s = await exportStl(page);
   expect(s.closed).toBe(true);
   expect(s.max[2]).toBeCloseTo(23, 4);

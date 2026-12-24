@@ -5,6 +5,7 @@
 import { el } from './timeline.js';
 import { num, choice, row } from './dialogs.js';
 import { faceSketch } from './planes.js';
+import { designation } from './face_names.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 
@@ -53,8 +54,8 @@ export function shellDialog(d, { face, feat }) {
   d.ctx.onCloseExtra = () => { for (const o of [...open]) if (o.mesh) { vp.scene.remove(o.mesh); o.mesh.geometry.dispose(); o.mesh.material.dispose(); } };
   if (face) toggle(face);
   else if (feat) { // le dessus de la feature : sa face plane la plus haute, tournée vers le haut
-    const k = (feat.faces ?? []).reduce((b, a, i) => (a[2] > 0.99 && (b < 0 || a[5] > feat.faces[b][5]) ? i : b), -1);
-    if (k >= 0) { open.push({ code: `Face.frame ${feat.name} ${k}`, label: `Dessus (${feat.name})` }); refresh(); }
+    const k = (feat.faces ?? []).reduce((b, a, i) => (a[2] > 0.99 && designation(feat, i) && (b < 0 || a[5] > feat.faces[b][5]) ? i : b), -1);
+    if (k >= 0) { const r = designation(feat, k); open.push({ code: `Face.${r.on} ${feat.name} ${r.arg}`, label: `Dessus (${feat.name})` }); refresh(); }
   }
   refresh();
 }

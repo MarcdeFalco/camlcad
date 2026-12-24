@@ -65,7 +65,7 @@ test('Chapitre 9, Practical 2 (cruche) au clic humain', async ({ page }) => {
   await expect(page.locator('#shell-faces li button')).toHaveCount(1);
   await page.locator('#dialog select').selectOption({ label: 'lissage12 seul' });
   await shot(page, 'cmp9-cruche-6-coque');
-  await ok(); expect(await code(page)).toContain('Shape.cavity ~t:1. ~openings:[ Face.frame lissage12 1 ] lissage12');
+  await ok(); expect(await code(page)).toContain('Shape.cavity ~t:1. ~openings:[ Face.on lissage12 "fin" ] lissage12');
   await shot(page, 'cmp9-cruche-7-cruche');
 
   // Pièce imprimable : fermée, à plat sur z = 0, haute de 45, paroi et fond de 1 mm.
