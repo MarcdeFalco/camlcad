@@ -14,6 +14,8 @@ export function splines(ed) {
   return (ed.splines ??= (ed.loops ?? []).flatMap((l) => l.filter((it) => it.s).map((it) => [...it.s])));
 }
 export const openSplines = (ed) => splines(ed).filter((s) => !isClosed(s));
+// Celles qui ne bordent aucun contour.
+export const looseSplines = (ed) => openSplines(ed).filter((s) => !ed.loops.some((l) => l.some((it) => it.s && same(it.s, s))));
 export const splineIndex = (ed, ids) => splines(ed).findIndex((s) => same(s, ids));
 export const usesPoint = (ed, p) => splines(ed).some((s) => s.includes(p)) || !!ed.spl?.includes(p);
 
