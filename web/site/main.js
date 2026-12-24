@@ -283,6 +283,7 @@ for (const b of document.querySelectorAll('[data-nav]')) b.onclick = () => {
 };
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.key === 'e') { e.preventDefault(); panel.toggle(); return; } if ((e.ctrlKey || e.metaKey) && !e.shiftKey && 'so'.includes(e.key.toLowerCase())) { e.preventDefault(); $(e.key.toLowerCase() === 's' ? 'file-save' : 'file-open').click(); return; } // Ctrl+S / Ctrl+O : le document, pas la page web
+  if (drawingWs.active) return; // la feuille a ses propres touches : Suppr y effaçait aussi l'étape choisie dans le modèle
   if (e.target.closest('input:not([type=checkbox]),select,textarea,.cm-editor')) return;
   // Annuler / rétablir : l'historique du code (toute action de l'éditeur est une réécriture).
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !sketch.active) { e.preventDefault(); (e.shiftKey ? redo : undo)(view); return; }
@@ -389,6 +390,6 @@ async function loadDoc(name, code) {
   const first = !view.state.doc.length; // premier document de la session : rien avant lui à annuler (Ctrl+Z ramène sinon le document précédent)
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code } }); if (first) { view.dispatch({ effects: core.reconfigure([]) }); view.dispatch({ effects: core.reconfigure(basicSetup) }); }
 }
-const docs = initDocuments({ load: loadDoc, notify, code: () => view.state.doc.toString() });
+const docs = initDocuments({ load: loadDoc, notify, code: () => view.state.doc.toString(), renamed: (a, b) => drawingWs.renamed(a, b) });
 if (!initFiles({ view, load: docs.load, name: docName, download, notify })()) docs.fresh();
 panel.start(!/let%(feat|sketch|param)/.test(view.state.doc.toString()));
