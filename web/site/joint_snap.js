@@ -50,7 +50,12 @@ export class JointSnap {
     return this.kept.get(i);
   }
 
+  // Juste à côté de la matière (bord d'un trou, d'un axe fin) : on vise à quelques pixels près.
   find(e) {
+    for (const [dx, dy] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5], [4, 4], [-4, 4], [4, -4], [-4, -4]]) { const p = this.under({ clientX: e.clientX + dx, clientY: e.clientY + dy }); if (p) return p; }
+    return null;
+  }
+  under(e) {
     const { mech, viewport: vp } = this.ctx, s = mech.state; if (!s) return null;
     const hit = vp.ray(e).intersectObjects(s.meshes.filter((o) => o.visible), false)[0]; if (!hit) return null;
     const o = hit.object, i = o.userData.part, mesh = s.parts[i], P = o.worldToLocal(hit.point.clone());
@@ -66,9 +71,16 @@ export class JointSnap {
       const sh = [['x', x], ['y', y]].filter(([, v]) => Math.abs(v) > 5e-5).map(([k, v]) => ` ~${k}:${num(v)}`).join('');
       return { code: ref ? ref.code + (sh ? ` |> Geom.Frame.shift${sh}` : '') : atCode(m).slice(1, -1), matrix: m, label };
     };
+    // Bord rond plus près de la caméra que le point visé (bouche d'un alésage vu en enfilade) :
+    // c'est lui qu'on montre, à l'écran, même si le rayon finit au fond du trou.
+    const eye = vp.camera.position, px = (X) => { const r = vp.renderer.domElement.getBoundingClientRect(), v = X.clone().project(vp.camera); return Math.hypot(r.left + ((v.x + 1) / 2) * r.width - e.clientX, r.top + ((1 - v.y) / 2) * r.height - e.clientY); };
     for (const c of this.circles(i)) {
       const d = P.clone().sub(c.center), hz = d.dot(c.normal), q = d.clone().addScaledVector(c.normal, -hz), rad = q.length();
       const dist = Math.hypot(rad - c.r, hz), wall = Math.abs(rad - c.r) < 0.05 + 0.02 * c.r && Math.abs(n.dot(c.normal)) < 0.2;
+      if (rad > 1e-6) {
+        const X = o.localToWorld(c.center.clone().addScaledVector(q, c.r / rad)), s = px(X);
+        if (s < NEAR && X.distanceTo(eye) < hit.distance - 0.01 && dist * pxmm > 3) offer(s * 0.4, rim(c));
+      }
       if (dist * pxmm < NEAR / 0.7) offer(dist * pxmm * 0.7, rim(c));
       else if (wall) offer(1e3 + Math.abs(hz), rim(c)); // flanc d'un cylindre : son bord le plus proche
       else if (d.length() * pxmm < NEAR && Math.abs(hz) < 0.02) offer(d.length() * pxmm, rim(c));

@@ -1,5 +1,6 @@
 import { frameFromNumbers } from './planes.js';
 import { evalExpr } from './expr.js';
+import { fromSolver } from './sketch_angle.js';
 
 // Relecture d'une esquisse écrite par l'éditeur (format de Cad.Sketch_desc.to_code) pour la
 // rouvrir à la souris (« Modifier l'esquisse », Black Book ch. 2). Le code reste la source :
@@ -36,6 +37,7 @@ export function parseSketch(text, params = []) {
     else if (/^\(?-?[\d.]+\)?$/.test(rest)) cons.push({ kind, refs, value: num(rest) });
     else { const expr = rest.replace(/^\((.*)\)$/, '$1'), v = evalExpr(expr, params); cons.push({ kind, refs, value: kind === 'radius' ? v : v, expr }); }
   }
+  for (let i = 0; i < cons.length; i++) cons[i] = fromSolver(cons[i], lines); // angle dessiné (sketch_angle.js)
   const reg = /Sketch\.\((.*)\)\s*$/.exec(text.trim());
   if (!reg) return null;
   // Listes « loop [ … ] » et « path [ … ] » (une courbe y porte sa propre liste) : crochets appariés.

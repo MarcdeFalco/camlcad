@@ -58,3 +58,17 @@ export function snapPoint(ed, q) {
   const f = faceVertex(ed, q);
   return f ? { ...f, kind: 'face', cons: [] } : null;
 }
+
+// Axes du repère (le x et le y projetés d'un modeleur), en dernier recours (rien d'autre sous le
+// curseur), et seulement si l'esquisse a déjà son point fixe à l'origine : le point posé garde
+// le y (axe x) ou le x (axe y) de l'origine, et l'autre cote suit la grille si elle accroche. Rend { x, y, cons: [[kind, origine, 0]] } ou null.
+export function axisSnap(ed, q) {
+  if (!q) return null;
+  const o = ed.pts.findIndex((p) => p.fixed && Math.hypot(p.x, p.y) < 1e-9);
+  if (o < 0) return null;
+  const on = document.getElementById('snap-grid')?.checked, free = (v) => (on ? Math.round(v) : v);
+  const t = ed.tol() * 0.6, ax = Math.abs(q.x), ay = Math.abs(q.y);
+  if (ay < t && ay <= ax) return { x: free(q.x), y: 0, cons: [['vdistance', o, 0]] };
+  if (ax < t) return { x: 0, y: free(q.y), cons: [['hdistance', o, 0]] };
+  return null;
+}

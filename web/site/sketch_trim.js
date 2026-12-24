@@ -115,6 +115,9 @@ export function splitArc(ed, k, n, profile) {
   const { c, b } = ed.arcs[k], k2 = ed.arcs.push({ c, a: n, b }) - 1;
   ed.arcs[k] = { ...ed.arcs[k], b: n };
   for (const x of [...ed.cons]) if (x.kind === 'arc_radius' && x.refs[0] === k) ed.cons.push({ ...x, refs: [k2] });
+  // Tangence à une ligne qui touche le morceau [n, b] : elle passe à ce morceau (écrite au point
+  // commun, elle reste bien posée ; sinon le solveur voit un degré de liberté de trop).
+  for (const x of ed.cons) if (x.kind === 'tangent_arc' && x.refs[1] === k && ed.lines[x.refs[0]]?.includes(b) && !ed.lines[x.refs[0]].includes(ed.arcs[k].a)) x.refs = [x.refs[0], k2];
   ed.openArcs = new Set([...(ed.openArcs ?? []), k, k2]);
   return k2;
 }

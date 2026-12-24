@@ -235,3 +235,6 @@ body:has([data-tab=sketch]:not([hidden])) #compbar { display:none; } /* rien par
 .pickside.on { background:var(--accent); border-color:var(--accent); color:#fff; }
 .inter-list li.bad { color:var(--err); } .inter-list li.good { color:var(--ok); }
 .inter-list button.link { padding:0; border:0; background:none; color:var(--accent); text-align:left; cursor:pointer; text-decoration:underline; }
+/* Sélection par fenêtre en esquisse : trait plein (entièrement dedans), pointillé (touché). */
+#sketch-box { position:absolute; z-index:3; pointer-events:none; border:1px solid #1f6feb; background:rgba(31,111,235,.08); }
+#sketch-box.cross { border-style:dashed; background:rgba(46,204,113,.08); }
