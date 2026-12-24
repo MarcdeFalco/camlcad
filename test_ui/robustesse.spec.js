@@ -290,3 +290,15 @@ test('commande de pièce dans un mécanisme : refusée, le code reste juste', as
   expect(await code(page)).toBe(before);
   await expect(page.locator('#status')).toContainText('pièces');
 });
+
+test('code en erreur : pas d’export de l’ancienne pièce', async ({ page }) => {
+  await open(page, 'support');
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type(' let x = ');
+  await expect(page.locator('#status')).toHaveClass(/err/);
+  for (const b of ['#export-stl', '#export-3mf', '#print3d', '#drawing']) await expect(page.locator(b)).toBeDisabled();
+  await page.keyboard.press('ControlOrMeta+z'); // dans l'éditeur : le code redevient juste
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+  await expect(page.locator('#export-stl')).toBeEnabled();
+});

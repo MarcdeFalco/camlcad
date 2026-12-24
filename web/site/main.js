@@ -339,7 +339,7 @@ let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résul
   $('status').textContent = lastStatus = m.ok
     ? `${m.mode === 'mech' ? m.parts.length + ' pièces · ' : ''}${ntri} triangles · compilation ${(t.compile ?? 0).toFixed(0)} ms · évaluation ${((t.run ?? 0) + (t.mesh ?? 0)).toFixed(0)} ms`
     : '⚠ erreur';
-  $('status').classList.toggle('err', !m.ok);
+  $('status').classList.toggle('err', !m.ok); if (!m.ok) $('export-stl').disabled = $('export-3mf').disabled = $('print3d').disabled = $('drawing').disabled = true; // pas d'export de l'ancienne pièce sous un code en erreur
   const diags = [];
   if (m.error) {
     notify(m.error.message.trim().split('\n').slice(-3).join('\n'), true);
