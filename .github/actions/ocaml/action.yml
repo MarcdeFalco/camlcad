@@ -1,0 +1,50 @@
+# OCaml et les dépendances opam du projet, repris du cache quand camlcad.opam n'a pas changé.
+# Le switch local `_opam` contient tout (compilateur, dune, bibliothèques) : sur un cache
+# trouvé, ni opam ni setup-ocaml ne sont nécessaires, il suffit de le mettre dans le PATH.
+name: OCaml et dépendances
+description: Switch opam local et cache dune
+inputs:
+  ocaml-compiler:
+    description: Version d'OCaml
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: image
+      shell: bash
+      run: echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
+    - id: opam
+      uses: actions/cache@v4
+      with:
+        path: _opam
+        key: opam-v1-${{ steps.image.outputs.os }}-${{ inputs.ocaml-compiler }}-${{ hashFiles('camlcad.opam') }}
+    - if: steps.opam.outputs.cache-hit != 'true'
+      uses: ocaml/setup-ocaml@v3
+      with:
+        ocaml-compiler: ${{ inputs.ocaml-compiler }}
+    - if: steps.opam.outputs.cache-hit != 'true'
+      shell: bash
+      run: opam install . --deps-only --with-test -y
+    # Mêmes variables que `opam env`, que le switch vienne du cache ou non.
+    - shell: bash
+      run: |
+        p="$GITHUB_WORKSPACE/_opam"
+        echo "$p/bin" >> "$GITHUB_PATH"
+        { echo "OPAM_SWITCH_PREFIX=$p"
+          echo "OCAML_TOPLEVEL_PATH=$p/lib/toplevel"
+          echo "CAML_LD_LIBRARY_PATH=$p/lib/stublibs:$p/lib/ocaml/stublibs:$p/lib/ocaml"
+          echo "DUNE_CACHE=enabled"; } >> "$GITHUB_ENV"
+    # Cache dune : écrit par main seulement, relu par les PR (il ne garde que des compilations,
+    # les tests sont toujours rejoués).
+    - if: github.ref == 'refs/heads/main'
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/dune
+        key: dune-${{ github.workflow }}-${{ github.job }}-${{ inputs.ocaml-compiler }}-${{ github.sha }}
+        restore-keys: dune-${{ github.workflow }}-${{ github.job }}-${{ inputs.ocaml-compiler }}-
+    - if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.cache/dune
+        key: dune-${{ github.workflow }}-${{ github.job }}-${{ inputs.ocaml-compiler }}-${{ github.sha }}
+        restore-keys: dune-${{ github.workflow }}-${{ github.job }}-${{ inputs.ocaml-compiler }}-
