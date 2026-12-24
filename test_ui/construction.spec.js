@@ -1,7 +1,7 @@
 // Black Book, chapitre 3 (3D Sketch and Solid Modeling) : plan décalé (construction),
 // esquisse sur ce plan ; révolution d'un profil autour d'un axe.
 import { test, expect } from './fixtures.js';
-import { open, shot, clickSketch, worldPoint, clickAt, code, triangles } from './lib.js';
+import { open, shot, clickSketch, worldPoint, clickAt, code, triangles, cmd } from './lib.js';
 
 const bbox = (page) => page.evaluate(() => {
   const g = window.camlcadView.part.geometry; g.computeBoundingBox();
@@ -37,7 +37,7 @@ test('révolution autour de l’axe de l’esquisse', async ({ page }) => {
   await expect(page.locator('#palette')).toBeVisible();
   await page.locator('[data-tool=rect]').click();
   await clickSketch(page, 4, 0); await clickSketch(page, 10, 12);
-  await page.locator('#sketch-revolve').click();
+  await cmd(page, 'Révolution');
   await expect(page.locator('#dialog')).toContainText('RÉVOLUTION');
   await expect(page.locator('#dialog .drow', { hasText: 'Axe' }).locator('option')).toContainText(['Axe y de l’esquisse', 'Axe x de l’esquisse', 'Ligne L1']);
   await shot(page, '52-revolution-apercu');

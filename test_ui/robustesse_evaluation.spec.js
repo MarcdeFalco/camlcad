@@ -24,7 +24,7 @@ test('deux modifications enchaînées vite : la seconde attend la réévaluation
   await page.locator('#timeline .feat').filter({ hasText: /^\W*trous_semelle$/ }).dblclick();
   const cote = page.locator('#dialog .lit input[type=number]').first();
   await cote.fill('18'); await cote.press('Tab'); // réécriture du code, puis réévaluation
-  await page.locator('#dialog .drow', { hasText: 'Supprimée temp.' }).locator('input[type=checkbox]').check(); // tout de suite
+  await page.locator('#dialog .drow', { hasText: 'Désactivée' }).locator('input[type=checkbox]').check(); // tout de suite
   await expect.poll(() => code(page)).toContain('trou_vertical 18.');
   await expect.poll(() => code(page)).toContain('[@@suppress]');
   await expect(page.locator('#notice')).not.toContainText('réessayez');
@@ -49,7 +49,7 @@ test('ajouter une étape pendant un retour arrière : on revient à la fin, elle
   await page.getByRole('button', { name: 'Boîte' }).click();
   await page.getByRole('button', { name: 'OK' }).click();
   await expect(page.locator('#notice')).toContainText('Retour arrière quitté');
-  await expect(page.locator('#status')).toContainText(/^\d+ triangles/);
+  await expect(page.locator('#status')).toContainText(/mm · \d+ triangles/);
   await expect(page.locator('#timeline .feat.future')).toHaveCount(0);
 });
 
@@ -96,4 +96,12 @@ test('clics rapides pendant la résolution de l’esquisse : la pièce reste jus
   await cmd(page, 'Propriétés');
   const vol = Number((await page.locator('#props-volume').textContent()).match(/([\d.]+) cm³/)[1]);
   expect(vol).toBeCloseTo(2.5, 2); // (300 + 300 − 100) mm² × 5 mm, comme sans hâte
+});
+
+test('désactiver l’étape résultat : le message le dit, sans parler de dimensions', async ({ page }) => {
+  await open(page, 'support');
+  await page.locator('#timeline .feat').filter({ hasText: /^\W*support$/ }).click({ button: 'right' });
+  await page.getByRole('button', { name: 'Désactiver' }).click();
+  await expect(page.locator('#notice')).toContainText('« support » est désactivée');
+  await expect(page.locator('#notice')).not.toContainText('dimensions');
 });

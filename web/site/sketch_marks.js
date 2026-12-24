@@ -31,6 +31,7 @@ export class SketchMarks {
   refName(kind, k, i) { return ({ p: 'P', l: 'L', c: 'C', a: 'A', e: 'E' }[SketchMarks.REFS[kind]?.[k]] ?? '#') + (i + 1); }
   consText(c) {
     const v = c.value == null ? '' : c.kind === 'radius' ? ` = Ø${fmt(2 * c.value)} mm` : ` = ${fmt(c.value)}${c.kind === 'angle' ? '°' : ' mm'}`;
+    if (c.value === 0 && /^[hv]distance$/.test(c.kind)) return `${c.kind === 'hdistance' ? 'À la verticale' : 'À la même hauteur'} · ${c.refs.map((i, k) => this.refName(c.kind, k, i)).join(', ')}`; // point aligné sur un autre
     return `${SketchMarks.NAMES[c.kind] ?? c.kind} · ${c.refs.map((i, k) => this.refName(c.kind, k, i)).join(', ')}${v}`;
   }
 
