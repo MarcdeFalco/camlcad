@@ -1,0 +1,75 @@
+// Options avancées de l'extrusion (Black Book ch. 3, Extrude) : départ décalé (distance ou
+// face), second côté, traversant, paroi mince. Repliées sous « Plus d'options » : le dialogue
+// courant reste court.
+import * as THREE from 'three';
+import { el } from './timeline.js';
+import { num, choice, row } from './dialogs.js';
+import { faceSketch } from './planes.js';
+
+const lit = (x) => { const s = Number(Number(x).toPrecision(12)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
+const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
+const mm = () => el('span', { className: 'unit', textContent: 'mm' });
+const FAR = 1000; // « traversant » : bien plus loin que toute pièce imprimable
+
+// Contour décalé de k vers l'extérieur, coins en onglet (aperçu seulement ; le code passe par Profile.offset).
+export function offsetOutline(pts, k) {
+  const l = pts.filter((p, i) => { const q = pts[(i + 1) % pts.length]; return Math.hypot(p.x - q.x, p.y - q.y) > 1e-9; }), n = l.length;
+  const area = l.reduce((s, p, i) => { const q = l[(i + 1) % n]; return s + p.x * q.y - q.x * p.y; }, 0), o = Math.sign(area) || 1;
+  const nor = l.map((p, i) => { const q = l[(i + 1) % n], L = Math.hypot(q.x - p.x, q.y - p.y); return { x: (o * (q.y - p.y)) / L, y: (-o * (q.x - p.x)) / L }; });
+  return l.map((p, i) => { const a = nor[(i + n - 1) % n], b = nor[i], c = Math.max(0.1, 1 + a.x * b.x + a.y * b.y); return { x: p.x + (k * (a.x + b.x)) / c, y: p.y + (k * (a.y + b.y)) / c }; });
+}
+
+// P : état du dialogue d'extrusion (h, dir, op, taper) ; changed() : aperçu à refaire.
+export function extrudeMore(d, sk, P, changed) {
+  const M = { h2: 5, start: 0, from: null, all: false, thin: 0, side: 'in' };
+  const side2 = row('Second côté', num(M.h2, (v) => { M.h2 = v; changed(); }, { min: 0 }), mm()); side2.id = 'extrude-h2'; side2.hidden = true;
+  const startIn = num(M.start, (v) => { M.start = v; M.from = null; changed(); }); startIn.id = 'extrude-start';
+  const pick = Object.assign(el('button', { textContent: 'Depuis…', id: 'extrude-from', title: 'Partir d’une face plane parallèle (cliquez-la)' }), { onclick: () => d.ctx.pickFace('Cliquez la face plane d’où part l’extrusion', (hit, f) => {
+    if (Math.abs(Math.abs(f.frame.z.dot(sk.frame.z)) - 1) > 1e-6) { d.ctx.notify('Départ : la face doit être parallèle au plan de l’esquisse.', true); return; }
+    M.start = Math.round(f.frame.origin.clone().sub(sk.frame.origin).dot(sk.frame.z) * 1e4) / 1e4 + 0;
+    M.from = faceSketch(d.ctx.journal?.(), f).ref; startIn.value = String(M.start); changed(); // face de la pièce : départ écrit Face.distance, qui la suit
+  }) });
+  const all = Object.assign(el('input', { type: 'checkbox', id: 'extrude-all' }), { onchange: () => { M.all = all.checked; changed(); } });
+  const sideRow = row('Côté de la paroi', choice({ in: 'Intérieur', out: 'Extérieur', mid: 'Centrée' }, M.side, (v) => { M.side = v; changed(); })); sideRow.hidden = true;
+  const box = el('details', { id: 'extrude-more' }, el('summary', { textContent: 'Plus d’options' }),
+    row('Départ', startIn, mm(), ...(d.ctx.pickFace && !d.ctx.isEmpty() ? [pick] : [])),
+    ...(d.ctx.isEmpty() ? [] : [row('Traversant', all)]),
+    row('Paroi mince', num(M.thin, (v) => { M.thin = v; sideRow.hidden = !(v > 0); changed(); }, { min: 0 }), mm()), sideRow);
+  const walls = () => (M.side === 'in' ? [0, -M.thin] : M.side === 'out' ? [M.thin, 0] : [M.thin / 2, -M.thin / 2]);
+  const active = () => M.start !== 0 || M.all || M.thin > 0 || P.dir === 'two';
+  return {
+    rows: [side2, box], M, active,
+    refresh() { side2.hidden = P.dir !== 'two' || M.all; },
+    // Étendue le long de la normale, en mm : [bas, hauteur].
+    span(far = FAR) {
+      if (M.all) return P.dir === 'one' ? [M.start, far] : P.dir === 'flip' ? [M.start - far, far] : [M.start - far, 2 * far];
+      return { one: [M.start, P.h], flip: [M.start - P.h, P.h], sym: [M.start - P.h / 2, P.h], two: [M.start - M.h2, P.h + M.h2] }[P.dir];
+    },
+    // Régions three.js de l'aperçu, creusées en paroi mince.
+    shapes(list) {
+      if (!(M.thin > 0)) return list;
+      const [o, i] = walls(), shape = (pts, P) => new P(pts.map((p) => new THREE.Vector2(p.x, p.y)));
+      return list.flatMap((s) => { const { shape: out, holes } = s.extractPoints(32); return [[out, 1], ...holes.map((h) => [h, -1])].map(([c, k]) => { // un trou s'épaissit dans l'autre sens
+        const w = shape(offsetOutline(c, k > 0 ? o : -i), THREE.Shape); w.holes.push(shape(offsetOutline(c, k > 0 ? i : -o), THREE.Path)); return w; }); });
+    },
+    error() {
+      if (P.dir === 'two' && !(M.h2 > 0) && !M.all) return 'Deux côtés : la seconde distance doit être positive.';
+      if (M.all && P.op === 'join') return 'Traversant : choisissez Couper ou Intersection.';
+      if (P.taper && (M.all || M.thin > 0 || P.dir === 'two')) return 'Dépouille : seulement d’un côté, à une distance donnée, sans paroi mince.';
+      if (M.thin < 0) return 'Paroi mince : une épaisseur positive.';
+      return null;
+    },
+    // Code du solide : hc hauteur, esq profil, tp dépouille, PL plan, eps : dépasser de la face de départ.
+    code({ hc, esq, tp, PL, eps }) {
+      const s = M.from ? `(Face.distance ${PL} ${M.from[0]} ${M.from[1]})` : litp(M.start), e = eps && !M.start ? 0.01 : 0, zero = !M.from && !M.start;
+      const plus = (a, b) => (zero ? b : `${a} ${b}`);
+      let lo, h;
+      if (M.all) { h = lit((P.dir === 'one' || P.dir === 'flip' ? FAR : 2 * FAR) + e); lo = P.dir === 'one' ? (zero ? litp(-e) : s) : zero ? lit(-FAR) : `${s} -. ${lit(FAR)}`; }
+      else if (P.dir === 'two') { h = `(h +. ${lit(M.h2)})`; lo = zero ? lit(-M.h2) : `${s} -. ${lit(M.h2)}`; }
+      else { h = e ? `(h +. ${lit(e)})` : 'h'; lo = { one: zero ? litp(-e) : s, flip: plus(s, '-. h'), sym: plus(s, '-. h /. 2.') }[P.dir]; }
+      const [o, i] = walls(), off = (k) => (k ? `(offset ${litp(k)} ${esq})` : esq);
+      const prof = M.thin > 0 ? `Profile.(difference ${off(o)} ${off(i)})` : esq;
+      return `${M.all ? '' : `let h = ${hc} in\n    `}Shape.(extrude ${tp}~h:${h} ${/ /.test(prof) && !prof.startsWith('(') ? `(${prof})` : prof} |> translate (Geom.V3.v 0. 0. (${lo})) |> place ${PL})`;
+    },
+  };
+}
