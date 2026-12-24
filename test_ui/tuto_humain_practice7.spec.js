@@ -86,7 +86,7 @@ test('Practice 7 (ch. 5) au clic humain', async ({ page }) => {
     await extrude(-38, { op: 'Couper' }); await shot(page, 'pr7-7-fente'); await page.keyboard.press('Enter'); await feats(6);
     await page.waitForTimeout(800); await home(); await shot(page, 'pr7-8-piece');
   });
-  // Bloc 1036,7 + tige filetée 126,2 (section moyenne du filet ISO) − fente 31,9.
-  const v = await volume(page); expect(Math.abs(v - 1131)).toBeLessThan(1);
+  // Bloc 1036,7 + tige filetée 125,4 (filet triangulaire de 0,6134 pas : π·50·(ri² + ri·re + re²)/3, 36 côtés) − fente 31,9.
+  const v = await volume(page); expect(Math.abs(v - 1130.2)).toBeLessThan(1);
   expect(await page.evaluate(() => { const g = window.camlcadView.part.geometry; g.computeBoundingBox(); const b = g.boundingBox; return [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z].map((v) => Math.round(v * 10) / 10 + 0); })).toEqual([-88.6, 88.6, -50, 50, -76, 50]);
 });

@@ -170,7 +170,8 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `tuto_humain_ch2_practice4.spec.js` | Black Book ch. 2, Practice 4 au clic humain : profil de chape en U de vingt-quatre lignes tapées, congés R15 et R6 ; entièrement contraint |
 | `tuto_coin_de_face.spec.js` | Point accroché à un coin de la face d'appui : écrit `Face.corner_x/y boite1 1 i`, il suit la face ; la largeur (paramètre) double, le bossage reste dans le coin ; l'esquisse se rouvre |
 | `tuto_regions_clic.spec.js` | Comme dans Fusion : pendant l'extrusion, régions choisies d'un clic dans la vue (anneau seul, puis la couronne ajoutée) |
-| `robustesse.spec.js` | Chasse aux bugs : Échap dans le champ de distance, paramètre hors plage refusé, annuler arrêté au document ouvert, fenêtre étroite, annuler / rétablir en esquisse, renommer avec un nom libre, perçage et pousser/tirer qui suivent leur face, menu d’une esquisse du navigateur, esquisse en cours reprise après rechargement, exception du modèle affichée, modifications enchaînées vite, valeurs impossibles refusées, pièce devenue vide signalée, étape ajoutée pendant un retour arrière, touche effacer du Mac, commande de pièce refusée dans un mécanisme, exports désactivés sous un code en erreur, abandon d’esquisse confirmé |
+| `robustesse.spec.js` | Chasse aux bugs (gestes hors des tutoriels, pertes de travail, résultats faux) : un test par défaut corrigé, nommé par ce qu’il vérifie |
+| `frise_ordre.spec.js` | Frise réordonnée par glisser : poche passée avant la seconde boîte (volume), base immobile, Ctrl+Z |
 | `ch3_extrusion_options.spec.js` | Black Book ch. 3 (Extrude) au clic humain : deux côtés, découpe traversante, paroi mince, départ sur une face qui suit la hauteur (volumes du STL) ; tableau des outils : `docs/couverture-ch3-ch4.md` |
 
 ## Longs exercices en étapes

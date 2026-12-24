@@ -100,13 +100,24 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     changed();
     notify(`Esquisse « ${name} » supprimée (Ctrl+Z pour annuler).`);
   }
+  // Supprimer un plan de construction (menu du navigateur) : sa ligne « let planN = … in », si rien ne l'utilise.
+  function deletePlane(name) {
+    const doc = view.state.doc.toString(), m = new RegExp(`^[ \\t]*let ${name} = [^\\n]* in\\n`, 'm').exec(doc), word = new RegExp(`(?<![\\w'])${name}(?![\\w'])`);
+    if (!m) { notify(`« ${name} » s'écrit sur plusieurs lignes : supprimez-le dans le code.`, true); return; }
+    const rest = doc.slice(0, m.index) + doc.slice(m.index + m[0].length), use = word.exec(rest);
+    if (use) { notify(`« ${name} » sert encore (ligne ${view.state.doc.lineAt(use.index < m.index ? use.index : use.index + m[0].length).number}) : supprimez d'abord ce qui est posé dessus.`, true); return; }
+    beforeInsert();
+    view.dispatch({ changes: { from: m.index, to: m.index + m[0].length }, annotations: step });
+    changed();
+    notify(`Plan « ${name} » supprimé (Ctrl+Z pour annuler).`);
+  }
   // Numéro libre : un de plus que le plus grand suffixe des noms liés par let / let%feat / let%sketch
   // (tous les noms générés : esquisse3, echelle4…), quel que soit leur préfixe.
   const nextIndex = () => 1 + Math.max(0, ...[...view.state.doc.toString().matchAll(/\blet(?:%\w+)?\s+[a-z_]+?(\d+)\s*=/g)].map((m) => Number(m[1])));
   const sketchesInCode = () => [...view.state.doc.toString().matchAll(/let%sketch\s+([a-z_][\w']*)/g)].filter(inside).map((m) => ({ name: m[1], line: view.state.doc.lineAt(m.index).number }));
   const allPlanes = () => ({ ...basePlanes, ...constructionPlanes(), ...facePlanes(view.state.doc.toString(), journal()) }); // plans de face : pas dans « Construction »
   const resultExpr = () => lastReturn()?.prev ?? 'Shape.empty';
-  return { resultExpr, deleteSketch, insertFeature, insertLets, insertResult, insertParam, insertPlane, constructionPlanes, allPlanes, nextIndex, sketchesInCode };
+  return { resultExpr, deleteSketch, deletePlane, insertFeature, insertLets, insertResult, insertParam, insertPlane, constructionPlanes, allPlanes, nextIndex, sketchesInCode };
 }
 
 // Positions au format __POS__ : colonnes en octets depuis le début de la ligne.

@@ -71,13 +71,14 @@ export function threadFace(d, c, p) {
   ], {
     key: 'threadface',
     ok: () => {
-      const depth = 0.6134 * P.pitch, L = h(), e = 0.01;
+      // Filet de Thread.rod ; diamètre nominal ISO d'un trou lisse : D1 + 1,0825 pas.
+      const depth = 0.6134 * P.pitch, bore = 0.54127 * P.pitch, L = h(), e = 0.01;
       if (!(P.pitch > 0 && L > 0)) return false;
       if (depth >= c.r) { d.ctx.notify('Filetage : pas trop grand pour ce diamètre.', true); return false; }
       const n = d.ctx.nextIndex(), name = `filetage${n}`, z = z0();
       const tool = c.outer
         ? `(cylinder ~r:${lit(dia / 2 + 1)} ~h:${lit(L)} () - (Cad_parts.Thread.rod ~d:${lit(dia)} ~pitch:${lit(P.pitch)} ~h:${lit(L + 2 * e)} () |> translate (Geom.V3.v 0. 0. (-0.01))))`
-        : `Cad_parts.Thread.tap ~d:${lit(dia + 2 * depth)} ~pitch:${lit(P.pitch)} ~h:${lit(L)} ()`;
+        : `Cad_parts.Thread.tap ~d:${lit(dia + 2 * bore)} ~pitch:${lit(P.pitch)} ~h:${lit(L)} ()`;
       const at = z ? ` |> translate (Geom.V3.v 0. 0. ${litp(z)})` : '';
       d.ctx.insert(`  let%feat ${name} =\n    let repere = Geom.Frame.make ~origin:${v3(c.center)} ~x:${v3n(x)} ~z:${v3n(c.axis)} in\n    Shape.(${tool}${at} |> place repere)\n  in\n`, name, 'cut', n);
     },
