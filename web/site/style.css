@@ -249,3 +249,4 @@ ol.picklist li:not(.hint) span::before { counter-increment:p; content:counter(p)
 #timeline .feat.dragging { opacity:.45; }
 #timeline .feat.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
 #timeline.drop-end::after { content:''; display:inline-block; width:3px; height:22px; background:var(--accent); vertical-align:middle; }
+.measure-main { color:var(--text); font-weight:600; font-size:13px; margin:2px 0; }

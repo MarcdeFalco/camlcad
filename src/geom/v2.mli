@@ -16,6 +16,10 @@ val norm : t -> float
 val normalize : t -> t
 (** [normalize zero] lève [Invalid_argument]. *)
 
+val cos_sin : float -> float * float
+(** Cosinus et sinus d'un angle en degrés, exacts aux quarts de tour ([cos_sin 90. = (0., 1.)]) :
+    une pièce tournée de 90° garde ses faces exactement dans les plans des axes. *)
+
 val rotate : deg:float -> t -> t
 (** Rotation autour de l'origine, sens direct, angle en degrés. *)
 
