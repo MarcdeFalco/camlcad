@@ -168,3 +168,23 @@ test('retour arrière puis perçage : le retour est quitté, la face cliquée es
   await clickAt(page, await worldPoint(page, [15, 12, 5])); // dessus de la semelle, sur la pièce entière
   await expect(page.locator('#dialog')).toContainText('PERÇAGE');
 });
+
+test('paramètre qui fait disparaître une étape : dit laquelle, au lieu d’une pièce qui perd un pion sans un mot', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.locator('.cm-content').click(); await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.insertText(`open Cad
+let model =
+  let%param jeu = 0.2 in
+  let%feat plaque = Shape.cube (Geom.V3.v 40. 30. 5.) in
+  let%feat pion = Shape.(extrude ~h:3. (Profile.offset (-. jeu) (Profile.rect ~w:10. ~h:10. ())) |> translate (Geom.V3.v 10. 10. 5.)) in
+  let%feat r = Shape.(plaque + pion) in
+  Doc.return r
+`);
+  await expect(page.locator('#status')).toContainText('40 × 30 × 8 mm');
+  await expect(page.locator('#notice')).not.toContainText('matière');
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.locator('#dialog input').first().fill('6'); // réduit de 6 de chaque côté, le carré de 10 disparaît
+  await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(page.locator('#status')).toContainText('40 × 30 × 5 mm');
+  await expect(page.locator('#notice')).toContainText('« pion » ne donne plus aucune matière');
+});

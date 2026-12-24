@@ -266,7 +266,7 @@ let afterEval = null; // une fois le code réévalué (dialogue des paramètres 
 function openParams() { paramsDialog({ dialogs, journal: () => journal, overrides: () => overrides, setOverrides: (m) => { overrides = m; }, evalParams, code: () => view.state.doc.toString(), write: (changes) => view.dispatch({ changes, annotations: step }), locRange, addParam: insertParam, afterEval: (f) => { afterEval = f; } }); }
 // ---------- Résultats ----------
 const showError = initErrors({ view, dialogs, worker, evalCode });
-let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résultat (pièce devenue vide)
+let lastTri = 0, lastEmpty = []; function onResult(m) { // lastTri : triangles du dernier résultat (pièce devenue vide)
   const ntri = m.mode === 'mech' ? m.parts.reduce((n, p) => n + p.triangles.length / 3, 0) : m.triangles.length / 3;
   lastStatus = showStatus($('status'), m, ntri); if (!m.ok) $('export-stl').disabled = $('export-3mf').disabled = $('print3d').disabled = $('drawing').disabled = true; // pas d'export de l'ancienne pièce sous un code en erreur
   showError(m);
@@ -276,6 +276,10 @@ let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résul
   }
   // Pièce devenue vide (perçage plus large qu'elle, congé trop grand…) : dit, sinon la vue se vide sans explication.
   if (m.ok && m.mode !== 'mech' && !ntri && lastTri && journal?.features.length) { const off = journal.features.at(-1).suppressed && journal.features.at(-1).name; notify(off ? `« ${off} » est désactivée : c'est le résultat, la pièce est donc vide (clic droit sur l'étape : Réactiver).` : `La pièce est devenue vide (dernière étape : « ${journal.features.filter((f) => !/^resultat\d+$/.test(f.name)).at(-1)?.name} ») : vérifiez ses dimensions, ou Ctrl+Z.`, true); }
+  // Étape devenue vide (décalage, cote ou paramètre trop grand) : elle ne fait plus rien, dit une fois.
+  const gone = m.ok && ntri ? (m.empty ?? []).filter((n) => !lastEmpty.includes(n)) : [];
+  if (gone.length) notify(`${gone.map((n) => `« ${n} »`).join(', ')} ne donne${gone.length > 1 ? 'nt' : ''} plus aucune matière (décalage, cote ou paramètre trop grand ?) : la pièce est faite sans.`, true);
+  if (m.ok) lastEmpty = m.empty ?? [];
   if (m.ok) lastTri = m.mode === 'mech' ? 0 : ntri; const fj = m.ok && faceJumps(evaluatedCode ?? '', journal, docName()); if (fj) notify(fj, true); // esquisse posée sur une face renumérotée
   if (m.ok) { showMesh(asm.onResult(m)); if (selected != null && lastMesh) featureMesh(selected, 0); }
   if (!sketch.active) showTab(null);
