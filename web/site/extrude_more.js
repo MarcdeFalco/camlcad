@@ -1,5 +1,5 @@
 // Options avancées de l'extrusion (Black Book ch. 3, Extrude) : départ décalé (distance ou
-// face), second côté, traversant, paroi mince. Repliées sous « Plus d'options » : le dialogue
+// face), second côté, traversant, contour élargi ou réduit (jeu d'emboîtement), paroi mince. Repliées sous « Plus d'options » : le dialogue
 // courant reste court.
 import * as THREE from 'three';
 import { el } from './timeline.js';
@@ -22,9 +22,11 @@ export function offsetOutline(pts, k) {
 
 // P : état du dialogue d'extrusion (h, dir, op, taper) ; changed() : aperçu à refaire.
 export function extrudeMore(d, sk, P, changed) {
-  const M = { h2: 5, start: 0, from: null, all: false, thin: 0, side: 'in' }, C = dims(M, (k) => { if (k === 'start') M.from = null; if (k === 'thin') sideRow.hidden = !(M.thin > 0); changed(); });
+  const M = { h2: 5, start: 0, from: null, all: false, thin: 0, side: 'in', off: 0 }, C = dims(M, (k) => { if (k === 'start') M.from = null; if (k === 'thin') sideRow.hidden = !(M.thin > 0); changed(); });
   const side2 = row('Second côté', C.input('h2', { min: 0 }), mm()); side2.id = 'extrude-h2'; side2.hidden = true;
   const startIn = C.input('start'); startIn.id = 'extrude-start';
+  // Jeu : le même dessin, creusé tel quel puis réduit de 0,2 mm, donne une pièce qui entre dans son logement.
+  const offIn = C.input('off'); offIn.id = 'extrude-offset';
   const pick = Object.assign(el('button', { textContent: 'Depuis…', id: 'extrude-from', title: 'Partir d’une face plane parallèle (cliquez-la)' }), { onclick: () => d.ctx.pickFace('Cliquez la face plane d’où part l’extrusion', (hit, f) => {
     if (Math.abs(Math.abs(f.frame.z.dot(sk.frame.z)) - 1) > 1e-6) { d.ctx.notify('Départ : la face doit être parallèle au plan de l’esquisse.', true); return; }
     C.set('start', Math.round(f.frame.origin.clone().sub(sk.frame.origin).dot(sk.frame.z) * 1e4) / 1e4 + 0);
@@ -35,9 +37,10 @@ export function extrudeMore(d, sk, P, changed) {
   const box = el('details', { id: 'extrude-more' }, el('summary', { textContent: 'Plus d’options' }),
     row('Départ', startIn, mm(), ...(d.ctx.pickFace && !d.ctx.isEmpty() ? [pick] : [])),
     ...(d.ctx.isEmpty() ? [] : [row('Traversant', all)]),
+    Object.assign(row('Décalage du contour', offIn, mm()), { title: 'Contour élargi (positif) ou réduit (négatif), trous compris : −0.2 pour qu’une pièce entre dans son logement avec 0,2 mm de jeu' }),
     row('Paroi mince', C.input('thin', { min: 0 }), mm()), sideRow);
   const walls = () => (M.side === 'in' ? [0, -M.thin] : M.side === 'out' ? [M.thin, 0] : [M.thin / 2, -M.thin / 2]);
-  const active = () => M.start !== 0 || C.any('start') || M.all || M.thin > 0 || P.dir === 'two';
+  const active = () => M.start !== 0 || C.any('start') || M.all || M.thin > 0 || M.off !== 0 || C.any('off') || P.dir === 'two';
   return {
     rows: [side2, box], M, active,
     refresh() { side2.hidden = P.dir !== 'two' || M.all; },
@@ -46,10 +49,12 @@ export function extrudeMore(d, sk, P, changed) {
       if (M.all) return P.dir === 'one' ? [M.start, far] : P.dir === 'flip' ? [M.start - far, far] : [M.start - far, 2 * far];
       return { one: [M.start, P.h], flip: [M.start - P.h, P.h], sym: [M.start - P.h / 2, P.h], two: [M.start - M.h2, P.h + M.h2] }[P.dir];
     },
-    // Régions three.js de l'aperçu, creusées en paroi mince.
+    // Régions three.js de l'aperçu, décalées, puis creusées en paroi mince.
     shapes(list) {
+      const shape = (pts, P) => new P(pts.map((p) => new THREE.Vector2(p.x, p.y)));
+      if (M.off) list = list.map((s) => { const { shape: out, holes } = s.extractPoints(32), t = shape(offsetOutline(out, M.off), THREE.Shape); t.holes = holes.map((h) => shape(offsetOutline(h, -M.off), THREE.Path)); return t; });
       if (!(M.thin > 0)) return list;
-      const [o, i] = walls(), shape = (pts, P) => new P(pts.map((p) => new THREE.Vector2(p.x, p.y)));
+      const [o, i] = walls();
       return list.flatMap((s) => { const { shape: out, holes } = s.extractPoints(32); return [[out, 1], ...holes.map((h) => [h, -1])].map(([c, k]) => { // un trou s'épaissit dans l'autre sens
         const w = shape(offsetOutline(c, k > 0 ? o : -i), THREE.Shape); w.holes.push(shape(offsetOutline(c, k > 0 ? i : -o), THREE.Path)); return w; }); });
     },
@@ -57,6 +62,7 @@ export function extrudeMore(d, sk, P, changed) {
       if (P.dir === 'two' && !(M.h2 > 0) && !M.all) return 'Deux côtés : la seconde distance doit être positive.';
       if (M.all && (P.op === 'join' || P.op === 'new')) return 'Traversant : choisissez Couper ou Intersection.';
       if (P.taper && (M.all || M.thin > 0 || P.dir === 'two')) return 'Dépouille : seulement d’un côté, à une distance donnée, sans paroi mince.';
+      if (P.taper && (M.off || C.any('off'))) return 'Dépouille et décalage du contour : l’un ou l’autre.';
       if (M.thin < 0) return 'Paroi mince : une épaisseur positive.';
       return null;
     },
@@ -65,6 +71,7 @@ export function extrudeMore(d, sk, P, changed) {
       // Cotes liées à des paramètres : nommées avec h dans un même « let … and … », où un
       // paramètre appelé h garde sa valeur.
       const lets = M.all ? [] : [`h = ${hc}`], use = (k, name) => { if (!C.any(k)) return C.code(k); if (!lets.some((l) => l.startsWith(`${name} =`))) lets.push(`${name} = ${C.code(k)}`); return name; };
+      if (M.off || C.any('off')) esq = `(Profile.offset ${use('off', 'decalage')} ${esq})`;
       const zero = !M.from && !M.start && !C.any('start'), s = M.from ? `(${M.from(PL)})` : use('start', 'depart'), e = eps && zero ? 0.01 : 0;
       const plus = (a, b) => (zero ? b : `${a} ${b}`);
       let lo, h;

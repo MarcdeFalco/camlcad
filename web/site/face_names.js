@@ -66,13 +66,13 @@ function drawnBy(code, f, path, sketch, seen = new Set()) {
 // Code où les références aux côtés de l'esquisse suivent leur nouvelle numérotation.
 export function renameSides(code, sketch, trace, lines) {
   if (!trace || !REF.test(code)) return code;
-  const dirs = (path) => path.split('/').filter(Boolean);
+  const dirs = (path) => path.split('/').filter((x) => /^[gd]$/.test(x)); // « decale: » (Profile.offset) : même esquisse
   const face = (f, path, n) => `${path}${/^p\d+-p\d+$/.test(n) && drawnBy(code, f, dirs(path), sketch) ? newName(n, trace, lines) : n}`;
   const point = (c) => c.replace(/^p(\d+)(?=\/|$)/, (all, i) => { const j = trace.p.indexOf(Number(i)); return j >= 0 ? `p${j}` : `${all} supprimé`; });
   return code
     // Arête de deux faces : « Edge.between extrusion1 "haut" "p3-p7" ».
-    .replace(/(Edge\.(?:between(?: ~concave:true)?|length)\s+([a-z_][\w']*)\s+)"((?:[gd]\/)*)([^"/]*)"\s+"((?:[gd]\/)*)([^"/]*)"/g, (_, head, f, p1, n1, p2, n2) => `${head}"${face(f, p1, n1)}" "${face(f, p2, n2)}"`)
-    .replace(/(Face\.(?:on|at|upto\s+\S+)\s+([a-z_][\w']*)\s+")((?:[gd]\/)*)(p\d+-p\d+)"/g, (all, head, f, path, n) =>
+    .replace(/(Edge\.(?:between(?: ~concave:true)?|length)\s+([a-z_][\w']*)\s+)"((?:[gd]\/)*(?:decale:)*)([^"/:]*)"\s+"((?:[gd]\/)*(?:decale:)*)([^"/:]*)"/g, (_, head, f, p1, n1, p2, n2) => `${head}"${face(f, p1, n1)}" "${face(f, p2, n2)}"`)
+    .replace(/(Face\.(?:on|at|upto\s+\S+)\s+([a-z_][\w']*)\s+")((?:[gd]\/)*(?:decale:)*)(p\d+-p\d+)"/g, (all, head, f, path, n) =>
       (drawnBy(code, f, dirs(path), sketch) ? `${head}${path}${newName(n, trace, lines)}"` : all))
     .replace(/(Face\.point_[xy]\s+([a-z_][\w']*)\s+")((?:[gd]\/)*)([^"/]*)"\s+"([^"]*)"/g, (all, head, f, path, n, c) =>
       (drawnBy(code, f, dirs(path), sketch) ? `${head}${path}${/^p\d+-p\d+$/.test(n) ? newName(n, trace, lines) : n}" "${point(c)}"` : all));

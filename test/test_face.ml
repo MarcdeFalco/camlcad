@@ -229,3 +229,43 @@ let%expect_test "repère centré sur une face : mêmes axes que on, origine proj
     c1 : origine (50 80 20), x (-1 0 0), y (0 0 1), axes de on true
     c1 : origine (1 2 3), x (1 0 0), y (0 1 0), axes de on true
     Face.at : pas de face « haute » (faces : bas, c0, c1, c2, c3, haut) |}]
+
+let%expect_test "profil décalé : flancs nommés, déplacés, numéros des autres faces inchangés" =
+  let carre = Profile.polygon [ Geom.V2.v 0. 0.; Geom.V2.v 10. 0.; Geom.V2.v 10. 20.; Geom.V2.v 0. 20. ] in
+  let trou = Profile.(difference carre (translate (Geom.V2.v 3. 5.) (rect ~w:2. ~h:4. ()))) in
+  let show s =
+    List.iter2
+      (fun n (p : Face.plane) ->
+        Printf.printf "%s : normale (%g %g %g), à %g\n" (Option.value n ~default:"?") (p.normal.x +. 0.) (p.normal.y +. 0.) (p.normal.z +. 0.) (Geom.V3.dot p.normal p.point +. 0.))
+      (Face.names s) (Face.planes s)
+  in
+  show (Shape.extrude ~h:3. (Profile.offset (-0.5) carre));
+  [%expect{|
+    bas : normale (0 0 -1), à 0
+    haut : normale (0 0 1), à 3
+    decale:c0 : normale (0 -1 0), à -0.5
+    decale:c1 : normale (1 0 0), à 9.5
+    decale:c2 : normale (0 1 0), à 19.5
+    decale:c3 : normale (-1 0 0), à -0.5 |}];
+  (* Un trou se referme quand la matière s'élargit ; les flancs décalés viennent après la boîte. *)
+  show Shape.(extrude ~h:3. (Profile.offset 0.5 trou) - cube (Geom.V3.v 1. 1. 1.));
+  [%expect{|
+    g/bas : normale (0 0 -1), à 0
+    g/haut : normale (0 0 1), à 3
+    d/bas : normale (0 0 1), à 0
+    d/haut : normale (0 0 -1), à -1
+    d/avant : normale (0 1 0), à 0
+    d/arriere : normale (0 -1 0), à -1
+    d/gauche : normale (1 0 0), à 0
+    d/droite : normale (-1 0 0), à -1
+    ? : normale (0 -1 0), à 0.5
+    ? : normale (1 0 0), à 10.5
+    ? : normale (0 1 0), à 20.5
+    ? : normale (-1 0 0), à 0.5
+    ? : normale (0 1 0), à 5.5
+    ? : normale (-1 0 0), à -4.5
+    ? : normale (0 -1 0), à -8.5
+    ? : normale (1 0 0), à 3.5 |}];
+  let paroi = Shape.extrude ~h:3. (Profile.difference carre (Profile.offset (-2.) carre)) in
+  Printf.printf "%g %d" (Geom.Frame.origin (Face.on paroi "c1")).x (List.length (Face.corners paroi 9));
+  [%expect{| 10 0 |}]

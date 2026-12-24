@@ -188,16 +188,6 @@ export function rubberShape(tool, A, q, n) {
   return Array.from({ length: m + 1 }, (_, k) => ({ x: A.x + r * Math.cos(a0 + (2 * Math.PI * k) / m), y: A.y + r * Math.sin(a0 + (2 * Math.PI * k) / m) }));
 }
 
-// Outil Courbe (spline, ch. 2) : chaque clic ajoute un point de passage ; cliquer le premier
-// ferme la courbe, qui devient un contour. Rend vrai si l'esquisse a changé.
-export function splineClick(ed, q) {
-  const i = ed.pointAt(q);
-  if (!ed.spl) { ed.spl = [i]; return false; }
-  if (i === ed.spl[0] && ed.spl.length >= 3) { ed.loops.push([{ s: [...ed.spl, i] }]); ed.spl = null; return true; }
-  if (i !== ed.spl[ed.spl.length - 1]) ed.spl.push(i);
-  return false;
-}
-
 // Ellipse (ch. 2) : centre, extrémité du grand axe, puis un point qui donne le demi-petit axe
 // (sa distance au grand axe). Rend vrai à la création.
 export function ellipseClick(ed, q) {

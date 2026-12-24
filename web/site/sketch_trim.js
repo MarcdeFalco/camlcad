@@ -11,6 +11,7 @@
 import { deleteSelection } from './sketch_delete.js';
 import { SketchMarks } from './sketch_marks.js';
 import { loopPoints } from './sketch_arcs.js';
+import { splinePairs } from './sketch_splines.js';
 import { cycles, key } from './sketch_cycles.js';
 import { carryToArc, reassignSplit, arcEndsOn, dropEndOnLine } from './sketch_curve_cons.js';
 import { TAU, ccwd, arcGeo, circleGeo, ellipseGeo, freeOvals, angleAt, pointOn, offCurve, lineTs, meet } from './sketch_curves.js';
@@ -106,7 +107,7 @@ function cutters(ed, profile, all) {
 function dissolve(ed, k, profile) {
   ed.loops = ed.loops.filter((l) => {
     if (!l.some((it) => typeof it !== 'number' && (it.a ?? it.r) === k)) return true;
-    const arcsIn = l.filter((it) => typeof it !== 'number' && !it.s).map((it) => it.a ?? it.r), pairs = new Set(arcsIn.map((j) => key(ed.arcs[j].a, ed.arcs[j].b)));
+    const arcsIn = l.filter((it) => typeof it !== 'number' && !it.s).map((it) => it.a ?? it.r), pairs = new Set([...arcsIn.map((j) => key(ed.arcs[j].a, ed.arcs[j].b)), ...splinePairs(l)]);
     const s = loopPoints(ed, l);
     s.forEach((p, i) => { const q = s[(i + 1) % s.length]; if (p !== q && !pairs.has(key(p, q))) profile.add(key(p, q)); });
     ed.openArcs = new Set([...(ed.openArcs ?? []), ...arcsIn]);
@@ -369,7 +370,7 @@ export function toggleConstruction(ed) {
   const gone = new Set(lines.map((i) => key(...ed.lines[i])));
   ed.loops = ed.loops.filter((l) => {
     if (l.every((x) => typeof x === 'number')) return true;
-    const arcsIn = l.filter((x) => typeof x !== 'number' && !x.s).map((x) => x.a ?? x.r), pairs = new Set(arcsIn.map((k) => key(ed.arcs[k].a, ed.arcs[k].b))), q = loopPoints(ed, l);
+    const arcsIn = l.filter((x) => typeof x !== 'number' && !x.s).map((x) => x.a ?? x.r), pairs = new Set([...arcsIn.map((k) => key(ed.arcs[k].a, ed.arcs[k].b)), ...splinePairs(l)]), q = loopPoints(ed, l);
     const sides = q.map((p, i) => key(p, q[(i + 1) % q.length])).filter((k, i) => q[i] !== q[(i + 1) % q.length] && !pairs.has(k));
     if (!sides.some((k) => gone.has(k))) return true;
     sides.forEach((k) => { if (!gone.has(k)) profile.add(k); });

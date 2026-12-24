@@ -267,7 +267,7 @@ const COMMANDS = {
   suppress: () => needSel('suppress') && timeline.run({ op: 'suppress', fid: selected, on: !journal.features[selected].suppressed }),
   delete: () => needSel('delete') && timeline.remove(selected),
   look: () => (face ? vp.lookAt(face.frame) : notify('Cliquez d’abord une face plane de la pièce.', true)),
-  fit: () => vp.fit(sketch.active ? [sketch.pts.length || !vp.part ? sketch.group : vp.part] : mech.active ? mech.state.meshes : undefined), // en esquisse : le dessin, ou la pièce s'il est vide
+  fit: () => vp.fit(sketch.active ? [sketch.pts.length > 1 ? sketch.group : vp.part] : mech.active ? mech.state.meshes : undefined), // en esquisse : le dessin, ou la pièce s'il est vide
   ...asm.commands, importstl: () => importStl(dialogs, worker), appearance: () => appearanceDialog(dialogs, vp), thickness: () => thicknessDialog(dialogs, vp), video: () => mech.record((b) => download(b, 'webm')) && notify('Enregistrement d’un cycle (4 s)…'), images: async () => { if (mech.state?.coords.length) { notify('Une course en images…'); download(await cycleImages(mech, vp, docName()), 'zip'); } },
 };
 const run = (k) => { if (faces.active) faces.cancel(); if (asm.models(k) && $('status').classList.contains('err')) return notify('Le code a une erreur : corrigez-la (ou Ctrl+Z) avant d’ajouter une étape ; la pièce affichée est l’ancienne.', true); if (rollbackAt != null && k in faces.commands) { timeline.setMarker(null); notify('Retour arrière quitté : la face se clique sur la pièce entière, et la nouvelle étape s’ajoute à la fin.'); } return asm.blocked(k) || COMMANDS[k](); }; // une commande lancée abandonne le clic de face que la précédente attendait
@@ -289,7 +289,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target.closest('input:not([type=checkbox]),select,textarea,.cm-editor')) return;
   // Annuler / rétablir : l'historique du code (toute action de l'éditeur est une réécriture).
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !sketch.active) { e.preventDefault(); (e.shiftKey ? redo : undo)(view); return; }
-  if (sketch.active) { if (document.getElementById('sketch-type') || startsDim(sketch, e)) sketch.key(e); else if (e.key === 'f') COMMANDS.fit(); else if (e.key === 'e') { e.preventDefault(); finish(); /* sinon le « e » s'écrit dans le champ de distance */ } else if (e.key === 'Enter') $('sketch-finish').onclick(); else sketch.key(e); return; }
+  if (sketch.active) { if (document.getElementById('sketch-type') || startsDim(sketch, e)) sketch.key(e); else if (e.key === 'f') COMMANDS.fit(); else if (e.key === 'e') { e.preventDefault(); finish(); /* sinon le « e » s'écrit dans le champ de distance */ } else if (e.key === 'Enter' && !sketch.spl) $('sketch-finish').onclick(); else sketch.key(e); return; }
   if (e.key === 'Escape' && (picking || fresh)) { stopPicking(); return; }
   if (e.key === 'Escape' && faces.active) { faces.cancel(); return; }
   const keys = { s: 'sketch', e: 'extrude', f: 'fit', q: 'presspull', h: 'hole', m: 'measure', j: 'joint', Delete: 'delete', Backspace: 'delete', '?': 'help' }; // Backspace : la touche « effacer » d'un Mac

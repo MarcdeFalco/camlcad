@@ -12,7 +12,8 @@ export const step = isolateHistory.of('full');
 // beforeInsert() (fin de commande : sélection effacée), component() (définition du composant actif d'un
 // assemblage, voir assembly_code.js ; { error } si aucun n'est actif ; null hors d'un assemblage),
 // newBody(code, { feat, inlay }) (nouveau corps : une pièce de plus dans l'assemblage ; voir components.js),
-// region() (étendue de ses étapes dans le code : les plans et esquisses des autres sont ignorés).
+// region() (étendue de ses étapes dans le code, et de celles des pièces posées au même endroit (shared) : les plans et
+// esquisses des autres sont ignorés).
 export function codeEdits({ view, notify, changed, beforeInsert, journal = () => null, component = () => null, region = () => null, newBody = null }) {
   // Où insérer : avant « Doc.return X » (X est le résultat), ou, dans un assemblage, avant
   // « let pièce = Part.make … X in » du composant actif. { index, prev : X, from, to : place de X }
@@ -61,7 +62,7 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     changed();
     notify(`Paramètre « ${name} » créé.`);
   }
-  const inside = (m) => { const r = region(); return !r || (m.index >= r.from && m.index < r.to); };
+  const inside = (m) => { const r = region(); return !r || [r, ...(r.shared ?? [])].some((x) => m.index >= x.from && m.index < x.to); };
   // Plans de construction : « let planN = Geom.Plane.offset d Geom.Plane.xy » (plan décalé).
   function constructionPlanes() {
     const out = {};
