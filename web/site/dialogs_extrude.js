@@ -135,9 +135,9 @@ export const withExtrude = (Base) => class extends Base {
       // Tirée dans la matière depuis une face, l'extrusion devient une coupe (comme Fusion), tant que
       // l'opération n'a pas été choisie ; ressortie, elle redevient un ajout.
       const into = () => {
+        if (P.auto === false || (P.op !== 'join' && !P.auto)) return; // opération choisie : on n'y touche plus
         const inside = P.dir === 'flip' && !empty && overFace(this.ctx.mesh?.(), sk.frame, origin0); // le profil posé sur la face
-        if (inside && P.op === 'join' && P.auto !== false) { P.op = 'cut'; P.auto = true; } else if (!inside && P.auto) { P.op = 'join'; P.auto = undefined; }
-        opSel.value = P.op;
+        if (inside && !P.auto) { P.op = 'cut'; P.auto = true; opSel.value = 'cut'; } else if (!inside && P.auto) { P.op = 'join'; P.auto = undefined; opSel.value = 'join'; }
       };
       this.gizmo = distanceHandle(this.ctx.viewport, { origin, dir: f.z, value: P.h, drawing: sk.drawing, onClick: (e) => regionClick?.(e), onChange: (v) => {
         if (v < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (v > 0 && P.dir === 'flip') { P.dir = 'one'; dirSel.value = 'one'; }
