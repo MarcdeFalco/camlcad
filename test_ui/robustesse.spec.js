@@ -402,3 +402,19 @@ test('fenêtre étroite : les boutons de droite de la barre restent accessibles'
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#export-stl').click()]);
   expect(dl.suggestedFilename()).toBe('support.stl');
 });
+
+test('mode sombre : nom du document et boutons des dialogues lisibles', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page, 'support');
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  // Luminance du texte contre celle du fond effectif (en remontant aux parents si transparent).
+  const contrast = (sel) => page.evaluate((sel) => {
+    const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    let e = document.querySelector(sel); const fg = lum(getComputedStyle(e).color);
+    while (e && /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(e).backgroundColor)) e = e.parentElement;
+    return Math.abs(fg - lum(getComputedStyle(e ?? document.body).backgroundColor));
+  }, sel);
+  expect(await contrast('#docname')).toBeGreaterThan(100);
+  expect(await contrast('#dialog .padd button')).toBeGreaterThan(100); // « + Ajouter »
+  expect(await contrast('#param-new-name')).toBeGreaterThan(100);
+});
