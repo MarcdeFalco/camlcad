@@ -16,11 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: ocaml/setup-ocaml@v3
+      - uses: ./.github/actions/ocaml
         with:
           ocaml-compiler: "5.2"
-      - run: opam install . --deps-only -y
-      - run: opam exec -- dune build --profile release @web/site
+      - run: dune build --profile release @web/site
       # Copie sans les liens symboliques de _build.
       - run: cp -rL _build/default/web/site public && touch public/.nojekyll
       - uses: actions/upload-pages-artifact@v3
