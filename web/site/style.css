@@ -156,7 +156,7 @@ button { font:inherit; color:inherit; }
 #ctxmenu button.danger:hover { background:var(--err); color:#fff; }
 
 @media (max-width: 900px) {
-  #workspace { grid-template-columns:1fr; grid-template-rows:50vh auto auto 40vh; grid-template-areas:"view" "tl" "browser" "code"; height:auto; overflow:auto; }
+  #workspace, #workspace.nocode { grid-template-columns:1fr; grid-template-rows:50vh auto auto 40vh; grid-template-areas:"view" "tl" "browser" "code"; height:auto; overflow:auto; }
   html, body { overflow:auto; }
 }
 

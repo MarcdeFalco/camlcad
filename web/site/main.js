@@ -7,7 +7,7 @@ import { undo, redo } from '@codemirror/commands';
 import { StreamLanguage } from '@codemirror/language';
 import { oCaml } from '@codemirror/legacy-modes/mode/mllike';
 import { setDiagnostics } from '@codemirror/lint';
-import { StateEffect, StateField } from '@codemirror/state';
+import { StateEffect, StateField, Compartment } from '@codemirror/state';
 import { Decoration } from '@codemirror/view';
 import { SketchEditor, toggleConstruction, planarFace, basePlanes, frameCode, descOf } from './sketch.js';
 import { faceLoops, modelPoints, faceSketch } from './planes.js';
@@ -98,11 +98,11 @@ const featLine = StateField.define({
   provide: (f) => EditorView.decorations.from(f),
 });
 
-let debounce = null;
+let debounce = null; const core = new Compartment(); // basicSetup : retiré puis remis pour vider l'historique à l'ouverture d'un document
 const view = new EditorView({
   parent: $('code'),
   extensions: [
-    basicSetup, StreamLanguage.define(oCaml), featLine,
+    core.of(basicSetup), StreamLanguage.define(oCaml), featLine,
     EditorView.updateListener.of((u) => {
       if (u.docChanged) { clearTimeout(debounce); debounce = setTimeout(evalCode, 250); }
       if (u.selectionSet && !u.docChanged && journal && u.view.hasFocus) {
@@ -386,7 +386,7 @@ async function loadDoc(name, code) {
   timeline.setMarker(null); // avant de vider : remettrait l'ancienne pièce
   overrides = new Map(); vp.fitted = false; journal = null; lastMesh = null; vp.clearPart();
   docs.setName(name);
-  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code } });
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code } }); view.dispatch({ effects: core.reconfigure([]) }); view.dispatch({ effects: core.reconfigure(basicSetup) }); // annuler s'arrête au document ouvert
 }
 const docs = initDocuments({ load: loadDoc, notify });
 if (innerWidth < 1100) toggleCode();
