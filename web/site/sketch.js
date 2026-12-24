@@ -1,19 +1,17 @@
 // Édition d'esquisse sur un plan (plans et faces : planes.js ; cotes, symboles et
 // élastique : sketch_marks.js). Le solveur est celui d'OCaml (worker, message "sketch") ; « Terminer l'esquisse » passe la main à la boîte d'extrusion, qui écrit le code.
 import * as THREE from 'three'; import { SketchMarks } from './sketch_marks.js';
-import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick, ellipseClick, ellipseOutline } from './sketch_tools.js';
+import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, ellipseClick, ellipseOutline } from './sketch_tools.js';
 import { parseDim, dimOk } from './expr.js'; import { splitIntoFaces, closesByEnds } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo, forgetSketch } from './sketch_history.js';
 import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js'; import { snapPoint, faceCornerPoint, gridPoint } from './sketch_snap.js';
 import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc } from './sketch_arcs.js'; import { filletClick, filletApply } from './sketch_fillet.js'; import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { rayFlip, drawnAngle } from './sketch_angle.js'; import { dropAuto, releaseAuto } from './sketch_auto.js'; import { startTrace, renameSides } from './face_names.js';
-import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction }; import { SketchGrid, drawingBox } from './sketch_grid.js'; import { toolHelp } from './toolbar.js';
+import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction }; import { splineClick, endSpline, splines, splineDistance, usesPoint } from './sketch_splines.js'; import { SketchGrid, drawingBox } from './sketch_grid.js'; import { toolHelp } from './toolbar.js';
 import { ellipseGeo, freeOvals, offCurve } from './sketch_curves.js'; import { descOf, profileUse } from './sketch_parse.js'; import { curveCandidates, addCurveConstraint } from './sketch_curve_cons.js'; import { intersectPart, slice, splitFixed, modelSnap } from './sketch_intersect.js';
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
 
-const $ = (id) => document.getElementById(id); const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
+const $ = (id) => document.getElementById(id), fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
 
 export { planarFace, basePlanes, frameCode } from './planes.js';
-
-// ---------- Éditeur d'esquisse ----------
 export class SketchEditor extends SketchMarks {
   constructor(ctx) {
     super();
@@ -24,7 +22,7 @@ export class SketchEditor extends SketchMarks {
   // data : esquisse relue du code (sketch_parse.js) ; editing : { name } pour la réécrire.
   start(plane, planeCode, data = null, editing = null, faceLoops = null) {
     this.plane = plane; this.planeCode = planeCode; this.editing = editing; this.faceLoops = faceLoops;
-    this.pts = []; this.lines = []; this.circles = []; this.arcs = []; this.ellipses = []; this.cons = []; this.loops = []; this.refKeys = null;
+    this.pts = []; this.lines = []; this.circles = []; this.arcs = []; this.ellipses = []; this.cons = []; this.loops = []; this.refKeys = null; this.splines = undefined; this.spl = null;
     if (data) Object.assign(this, structuredClone(data));
     this.trace = data?.trace ?? startTrace(this);
     this.tool = data ? 'select' : 'rect'; this.chain = null; this.pending = null; this.hover = null; this.sel = []; this.dof = null; this.error = null; this.asking = null; this.code = null;
@@ -114,6 +112,7 @@ export class SketchEditor extends SketchMarks {
       const d = Math.min(...arcPoints(this, i).map((p) => d2(p, q)));
       if (d < t && (!best || d < best.d)) best = { kind: 'a', i, d };
     });
+    if (pick) splines(this).forEach((_, i) => { const d = splineDistance(this, i, q); if (d < t && (!best || d < best.d)) best = { kind: 's', i, d }; });
     return best;
   }
 
@@ -177,6 +176,7 @@ export class SketchEditor extends SketchMarks {
     if (e.target.closest('input:not([type=checkbox]),select,.cm-editor')) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); (e.shiftKey ? sketchRedo : sketchUndo)(this); return; }
     if (typedDims(this, e)) return;
+    if (this.spl && ['Enter', 'Escape'].includes(e.key)) { e.preventDefault(); if (endSpline(this)) this.changed(); else this.redraw(); return; } // courbe terminée, ouverte
     if (e.key === 'Escape') {
       // Échap annule le tracé en cours, puis revient à Sélection ; il ne quitte jamais l'esquisse (le travail serait perdu).
       if (this.chain || this.pending != null) { this.dropPending(); this.chain = null; this.redraw(); } else { this.sel = []; if (this.tool !== 'select') this.setTool('select'); else this.redraw(); }
@@ -187,12 +187,12 @@ export class SketchEditor extends SketchMarks {
   }
   project() { if (projectFace(this)) this.changed(); } intersect() { const e = intersectPart(this); if (e) { this.toolError = e; this.redraw(); } else this.changed(); } // Intersecter : section de la pièce par le plan
   remove() { if (deleteSelection(this)) { this.asking = null; this.changed(); } }
-  setTool(t) { this.toolError = this.filletFrom = null; this.dropPending(); this.tool = t; this.chain = null; this.spl = null; this.redraw(); }
+  setTool(t) { const drawn = endSpline(this); this.toolError = this.filletFrom = null; this.dropPending(); this.tool = t; this.chain = null; if (drawn) this.changed(); else this.redraw(); }
   // Premier clic d'un rectangle ou d'un cercle abandonné : retire le point s'il ne sert à rien.
   dropPending() {
     const i = this.pending; this.pending = null; this.pending2 = null;
     if (i == null || i !== this.pts.length - 1 || i === 0) return;
-    const used = this.lines.some((l) => l.includes(i)) || this.circles.some((c) => c.c === i) || this.arcs.some((a) => [a.c, a.a, a.b].includes(i)) || this.ellipses.some((e) => e.c === i || e.a === i) || this.cons.some((c) => c.refs.includes(i));
+    const used = this.lines.some((l) => l.includes(i)) || this.circles.some((c) => c.c === i) || this.arcs.some((a) => [a.c, a.a, a.b].includes(i)) || this.ellipses.some((e) => e.c === i || e.a === i) || this.cons.some((c) => c.refs.includes(i)) || usesPoint(this, i);
     if (!used) this.pts.pop();
   }
 
@@ -302,7 +302,7 @@ export class SketchEditor extends SketchMarks {
 
   // Profil pour l'extrusion : points résolus, boucles et cercles, code let%sketch.
   finish(kind = 'extrude') {
-    if (this.solving && !this.pendingFinish) { this.waitFinish = kind; return true; } // cote tapée puis Entrée aussitôt : fin après la résolution
+    if (endSpline(this)) this.changed(); if (this.solving && !this.pendingFinish) { this.waitFinish = kind; return true; } // cote tapée puis Entrée aussitôt : fin après la résolution
     if (this.pendingFinish) { this.pendingFinish = kind; return true; } // Terminer puis E aussitôt : la dernière demande l'emporte
     if (['extrude', 'revolve', 'loft', 'keep'].includes(kind) && !this.error && !this.split && splitIntoFaces(this)) { this.pendingFinish = kind; this.changed(); return true; } // régions du dessin, puis fin après résolution
     const rib = (['rib', 'pipe', 'sweep'].includes(kind) && (this.openLines().length || (kind !== 'rib' && this.pipeSegments().length)) && !this.error) || (kind === 'holes' && this.freePoints().length && !this.error);
@@ -340,7 +340,7 @@ export class SketchEditor extends SketchMarks {
     const chain = this.chain ?? [], seqs = this.loops.map((l) => loopPoints(this, l));
     const inLoop = (a, b) => (chain.includes(a) && chain.includes(b)) || seqs.some((l) => l.some((p, k) => { const r = l[(k + 1) % l.length]; return (p === a && r === b) || (p === b && r === a); }));
     this.lines.forEach(([a, b], i) => seg([this.pts[a], this.pts[b]], col('l', i), !inLoop(a, b) && !this.openProfile?.includes(a < b ? `${a},${b}` : `${b},${a}`)));
-    for (const l of this.loops) for (const it of l) if (it.s) seg(splinePoints(this, it.s), 0x1f6feb, false);
+    splines(this).forEach((s, i) => seg(splinePoints(this, s), col('s', i), false));
     for (const i of freeOvals(this)) { const l = ellipseOutline(this, this.ellipses[i]); seg([...l, l[0]], col('e', i), false); }
     if (this.spl?.length > 1) seg(splinePoints(this, this.spl), 0x1f6feb, true);
     this.arcs.forEach((_, i) => seg(arcPoints(this, i), col('a', i), !this.openArcs?.has(i) && !seqs.some((l) => l.includes(this.arcs[i].a) && l.includes(this.arcs[i].b)))); // arc tracé (profil) : plein

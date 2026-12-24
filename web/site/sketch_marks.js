@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { TYPED, lineRef } from './sketch_input.js';
 import { TWO_CLICK, rubberShape } from './sketch_tools.js';
+import { usesPoint } from './sketch_splines.js';
 import { snapPoint } from './sketch_snap.js';
 import { tangentRubber, tangentAt, tangentGeom } from './sketch_tangent.js';
 import { arcPoints, loopPoints, loopOutline } from './sketch_arcs.js';
@@ -210,7 +211,7 @@ export class SketchMarks {
   // Distance du point p à la droite de la ligne l.
   pointLine(p, l) { const [a, b] = this.lines[l], A = this.pts[a], B = this.pts[b], P = this.pts[p], L = Math.hypot(B.x - A.x, B.y - A.y) || 1; return Math.abs((B.x - A.x) * (P.y - A.y) - (B.y - A.y) * (P.x - A.x)) / L; }
   // Points isolés (outil Point) : centres de perçages.
-  freePoints() { return this.pts.map((_, i) => i).filter((i) => !this.lines.some((l) => l.includes(i)) && !this.circles.some((c) => c.c === i) && !this.arcs.some((a) => [a.c, a.a, a.b].includes(i))); }
+  freePoints() { return this.pts.map((_, i) => i).filter((i) => !this.lines.some((l) => l.includes(i)) && !this.circles.some((c) => c.c === i) && !this.arcs.some((a) => [a.c, a.a, a.b].includes(i)) && !usesPoint(this, i)); }
   // Arcs hors de toute boucle, en segments de 5° au plus (bouts exacts) : coude arrondi d'un tuyau.
   openArcSegments() {
     const inLoop = new Set(this.loops.flatMap((l) => l.filter((it) => typeof it !== 'number' && !it.s).map((it) => it.a ?? it.r)));
