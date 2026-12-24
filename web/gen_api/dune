@@ -16,6 +16,7 @@
    %{dep:../../src/core/sketch.mli}
    %{dep:../../src/core/face.mli}
    %{dep:../../src/core/rim.mli}
+   %{dep:../../src/core/edge.mli}
    %{dep:../../src/geom/v2.mli}
    %{dep:../../src/geom/v3.mli}
    %{dep:../../src/geom/plane.mli}

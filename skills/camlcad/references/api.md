@@ -180,6 +180,10 @@ module Rim : sig
   val frame : Shape.t -> int -> Frame.t               (* centre du k-ième bord rond, z vers l'extérieur *)
   val ball : Shape.t -> int -> Frame.t   (* repère au centre de la k-ième sphère : port d'une rotule *)
 end
+module Edge : sig
+  val between : ?concave:bool -> Shape.t -> string -> string -> Frame.t   (* arête de deux faces nommées : z le long, x dans la première, y vers la seconde *)
+  val length : Shape.t -> string -> string -> float
+end
 ```
 
 ```ocaml
@@ -192,6 +196,17 @@ let bossage ~longueur ~largeur ~epaisseur =
   let dessus = Face.at corps "d/haut" centre in
   let h = Float.abs (Face.upto dessus corps "g/bas") in
   Shape.(corps - (cylinder ~r:2. ~h:(h +. 0.2) () |> translate (V3.v 0. 0. (-.h -. 0.1)) |> place dessus))
+```
+
+```ocaml
+(* Arrondi d'une arête vive, qui suit les cotes de la pièce. *)
+let arrondi ~r piece a b =
+  let coin = Profile.(rect ~w:(r +. 0.01) ~h:(r +. 0.01) () |> translate (V2.v (-0.01) (-0.01))) in
+  let outil = Profile.(coin - translate (V2.v r r) (circle ~r)) in
+  let h = Edge.length piece a b +. 0.02 in
+  Shape.(piece - (extrude ~h outil |> translate (V3.v 0. 0. (-0.01)) |> place (Edge.between piece a b)))
+
+let plaque_arrondie ~l = arrondi ~r:3. (Shape.cube (V3.v l 20. 8.)) "haut" "droite"
 ```
 
 - Noms des faces : cube `bas haut avant arriere gauche droite` (avant : -y, gauche : -x) ; cylindre et

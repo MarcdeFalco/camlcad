@@ -128,6 +128,10 @@
     { "n": "balls", "t": "Shape.t -> t list", "d": "Chaque Sphere de l'arbre, dans l'ordre (gauche puis droite, outils retranchés compris) : son centre, son rayon, et pour normal l'axe z du repère où elle est dessinée." },
     { "n": "ball", "t": "Shape.t -> int -> Geom.Frame.t", "d": "ball s k : repère au centre de la sphère k de balls s." }
   ],
+  "Edge": [
+    { "n": "between", "t": "?concave:bool -> Shape.t -> string -> string -> Geom.Frame.t", "d": "between s a b : repère de l'arête entre les faces a et b de s." },
+    { "n": "length", "t": "Shape.t -> string -> string -> float", "d": "Longueur de cette arête (mm) ; 1 pour le solide vide." }
+  ],
   "Geom.V2": [
     { "n": "v", "t": "float -> float -> t", "d": "" },
     { "n": "zero", "t": "t", "d": "" },
