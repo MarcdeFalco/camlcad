@@ -16,7 +16,7 @@ import { groupMenus, shortcutsHelp, foldablePalette } from './toolbar.js';
 import { markingMenu } from './marking.js';
 import { initFiles, saveBlob } from './files.js'; import { initDocuments } from './documents.js'; import { openParams as paramsDialog } from './params.js'; import { showSketch, hideSketch, refreshSketches } from './sketch_overlay.js'; import { importStl, sendImports } from './imports.js'; import { sketchUndo, sketchRedo, savedSketch } from './sketch_history.js'; import { appearanceDialog, applyLook } from './appearance.js'; import { thicknessDialog } from './thickness.js';
 import { jointDialog, linkDialog } from './mech_joint.js'; import { motionStudy } from './mech_study.js';
-import { Timeline, replaceCode, notify, stlBlob, fmt } from './timeline.js';
+import { Timeline, replaceCode, notify, fmt } from './timeline.js';
 import { Viewport } from './viewport.js';
 import { Dialogs } from './dialogs.js';
 import { Mech } from './mech.js';
@@ -24,7 +24,7 @@ import { loftProfiles } from './dialogs_loft.js'; import { shellDialog } from '.
 import { codeEdits, locRangeIn } from './code_edit.js';
 import { Bodies } from './bodies.js';
 import { Inspect } from './inspect.js';
-import { Print3D, drawingDialog } from './print.js';
+import { Print3D, drawingDialog } from './print.js'; import { Exporter } from './export.js';
 import { prepareEdit, sameCode, sketchOf, findSketch, descOf } from './sketch_parse.js';
 import * as feats from './dialogs_features.js';
 import * as paths from './dialogs_paths.js';
@@ -74,7 +74,7 @@ worker.onmessage = ({ data: m }) => {
   }
   if (m.kind === 'sketch') { if (waiter) { const w = waiter; waiter = null; w(m); } else if (verify) { const v = verify; verify = null; openVerified(v, m); } else sketch.onSolved(m); return; }
   if (m.kind === 'edit') { edits.get(m.id)?.(m); edits.delete(m.id); return; }
-  if (m.kind === 'export3mf') { download(new Blob([m.data], { type: 'model/3mf' }), '3mf'); return; }
+  if (exporter.onMessage(m)) return;
   if (m.kind === 'pick') { const k = waitPick; waitPick = null; if (sketch.active) return; if (m.fid >= 0) selectFeature(m.fid, true); if (typeof k === 'string') COMMANDS[k](); return; }
   if (m.kind === 'pose') { mech.onPose(m); return; }
   inflight = false;
@@ -375,11 +375,11 @@ let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résul
   renderTimeline();
 }
 // ---------- Export ----------
-$('export-stl').onclick = () => download(stlBlob(lastMesh), 'stl');
+const exporter = new Exporter({ worker, viewport: vp, dialogs, notify, mesh: () => lastMesh, name: () => docName(), download: (b, ext, name) => download(b, ext, name), highlight: () => { if (selected != null) featureMesh(selected, 0); } });
+$('export-stl').onclick = () => exporter.stl(); $('export-3mf').onclick = () => exporter.threemf();
 $('print3d').onclick = () => print.open(); $('undo').onclick = () => (sketch.active ? sketchUndo(sketch) : undo(view)); $('redo').onclick = () => (sketch.active ? sketchRedo(sketch) : redo(view)); // en esquisse : ses propres tracés
 $('drawing').onclick = () => drawingDialog({ viewport: vp, dialogs, notify, mesh: () => lastMesh, name: () => docName(), download });
 const download = (blob, ext, name) => saveBlob(blob, `${name ?? (docName())}.${ext}`);
-$('export-3mf').onclick = () => worker.postMessage({ kind: 'export3mf', id: 0, overrides: [] });
 // ---------- Documents ----------
 async function loadDoc(name, code) {
   if (sketch.active) sketch.stop();

@@ -1,12 +1,13 @@
 // Scénario 4 : export STL par le bouton ; le fichier téléchargé est un STL binaire valide.
 import { test, expect } from './fixtures.js';
-import { open, triangles } from './lib.js';
+import { open, triangles, shot } from './lib.js';
+import { stlOf } from './geometry.js';
 import { readFile } from 'node:fs/promises';
 
 test('export STL', async ({ page }) => {
   await open(page, 'support');
   const n = await triangles(page);
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'STL' }).click()]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#export-stl').click()]);
   expect(dl.suggestedFilename()).toBe('support.stl');
   const buf = await readFile(await dl.path());
   const count = buf.readUInt32LE(80);
@@ -20,4 +21,41 @@ test('export STL', async ({ page }) => {
     max[c] = Math.max(max[c], x);
   }
   expect(max.map(Math.round)).toEqual([60, 25, 30]);
+});
+
+// Une boîte à vis creuse (vide fermé) et son bouchon posé à côté : deux corps séparés.
+test('pièce en deux corps : un STL par corps, deux objets dans le 3MF', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.locator('.cm-content').click(); await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.insertText(`open Cad
+let model : Shape.t Doc.t =
+  let at x y z s = Shape.translate (Geom.V3.v x y z) s in
+  let%feat boite = Shape.(cube (Geom.V3.v 20. 20. 20.) - (cube (Geom.V3.v 16. 16. 16.) |> at 2. 2. 2.)) in
+  let%feat bouchon = Shape.cylinder ~r:5. ~h:8. () |> at 40. 10. 0. in
+  Doc.return Shape.(bouchon + boite)
+`);
+  await expect(page.locator('#timeline .feat')).toHaveCount(2);
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+  const got = []; page.on('download', (d) => got.push(d));
+  await page.locator('#export-stl').click();
+  await expect(page.locator('#export-bodies li')).toHaveCount(2);
+  await expect(page.locator('#export-bodies li').first()).toContainText('20 × 20 × 20 mm, 3.9 cm³'); // vide compté
+  await page.locator('#export-bodies li').nth(1).hover(); await shot(page, '430-export-corps');
+  await page.getByRole('button', { name: 'Exporter' }).click();
+  await expect.poll(() => got.length).toBe(2);
+  expect(got.map((d) => d.suggestedFilename())).toEqual(['nouveau-corps1.stl', 'nouveau-corps2.stl']);
+  const [a, b] = await Promise.all(got.map(async (d) => stlOf(await readFile(await d.path()))));
+  expect([a.closed, b.closed]).toEqual([true, true]);
+  expect(a.volume).toBeCloseTo(8000 - 4096, 1); expect(a.max[0]).toBeCloseTo(20, 3);
+  expect(b.min[0]).toBeCloseTo(35, 2); expect(b.max[2]).toBeCloseTo(8, 3);
+  // Un seul fichier : les deux corps, comme avant.
+  await page.locator('#export-stl').click(); await page.locator('#export-files').selectOption('one');
+  await page.getByRole('button', { name: 'Exporter' }).click(); await expect.poll(() => got.length).toBe(3);
+  expect(got[2].suggestedFilename()).toBe('nouveau.stl');
+  expect(stlOf(await readFile(await got[2].path())).volume).toBeCloseTo(a.volume + b.volume, 1);
+  // 3MF : un objet par corps.
+  await page.locator('#export-3mf').click(); await expect.poll(() => got.length).toBe(4);
+  const xml = (await readFile(await got[3].path())).toString('latin1');
+  expect(xml.match(/<object /g)).toHaveLength(2); expect(xml.match(/<item /g)).toHaveLength(2);
+  await expect(page.locator('#notice')).toContainText('2 objets séparés');
 });

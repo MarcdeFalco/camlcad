@@ -15,6 +15,11 @@ type obj = {
 
 val obj : ?color:int * int * int -> ?transform:Geom.Frame.t -> string -> Cad.Mesh.t -> obj
 
+val bodies : ?color:int * int * int -> string -> Cad.Mesh.t -> obj list
+(** Un objet par corps séparé ({!Cad.Mesh.split}), à sa place : [nom] s'il n'y en a qu'un,
+    sinon [nom-1], [nom-2]… du plus gros au plus petit. Un trancheur peut alors les déplacer
+    et les régler séparément (un bouchon et sa bouteille). *)
+
 val to_string : obj list -> string
 val to_file : string -> obj list -> unit
 

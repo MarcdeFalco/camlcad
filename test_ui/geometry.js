@@ -3,8 +3,16 @@ import { readFile } from 'node:fs/promises';
 
 // Bouton STL, puis { n, tris: [[[x,y,z]×3]], closed, volume (mm³), min, max }.
 export async function exportStl(page) {
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'STL', exact: true }).click()]);
-  const buf = await readFile(await dl.path()), n = buf.readUInt32LE(80), tris = [];
+  const down = page.waitForEvent('download'), files = page.locator('#export-files');
+  await page.locator('#export-stl').click();
+  // Plusieurs corps séparés : le dialogue propose un fichier par corps ; ici, un seul pour tout.
+  if (await Promise.race([down.then(() => false), files.waitFor().then(() => true, () => false)])) { await files.selectOption('one'); await page.getByRole('button', { name: 'Exporter' }).click(); }
+  const dl = await down;
+  return stlOf(await readFile(await dl.path()));
+}
+// STL binaire lu : triangles, volume, boîte, fermé.
+export function stlOf(buf) {
+  const n = buf.readUInt32LE(80), tris = [];
   for (let i = 0; i < n; i++) tris.push([0, 1, 2].map((k) => [0, 1, 2].map((c) => buf.readFloatLE(84 + 50 * i + 12 + 12 * k + 4 * c))));
   // Fermé et bien orienté : chaque arête parcourue autant de fois dans un sens que dans l'autre.
   const edges = new Map(), min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]; let volume = 0;

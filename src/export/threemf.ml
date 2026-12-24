@@ -7,6 +7,11 @@ type obj = {
 
 let obj ?color ?(transform = Geom.Frame.world) name mesh = { name; mesh; color; transform }
 
+let bodies ?color name mesh =
+  match Cad.Mesh.split mesh with
+  | [] | [ _ ] -> [ obj ?color name mesh ]
+  | ms -> List.mapi (fun i m -> obj ?color (Printf.sprintf "%s-%d" name (i + 1)) m) ms
+
 (* CRC-32 (polynôme 0xEDB88320), table calculée à la demande. *)
 let crc_table =
   lazy

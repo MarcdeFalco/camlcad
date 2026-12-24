@@ -77,10 +77,11 @@ menu circulaire au clic droit dans la vue, frise en bas, annuler / rétablir (�
   F ajuster, ? la liste.
 - **Fichier** : Ouvrir… un .ml, Enregistrer le code ; le dernier document est repris au
   rechargement de la page.
-- **Export** STL (solide) et 3MF (solide, ou pièces d'un mécanisme placées à la pose
+- **Export** STL (pièce en plusieurs corps séparés, comme un bouchon et sa bouteille : un
+  fichier par corps ou un seul pour tout) et 3MF (un objet par corps, ou pièces d'un mécanisme placées à la pose
   courante avec leurs couleurs, pour l'impression en place).
 
-Fichiers : `toplevel.ml` (worker, protocole en tête), `hook/` (rendez-vous
+Fichiers : `toplevel.ml` (worker, protocole en tête), `js_msg.ml` (messages JS), `hook/` (rendez-vous
 `model`), `site/` (HTML ; `main.js` : worker, code, résultats, commandes ; `viewport.js` : vue three.js, cube de vue ;
 `timeline.js` : frise, navigateur, menu ; `dialogs.js` : dialogues de commande ; `sketch.js` ; `mech.js` ;
 `worker.js` qui charge manifold-3d puis le toplevel).

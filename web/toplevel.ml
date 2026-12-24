@@ -6,6 +6,7 @@
            {kind:"pose", id, overrides}       (mécanisme : pilotes → pose résolue)
            {kind:"pick", id, point:[x,y,z]}   (feature sous un point de la surface)
            {kind:"export3mf", id}             (dernier résultat ; mécanisme : pièces à la pose courante)
+           {kind:"bodies", id}                (corps séparés du dernier solide)
            {kind:"edit", id, code, op, fid, index?, value?, name?, on?}
              (réécrit [code] pour la feature [fid] du dernier journal, voir Cad.Source_edit ;
               op : "literals" | "set_literal" | "promote" | "use_param" | "suppress" | "rename" | "delete")
@@ -17,7 +18,8 @@
            mécanisme : {kind:"result", mode:"mech", parts, coords:[{name, lo, hi, unit}], matrices, interferences, pose}
            {kind:"pose", id, ok, matrices, interferences, pose, error}
            {kind:"pick", id, fid}             (fid = -1 si aucune)
-           {kind:"export3mf", id, data}       (Uint8Array, paquet 3MF)
+           {kind:"export3mf", id, data, objects}  (Uint8Array, paquet 3MF ; nombre d'objets)
+           {kind:"bodies", id, bodies:[{vertices, triangles, volume}]}
            {kind:"sketch", id, ok, points:[[x,y]], radii, dof, redundant, code, error}
            {kind:"edit", id, op, ok, code, error, literals:[{value, int, label, before, text, after}]}
    [journal] : JSON de [Cad.Journal_json] ; [error] : null ou {message, line, col, end_line, end_col}. *)
@@ -29,10 +31,7 @@ module E = Cad.Eval.Make (K)
 
 let now () = Js.float_of_number (Js.Unsafe.meth_call (Js.Unsafe.get Js.Unsafe.global "performance") "now" [||])
 let t0 = now ()
-let num f = Js.Unsafe.inject (Js.number_of_float f)
-let str s = Js.Unsafe.inject (Js.string s)
-let post (o : < > Js.t) transfer = Js.Unsafe.meth_call Js.Unsafe.global "postMessage" [| Js.Unsafe.inject o; transfer |]
-let obj kvs = Js.Unsafe.obj (Array.of_list kvs)
+open Js_msg
 
 (* Le ppx camlcad, branché sur le préprocesseur du toplevel. *)
 let () =
@@ -44,15 +43,6 @@ let () =
 let cache = E.create ()
 let last_shape : Cad.Shape.t option ref = ref None
 let last_journal : Cad.Doc.journal option ref = ref None
-
-let mesh_msg (m : Cad.Mesh.t) kvs =
-  let typed name n = Js.Unsafe.new_obj (Js.Unsafe.get Js.Unsafe.global name) [| num (float n) |] in
-  let v = typed "Float32Array" (Array.length m.vertices) in
-  Array.iteri (fun i x -> Js.Unsafe.set v i (Js.number_of_float x)) m.vertices;
-  let t = typed "Uint32Array" (Array.length m.triangles) in
-  Array.iteri (fun i x -> Js.Unsafe.set t i (Js.number_of_float (float x))) m.triangles;
-  let transfer = Js.Unsafe.inject (Js.array [| Js.Unsafe.get v "buffer"; Js.Unsafe.get t "buffer" |]) in
-  (obj (("vertices", Js.Unsafe.inject v) :: ("triangles", Js.Unsafe.inject t) :: kvs), transfer)
 
 let error_obj message (loc : (int * int) * (int * int)) =
   let (l0, c0), (l1, c1) = loc in
@@ -75,7 +65,6 @@ module A = Cad_mech.Assembly
 
 let last_asm : A.t option ref = ref None
 let last_pose : A.pose ref = ref []
-let jsarr l = Js.Unsafe.inject (Js.array (Array.of_list l))
 
 let pose_fields a pose =
   let mats =
@@ -238,12 +227,12 @@ let feature id fid =
           in
           post o transfer)
 
-(* Export 3MF : le solide courant, ou les pièces du mécanisme à la pose
-   courante (une pièce = un objet, avec sa couleur : impression en place). *)
+(* Export 3MF : les corps séparés du solide courant, ou les pièces du mécanisme à la pose
+   courante (un corps ou une pièce = un objet, avec sa couleur : impression en place). *)
 let export3mf id =
   let objs =
     match (!last_shape, !last_asm) with
-    | Some s, _ -> [ Cad_export.Threemf.obj ~color:(79, 134, 198) "piece" (E.mesh cache s) ]
+    | Some s, _ -> Cad_export.Threemf.bodies ~color:(79, 134, 198) "piece" (E.mesh cache s)
     | None, Some a ->
         List.map
           (fun ((p : Cad_mech.Part.t), f) -> Cad_export.Threemf.obj ?color:p.color ~transform:f p.name (E.mesh cache p.shape))
@@ -251,10 +240,20 @@ let export3mf id =
     | None, None -> []
   in
   let bytes = Cad_export.Threemf.to_string objs in
-  let n = String.length bytes in
-  let u = Js.Unsafe.new_obj (Js.Unsafe.get Js.Unsafe.global "Uint8Array") [| num (float n) |] in
+  let u = Js.Unsafe.new_obj (Js.Unsafe.get Js.Unsafe.global "Uint8Array") [| num (float (String.length bytes)) |] in
   String.iteri (fun i c -> Js.Unsafe.set u i (Char.code c)) bytes;
-  post (obj [ ("kind", str "export3mf"); ("id", id); ("data", Js.Unsafe.inject u) ]) (jsarr [ Js.Unsafe.get u "buffer" ])
+  post
+    (obj [ ("kind", str "export3mf"); ("id", id); ("data", Js.Unsafe.inject u); ("objects", num (float (List.length objs))) ])
+    (jsarr [ Js.Unsafe.get u "buffer" ])
+
+(* Corps séparés du solide courant, pour un STL par corps. *)
+let bodies id =
+  let ms = match !last_shape with Some s -> Cad.Mesh.split (E.mesh cache s) | None -> [] in
+  let parts = List.map (fun m -> mesh_msg m [ ("volume", num (Cad.Mesh.volume m)) ]) ms in
+  let buffers = List.concat_map (fun (_, tr) -> Array.to_list (Js.to_array (Js.Unsafe.coerce tr))) parts in
+  post
+    (obj [ ("kind", str "bodies"); ("id", id); ("bodies", jsarr (List.map (fun (o, _) -> Js.Unsafe.inject o) parts)) ])
+    (jsarr buffers)
 
 (* ---------- Réécritures depuis la frise et le panneau « Modifier » ---------- *)
 let edit id (d : Js.Unsafe.any) =
@@ -385,6 +384,7 @@ let () =
          | "params" -> run id (overrides_of d) 0.
          | "pose" -> pose id (overrides_of d)
          | "export3mf" -> export3mf id
+         | "bodies" -> bodies id
          | "sketch" -> sketch id (Js.Unsafe.get d "sketch")
          | "edit" -> edit id d
          | "pick" ->

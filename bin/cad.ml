@@ -41,7 +41,7 @@ let () =
         if !json then print_endline (Journal_json.of_result r);
         let s = match r with Ok (s, _) -> s | Error e -> fail e in
         let mesh = E.mesh cache s in
-        ([ Cad_export.Threemf.obj ~color:(79, 134, 198) n mesh ], mesh)
+        (Cad_export.Threemf.bodies ~color:(79, 134, 198) n mesh, mesh)
     | None, Some m -> (
         let r = Doc.run ~overrides m in
         if !json then print_endline (Journal_json.of_result r);
