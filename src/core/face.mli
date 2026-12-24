@@ -11,11 +11,14 @@
     - [Extrude] : bas, haut ; puis, sans torsion, ni dépouille, ni échelle du haut, un flanc
       par côté des polygones du profil (dans l'ordre de [Profile.view], unions et
       différences parcourues) ;
+    - [Revolve] : un disque ou une couronne par côté du profil perpendiculaire à l'axe (dans
+      l'ordre de [Profile.view]) ; puis, si l'angle est inférieur à 360°, les deux bouts ;
     - [Loft] : le premier profil (vers l'arrière), le dernier (vers l'avant) ;
+    - [Cavity] : celles du corps, rentrées de l'épaisseur (ouvertures : juste au-dehors) ;
     - [Union], [Intersection] : celles de gauche puis de droite ; [Difference] : de même,
       celles de droite retournées (une face de l'outil devient une paroi du trou) ;
     - [Place], [Mirror], [Scale] : celles de l'enfant, transformées.
-    Les autres (sphère, révolution, balayage, maillage) n'en ont pas.
+    Les autres (sphère, balayage, maillage) n'en ont pas.
 
     Une face est un plan orienté : sa normale sort de la matière. Rien n'est découpé : une
     face recouverte par une union reste dans la liste. *)
@@ -39,6 +42,21 @@ val distance : Geom.Frame.t -> Shape.t -> int -> float
     plan de la face [k] de [s]. Sert à l'extrusion « jusqu'à une face » (Black Book ch. 3,
     Extent « To ») : la hauteur suit la face quand un paramètre la déplace. Lève
     [Invalid_argument] comme {!frame}. *)
+
+val corners : Shape.t -> int -> Geom.V3.t list
+(** Sommets de la face [k] (dans le monde), dans l'ordre de leur contour : les quatre coins
+    d'une face de cube ou d'un flanc d'extrusion, les sommets des polygones du profil pour le
+    bas et le haut d'une extrusion (tous les polygones, trous compris) ou les bouts d'un
+    lissage ; liste vide pour un cylindre ou une face sans sommet connu. Comme pour
+    {!planes}, rien n'est découpé : un coin recouvert par une union reste. Lève
+    [Invalid_argument] comme {!frame}. *)
+
+val corner_x : Shape.t -> int -> int -> float
+val corner_y : Shape.t -> int -> int -> float
+(** [corner_x s k i], [corner_y s k i] : coordonnées du sommet [i] de la face [k] dans le
+    repère {!frame}[ s k] (une esquisse posée sur la face y accroche ses points : ils
+    suivent la face quand un paramètre l'allonge). Lèvent [Invalid_argument] si la face ou
+    le sommet n'existe pas. *)
 
 val find : ?eps:float -> Shape.t -> plane -> int option
 (** Numéro de la première face de [s] qui porte ce plan (même normale, même plan, à [eps]

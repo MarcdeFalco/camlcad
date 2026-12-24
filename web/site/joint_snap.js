@@ -150,11 +150,13 @@ export class JointSnap {
   clearMarks() { this.marks.forEach((g) => this.drop(g)); this.marks = []; }
   mark(ps) { this.clearMarks(); this.marks = ps.filter(Boolean).map((p) => this.draw(p, 0x1f6feb)); }
 }
-// Vrais sommets d'un contour (il y tourne de plus de 25°) et milieux de ses vraies arêtes : les
-// petits segments qui suivent une courbe (filet coupé, arrondi) n'en sont pas.
-function corners(l) {
+// Vrais sommets d'un contour (il y tourne de plus de 35°) et milieux de ses vraies arêtes : les
+// petits segments qui suivent une courbe (filet coupé, arrondi) n'en sont pas. Les éclats de
+// moins de 1 % du tour, dont la direction ne veut rien dire, sont d'abord fondus.
+function corners(all) {
+  const tour = all.reduce((s, p, i) => s + p.distanceTo(all[(i + 1) % all.length]), 0), l = all.filter((p, i) => p.distanceTo(all[(i + all.length - 1) % all.length]) > tour / 100); if (l.length < 3) return [];
   const n = l.length, e = l.map((p, i) => l[(i + 1) % n].clone().sub(p)), len = e.map((v) => v.length());
-  const sharp = l.map((_, i) => e[i].angleTo(e[(i + n - 1) % n]) > (25 * Math.PI) / 180);
+  const sharp = l.map((_, i) => e[i].angleTo(e[(i + n - 1) % n]) > (35 * Math.PI) / 180);
   return l.map((p, i) => { const real = (sharp[i] && sharp[(i + 1) % n]) || len[i] > 3 * Math.max(len[(i + 1) % n], len[(i + n - 1) % n]); return { a: sharp[i] && p, m: real && p.clone().addScaledVector(e[i], 0.5) }; });
 }
 // Centre calculé sur des facettes : au centième, sans poussière dans le code.

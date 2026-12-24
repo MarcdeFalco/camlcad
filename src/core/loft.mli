@@ -11,6 +11,13 @@ val offset_outline : float -> Geom.V2.t list -> Geom.V2.t list
     vers l'intérieur), coins en onglet (sommets sur les bissectrices). Valable tant que le
     décalage ne fait pas disparaître de côté. *)
 
+val area : Geom.V2.t array -> float
+(** Aire signée d'un contour, positive dans le sens direct. *)
+
+val triangulate : Geom.V2.t array -> (int * int * int) list
+(** Triangulation par oreilles d'un contour simple donné dans le sens direct : triangles
+    directs, indices dans le tableau. *)
+
 val mesh : (Geom.Frame.t * Geom.V2.t list) list -> Mesh.t
 (** Maillage fermé, orienté (normales sortantes) du solide réglé passant par les contours,
     chacun dans le plan xy de son repère, dans l'ordre de la liste. Les contours sont

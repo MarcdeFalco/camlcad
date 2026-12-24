@@ -76,7 +76,7 @@ let oblong : Sketch_desc.t =
   { points = [| (0., 0., true); (30., 0., true); (0., 5., false); (0., -5., false); (30., -5., false); (30., 5., false) |];
     lines = [| (3, 4); (5, 2) |];
     circles = [||];
-    arcs = [| (0, 2, 3); (1, 4, 5) |]; ellipses = [||];
+    arcs = [| (0, 2, 3, None); (1, 4, 5, None) |]; ellipses = [||];
     constraints =
       Sketch_desc.
         [ { kind = "arc_radius"; refs = [ 0 ]; value = Some 5.; expr = None }; { kind = "tangent_arc"; refs = [ 0; 0 ]; value = None; expr = None };
@@ -295,4 +295,50 @@ let%expect_test "longues listes écrites par paquets" =
   [%expect {|
     let* 8, constrain 3, let+ 1, and* 133
     dof 69
+    |}]
+
+(* Nez de l'avion du Black Book ch. 9 : quart d'ellipse (37,5 × 10) fermé par deux lignes. *)
+let%expect_test "arc d'ellipse : quart, tangentes" =
+  let d =
+    { Sketch_desc.points = [| (0., 0., true); (-37.5, 0., true); (0., 9., false) |]; lines = [| (1, 0); (0, 2) |]; circles = [||];
+      arcs = [| (0, 2, 1, Some 0) |]; ellipses = [| (0, 1, 10.) |];
+      constraints = [ { Sketch_desc.kind = "vertical"; refs = [ 1 ]; value = None; expr = None } ]; loops = [ [ P 0; A 0 ] ] }
+  in
+  let show d =
+    match Sketch_desc.solve d with
+    | Error e -> print_endline e
+    | Ok s ->
+        let area = match Cad.Profile.view s.profile with Polygon ps -> Cad.Loft.area (Array.of_list ps) | _ -> nan in
+        Printf.printf "aire %.2f, ddl %d, redondantes %d" area s.dof s.redundant;
+        Array.iter (fun (p : Geom.V2.t) -> Printf.printf " (%.3f, %.3f)" p.x p.y) s.points;
+        print_newline ()
+  in
+  show d;
+  print_string (Sketch_desc.to_code d);
+  (* Aile : ellipse 10 × 2 en x = 50, deux tangentes menées de (67, 0) : contacts en x = 50 + 100/17. *)
+  let c kind refs = { Sketch_desc.kind; refs; value = None; expr = None } in
+  show
+    { Sketch_desc.points = [| (50., 0., true); (40., 0., true); (67., 0., true); (55., 1.7, false); (55., -1.7, false) |];
+      lines = [| (2, 3); (4, 2) |]; circles = [||]; arcs = [| (0, 3, 4, Some 0) |]; ellipses = [| (0, 1, 2.) |];
+      constraints = [ c "tangent_ellipse" [ 0; 0; 3 ]; c "tangent_arc" [ 1; 0 ] ]; loops = [ [ P 2; A 0 ] ] };
+  [%expect {|
+    aire 294.15, ddl 0, redondantes 0 (0.000, 0.000) (-37.500, 0.000) (0.000, 10.000)
+        let open Sketch.Syntax in
+        let* p0 = Sketch.point ~fixed:true 0. 0.
+        and* p1 = Sketch.point ~fixed:true (-37.5) 0.
+        and* p2 = Sketch.point 0. 9.
+        in
+        let* l0 = Sketch.line p1 p0
+        and* l1 = Sketch.line p0 p2
+        in
+        let* e0 = Sketch.ellipse p0 p1 10.
+        in
+        let* a0 = Sketch.oval_arc e0 p2 p1
+        in
+        let+ () =
+          Sketch.constrain
+            Sketch.[ vertical l1 ]
+        in
+        Sketch.(path [ pt p0; along a0 ])
+    aire 71.43, ddl 0, redondantes 0 (50.000, 0.000) (40.000, 0.000) (67.000, 0.000) (55.882, 1.617) (55.882, -1.617)
     |}]

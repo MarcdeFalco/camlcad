@@ -108,10 +108,11 @@ module Make (K : Kernel.S) = struct
           | Place (f, a) -> K.transform f (solid c a)
           | Mirror (n, a) -> K.mirror ~normal:n (solid c a)
           | Scale (f, a) -> K.scale f (solid c a)
-          | Loft l ->
+          | Cavity { t; openings; body } -> K.of_mesh (Hollow.cavity ~t ~openings (K.to_mesh (solid c body)))
+          | Loft { sections = l; smooth } ->
               let outline p = Loft.outline ~segments:(segments q ~r:(radius p) ~deg:360.) p in
               let ls = List.filter_map (fun (f, p) -> Option.map (fun o -> (f, o)) (outline p)) l in
-              if List.length ls <> List.length l then K.empty else K.of_mesh (Loft.mesh ls)
+              if List.length ls <> List.length l then K.empty else K.of_mesh (if smooth then Loft_smooth.mesh ls else Loft.mesh ls)
           | Sweep (p, path) -> (
               match Loft.outline ~segments:(segments q ~r:(radius p) ~deg:360.) p with
               | None -> K.empty
@@ -140,9 +141,9 @@ module Make (K : Kernel.S) = struct
           match Shape.view s with
           | Empty | Cube _ | Cylinder _ | Sphere _ | Mesh _ -> ()
           | Extrude { profile = p; _ } | Revolve { profile = p; _ } | Sweep (p, _) -> profile p
-          | Loft l -> List.iter (fun (_, p) -> profile p) l
+          | Loft { sections; _ } -> List.iter (fun (_, p) -> profile p) sections
           | Union (a, b) | Difference (a, b) | Intersection (a, b) -> shape a; shape b
-          | Place (_, a) | Mirror (_, a) | Scale (_, a) -> shape a)
+          | Place (_, a) | Mirror (_, a) | Scale (_, a) | Cavity { body = a; _ } -> shape a)
     in
     List.iter shape keep;
     (* Un même solide peut être rangé sous deux termes (a + vide = a) : on ne le rend que si

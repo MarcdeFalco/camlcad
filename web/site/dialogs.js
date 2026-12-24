@@ -16,6 +16,8 @@ const named = (code) => /^[a-z_][\w']*$/.test(code);
 const planDecl = (plan, code) => (named(code) ? '' : `  let ${plan} = ${code} in\n`);
 
 export const OPS = { join: 'Joindre', cut: 'Couper', intersect: 'Intersection' };
+// « esquisse (2 contours, 1 cercle) » ; les ellipses seulement s'il y en a.
+const contents = (sk) => { const n = (k, w) => `${k} ${w}${k > 1 ? 's' : ''}`, e = sk.ellipses?.length; return `esquisse (${n(sk.loops.length, 'contour')}, ${n(sk.circles.length, 'cercle')}${e ? `, ${n(e, 'ellipse')}` : ''})`; };
 const OP_COLOR = { join: 0x2ecc71, cut: 0xe74c3c, intersect: 0x3d8bff };
 
 // ---------- Contrôles ----------
@@ -61,7 +63,7 @@ export class Dialogs {
   close(silent) {
     this.setPreview(null);
     if (this.gizmo) { this.gizmo.dispose(); this.gizmo = null; }
-    this.canvasClick = null; this.planePick = null;
+    this.canvasClick = this.planePick = this.sketchPick = null;
     if (!this.box.hidden) {
       this.box.hidden = true; this.box.replaceChildren(); this.current = null;
       const x = this.ctx.onCloseExtra; this.ctx.onCloseExtra = null; x?.(); // nettoyage propre au dialogue (mesure, coupe…)
@@ -78,7 +80,7 @@ export class Dialogs {
 
   // ---------- Primitives ----------
   primitive(kind) {
-    const P = { op: 'join', pos: { x: 0, y: 0, z: 0 }, l: 20, w: 20, h: 10, r: 10, R: 15, rt: 3, pitch: 8, turns: 4 };
+    const P = { op: 'join', axis: 'z', pos: { x: 0, y: 0, z: 0 }, l: 20, w: 20, h: 10, r: 10, R: 15, rt: 3, pitch: 8, turns: 4 };
     const preview = () => {
       let g;
       if (kind === 'box') { g = new THREE.BoxGeometry(P.l, P.w, P.h); g.translate(P.l / 2, P.w / 2, P.h / 2); }
@@ -89,6 +91,7 @@ export class Dialogs {
         g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24 * P.turns, P.rt, 8);
       }
       else g = new THREE.SphereGeometry(P.r, 32, 16);
+      if (P.axis === 'x') g.rotateY(Math.PI / 2); else if (P.axis === 'y') g.rotateX(-Math.PI / 2);
       g.translate(P.pos.x, P.pos.y, P.pos.z);
       this.setPreview(new THREE.Mesh(g), OP_COLOR[P.op]);
     };
@@ -104,6 +107,7 @@ export class Dialogs {
     const empty = this.ctx.isEmpty();
     this.open(title, [
       ...dims,
+      ...(['cylinder', 'torus', 'coil'].includes(kind) ? [row('Axe', choice({ z: 'Z', x: 'X', y: 'Y' }, P.axis, (v) => { P.axis = v; preview(); }))] : []),
       row(kind === 'sphere' || kind === 'torus' ? 'Centre' : 'Position', xyz(P.pos, preview)),
       row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; preview(); })),
     ], {
@@ -112,6 +116,7 @@ export class Dialogs {
         if (kind === 'coil' && !(P.pitch > 2 * P.rt)) { this.ctx.notify('Ressort : le pas doit dépasser le diamètre du fil.', true); return false; }
         if ({ box: ['l', 'w', 'h'], cylinder: ['r', 'h'], sphere: ['r'], torus: ['R', 'rt'], coil: ['R', 'rt', 'pitch'] }[kind].some((k) => !(P[k] > 0)) || (kind === 'torus' && P.rt >= P.R)) { this.ctx.notify(kind === 'torus' && P.rt >= P.R ? 'Tore : le tube doit être plus fin que le rayon de l’axe.' : 'Dimensions : des valeurs strictement positives (une boîte plate ne donne pas de solide).', true); return false; }
         const n = this.ctx.nextIndex(), name = { box: 'boite', cylinder: 'cylindre', sphere: 'sphere', torus: 'tore', coil: 'ressort' }[kind] + n;
+        const turn = { z: '', x: ' |> rotate ~axis:Geom.V3.ey ~deg:90.', y: ' |> rotate ~axis:Geom.V3.ex ~deg:(-90.)' }[P.axis]; // l'axe z amené sur x ou y
         const at = P.pos.x || P.pos.y || P.pos.z ? ` |> translate ${v3(P.pos.x, P.pos.y, P.pos.z)}` : '';
         const shape = {
           box: `cube ${v3(P.l, P.w, P.h)}`, cylinder: `cylinder ~r:${lit(P.r)} ~h:${lit(P.h)} ()`, sphere: `sphere ~r:${lit(P.r)}`,
@@ -119,7 +124,7 @@ export class Dialogs {
           // Ressort : cercle décalé de l'axe, extrudé en tournant d'un tour par pas (hélice).
           coil: `extrude ~twist:${lit(360 * P.turns)} ~h:${lit(P.pitch * P.turns)} (Profile.translate (Geom.V2.v ${lit(P.R)} 0.) (Profile.circle ~r:${lit(P.rt)}))`,
         }[kind];
-        this.ctx.insert(`  let%feat ${name} = Shape.(${shape}${at}) in\n`, name, P.op, n);
+        this.ctx.insert(`  let%feat ${name} = Shape.(${shape}${turn}${at}) in\n`, name, P.op, n);
       },
     });
     preview();
@@ -187,13 +192,13 @@ export class Dialogs {
     const opSel = choice(OPS, P.op, (v) => {
       P.op = v;
       // Couper part en général d'une face, vers l'intérieur de la matière.
-      if (v === 'cut' && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; }
+      if (v === 'cut' && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; P.inward = true; }
       preview();
     });
     dirSel = choice(DIRS, P.dir, (v) => { P.dir = v; preview(); });
     const hIn = num(P.h, (v) => { P.h = v; preview(); this.gizmo?.set(P.dir === 'flip' ? -v : v); }, { min: 0 });
     this.open('EXTRUSION', [
-      row('Profil', el('span', { className: 'hint', textContent: `esquisse (${sk.loops.length} contour${sk.loops.length > 1 ? 's' : ''}, ${sk.circles.length} cercle${sk.circles.length > 1 ? 's' : ''})` })),
+      row('Profil', el('span', { className: 'hint', textContent: contents(sk) })),
       ...(choosable ? [row('Régions', el('span', { className: 'profiles', title: 'Régions à extruder : cliquez-les dans la vue, ou cochez-les (1 : la plus extérieure)' }, ...boxes.map((b, i) => el('label', {}, b, ` ${i + 1} `))))] : []),
       row('Direction', dirSel),
       row('Distance', hIn, el('span', { className: 'unit', textContent: 'mm' }),
@@ -243,11 +248,11 @@ export class Dialogs {
       const pts = sk.loops.length ? sk.loops.flat() : sk.circles, f = sk.frame;
       const c = pts.reduce((a, p) => ({ x: a.x + p.x / pts.length, y: a.y + p.y / pts.length }), { x: 0, y: 0 });
       const origin = f.origin.clone().addScaledVector(f.x, c.x).addScaledVector(f.y, c.y);
-      this.gizmo = distanceHandle(this.ctx.viewport, { origin, dir: f.z, value: P.h, onChange: (v) => {
+      this.gizmo = distanceHandle(this.ctx.viewport, { origin, dir: f.z, value: P.h, onClick: (e) => regionClick?.(e), onChange: (v) => {
         if (v < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (v > 0 && P.dir === 'flip') { P.dir = 'one'; dirSel.value = 'one'; }
         P.h = Math.abs(v); hIn.value = String(P.h); preview();
       }, onType: (x) => {
-        if (x < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (x > 0 && P.dir === 'flip') { P.dir = 'one'; dirSel.value = 'one'; } // négatif : de l'autre côté
+        if (x < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (x > 0 && P.dir === 'flip' && !P.inward) { P.dir = 'one'; dirSel.value = 'one'; } // négatif : de l'autre côté ; « 30 » tapé après Couper reste vers la matière
         P.h = Math.abs(x); hIn.value = String(P.h); this.gizmo?.set(P.dir === 'flip' ? -P.h : P.h); preview(); } });
       window.camlcadGizmo = this.gizmo; // inspection (tests)
     }
@@ -288,7 +293,7 @@ export class Dialogs {
       this.setPreview(g, OP_COLOR[P.op]);
     };
     this.open('RÉVOLUTION', [
-      row('Profil', el('span', { className: 'hint', textContent: `esquisse (${sk.loops.length} contour${sk.loops.length > 1 ? 's' : ''}, ${sk.circles.length} cercle${sk.circles.length > 1 ? 's' : ''})` })),
+      row('Profil', el('span', { className: 'hint', textContent: contents(sk) })),
       row('Axe', choice(Object.fromEntries(Object.entries(axes).map(([k, v]) => [k, v.name])), P.axis, (v) => { P.axis = v; preview(); })),
       row('Angle', num(P.deg, (v) => { P.deg = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: '°' })),
       row('Symétrique', Object.assign(el('input', { type: 'checkbox', id: 'revolve-sym' }), { onchange: (e) => { P.sym = e.target.checked; preview(); } })),
@@ -306,42 +311,6 @@ export class Dialogs {
         this.ctx.insert(code, name, P.op, n);
       },
     });
-    preview();
-  }
-
-  // ---------- Plan décalé (construction) ----------
-  offsetPlane(done) {
-    const P = { ref: 'XY', d: 10 };
-    const N = { XY: [0, 0, 1], XZ: [0, -1, 0], YZ: [1, 0, 0] };
-    const preview = () => {
-      const g = new THREE.PlaneGeometry(40, 40); const m = new THREE.Mesh(g), n = new THREE.Vector3(...N[P.ref]);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); m.position.copy(n.multiplyScalar(P.d));
-      this.setPreview(m, 0xe0a030);
-    };
-    const refSel = choice({ XY: 'Plan XY', XZ: 'Plan XZ', YZ: 'Plan YZ' }, P.ref, (v) => { P.ref = v; preview(); });
-    this.open('PLAN DÉCALÉ', [
-      row('Référence', refSel),
-      row('Distance', num(P.d, (v) => { P.d = v; preview(); }), el('span', { className: 'unit', textContent: 'mm' })),
-    ], { key: 'offsetplane', ok: () => done(`Geom.Plane.offset ${litp(P.d)} Geom.Plane.${P.ref.toLowerCase()}`) });
-    // Plan d'origine cliqué dans le navigateur pendant le dialogue : la référence (comme Fusion).
-    this.planePick = (k) => { if (!N[k]) return false; P.ref = k; refSel.value = k; preview(); return true; };
-    preview();
-  }
-
-  // ---------- Plan à un angle (construction) ----------
-  // Plan d'origine tourné autour de son axe x ou y local ; done(repère three.js).
-  anglePlane(done) {
-    const P = { ref: 'XY', axis: 'x', deg: 45 };
-    const frame = () => {
-      const b = basePlanes[P.ref].frame, ax = P.axis === 'x' ? b.x : b.y, q = new THREE.Quaternion().setFromAxisAngle(ax, (P.deg * Math.PI) / 180);
-      return { origin: b.origin.clone(), x: b.x.clone().applyQuaternion(q), y: b.y.clone().applyQuaternion(q), z: b.z.clone().applyQuaternion(q) };
-    };
-    const preview = () => { const f = frame(), m = new THREE.Mesh(new THREE.PlaneGeometry(40, 40)); m.matrixAutoUpdate = false; m.matrix.makeBasis(f.x, f.y, f.z); this.setPreview(m, 0xe0a030); };
-    this.open('PLAN À UN ANGLE', [
-      row('Référence', choice({ XY: 'Plan XY', XZ: 'Plan XZ', YZ: 'Plan YZ' }, P.ref, (v) => { P.ref = v; preview(); })),
-      row('Axe', choice({ x: 'x du plan', y: 'y du plan' }, P.axis, (v) => { P.axis = v; preview(); })),
-      row('Angle', num(P.deg, (v) => { P.deg = v; preview(); }), el('span', { className: 'unit', textContent: '°' })),
-    ], { key: 'angleplane', ok: () => done(frame()) });
     preview();
   }
 

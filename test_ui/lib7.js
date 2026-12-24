@@ -1,5 +1,6 @@
 // Aides des scénarios d'assemblage (ch. 7), en plus de lib.js : points d'une pièce à l'écran,
 // lecture des positions du mécanisme (sans agir dessus).
+import { readFile, writeFile } from 'node:fs/promises';
 export * from './lib.js';
 import { worldPoint, sketchPoint, humanSketch } from './lib.js';
 
@@ -61,7 +62,7 @@ export async function approach(page, at, scale = 8) {
 
 // ---------- Gestes de modelage répétés dans les assemblages ----------
 import { expect } from '@playwright/test';
-import { cmd, humanClick, shot } from './lib.js';
+import { code, cmd, humanClick, shot } from './lib.js';
 export const ok = async (page) => { await page.getByRole('button', { name: 'OK' }).click(); };
 export const feats = (page, n) => expect(page.locator('#timeline .feat')).toHaveCount(n);
 // Ouvre une esquisse sur un plan du navigateur (« Plan XZ », « plan5 »), grille d'accroche au millimètre.
@@ -136,10 +137,20 @@ export async function turn(page, v) {
   await page.locator('.cubeface', { hasText: from.length ? 'Avant' : v }).click(); await settle(page);
   for (const k of from) { await page.locator(`.cubearrow.${k}`).click(); await settle(page); }
 }
-// Mise au point d'un scénario : reprend un code enregistré au lieu de rejouer le modelage.
-export async function load(page, file) {
-  const pick = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Ouvrir' }).click(); await (await pick).setFiles(file);
-  await expect(page.locator('#status')).toContainText('pièces', { timeout: 60000 }); await page.waitForTimeout(3000);
+// Étapes : un long exercice est coupé en plusieurs fichiers. Le scénario qui finit une étape vérifie
+// que le code obtenu au clic est celui de etapes/NOM.ml ; le suivant ouvre ce fichier et continue.
+// La chaîne reste donc prouvée depuis le document vide. ETAPES=1 récrit les fichiers (à relire).
+const stepFile = (name) => new URL(`./etapes/${name}.ml`, import.meta.url).pathname;
+// Nombres au centième : la dernière décimale d'une résolution n'est pas une différence.
+const rounded = (c) => c.replace(/-?\d+\.\d*/g, (x) => String(Math.round(Number(x) * 100) / 100 + 0)).trim();
+export async function etape(page, name) {
+  await page.waitForTimeout(500);
+  if (process.env.ETAPES) { await writeFile(stepFile(name), await code(page)); return; }
+  expect(rounded(await code(page))).toBe(rounded(await readFile(stepFile(name), 'utf8')));
+}
+export async function reprendre(page, name) {
+  const pick = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Ouvrir' }).click(); await (await pick).setFiles(stepFile(name));
+  await expect(page.locator('#status')).toContainText('pièces', { timeout: 60000 }); await page.waitForTimeout(1000);
 }
 
 // Attend que la vue soit immobile (rotation du cube, amorti) : comme on attend pour viser.

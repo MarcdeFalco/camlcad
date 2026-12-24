@@ -69,6 +69,8 @@ let distance m p =
   for t = 0 to n_triangles m - 1 do
     let i, j, k = triangle m t in
     let q = closest_on_triangle p (vertex m i) (vertex m j) (vertex m k) in
-    best := Float.min !best (Geom.V3.dist p q)
+    let d = Geom.V3.dist p q in
+    (* Triangle dégénéré (union de faces presque confondues) : [nan], ses voisins ont ses bords. *)
+    if d < !best then best := d
   done;
   !best

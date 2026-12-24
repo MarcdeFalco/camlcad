@@ -107,8 +107,10 @@ val translate : Geom.V3.t -> t -> t
 val rotate : axis:Geom.V3.t -> deg:float -> t -> t  (* autour d'un axe passant par l'ORIGINE *)
 val mirror : normal:Geom.V3.t -> t -> t             (* plan par l'origine, de normale donnée *)
 val scale : ?about:Geom.V3.t -> Geom.V3.t -> t -> t
-val loft : (Geom.Plane.t * Profile.t) list -> t     (* profils simples (polygone, cercle) *)
+val loft : ?smooth:bool -> (Geom.Plane.t * Profile.t) list -> t  (* profils simples ; ~smooth:true : flancs lisses par tous les profils *)
 val sweep : Profile.t -> Geom.V3.t list -> t        (* profil simple le long d'une ligne brisée *)
+val shell : t:float -> openings:Geom.Frame.t list -> t -> t   (* coque : paroi t, faces planes ouvertes (Face.frame feature k) *)
+val cavity : t:float -> openings:Geom.Frame.t list -> t -> t  (* le vide seul, à retrancher : Shape.(corps + anse - cavity ~t:1. ~openings corps) *)
 val of_mesh : Mesh.t -> t                            (* ex. Shape.of_mesh (Cad_export.Stl.of_file "x.stl") *)
 ```
 
@@ -128,6 +130,9 @@ des parenthèses) ; l'arithmétique flottante `+.` `-.` `*.` `/.` reste disponib
 - Ordre des faces : cube −z, +z, −y, +y, −x, +x ; cylindre bas, haut ; extrusion bas, haut, puis un flanc
   par côté des polygones du profil ; union / différence : gauche puis droite (droite retournée) ;
   placements traversés. `Face.planes s` les liste, `Face.find s plan` retrouve un numéro.
+- `Face.corners s k` : sommets de la face (monde) ; `Face.corner_x s k i`, `Face.corner_y s k i` : sommet `i` dans le
+  repère `Face.frame s k`. Une esquisse sur une face y cale un point (cotes `hdistance`/`vdistance` depuis l'origine) :
+  il suit la face quand un paramètre l'allonge.
 - `Face.distance f s k : float` : distance signée, le long de z du repère `f`, jusqu'au plan de la face `k` ;
   `extrude ~h:(Float.abs (Face.distance plan boite 1))` monte « jusqu'à » la face et la suit.
 
@@ -163,7 +168,8 @@ val point : ?fixed:bool -> float -> float -> point t     (* valeurs INITIALES *)
 val line : point -> point -> line t
 val circle : ?fixed_radius:bool -> point -> float -> circle t
 val arc : point -> point -> point -> arc t   (* arc c a b : centre c, de a vers b, sens trigo *)
-val ellipse : point -> point -> float -> ellipse t
+val ellipse : point -> point -> float -> ellipse t   (* centre, bout du grand axe, demi-petit axe *)
+val oval_arc : ellipse -> point -> point -> arc t    (* arc de l'ellipse, sens trigo ; s'emploie avec along / back *)
 val start_ / end_ : line -> point     val center : circle -> point
 val arc_center / arc_start / arc_end : arc -> point
 
@@ -173,6 +179,7 @@ fix p x y  coincident p q  horizontal l  vertical l  distance p q d  length l d
 equal_length l1 l2  parallel l1 l2  perpendicular l1 l2  angle l1 l2 deg
 on_line p l  point_line_distance p l d  midpoint p l  radius c r  equal_radius c1 c2
 on_circle p c  tangent l c  concentric c1 c2  arc_radius a r  tangent_arc l a
+on_ellipse p e  tangent_ellipse l e p (* p : point de contact *)
 symmetric p q l  hdistance p q dx (* x q - x p, signé *)  vdistance p q dy
 
 (* régions (résultat de l'esquisse) *)
@@ -217,6 +224,13 @@ val Gear.spur : ?pressure_angle:float -> ?backlash:float -> ?flank_points:int ->
                 module_:float -> teeth:int -> unit -> Cad.Profile.t   (* centré, dent sur +x *)
 val Gear.pitch_radius / tip_radius / root_radius : module_:float -> teeth:int -> float
 val Gear.center_distance : module_:float -> int -> int -> float       (* m (z1 + z2) / 2 *)
+(* Roues prêtes : droite (moyeu : diamètre, longueur) et conique à axes perpendiculaires, posée
+   sur son dessous, sommet du cône à [mount] au-dessus (au moins bevel_mount) *)
+val Gear.wheel : ?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float * float ->
+  module_:float -> teeth:int -> width:float -> unit -> Cad.Shape.t
+val Gear.bevel : ?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float -> ?mount:float ->
+  module_:float -> teeth:int -> mate:int -> width:float -> unit -> Cad.Shape.t
+val Gear.bevel_mount : module_:float -> teeth:int -> mate:int -> float
   (* Invalid_argument si teeth < 4 ou module_ <= 0 *)
 
 (* Thread : filetage ISO à 60°, axe Z de 0 à h *)

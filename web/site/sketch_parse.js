@@ -1,6 +1,6 @@
 import { frameFromNumbers } from './planes.js';
 import { evalExpr } from './expr.js';
-import { fromSolver } from './sketch_angle.js';
+import { fromSolver, solverCons } from './sketch_angle.js';
 
 // Relecture d'une esquisse écrite par l'éditeur (format de Cad.Sketch_desc.to_code) pour la
 // rouvrir à la souris (« Modifier l'esquisse », Black Book ch. 2). Le code reste la source :
@@ -28,16 +28,19 @@ export function parseSketch(text, params = []) {
   for (const m of text.matchAll(/\b(c\d+) = Sketch\.circle (p\d+) (\(?-?[\d.]+\)?)/g)) circles[idx(m[1])] = { c: idx(m[2]), r: num(m[3]) };
   for (const m of text.matchAll(/\b(e\d+) = Sketch\.ellipse (p\d+) (p\d+) (\(?-?[\d.]+\)?)/g)) ellipses[idx(m[1])] = { c: idx(m[2]), a: idx(m[3]), ry: num(m[4]) };
   for (const m of text.matchAll(/\b(a\d+) = Sketch\.arc (p\d+) (p\d+) (p\d+)/g)) arcs[idx(m[1])] = { c: idx(m[2]), a: idx(m[3]), b: idx(m[4]) };
+  for (const m of text.matchAll(/\b(a\d+) = Sketch\.oval_arc (e\d+) (p\d+) (p\d+)/g)) arcs[idx(m[1])] = { c: ellipses[idx(m[2])]?.c, a: idx(m[3]), b: idx(m[4]), e: idx(m[2]) };
   // Contraintes : une liste « Sketch.[ … ] », ou plusieurs (paquets de 30, voir Sketch_desc.to_code).
   for (const cl of text.matchAll(/Sketch\.\[([\s\S]*?)\]/g)) for (const item of cl[1].split(';').map((s) => s.trim()).filter(Boolean)) {
     const w = item.split(/\s+/), kind = w[0], refs = [];
-    let k = 1; while (k < w.length && /^[plca]\d+$/.test(w[k])) refs.push(idx(w[k++]));
+    let k = 1; while (k < w.length && /^[plcae]\d+$/.test(w[k])) refs.push(idx(w[k++]));
     const rest = w.slice(k).join(' ');
     if (!rest) cons.push({ kind, refs });
     else if (/^\(?-?[\d.]+\)?$/.test(rest)) cons.push({ kind, refs, value: num(rest) });
     else { const expr = rest.replace(/^\((.*)\)$/, '$1'), v = evalExpr(expr, params); cons.push({ kind, refs, value: kind === 'radius' ? v : v, expr }); }
   }
   for (let i = 0; i < cons.length; i++) cons[i] = fromSolver(cons[i], lines); // angle dessiné (sketch_angle.js)
+  // Sommet de la face d'appui (« Face.corner_x … ») : valeur reprise de la position écrite.
+  for (const c of cons) if (c.expr?.startsWith('Face.') && !Number.isFinite(c.value) && pts[c.refs[0]] && pts[c.refs[1]]) c.value = c.kind === 'hdistance' ? pts[c.refs[1]].x - pts[c.refs[0]].x : pts[c.refs[1]].y - pts[c.refs[0]].y;
   const reg = /Sketch\.\((.*)\)\s*$/.exec(text.trim());
   if (!reg) return null;
   // Listes « loop [ … ] » et « path [ … ] » (une courbe y porte sa propre liste) : crochets appariés.
@@ -49,6 +52,7 @@ export function parseSketch(text, params = []) {
     let d = 0, cur = '';
     for (const ch of body) { if (ch === '[') d++; if (ch === ']') d--; if (ch === ';' && d === 0) { items.push(cur.trim()); cur = ''; } else cur += ch; }
     if (cur.trim()) items.push(cur.trim());
+    if (!items.length) { re.lastIndex = i; continue; } // « loop [] » : une esquisse de lignes ouvertes, sans contour
     loops.push(m[1] === 'loop' ? items.map(idx) : items.map((it) => {
       const sp = /^spline \[(.*)\]$/.exec(it);
       if (sp) return { s: sp[1].split(';').map((x) => idx(x.trim())) };
@@ -65,7 +69,8 @@ export function parseSketch(text, params = []) {
 // Plan d'une esquisse : le repère placé par la feature qui l'utilise (« place X »), avec X
 // défini par « let X = … in » (plan d'origine, plan décalé, ou repère littéral d'une face).
 export function sketchPlane(code, name, planes) {
-  const use = new RegExp(`\\b${name}\\b[^\\n]*\\|> place ([a-z_][\\w']*)\\)`).exec(code) ?? new RegExp(`\\b${name}\\b[\\s\\S]{0,400}?\\|> place ([a-z_][\\w']*)\\)`).exec(code);
+  // Profil d'un lissage : « (plan, esquisse) » ; sinon « place X » dans la même feature.
+  const use = new RegExp(`\\(([a-z_][\\w']*), ${name}\\)`).exec(code) ?? new RegExp(`\\b${name}\\b[^\\n]*\\|> place ([a-z_][\\w']*)\\)`).exec(code) ?? new RegExp(`\\b${name}\\b(?:(?!let%)[\\s\\S]){0,400}?\\|> place ([a-z_][\\w']*)\\)`).exec(code);
   // Esquisse terminée que rien n'utilise encore : son plan est déclaré juste avant elle.
   const before = !use && new RegExp(`let ([a-z_][\\w']*) = [^\\n]* in\\n\\s*let%sketch ${name} =`).exec(code);
   if (!use && !before) return null;
@@ -98,4 +103,13 @@ export function sketchOf(code, feat) {
   const m = new RegExp(`let%feat ${feat} =([\\s\\S]{0,600}?)\\n  in\\n|let%feat ${feat} =([^\\n]*) in\\n`).exec(code);
   const body = m && (m[1] ?? m[2]); const s = body && /\b(esquisse\d+)\b/.exec(body);
   return s ? s[1] : null;
+}
+// Description pour le solveur (Cad.Sketch_desc) des structures de l'éditeur.
+export function descOf(ed) {
+  return {
+    points: ed.pts.map((p) => [p.x, p.y, p.fixed]),
+    lines: ed.lines, circles: ed.circles.map((c) => [c.c, c.r]), arcs: ed.arcs.map((a) => (a.e == null ? [a.c, a.a, a.b] : [a.c, a.a, a.b, a.e])), ellipses: (ed.ellipses ?? []).map((e) => [e.c, e.a, e.ry]),
+    constraints: ed.cons.map(solverCons), // angle dessiné → angle des directions (sketch_angle.js)
+    loops: ed.loops,
+  };
 }

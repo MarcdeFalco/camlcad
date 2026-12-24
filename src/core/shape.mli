@@ -38,9 +38,10 @@ val scale : ?about:Geom.V3.t -> Geom.V3.t -> t -> t
     [f.x], [f.y], [f.z] ; [V3.v k k k] est l'homothétie de rapport [k]. Un facteur
     négatif retourne aussi la pièce ; un facteur nul donne un solide vide. *)
 
-val loft : (Geom.Plane.t * Profile.t) list -> t
+val loft : ?smooth:bool -> (Geom.Plane.t * Profile.t) list -> t
 (** Lissage (Black Book ch. 3, Loft) : solide réglé passant par les profils, chacun dans
-    son plan, dans l'ordre (voir {!Loft.mesh}). Profils simples seulement (polygone,
+    son plan, dans l'ordre (voir {!Loft.mesh}). [~smooth:true] (Black Book ch. 9) : flancs
+    lisses d'un bout à l'autre, sans arête aux profils intermédiaires (voir {!Loft_smooth}). Profils simples seulement (polygone,
     cercle) ; un profil booléen, ou moins de deux profils, donne un solide vide. *)
 
 val sweep : Profile.t -> Geom.V3.t list -> t
@@ -48,6 +49,16 @@ val sweep : Profile.t -> Geom.V3.t list -> t
     profil, centré sur le départ du chemin dans son plan normal, suit le chemin, coudes en onglet (voir
     {!Loft.sweep_sections}). Solide vide pour un profil booléen ou un chemin de moins de deux
     points. *)
+
+val cavity : t:float -> openings:Geom.Plane.t list -> t -> t
+(** Le vide d'une coque d'épaisseur [t] : le solide rentré de [t], débouchant par les faces
+    planes [openings] (chacune donnée par un plan qui la porte, z sortant :
+    [Face.frame corps k]). Voir {!Hollow.cavity} pour le domaine de validité. *)
+
+val shell : t:float -> openings:Geom.Plane.t list -> t -> t
+(** Coque (Black Book ch. 6, Shell) : [shell ~t ~openings s = s - cavity ~t ~openings s].
+    Pour qu'un ajout reste plein (l'anse d'une cruche) tout en étant coupé à la paroi :
+    [corps + anse - cavity ~t ~openings corps]. *)
 
 val of_mesh : Mesh.t -> t
 (** Solide d'un maillage fermé et orienté, par exemple un STL importé
@@ -73,7 +84,8 @@ type view =
   | Place of Geom.Frame.t * t
   | Mirror of Geom.V3.t * t
   | Scale of Geom.V3.t * t
-  | Loft of (Geom.Frame.t * Profile.t) list
+  | Loft of { sections : (Geom.Frame.t * Profile.t) list; smooth : bool }
+  | Cavity of { t : float; openings : Geom.Frame.t list; body : t }
   | Sweep of Profile.t * Geom.V3.t list
   | Mesh of Mesh.t
 

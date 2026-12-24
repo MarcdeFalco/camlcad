@@ -5,12 +5,11 @@ type t = { center : V3.t; normal : V3.t; r : float }
 (* Paroi cylindrique de [a] à [b] : ce qu'il faut pour trouver l'embouchure d'un trou. *)
 type barrel = { a : V3.t; b : V3.t; br : float }
 
-(* Ce qu'un nœud transmet : ses cercles, ses parois rondes, et les faces planes que [Face] ne
-   donne pas (couronnes d'une révolution). *)
-type parts = { rims : t list; barrels : barrel list; flats : Face.plane list }
+(* Ce qu'un nœud transmet : ses cercles et ses parois rondes. *)
+type parts = { rims : t list; barrels : barrel list }
 
-let none = { rims = []; barrels = []; flats = [] }
-let cat p q = { rims = p.rims @ q.rims; barrels = p.barrels @ q.barrels; flats = p.flats @ q.flats }
+let none = { rims = []; barrels = [] }
+let cat p q = { rims = p.rims @ q.rims; barrels = p.barrels @ q.barrels }
 
 (* Disques d'un profil : centre et rayon. *)
 let rec discs (p : Profile.t) =
@@ -70,8 +69,7 @@ let lathe ps =
         List.filter_map
           (fun ((u : V2.t), (w : V2.t)) ->
             if u.x > 1e-6 && Float.abs (u.x -. w.x) < 1e-9 then Some { a = V3.v 0. 0. u.y; b = V3.v 0. 0. w.y; br = u.x } else None)
-          sides;
-      flats = List.filter_map (fun ((u : V2.t), w) -> Option.map (fun normal -> { Face.normal; point = V3.v 0. 0. u.y }) (flat u w)) sides }
+          sides }
 
 let flip c = { c with normal = V3.neg c.normal }
 
@@ -86,15 +84,14 @@ let mouths planes t =
 
 let map ~point ~dir ~k p =
   { rims = List.map (fun c -> { center = point c.center; normal = V3.normalize (dir c.normal); r = k *. c.r }) p.rims;
-    barrels = List.map (fun t -> { a = point t.a; b = point t.b; br = k *. t.br }) p.barrels;
-    flats = List.map (fun (f : Face.plane) -> { Face.normal = V3.normalize (dir f.normal); point = point f.point }) p.flats }
+    barrels = List.map (fun t -> { a = point t.a; b = point t.b; br = k *. t.br }) p.barrels }
 
 let rec parts (s : Shape.t) =
   match Shape.view s with
   | Cylinder { r; h; center } ->
       let z0 = if center then -.h /. 2. else 0. in
       let a = V3.v 0. 0. z0 and b = V3.v 0. 0. (z0 +. h) in
-      { none with rims = [ { center = a; normal = V3.neg V3.ez; r }; { center = b; normal = V3.ez; r } ]; barrels = [ { a; b; br = r } ] }
+      { rims = [ { center = a; normal = V3.neg V3.ez; r }; { center = b; normal = V3.ez; r } ]; barrels = [ { a; b; br = r } ] }
   | Extrude { profile; h; twist = 0.; scale_top; taper } ->
       let dr = h *. Float.tan (taper *. Float.pi /. 180.) in
       List.fold_left
@@ -102,7 +99,7 @@ let rec parts (s : Shape.t) =
           let a = V3.v c.x c.y 0. and b = V3.v (scale_top *. c.x) (scale_top *. c.y) h and rt = (scale_top *. r) -. dr in
           let top = if rt > 1e-6 then [ { center = b; normal = V3.ez; r = rt } ] else [] in
           cat acc
-            { none with
+            {
               rims = { center = a; normal = V3.neg V3.ez; r } :: top;
               barrels = (if scale_top = 1. && taper = 0. && h > 0. then [ { a; b; br = r } ] else []) })
         none (discs profile)
@@ -110,10 +107,9 @@ let rec parts (s : Shape.t) =
   | Union (a, b) | Intersection (a, b) -> cat (parts a) (parts b)
   | Difference (a, b) ->
       let pa = parts a and pb = parts b in
-      let planes = Face.planes a @ pa.flats in
+      let planes = Face.planes a in
       { rims = pa.rims @ List.concat_map (mouths planes) pb.barrels @ List.map flip pb.rims;
-        barrels = pa.barrels @ pb.barrels;
-        flats = pa.flats @ List.map (fun (f : Face.plane) -> { f with normal = V3.neg f.normal }) pb.flats }
+        barrels = pa.barrels @ pb.barrels }
   | Place (f, c) -> map ~point:(Frame.apply f) ~dir:(Frame.apply_dir f) ~k:1. (parts c)
   | Mirror (m, c) ->
       let m = V3.normalize m in
@@ -121,7 +117,7 @@ let rec parts (s : Shape.t) =
       map ~point:refl ~dir:refl ~k:1. (parts c)
   | Scale (k, c) when k.x = k.y && k.y = k.z && k.x <> 0. ->
       map ~point:(V3.scale k.x) ~dir:(V3.scale (Float.copy_sign 1. k.x)) ~k:(Float.abs k.x) (parts c)
-  | Empty | Cube _ | Sphere _ | Extrude _ | Scale _ | Loft _ | Sweep _ | Mesh _ -> none
+  | Empty | Cube _ | Sphere _ | Extrude _ | Scale _ | Loft _ | Cavity _ | Sweep _ | Mesh _ -> none
 
 let all s = (parts s).rims
 let frame_of c =

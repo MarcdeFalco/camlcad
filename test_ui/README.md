@@ -18,6 +18,15 @@ manifold-3d viennent des CDN. `CAMLCAD_CHROMIUM` choisit un autre exécutable Ch
 (sur le Mac : celui du cache Playwright déjà présent). Sous le bac à sable de Claude Code
 sur macOS, Chromium ne démarre pas : lancer hors bac à sable.
 
+## En CI
+
+Le job `site` construit l'éditeur une fois ; `plan` répartit les fichiers `*.spec.js` entre
+les jobs `ui (1)` à `ui (6)`, équilibrés par les durées des exécutions précédentes
+(`ci_plan.mjs`) ; `bilan` (`ci_bilan.mjs`) échoue si un scénario n'a pas tourné, a été sauté ou
+a échoué. **`bilan` vert = tout est vert.** Un nouveau fichier `*.spec.js` est pris en compte
+sans rien déclarer. Les scénarios ne sont pas lancés quand une PR ne modifie que des `.md`.
+Un échec se relance seul (« Re-run failed jobs »), sans refaire le reste.
+
 | Scénario | Parcours |
 |---|---|
 | `esquisse.spec.js` | Esquisse sur le plan XY, rectangle et cercle (élastique), longueur et rayon, cote modifiée par double-clic sur le dessin, extrusion Joindre ; esquisse sur la face du dessus, cercle, extrusion Couper |
@@ -114,8 +123,15 @@ sur macOS, Chromium ne démarre pas : lancer hors bac à sable.
 | `tuto_face_parametrique.spec.js` | Esquisse sur la face du dessus d'une boîte : écrite sur `Face.frame boite1 1` ; la hauteur (paramètre) passe de 10 à 30, le bossage esquissé suit ; l'esquisse se rouvre sur la face |
 | `tuto_humain_ch6_crochet.spec.js` | Black Book ch. 6, Practical 1 (crochet) au clic humain : ligne partie du quadrant du Ø120, arc 3 points, ajuster sans éclat d'arc, congé R20 entre la ligne et le cercle, tuyau Ø25 balayé d'un seul tenant |
 | `tuto_humain_ch6_ecrou.spec.js` | Black Book ch. 6, Practical 2 (écrou papillon) au clic humain : paramètre D, trapèze accroché à l'axe x et coté en expressions de D, révolution, aile symétrique de 2, symétrie ; D = 14 fait suivre la base |
+| `tuto_humain_ch9_avion.spec.js` | Black Book ch. 9, Practical 1 (avion jouet) au clic humain : ellipses aux axes tapés, quart d'ellipse par Ajuster, lignes accrochées aux points de tangence, cotes depuis l'origine, zoom à la molette sous le curseur, lissages entre plans, aile copiée par symétrie d'un clic sur la pièce, pare-brise coupé ; STL fermé, envergure, volume, symétrie |
+| `tuto_humain_ch9_souris.spec.js` | Black Book ch. 9, Practice 1 (souris) au clic humain : profil de lignes et d'arcs (dos tangent), extrusion symétrique, creux lissé entre une face et un plan décalé, copié en creux par symétrie, fente sur la face inclinée, molette en tore d'axe Y ; STL fermé, profondeurs |
+| `tuto_humain_ch9_bouteille.spec.js` | Black Book ch. 9, Practice 2 (bouteille) au clic humain, aux cotes du plan : demi-profil entièrement contraint, révolution, coque de 1 mm (goulot en `Face.frame revolution1 k`), bouchon à 0,3 mm de jeu, languette par régions cliquées ; STL fermé, paroi, fond, col, jeu |
+| `tuto_humain_ch9_cruche.spec.js` | Black Book ch. 9, Practical 2 (cruche) au clic humain : cinq plans décalés chaînés (distance tapée aussitôt), bec par deux cercles ajustés l'un contre l'autre, lissage lisse des six profils, anse balayée le long d'un arc, coque de 1 mm du lissage seul ; STL exporté relu (`geometry.js`) : fermé, volume, paroi et fond de 1 mm, intérieur dégagé |
 | `tuto_humain_ch2_practical1.spec.js` | Black Book ch. 2, Practical 1 au clic humain : contour de huit lignes à longueurs tapées, calées sur l'horizontale ou la verticale quand le curseur en est proche ; esquisse entièrement contrainte |
 | `tuto_humain_ch7_poignee.spec.js` | Black Book ch. 7, Practical 1 (poignée) au clic humain, depuis un document vide : moyeu, composant « poignée » tourné, encastrement par clic sur deux bords ronds, copie, second encastrement ; position au centième, aucune interférence, jeux, 3MF |
+| `tuto_humain_ch7_f1_1…5` | Black Book ch. 7, Practical 2 (répartiteur de freinage) au clic humain, en cinq étapes : support et barre filetée M14, vérin, liaisons cliquées, second côté copié et barre en vis de pas 2 (un tour : 2 mm), butées, collisions sur ±540°, jeux, 3MF |
+| `tuto_humain_ch7_moteur_1…4` | Black Book ch. 7, Practice 1 (moteur) au clic humain, en quatre étapes : seize pièces, trois engrenages coniques, l'arbre moteur mène les deux galets ; aucune collision sur un tour, jeux, 3MF |
+| `engrenage.spec.js` | Commande Engrenage : roue droite et roue conique |
 | `tuto_humain_ch2_practical2.spec.js` | Black Book ch. 2, Practical 2 au clic humain : Arc tangent de rayon tapé (fin accrochée à l'axe y), congé dans un tracé ouvert, sélection par fenêtre puis symétrie, écart entre deux parallèles ; entièrement contrainte, trois régions |
 | `esquisse_angle.spec.js` | Outil Cote : angle dessiné entre deux lignes qui se touchent (proposé à sa mesure, affiché, modifié et relu tel quel) ; point + ligne = distance au côté |
 | `tuto_humain_ch2_practical3.spec.js` | Black Book ch. 2, Practical 3 au clic humain : 35 à 93° et 7 à 140° tapés (angles dessinés), symétrie par fenêtre, trois arcs tangents R10, R22, R7, tangente et verticale, écart 22 |
@@ -124,5 +140,14 @@ sur macOS, Chromium ne démarre pas : lancer hors bac à sable.
 | `tuto_humain_ch2_practice2.spec.js` | Black Book ch. 2, Practice 2 au clic humain : contour de onze lignes tapées, Arc tangent R20 concave dont la fin tombe sur le bout d'une ligne existante, carré et trous |
 | `tuto_humain_ch2_practice3.spec.js` | Black Book ch. 2, Practice 3 au clic humain : contour de douze lignes tapées, séparations, cercles concentriques et quatre trous |
 | `tuto_humain_ch2_practice4.spec.js` | Black Book ch. 2, Practice 4 au clic humain : profil de chape en U de vingt-quatre lignes tapées, congés R15 et R6 ; entièrement contraint |
+| `tuto_coin_de_face.spec.js` | Point accroché à un coin de la face d'appui : écrit `Face.corner_x/y boite1 1 i`, il suit la face ; la largeur (paramètre) double, le bossage reste dans le coin ; l'esquisse se rouvre |
 | `tuto_regions_clic.spec.js` | Comme dans Fusion : pendant l'extrusion, régions choisies d'un clic dans la vue (anneau seul, puis la couronne ajoutée) |
 | `robustesse.spec.js` | Chasse aux bugs : Échap dans le champ de distance, paramètre hors plage refusé, annuler arrêté au document ouvert, fenêtre étroite, annuler / rétablir en esquisse, renommer avec un nom libre, perçage et pousser/tirer qui suivent leur face, menu d’une esquisse du navigateur, esquisse en cours reprise après rechargement, exception du modèle affichée, modifications enchaînées vite, valeurs impossibles refusées, pièce devenue vide signalée, étape ajoutée pendant un retour arrière, touche effacer du Mac, commande de pièce refusée dans un mécanisme, exports désactivés sous un code en erreur, abandon d’esquisse confirmé |
+
+## Longs exercices en étapes
+
+Un exercice de plus d'une minute est coupé en fichiers `NOM_1…`, `NOM_2…`, lancés séparément en CI.
+Le scénario qui finit une étape vérifie que le code obtenu au clic est celui de `etapes/NOM_k.ml`
+(`etape`, `lib7.js`) ; le suivant ouvre ce fichier (`reprendre`) et continue : la chaîne reste
+prouvée depuis le document vide. Après un changement voulu : `ETAPES=1 npx playwright test NOM`
+récrit les fichiers, à relire avant de les valider.
