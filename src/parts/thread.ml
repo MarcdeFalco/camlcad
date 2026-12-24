@@ -20,14 +20,58 @@ let section ?(segments = 36) ~d ~pitch () =
          let r = r_in +. ((r_out -. r_in) *. tri) and t = 2. *. Float.pi *. u in
          Geom.V2.v (r *. cos t) (r *. sin t)))
 
-let check ~d ~pitch ~h = if d <= 0. || pitch <= 0. || h <= 0. then invalid_arg "Thread : dimension négative ou nulle"
+let check ~d ~pitch ~h =
+  if d <= 0. || pitch <= 0. || h <= 0. then invalid_arg "Thread : dimension négative ou nulle";
+  if 0.6134 *. pitch >= d /. 2. then invalid_arg "Thread : pas trop grand pour ce diamètre (filet plus profond que le rayon)"
 
-let rod ?segments ~d ~pitch ~h () =
-  check ~d ~pitch ~h;
-  Shape.extrude ~twist:(360. *. h /. pitch) ~h (section ?segments ~d ~pitch ())
+(* Barre filetée en hélices : crête et fond du filet, [n] points par tour ; une bande de facettes
+   entre chaque hélice et la suivante. Dépasse de [0, h] des deux côtés, puis est coupée d'équerre.
+   Même phase que l'extrusion de [section] tournée d'un tour par pas : crête à 180° en z = 0. *)
+let helix ~segments:n ~d ~pitch ~h =
+  let r_out = d /. 2. in
+  let r_in = r_out -. (0.6134 *. pitch) in
+  let turns = int_of_float (Float.ceil (h /. pitch)) + 4 in
+  let last = n * turns in
+  (* Points 0..last sur la crête, puis autant au fond, un demi-pas plus haut. *)
+  let vertices = Array.make (3 * ((2 * (last + 1)) + 2)) 0. in
+  let set k x y z = vertices.(3 * k) <- x; vertices.((3 * k) + 1) <- y; vertices.((3 * k) + 2) <- z in
+  let height i = pitch *. ((float i /. float n) -. 2.5) in
+  for i = 0 to last do
+    let t = 2. *. Float.pi *. float (i mod n) /. float n in
+    set i (r_out *. cos t) (r_out *. sin t) (height i);
+    set (last + 1 + i) (r_in *. cos t) (r_in *. sin t) (height i +. (pitch /. 2.))
+  done;
+  let crest i = i and root i = last + 1 + i and low = 2 * (last + 1) in
+  let high = low + 1 in
+  set low 0. 0. (height 0);
+  set high 0. 0. (height last +. (pitch /. 2.));
+  let tris = ref [] in
+  let tri a b c = tris := c :: b :: a :: !tris in
+  let band a b = (* a en dessous, b au-dessus, de i à i + 1 *)
+    let a0, a1 = a and b0, b1 = b in
+    tri a0 a1 b1; tri a0 b1 b0
+  in
+  for i = 0 to last - 1 do
+    band (crest i, crest (i + 1)) (root i, root (i + 1));
+    if i + n < last then band (root i, root (i + 1)) (crest (i + n), crest (i + n + 1))
+  done;
+  (* Bouts : éventails depuis l'axe, sur le premier et le dernier tour. *)
+  for i = 0 to n - 1 do
+    tri low (crest (i + 1)) (crest i);
+    tri high (root (last - n + i)) (root (last - n + i + 1))
+  done;
+  tri low (root 0) (crest n); tri low (crest 0) (root 0);
+  tri high (crest last) (root (last - n)); tri high (root last) (crest last);
+  let bar = Shape.of_mesh { Mesh.vertices; triangles = Array.of_list (List.rev !tris) } in
+  Shape.(bar * cylinder ~r:d ~h ())
 
-let tap ?(clearance = 0.15) ?segments ~d ~pitch ~h () =
+let rod ?(segments = 36) ~d ~pitch ~h () =
   check ~d ~pitch ~h;
-  let h' = h +. 0.02 in
-  Shape.(extrude ~twist:(360. *. h' /. pitch) ~h:h' (section ?segments ~d:(d +. (2. *. clearance)) ~pitch ())
-         |> translate (Geom.V3.v 0. 0. (-0.01)))
+  if segments < 3 then invalid_arg "Thread : au moins 3 segments";
+  helix ~segments ~d ~pitch ~h
+
+let tap ?(clearance = 0.15) ?(segments = 36) ~d ~pitch ~h () =
+  check ~d ~pitch ~h;
+  if segments < 3 then invalid_arg "Thread : au moins 3 segments";
+  (* Dépasse de 0,01 mm à chaque bout ; le filet descend d'autant, bien moins que le jeu. *)
+  Shape.(helix ~segments ~d:(d +. (2. *. clearance)) ~pitch ~h:(h +. 0.02) |> translate (Geom.V3.v 0. 0. (-0.01)))

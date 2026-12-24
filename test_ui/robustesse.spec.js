@@ -285,8 +285,8 @@ test('commande de pièce dans un mécanisme : refusée, le code reste juste', as
   const before = await code(page);
   await page.getByRole('button', { name: 'SOLIDE' }).click();
   await page.getByRole('button', { name: 'Boîte' }).click();
-  await page.getByRole('button', { name: 'OK' }).click();
-  await expect(page.locator('#notice')).toContainText('Document de mécanisme');
+  await expect(page.locator('#notice')).toContainText('Document de mécanisme'); // dès le clic, avant tout dialogue
+  await expect(page.locator('#dialog')).toBeHidden();
   expect(await code(page)).toBe(before);
   await expect(page.locator('#status')).toContainText('pièces');
 });

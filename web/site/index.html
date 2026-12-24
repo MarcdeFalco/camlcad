@@ -60,6 +60,7 @@
         <button data-more data-cmd="thread" title="Tige filetée ISO (M2 à M12), pour visser des pièces imprimées"><i>⌇</i>Filetage</button>
         <button data-more data-cmd="boss" title="Bossage de vissage sur une face plane : vis dans le plastique, insert posé à chaud, nervures"><i>⌾</i>Bossage</button>
         <button data-more data-cmd="snap" title="Clip d’assemblage sur une face plane : crochet, ou logement dans l’autre pièce"><i>⮌</i>Clip</button>
+        <button data-more data-cmd="gear" title="Engrenage à développante : roue droite, ou conique pour un renvoi d'angle"><i>⚙</i>Engrenage</button>
         <button data-cmd="pattern" title="Réseau rectangulaire ou circulaire de la feature sélectionnée"><i>⁙</i>Réseau</button>
         <button data-more data-cmd="grid" title="Motif de trous sur une face : grille d’aération, allègement (hexagones, ronds, carrés)"><i>⬡</i>Motif de trous</button>
         <button data-more data-cmd="mirror" title="Symétrie de la feature sélectionnée par rapport à un plan d'origine"><i>⇋</i>Symétrie</button>
@@ -83,6 +84,9 @@
         <button data-more data-cmd="tangentplane" title="Plan tangent à un cylindre, au point cliqué : percer ou écrire sur un arbre"><i>⌓</i>Plan tangent</button>
         <button data-more data-cmd="pathplane" title="Plan perpendiculaire à un chemin dessiné en esquisse"><i>⟂</i>Plan sur un chemin</button>
       </div><span>CONSTRUIRE</span></div>
+      <div class="group"><div class="tools">
+        <button data-cmd="component" title="Nouveau composant : une autre pièce, modélisée à part puis assemblée par des liaisons"><i>⧇</i>Composant</button>
+      </div><span>ASSEMBLER</span></div>
       <div class="group"><div class="tools">
         <button data-cmd="edit" title="Modifier la feature sélectionnée"><i>✐</i>Feature</button>
         <button data-cmd="params" title="Modifier les paramètres"><i>ƒx</i>Paramètres</button>
@@ -162,8 +166,11 @@
       <div class="group"><div class="tools">
         <button data-cmd="interference" title="Interférences entre pièces à la pose courante"><i>⚠</i>Interférences</button>
         <button data-cmd="explode" title="Vue éclatée : écarter les pièces, animer, exporter en vidéo ou en images"><i>✳</i>Éclater</button>
+        <button data-cmd="gaps" title="Jeux : distance entre pièces voisines, à comparer au jeu d'impression"><i>⇹</i>Jeux</button>
+        <button data-cmd="component" title="Nouveau composant, modélisé dans l'assemblage"><i>⧇</i>Composant</button>
+        <button data-cmd="copycomp" title="Copier les composants choisis, avec leurs liaisons mutuelles"><i>⿻</i>Copier</button>
         <button data-cmd="link" title="Lien de mouvement : une liaison en mène une autre (rapport)"><i>⛓</i>Lien</button>
-        <button data-cmd="joint" title="Nouvelle liaison entre deux pièces (pivot, glissière, encastrement)"><i>⚭</i>Liaison</button>
+        <button data-cmd="joint" title="Nouvelle liaison entre deux pièces (pivot, glissière, vis, encastrement) : cliquez une accroche sur chacune (J)"><i>⚭</i>Liaison</button>
       </div><span>ASSEMBLER</span></div>
       <div class="group"><div class="tools">
         <button data-cmd="measure" title="Mesurer : distance, angle, entraxe, jeu entre deux éléments cliqués, d'une pièce à l'autre (M)"><i>📏</i>Mesurer</button>

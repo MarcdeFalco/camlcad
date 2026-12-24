@@ -26,6 +26,7 @@ external scale_ : raw -> float -> float -> float -> raw = "cc_scale"
 external of_mesh_ : float array -> int array -> raw = "cc_of_mesh"
 external is_empty_ : raw -> bool = "cc_is_empty"
 external volume_ : raw -> float = "cc_volume"
+external min_gap_ : raw -> raw -> float -> float = "cc_min_gap"
 external genus_ : raw -> int = "cc_genus"
 external bbox_ : raw -> float array = "cc_bbox"
 external mesh_ : raw -> float array * int array = "cc_mesh"
@@ -39,18 +40,23 @@ let section_of_contours cs =
 
 let section_offset ~delta s = cs_offset s delta
 let empty = Empty
-let cube ~(size : Geom.V3.t) = M (cube_ size.x size.y size.z)
-let cylinder ~r ~h ~segments = M (cylinder_ h r segments)
-let sphere ~r ~segments = M (sphere_ r segments)
+
+(* Manifold rend un solide « en erreur » pour une construction impossible (section vide, hauteur
+   nulle) ; l'erreur emporterait toute la pièce au premier booléen : c'est un solide vide. *)
+let m x = if is_empty_ x then Empty else M x
+let cube ~(size : Geom.V3.t) = m (cube_ size.x size.y size.z)
+let cylinder ~r ~h ~segments = m (cylinder_ h r segments)
+let sphere ~r ~segments = m (sphere_ r segments)
 
 (* Mêmes choix que Kernel_manifold_js, pour des résultats identiques. *)
 let extrude s ~h ~twist ~scale_top =
   let divisions = if twist = 0. then 0 else int_of_float (Float.ceil (Float.abs twist /. 5.)) in
-  M (extrude_ s h divisions twist scale_top)
+  m (extrude_ s h divisions twist scale_top)
 
 let revolve s ~deg ~segments =
-  let per_turn = max 3 (int_of_float (Float.ceil (float segments *. 360. /. Float.abs deg))) in
-  M (revolve_ s per_turn deg)
+  (* Manifold répartit ce nombre de segments sur [deg] ; à moins de 3 il choisit lui-même. *)
+  let segments = max 3 segments in
+  m (revolve_ s segments deg)
 
 let union a b = match (a, b) with Empty, s | s, Empty -> s | M x, M y -> M (union_ x y)
 let difference a b = match (a, b) with Empty, _ -> Empty | s, Empty -> s | M x, M y -> M (difference_ x y)
@@ -64,13 +70,18 @@ let mirror ~(normal : Geom.V3.t) = function
   | Empty -> Empty
   | M x -> M (mirror_ x normal.x normal.y normal.z)
 
-let scale (f : Geom.V3.t) = function Empty -> Empty | M x -> M (scale_ x f.x f.y f.z)
+let scale (f : Geom.V3.t) = function Empty -> Empty | M x -> m (scale_ x f.x f.y f.z)
 let of_mesh (m : Cad.Mesh.t) =
   if Array.length m.triangles = 0 then Empty
   else let x = of_mesh_ m.vertices m.triangles in if is_empty_ x then Empty else M x
 
 let is_empty = function Empty -> true | M x -> is_empty_ x
 let volume = function Empty -> 0. | M x -> volume_ x
+let min_gap ~search a b =
+  match (a, b) with
+  | M x, M y when not (is_empty_ x || is_empty_ y) -> Float.min search (min_gap_ x y search)
+  | _ -> search
+
 let genus = function Empty -> 0 | M x -> genus_ x
 
 let bbox = function
@@ -85,3 +96,7 @@ let to_mesh = function
   | M x ->
       let vertices, triangles = mesh_ x in
       { Cad.Mesh.vertices; triangles }
+
+(* Blocs « custom » : le ramasse-miettes d'OCaml les libère. *)
+let free (_ : solid) = ()
+let free_section (_ : section) = ()
