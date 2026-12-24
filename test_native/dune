@@ -3,7 +3,7 @@
 ; Lancement : dune build @test_native/runtest-native (Manifold requis).
 
 (executables
- (names laws examples mech skill)
+ (names laws examples mech skill library)
  (libraries kernel_suites kernel_manifold_native))
 
 (rule
