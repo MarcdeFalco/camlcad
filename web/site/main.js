@@ -284,6 +284,7 @@ for (const b of document.querySelectorAll('[data-nav]')) b.onclick = () => {
   else COMMANDS[n]();
 };
 window.addEventListener('keydown', (e) => {
+  if (drawingWs.active) return; // la feuille a ses propres touches : Suppr y effaçait aussi l'étape choisie dans le modèle
   if (e.ctrlKey && e.key === 'e') { e.preventDefault(); toggleCode(); return; }
   if (e.target.closest('input:not([type=checkbox]),select,textarea,.cm-editor')) return;
   // Annuler / rétablir : l'historique du code (toute action de l'éditeur est une réécriture).

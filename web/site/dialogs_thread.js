@@ -3,14 +3,14 @@
 import * as THREE from 'three';
 import { el } from './timeline.js';
 import { num, choice, row, OPS } from './dialogs.js';
-import { lit, litp, v3, v3n } from './dialogs_features.js';
+import { lit, litp, v3, v3n, v3x } from './dialogs_features.js';
 
 // Filetages métriques ISO, pas gros (Cad_parts.Thread.pitch).
 export const METRIC = { M2: [2, 0.4], M2_5: [2.5, 0.45], M3: [3, 0.5], M4: [4, 0.7], M5: [5, 0.8], M6: [6, 1], M8: [8, 1.25], M10: [10, 1.5], M12: [12, 1.75], M14: [14, 2], M16: [16, 2], M20: [20, 2.5] };
 export const METRIC_LABELS = Object.fromEntries(Object.keys(METRIC).map((k) => [k, k.replace('_', '.')]));
 
 // Pièce de révolution bâtie sur z depuis l'origine, mise sur son axe et à sa place : code et aperçu.
-export const placing = (P) => (P.axis === 'X' ? ' |> rotate ~axis:Geom.V3.ey ~deg:90.' : P.axis === 'Y' ? ' |> rotate ~axis:Geom.V3.ex ~deg:(-90.)' : '') + (P.pos.x || P.pos.y || P.pos.z ? ` |> translate ${v3(P.pos)}` : '');
+export const placing = (P) => (P.axis === 'X' ? ' |> rotate ~axis:Geom.V3.ey ~deg:90.' : P.axis === 'Y' ? ' |> rotate ~axis:Geom.V3.ex ~deg:(-90.)' : '') + (P.pos.x || P.pos.y || P.pos.z ? ` |> translate ${v3x(P.pos)}` : '');
 export const placed = (P, mesh) => { const g = new THREE.Group(); g.add(mesh); if (P.axis === 'X') g.rotation.y = Math.PI / 2; if (P.axis === 'Y') g.rotation.x = -Math.PI / 2; g.position.set(P.pos.x, P.pos.y, P.pos.z); return g; };
 
 // Tige filetée (vis) ISO : taille, longueur, position, opération (Black Book ch. 4, Thread).
