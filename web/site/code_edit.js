@@ -11,7 +11,7 @@ export const step = isolateHistory.of('full');
 // ctx : view (CodeMirror), notify(texte, erreur?), changed() (réévaluer tout de suite),
 // beforeInsert() (fin de commande : sélection effacée), component() (définition du composant actif d'un
 // assemblage, voir assembly_code.js ; { error } si aucun n'est actif ; null hors d'un assemblage),
-// newBody(code, feature) (nouveau corps : une pièce de plus dans l'assemblage),
+// newBody(code, { feat, inlay }) (nouveau corps : une pièce de plus dans l'assemblage ; voir components.js),
 // region() (étendue de ses étapes dans le code, et de celles des pièces posées au même endroit (shared) : les plans et
 // esquisses des autres sont ignorés).
 export function codeEdits({ view, notify, changed, beforeInsert, journal = () => null, component = () => null, region = () => null, newBody = null }) {
@@ -28,12 +28,15 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
   // Écrit [ins] devant et remplace le résultat par [res], en une étape d'annulation.
   const write = (t, ins, res) => { beforeInsert(); view.dispatch({ changes: [{ from: t.index, to: t.index, insert: ins }, ...(res ? [{ from: t.from, to: t.to, insert: (t.ret ? 'Doc.return ' : '') + res }] : [])], annotations: step }); changed(); };
   // Insère une feature avant le résultat X et la combine : X + f, X - f ou X * f.
-  function insertFeature(code, feat, op, n) {
+  // op « inlay » : la feature est creusée dans le résultat et devient une pièce encastrée d'une autre
+  // couleur ; [inlay] : { name, color: '(r, v, b)' }.
+  function insertFeature(code, feat, op, n, inlay) {
     const t = lastReturn();
     if (!t) { noTarget('où insérer la feature'); return; }
     let ins = code, res = feat;
     if (!/^(Shape\.)?empty$/.test(t.prev)) {
-      if (op === 'new') { beforeInsert(); newBody(code, feat); return; }
+      if (op === 'new') { beforeInsert(); newBody(code, { feat }); return; }
+      if (op === 'inlay') { beforeInsert(); newBody(code, { feat, inlay: { ...inlay, prev: t.prev, rest: `resultat${n}` } }); return; }
       res = `resultat${n}`;
       ins += `  let%feat ${res} = Shape.(${t.prev} ${{ join: '+', cut: '-', intersect: '*' }[op]} ${feat}) in\n`;
     }

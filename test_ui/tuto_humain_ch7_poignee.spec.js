@@ -83,6 +83,6 @@ test('ch. 7 Practical 1 : poignée assemblée au clic humain', async ({ page }) 
     await page.getByRole('button', { name: 'Jeux' }).click(); await expect(page.locator('#gap-list')).toContainText('moyeu'); await page.waitForTimeout(800); await shot(page, 'ch7-p1-jeux');
     await expect(page.locator('#gap-list li')).toHaveText(['moyeu et poignée : contact (encastrés)', 'moyeu et poignée 2 : contact (encastrés)']);
     await page.getByRole('button', { name: 'Fermer' }).click();
-    const file = page.waitForEvent('download'); await page.getByRole('button', { name: '3MF' }).click(); expect((await file).suggestedFilename()).toMatch(/\.3mf$/);
+    const file = page.waitForEvent('download'); await page.getByRole('button', { name: '3MF' }).click(); await page.getByRole('button', { name: 'Exporter' }).click(); expect((await file).suggestedFilename()).toMatch(/\.3mf$/);
   });
 });

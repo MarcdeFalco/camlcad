@@ -109,7 +109,8 @@ val interferences :
     touchent pas sont écartées sans calcul, et rien n'est gardé d'une pose à l'autre. *)
 module Check (K : Cad.Kernel.S) : sig
   val interferences : solid:(Cad.Shape.t -> K.solid) -> ?tol:float -> t -> pose -> (string * string * float) list
-  (** Même résultat que {!val:interferences}. *)
+  (** Même résultat que {!val:interferences}, à ceci près que deux pièces encastrées sont comparées
+      dans leur propre repère : une incrustation à fleur ne montre pas de recouvrement d'arrondi. *)
 
   val gaps : solid:(Cad.Shape.t -> K.solid) -> search:float -> t -> pose -> (string * string * float) list
   (** Paires à moins de [search] mm l'une de l'autre, avec leur distance (0 : contact ou

@@ -3,7 +3,7 @@
     Sans dépendance externe : ZIP en mode « stocké » (pas de compression),
     CRC-32 calculé localement. Contenu : [[Content_Types].xml],
     [_rels/.rels], [3D/3dmodel.model] (unité millimètre). Couleurs :
-    matériaux de base. *)
+    matériaux de base, et numéros de filament dans le fichier de réglages du trancheur visé. *)
 
 type obj = {
   name : string;
@@ -23,15 +23,53 @@ val flat : ?gap:float -> ?width:float -> obj list -> obj list
     z = 0, en rangées de [width] mm au plus (défaut 200), écartées de [gap] mm (défaut 5).
     Les maillages vides sont retirés. *)
 
-val to_string : ?assembly:string -> obj list -> string
+(** {2 Pièces à plusieurs couleurs} *)
+
+type item = { title : string; parts : obj list }
+(** Ce qui se pose d'un bloc sur le plateau : une pièce et ses incrustations d'une autre
+    couleur, ou un mécanisme imprimé en place. Le trancheur y voit un objet à plusieurs volumes. *)
+
+val item : ?title:string -> obj list -> item
+(** [title] : par défaut, le nom de la première pièce. *)
+
+val filaments : item list -> (int * int * int) option list
+(** Les couleurs, une fois chacune, dans l'ordre d'apparition : la première est le filament 1.
+    Deux pièces de même couleur ont le même filament ; [None] : les pièces sans couleur. *)
+
+val pack : ?gap:float -> ?width:float -> item list -> item list
+(** Comme {!flat}, mais les pièces d'un même [item] restent ensemble, à leur place relative. *)
+
+type layout =
+  | In_place  (** un seul objet, chaque pièce où elle est : mécanisme imprimé en place *)
+  | Groups  (** un objet par groupe de pièces solidaires, côte à côte *)
+  | Flat  (** un objet par pièce, côte à côte *)
+
+val arrange : ?gap:float -> ?width:float -> layout -> title:string -> obj list list -> item list
+(** Ce qui part au trancheur, d'après les groupes de pièces solidaires ([Cad_mech.Rigid.placed]
+    pour un mécanisme). [title] nomme l'objet de [In_place] quand il a plusieurs pièces. Dans
+    [Groups], un groupe est posé dans l'orientation où sa première pièce a été dessinée, et non
+    dans celle où le mécanisme la tient ; dans [Flat], chaque pièce l'est ({!flat}). *)
+
+type slicer =
+  | Prusa  (** PrusaSlicer et SuperSlicer : un seul maillage découpé en volumes *)
+  | Orca  (** OrcaSlicer et Bambu Studio : un composant par pièce *)
+(** Aucune écriture ne convient aux deux familles : PrusaSlicer disperse des composants en
+    objets séparés, OrcaSlicer ne voit qu'une couleur dans un maillage unique. *)
+
+val items_to_string : ?slicer:slicer -> item list -> string
+(** Paquet 3MF où chaque pièce porte son nom et le numéro de son filament ([slicer] : [Prusa]
+    par défaut). *)
+
+val items_to_file : ?slicer:slicer -> string -> item list -> unit
+
+val to_string : ?slicer:slicer -> ?assembly:string -> obj list -> string
 (** Sans [assembly] : un objet par pièce. Un trancheur traite alors chaque objet à part et le
     repose sur le plateau : la position en z ne survit pas.
 
-    Avec [assembly] (nom de l'ensemble) : un seul objet qui contient toutes les pièces à leur
-    place, pour l'impression en place ; la couleur est portée par les triangles, les noms par un
-    fichier [Metadata/Slic3r_PE_model.config] que lisent PrusaSlicer et ses dérivés. *)
+    Avec [assembly] (nom de l'ensemble) : un seul {!item} qui contient toutes les pièces à leur
+    place, pour l'impression en place. *)
 
-val to_file : ?assembly:string -> string -> obj list -> unit
+val to_file : ?slicer:slicer -> ?assembly:string -> string -> obj list -> unit
 
 val crc32 : string -> int32
 (** Exposé pour les tests : [crc32 "123456789" = 0xCBF43926l]. *)

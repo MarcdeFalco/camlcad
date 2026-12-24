@@ -356,44 +356,10 @@ let interferences ~volume ?(tol = 1e-3) a pose =
   |> pairs (fun s t -> let v = volume Cad.Shape.(s * t) in if v > tol then Some v else None)
 
 module Check (K : Cad.Kernel.S) = struct
-  (* Les solides placés ne servent qu'à un contrôle : rendus au noyau aussitôt. *)
-  (* Solides placés, avec leur boîte ; les pièces vides n'entrent dans aucune paire. *)
-  let placed ~solid a pose =
-    List.filter_map
-      (fun ((p : Part.t), f) ->
-        let s = K.transform f (solid p.shape) in
-        let b = K.bbox s in
-        if Bbox.is_empty b then (K.free s; None) else Some (p.name, (s, b)))
-      (placements a pose)
-
-  let release l x = List.iter (fun (_, (s, _)) -> K.free s) l; x
-
-  (* Distance entre deux boîtes selon l'axe où elles sont le plus séparées. *)
-  let apart (a : Bbox.t) (b : Bbox.t) =
-    let sep l1 h1 l2 h2 = Float.max (l2 -. h1) (l1 -. h2) in
-    Float.max (sep a.min.x a.max.x b.min.x b.max.x) (Float.max (sep a.min.y a.max.y b.min.y b.max.y) (sep a.min.z a.max.z b.min.z b.max.z))
+  module C = Contact.Make (K)
 
   let interferences ~solid ?(tol = 1e-3) a pose =
-    let l = placed ~solid a pose in
-    pairs
-      (fun (s, b) (t, c) ->
-        if apart b c >= 0. then None
-        else
-          let i = K.intersection s t in
-          let v = K.volume i in
-          K.free i;
-          if v > tol then Some v else None)
-      l
-    |> release l
+    C.interferences ~solid ~tol (Contact.groups (parts a) (joints a @ loops a)) (placements a pose)
 
-  let gaps ~solid ~search a pose =
-    let l = placed ~solid a pose in
-    pairs
-      (fun (s, b) (t, c) ->
-        if apart b c >= search then None
-        else
-          let g = K.min_gap ~search s t in
-          if g < search then Some g else None)
-      l
-    |> release l
+  let gaps ~solid ~search a pose = C.gaps ~solid ~search (placements a pose)
 end

@@ -23,6 +23,6 @@ test('ch. 7 Practice 2 : vilebrequin (7) mouvement et contrôles', async ({ page
     for (const t of ['vilebrequin et bielle 4 : 0.24 mm', 'vilebrequin et coussinet 3 : 0.24 mm', 'bielle 2 et axe 2 : 0.24 mm', 'bâti et piston 4 : 0.29 mm']) await expect(page.locator('#gap-list')).toContainText(t); // imprimables séparément, puis libres
     await expect(page.locator('#gap-list li.bad')).toHaveCount(0);
     await page.getByRole('button', { name: 'Fermer' }).click();
-    const file = page.waitForEvent('download'); await page.getByRole('button', { name: '3MF' }).click(); expect((await file).suggestedFilename()).toMatch(/\.3mf$/);
+    const file = page.waitForEvent('download'); await page.getByRole('button', { name: '3MF' }).click(); await page.getByRole('button', { name: 'Exporter' }).click(); expect((await file).suggestedFilename()).toMatch(/\.3mf$/);
   });
 });
