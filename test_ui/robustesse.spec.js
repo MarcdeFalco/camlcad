@@ -436,3 +436,25 @@ test('supprimer temporairement une étape qui porte un perçage : le modèle s�
   await expect(page.locator('#status')).toContainText('12 triangles'); // il reste boite2
   await expect(page.locator('#status')).not.toHaveClass(/err/);
 });
+
+test('clics rapides pendant la résolution de l’esquisse : la pièce reste juste', async ({ page }) => {
+  // Machine lente simulée : le worker rend chaque résolution d'esquisse 400 ms plus tard (dans
+  // l'ordre) ; chaque clic d'ajustement arrive donc avant la réponse au précédent.
+  const src = await (await import('node:fs/promises')).readFile(new URL('../_build/default/web/site/worker.js', import.meta.url), 'utf8');
+  await page.route('http://camlcad.test/worker.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "const post = self.postMessage.bind(self); self.postMessage = (m, t) => (m && m.kind === 'sketch' ? setTimeout(() => post(m, t), 400) : post(m, t));\n" + src }));
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Esquisse' }).click();
+  await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -30, -10); await clickSketch(page, -10, 5);
+  await clickSketch(page, -20, -5); await clickSketch(page, 0, 10);
+  await page.keyboard.press('t');
+  for (const [x, y] of [[-10, 0], [-15, 5], [-20, 0], [-15, -5]]) await clickSketch(page, x, y);
+  await page.getByRole('button', { name: 'Extruder' }).click();
+  await page.locator('#gizmo-field').fill('5');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBeGreaterThan(12);
+  await cmd(page, 'Propriétés');
+  const vol = Number((await page.locator('#props-volume').textContent()).match(/([\d.]+) cm³/)[1]);
+  expect(vol).toBeCloseTo(2.5, 2); // (300 + 300 − 100) mm² × 5 mm, comme sans hâte
+});

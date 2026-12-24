@@ -72,7 +72,7 @@ worker.onmessage = ({ data: m }) => {
     else if (m.fid === selected) vp.setHighlight(m);
     return;
   }
-  if (m.kind === 'sketch') { if (waiter) { const w = waiter; waiter = null; w(m); } else if (verify) { const v = verify; verify = null; openVerified(v, m); } else sketch.onSolved(m); return; }
+  if (m.kind === 'sketch') { if (m.id === 0 && waiter) { const w = waiter; waiter = null; w(m); } else if (m.id === 0 && verify) { const v = verify; verify = null; openVerified(v, m); } else sketch.onSolved(m); return; }
   if (m.kind === 'edit') { edits.get(m.id)?.(m); edits.delete(m.id); return; }
   if (m.kind === 'export3mf') { download(new Blob([m.data], { type: 'model/3mf' }), '3mf'); return; }
   if (m.kind === 'pick') { const k = waitPick; waitPick = null; if (sketch.active) return; if (m.fid >= 0) selectFeature(m.fid, true); if (typeof k === 'string') COMMANDS[k](); return; }
@@ -182,7 +182,7 @@ function showFace(f) {
 // ---------- Esquisse ----------
 const sketch = new SketchEditor({
   scene: vp.scene, camera: vp.camera, controls: vp.controls, renderer: vp.renderer,
-  params: () => journal?.params ?? [], code: () => view.state.doc.toString(), solve: (desc) => worker.postMessage({ kind: 'sketch', id: 0, sketch: desc, overrides: [] }),
+  params: () => journal?.params ?? [], code: () => view.state.doc.toString(), solve: (desc, id = 0) => worker.postMessage({ kind: 'sketch', id, sketch: desc, overrides: [] }),
   mode: (on) => { if (on) vp.anim = null; showTab(on ? 'sketch' : null); }, // une animation en cours ne reprend pas la vue de face
   finish: (data) => {
     vp.threeQuarter(data.frame);
