@@ -32,3 +32,21 @@ test('insérer un STL', async ({ page }, info) => {
   await expect(page.locator('#notice')).toContainText('repris');
   await expect.poll(() => triangles(page)).toBe(12);
 });
+
+// STL texte d'un pavé : mêmes triangles, écrits « facet … vertex x y z … endfacet ».
+function boxStlAscii(a, b, c) {
+  const v = [[0, 0, 0], [a, 0, 0], [a, b, 0], [0, b, 0], [0, 0, c], [a, 0, c], [a, b, c], [0, b, c]];
+  const t = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
+  return `solid pave\n${t.map((tri) => `  facet normal 0 0 0\n    outer loop\n${tri.map((i) => `      vertex ${v[i].join(' ')}`).join('\n')}\n    endloop\n  endfacet`).join('\n')}\nendsolid pave\n`;
+}
+
+test('insérer un STL texte (ASCII)', async ({ page }, info) => {
+  await open(page, 'nouveau');
+  const file = info.outputPath('pave-texte.stl');
+  await writeFile(file, boxStlAscii(10, 10, 10));
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), cmd(page, 'Insérer STL')]);
+  await chooser.setFiles(file);
+  await expect.poll(() => triangles(page)).toBe(12);
+  await cmd(page, 'Propriétés');
+  await expect(page.locator('#props-volume')).toHaveText('1 cm³');
+});

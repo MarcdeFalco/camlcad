@@ -198,10 +198,13 @@ export class SketchEditor extends SketchMarks {
 
   desc() { return descOf(this); }
 
-  changed() { record(this); this.toolError = null; this.solving = (this.solving ?? 0) + 1; this.ctx.solve(this.desc()); this.redraw(); }
+  changed() { record(this); this.toolError = null; this.solving = 1; this.seq = (this.seq ?? 0) + 1; this.ctx.solve(this.desc(), this.seq); this.redraw(); }
 
   onSolved(m) {
-    this.solving = Math.max(0, (this.solving ?? 0) - 1);
+    // Réponse d'une résolution dépassée (clics rapides pendant qu'elle tournait) : ses points et son
+    // code décrivent une esquisse qui n'existe plus ; appliqués par numéro, ils faussaient la pièce.
+    if (m.id !== this.seq) return;
+    this.solving = 0;
     if (!this.active) return;
     const auto = this.autoCons, user = this.userCons, worse = !m.ok || m.redundant > (this.redundant ?? 0); this.autoCons = this.userCons = null; // H/V déduite au tracé, ou accroche qui contredit la contrainte choisie : retirée (sketch_auto.js)
     if (worse && ((auto && this.cons.includes(auto) && this.cons.splice(this.cons.indexOf(auto), 1)) || (user && dropAuto(this, user)))) { this.changed(); return; }

@@ -41,7 +41,9 @@ let t0 = now ()
 (* Le ppx camlcad, branché sur le préprocesseur du toplevel. *)
 let () =
   let module S = Ppxlib.Selected_ast in
-  let structure _ s = S.to_ocaml Structure (Ppxlib.Driver.map_structure (S.of_ocaml Structure s)) in
+  let structure _ s =
+    S.of_ocaml Structure s |> Live_compile.instrument |> Ppxlib.Driver.map_structure |> S.to_ocaml Structure
+  in
   Ocaml_common.Ast_mapper.register "camlcad" (fun _ ->
       { Ocaml_common.Ast_mapper.default_mapper with structure })
 
@@ -69,7 +71,7 @@ let reply id ?(timings = []) ~ok ~journal ~error mesh =
   let kvs =
     [ ("kind", str "result"); ("id", id); ("ok", Js.Unsafe.inject (Js.bool ok)); ("journal", str journal);
       ("error", error);
-      ("timings", Js.Unsafe.inject (obj (List.map (fun (k, v) -> (k, num v)) timings))) ]
+      ("timings", Js.Unsafe.inject (obj (List.map (fun (k, v) -> (k, num v)) (Live_compile.timing () :: timings)))) ]
   in
   let o, transfer = mesh_msg mesh kvs in
   post o transfer
@@ -80,7 +82,7 @@ let run_model id overrides t_compile =
   | None -> reply id ~ok:false ~journal:"null" ~error:(Js.Unsafe.inject (error_obj "pas de modèle" no_loc)) Cad.Mesh.empty
   | Some (Mech m) -> (
       let t1 = now () in
-      let r = Cad.Doc.run ~overrides m in
+      let r = Live_compile.run ~overrides m in
       let json = Cad.Journal_json.of_result r in
       match r with
       | Error e ->
@@ -93,12 +95,12 @@ let run_model id overrides t_compile =
           last_shape := None;
           let fail e = reply id ~ok:false ~journal:json ~error:(Js.Unsafe.inject (error_obj e no_loc)) Cad.Mesh.empty in
           try
-            (Mech_worker.reply cache ~fail id json [ ("compile", t_compile); ("run", now () -. t1); ("mesh", 0.) ] a : unit);
+            (Mech_worker.reply cache ~fail id json [ ("compile", t_compile); ("run", now () -. t1); ("mesh", 0.); Live_compile.timing () ] a : unit);
             sweep_kernel j (List.map (fun (p : Cad_mech.Part.t) -> p.shape) (Cad_mech.Assembly.parts a))
           with Invalid_argument e | Failure e -> fail e | exn -> fail ("mécanisme : " ^ Printexc.to_string exn)))
   | Some (Solid model) -> (
       let t1 = now () in
-      let r = Cad.Doc.run ~overrides model in
+      let r = Live_compile.run ~overrides model in
       let json = Cad.Journal_json.of_result r in
       let t2 = now () in
       match r with
@@ -140,31 +142,38 @@ let overrides_of o =
 
 let eval id code overrides =
   let t1 = now () in
-  Top.Direct.reset_toplevel_env ();
-  Cad_web_hook.clear ();
-  let buf = Buffer.create 256 in
-  let ppf = Format.formatter_of_buffer buf in
-  let fail msg loc = reply id ~ok:false ~journal:"null" ~error:(Js.Unsafe.inject (error_obj msg loc)) Cad.Mesh.empty in
-  let use ~filename code k =
-    match Top.Wrapped.use () ~filename ~ppf_answer:ppf code with
-    | Top.Wrapped.Success (true, _) -> k ()
-    | Top.Wrapped.Success (false, _) ->
-        Format.pp_print_flush ppf ();
-        fail (Buffer.contents buf) no_loc
-    | Top.Wrapped.Error (err, _) ->
-        let loc = match err.locs with l :: _ -> (l.loc_start, l.loc_end) | [] -> no_loc in
-        if filename = "model.ml" then fail err.msg loc
-        else
-          fail ("Le code doit définir  model : Cad.Shape.t Cad.Doc.t  (ou Cad_mech.Assembly.t Cad.Doc.t)\n" ^ err.msg)
-            no_loc
+  let reset () =
+    Live_compile.reset ();
+    Top.Direct.reset_toplevel_env ();
+    Cad_web_hook.clear ()
   in
-  let hook = "let () = Cad_web_hook.set model" in
-  use ~filename:"model.ml" code (fun () ->
-      (* Solide d'abord ; sinon mécanisme ; sinon l'erreur du cas solide. *)
-      match Top.Wrapped.check () "let () = Cad_web_hook.set_mech model" with
-      | Top.Wrapped.Success _ ->
-          use ~filename:"(camlcad)" "let () = Cad_web_hook.set_mech model" (fun () -> run id overrides (now () -. t1))
-      | Top.Wrapped.Error _ -> use ~filename:"(camlcad)" hook (fun () -> run id overrides (now () -. t1)))
+  if Live_compile.patched code || (reset (); Live_compile.compile code) then run id overrides (now () -. t1)
+  else begin
+    reset ();
+    let buf = Buffer.create 256 in
+    let ppf = Format.formatter_of_buffer buf in
+    let fail msg loc = reply id ~ok:false ~journal:"null" ~error:(Js.Unsafe.inject (error_obj msg loc)) Cad.Mesh.empty in
+    let use ~filename code k =
+      match Top.Wrapped.use () ~filename ~ppf_answer:ppf code with
+      | Top.Wrapped.Success (true, _) -> k ()
+      | Top.Wrapped.Success (false, _) ->
+          Format.pp_print_flush ppf ();
+          fail (Buffer.contents buf) no_loc
+      | Top.Wrapped.Error (err, _) ->
+          let loc = match err.locs with l :: _ -> (l.loc_start, l.loc_end) | [] -> no_loc in
+          if filename = "model.ml" then fail err.msg loc
+          else
+            fail ("Le code doit définir  model : Cad.Shape.t Cad.Doc.t  (ou Cad_mech.Assembly.t Cad.Doc.t)\n" ^ err.msg)
+              no_loc
+    in
+    let hook = "let () = Cad_web_hook.set model" in
+    use ~filename:"model.ml" code (fun () ->
+        (* Solide d'abord ; sinon mécanisme ; sinon l'erreur du cas solide. *)
+        match Top.Wrapped.check () "let () = Cad_web_hook.set_mech model" with
+        | Top.Wrapped.Success _ ->
+            use ~filename:"(camlcad)" "let () = Cad_web_hook.set_mech model" (fun () -> run id overrides (now () -. t1))
+        | Top.Wrapped.Error _ -> use ~filename:"(camlcad)" hook (fun () -> run id overrides (now () -. t1)))
+  end
 
 let feature id fid =
   match !last_journal with

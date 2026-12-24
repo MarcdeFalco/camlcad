@@ -298,7 +298,6 @@ du cache Playwright).
 - Chapitre 6 : coque d'un corps quelconque.
 - Chapitre 7 : étude de mouvement enregistrée dans le code.
 - Chapitre 7 : liaisons choisies dans la vue (ports affichés) ; étude de mouvement enregistrée dans le code.
-- Frise : réordonner les étapes par glisser (Source_edit « move »).
 
 ## Écarts connus avec Fusion (pas encore traités)
 - Supprimer l'outil d'une étape combinée laisse `resultatN` (devenu une simple copie) dans la frise.
