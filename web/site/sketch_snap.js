@@ -54,7 +54,8 @@ export function snapPoint(ed, q) {
     }
     for (const X of xs) consider(X, 'inter', [...tag(u), ...tag(v)]);
   }
-  hits.sort((a, b) => a.d - b.d);
+  // Croisement au milieu de deux lignes : le même point, l'intersection l'emporte (liée aux deux).
+  hits.sort((a, b) => (Math.abs(a.d - b.d) < 1e-6 ? (b.kind === 'inter') - (a.kind === 'inter') : a.d - b.d));
   if (hits.length) return hits[0];
   const f = faceVertex(ed, q);
   if (f) return { ...f, kind: 'face', cons: [] };

@@ -13,7 +13,7 @@ const E = 1e-6;
 const near = (P, Q) => Math.hypot(P.x - Q.x, P.y - Q.y) < 0.05; // contacts presque tangents : le point calculé retombe sur le sommet tracé
 
 // Arêtes de profil actuelles : lignes (clés) et arcs.
-function profileSets(ed) {
+export function profileSets(ed) {
   const lines = new Set(ed.openProfile ?? []), arcs = new Set(ed.openArcs ?? []);
   for (const l of ed.loops) {
     const arcIn = l.filter((it) => typeof it !== 'number' && !it.s).map((it) => it.a ?? it.r);

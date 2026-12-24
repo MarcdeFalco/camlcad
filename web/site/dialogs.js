@@ -4,10 +4,11 @@
 import * as THREE from 'three';
 import { el, fmt, KIND } from './timeline.js';
 import { basePlanes, faceSketch, openAt } from './planes.js';
-import { distanceHandle } from './gizmo.js';
+import { distanceHandle } from './gizmo.js'; import { dimInput } from './dim_input.js';
 import { paramName } from './params.js'; import { extrudeMore } from './extrude_more.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(12)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
+export const dimCode = (x, v) => (x ? `(${x})` : lit(v)); // cote : expression de paramètres, sinon nombre
 const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
 const v3 = (x, y, z) => `(Geom.V3.v ${litp(x)} ${litp(y)} ${litp(z)})`;
 
@@ -58,7 +59,7 @@ export class Dialogs {
     this.box.querySelector('input,select')?.focus();
   }
   get key() { return this.box.hidden ? null : this.current?.key; }
-  ok() { const c = this.current; if (c?.ok && c.ok() === false) return; this.close(); }
+  ok() { const c = this.current, bad = this.box.querySelector('.dimfield.bad:not([hidden])'); if (bad && !bad.disabled) { bad.focus(); bad.select(); this.ctx.notify('Cote illisible : un nombre, un calcul ou une expression de paramètres.', true); return; } if (c?.ok && c.ok() === false) return; this.close(); }
   cancel() { const c = this.current; if (typeof c?.cancel === 'function') c.cancel(); this.close(); }
   close(silent) {
     this.setPreview(null);
@@ -80,7 +81,7 @@ export class Dialogs {
 
   // ---------- Primitives ----------
   primitive(kind) {
-    const P = { op: 'join', axis: 'z', pos: { x: 0, y: 0, z: 0 }, l: 20, w: 20, h: 10, r: 10, R: 15, rt: 3, pitch: 8, turns: 4 };
+    const P = { op: 'join', axis: 'z', pos: { x: 0, y: 0, z: 0 }, l: 20, w: 20, h: 10, r: 10, R: 15, rt: 3, pitch: 8, turns: 4 }, X = {}, code = (k) => dimCode(X[k], P[k]);
     const preview = () => {
       let g;
       if (kind === 'box') { g = new THREE.BoxGeometry(P.l, P.w, P.h); g.translate(P.l / 2, P.w / 2, P.h / 2); }
@@ -96,9 +97,9 @@ export class Dialogs {
       this.setPreview(new THREE.Mesh(g), OP_COLOR[P.op]);
     };
     const dims = {
-      box: [row('Longueur (x)', num(P.l, (v) => { P.l = v; preview(); }, { min: 0 })), row('Largeur (y)', num(P.w, (v) => { P.w = v; preview(); }, { min: 0 })), row('Hauteur (z)', num(P.h, (v) => { P.h = v; preview(); }, { min: 0 }))],
-      cylinder: [row('Rayon', num(P.r, (v) => { P.r = v; preview(); }, { min: 0 })), row('Hauteur', num(P.h, (v) => { P.h = v; preview(); }, { min: 0 }))],
-      sphere: [row('Rayon', num(P.r, (v) => { P.r = v; preview(); }, { min: 0 }))],
+      box: [row('Longueur (x)', dimInput(P.l, (v, x) => { P.l = v; X.l = x; preview(); }, { min: 0 })), row('Largeur (y)', dimInput(P.w, (v, x) => { P.w = v; X.w = x; preview(); }, { min: 0 })), row('Hauteur (z)', dimInput(P.h, (v, x) => { P.h = v; X.h = x; preview(); }, { min: 0 }))],
+      cylinder: [row('Rayon', dimInput(P.r, (v, x) => { P.r = v; X.r = x; preview(); }, { min: 0 })), row('Hauteur', dimInput(P.h, (v, x) => { P.h = v; X.h = x; preview(); }, { min: 0 }))],
+      sphere: [row('Rayon', dimInput(P.r, (v, x) => { P.r = v; X.r = x; preview(); }, { min: 0 }))],
       torus: [row('Rayon (axe)', num(P.R, (v) => { P.R = v; preview(); }, { min: 0 })), row('Rayon du tube', num(P.rt, (v) => { P.rt = v; preview(); }, { min: 0 }))],
       coil: [row('Rayon (axe)', num(P.R, (v) => { P.R = v; preview(); }, { min: 0 })), row('Rayon du fil', num(P.rt, (v) => { P.rt = v; preview(); }, { min: 0 })),
         row('Pas', num(P.pitch, (v) => { P.pitch = v; preview(); }, { min: 0 })), row('Tours', num(P.turns, (v) => { P.turns = Math.max(1, Math.round(v)); preview(); }, { step: 1, min: 1 }))],
@@ -119,7 +120,7 @@ export class Dialogs {
         const turn = { z: '', x: ' |> rotate ~axis:Geom.V3.ey ~deg:90.', y: ' |> rotate ~axis:Geom.V3.ex ~deg:(-90.)' }[P.axis]; // l'axe z amené sur x ou y
         const at = P.pos.x || P.pos.y || P.pos.z ? ` |> translate ${v3(P.pos.x, P.pos.y, P.pos.z)}` : '';
         const shape = {
-          box: `cube ${v3(P.l, P.w, P.h)}`, cylinder: `cylinder ~r:${lit(P.r)} ~h:${lit(P.h)} ()`, sphere: `sphere ~r:${lit(P.r)}`,
+          box: `cube (Geom.V3.v ${code('l')} ${code('w')} ${code('h')})`, cylinder: `cylinder ~r:${code('r')} ~h:${code('h')} ()`, sphere: `sphere ~r:${code('r')}`,
           torus: `revolve (Profile.translate (Geom.V2.v ${lit(P.R)} 0.) (Profile.circle ~r:${lit(P.rt)}))`,
           // Ressort : cercle décalé de l'axe, extrudé en tournant d'un tour par pas (hélice).
           coil: `extrude ~twist:${lit(360 * P.turns)} ~h:${lit(P.pitch * P.turns)} (Profile.translate (Geom.V2.v ${lit(P.R)} 0.) (Profile.circle ~r:${lit(P.rt)}))`,
@@ -198,7 +199,7 @@ export class Dialogs {
       preview();
     });
     dirSel = choice(DIRS, P.dir, (v) => { P.dir = v; preview(); });
-    const hIn = num(P.h, (v) => { P.h = v; preview(); this.gizmo?.set(P.dir === 'flip' ? -v : v); }, { min: 0 });
+    const hIn = dimInput(P.h, (v, x) => { P.h = v; P.hx = x; preview(); this.gizmo?.set(P.dir === 'flip' ? -v : v); }, { min: 0 });
     this.open('EXTRUSION', [
       row('Profil', el('span', { className: 'hint', textContent: contents(sk) })),
       ...(choosable ? [row('Régions', el('span', { className: 'profiles', title: 'Régions à extruder : cliquez-les dans la vue, ou cochez-les (1 : la plus extérieure)' }, ...boxes.map((b, i) => el('label', {}, b, ` ${i + 1} `))))] : []),
@@ -210,7 +211,7 @@ export class Dialogs {
           if (Math.abs(Math.abs(z.dot(n)) - 1) > 1e-6) { this.ctx.notify('Jusqu’à : la face doit être parallèle au plan de l’esquisse.', true); return; }
           const dist = f.frame.origin.clone().sub(sk.frame.origin).dot(n);
           if (Math.abs(dist) < 1e-6) return;
-          P.dir = dist > 0 ? 'one' : 'flip'; dirSel.value = P.dir; P.h = Math.round(Math.abs(dist) * 1e4) / 1e4; hIn.value = String(P.h);
+          P.dir = dist > 0 ? 'one' : 'flip'; dirSel.value = P.dir; P.h = Math.round(Math.abs(dist) * 1e4) / 1e4; P.hx = null; hIn.value = String(P.h);
           const ref = faceSketch(this.ctx.journal?.(), f).ref; P.to = ref ? { ref, h: P.h } : null; // face de la pièce : hauteur écrite Face.distance, qui la suit
           this.gizmo?.set(dist); preview();
         }) })] : [])),
@@ -232,7 +233,7 @@ export class Dialogs {
         const name = (P.op === 'cut' ? 'poche' : 'extrusion') + n;
         const eps = P.op === 'cut' && P.dir !== 'sym' && openAt(this.ctx.mesh?.(), sk.frame, P.dir === 'flip' ? 1 : -1); // l'outil dépasse d'une face, jamais d'un plan dans la matière
         let shape; const PL = named(sk.planeCode) ? sk.planeCode : plan;
-        const hc = P.to && P.h === P.to.h ? `(Float.abs (Face.distance ${PL} ${P.to.ref[0]} ${P.to.ref[1]}))` : lit(P.h);
+        const hc = P.to && P.h === P.to.h ? `(Float.abs (Face.distance ${PL} ${P.to.ref[0]} ${P.to.ref[1]}))` : dimCode(P.hx, P.h);
         const tp = P.taper ? `~taper:${litp(P.taper)} ` : '';
         if (more.active()) shape = more.code({ hc, esq, tp, PL, eps });
         else if (P.dir === 'one' && !eps) shape = `Shape.(extrude ${tp}~h:${hc} ${esq} |> place ${PL})`;
@@ -256,10 +257,10 @@ export class Dialogs {
       origin0 = f.origin.clone().addScaledVector(f.x, c.x).addScaledVector(f.y, c.y); origin = origin0.clone();
       this.gizmo = distanceHandle(this.ctx.viewport, { origin, dir: f.z, value: P.h, onClick: (e) => regionClick?.(e), onChange: (v) => {
         if (v < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (v > 0 && P.dir === 'flip') { P.dir = 'one'; dirSel.value = 'one'; }
-        P.h = Math.abs(v); hIn.value = String(P.h); preview();
-      }, onType: (x) => {
+        P.h = Math.abs(v); P.hx = null; hIn.value = String(P.h); preview();
+      }, onType: (x, ex, text) => {
         if (x < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (x > 0 && P.dir === 'flip' && !P.inward) { P.dir = 'one'; dirSel.value = 'one'; } // négatif : de l'autre côté ; « 30 » tapé après Couper reste vers la matière
-        P.h = Math.abs(x); hIn.value = String(P.h); this.gizmo?.set(P.dir === 'flip' ? -P.h : P.h); preview(); } });
+        P.h = Math.abs(x); P.hx = ex && x < 0 ? `-. (${ex})` : ex; hIn.value = ex && x > 0 ? text : String(P.h); this.gizmo?.set(P.dir === 'flip' ? -P.h : P.h); preview(); } });
       window.camlcadGizmo = this.gizmo; // inspection (tests)
     }
   }

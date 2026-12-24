@@ -28,7 +28,7 @@ test('ch. 7 Practical 2 : répartiteur de freinage (2) vérin, coude et tige', a
     await page.locator('#sketch-pipe').click(); await sel(page, 'Rayon').fill('4'); await sel(page, 'Paroi').fill('1.2'); await ok(page); await feats(page, 1);
     expect((await box(page)).map((v) => Math.round(v))).toEqual([-4, -4, -8, 12, 4, 16]); await finishComponent(page);
     await component(page, 'tige'); await cylinder(page, 5, 100); await feats(page, 1);
-    await cmd(page, 'Filetage'); await sel(page, 'Taille').selectOption({ label: 'M10' }); await sel(page, 'Longueur').fill('25'); await page.locator('#dialog .drow', { hasText: 'Position' }).locator('input').nth(2).fill('99'); await ok(page); await feats(page, 2);
+    await cmd(page, 'Tige filetée'); await sel(page, 'Taille').selectOption({ label: 'M10' }); await sel(page, 'Longueur').fill('25'); await page.locator('#dialog .drow', { hasText: 'Position' }).locator('input').nth(2).fill('99'); await ok(page); await feats(page, 2);
     expect((await box(page)).map((v) => Math.round(v))).toEqual([-5, -5, 0, 5, 5, 124]); await finishComponent(page); await turn(page, 'iso'); await page.keyboard.press('f'); await page.waitForTimeout(300); await shot(page, 'ch7-p2-pieces');
   });
   await etape(page, 'ch7_f1_2');

@@ -1,8 +1,13 @@
 bielle.ml : true, 12 nombres changés dont 0 refusés, 0 recompilations, comme une évaluation neuve
+boite_vissee.ml : true, 12 nombres changés dont 0 refusés, 0 recompilations, comme une évaluation neuve
+came.ml : true, 12 nombres changés dont 0 refusés, 0 recompilations, comme une évaluation neuve
 cardan.ml : true, 12 nombres changés dont 0 refusés, 0 recompilations, comme une évaluation neuve
 charniere.ml : true, 12 nombres changés dont 0 refusés, 0 recompilations, comme une évaluation neuve
+clip.ml : true, 12 nombres changés dont 0 refusés, 0 recompilations, comme une évaluation neuve
+cliquet.ml : true, 12 nombres changés dont 0 refusés, 0 recompilations, comme une évaluation neuve
 coffret.ml : true, 12 nombres changés dont 0 refusés, 0 recompilations, comme une évaluation neuve
 cremaillere.ml : true, 12 nombres changés dont 0 refusés, 0 recompilations, comme une évaluation neuve
+croix_de_malte.ml : true, 12 nombres changés dont 0 refusés, 0 recompilations, comme une évaluation neuve
 engrenage.ml : true, 12 nombres changés dont 0 refusés, 0 recompilations, comme une évaluation neuve
 engrenages.ml : true, 12 nombres changés dont 0 refusés, 0 recompilations, comme une évaluation neuve
 patte.ml : true, 12 nombres changés dont 0 refusés, 0 recompilations, comme une évaluation neuve
