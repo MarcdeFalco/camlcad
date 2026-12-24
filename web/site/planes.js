@@ -149,7 +149,8 @@ export function modelPoints(mesh, f) {
 }
 
 // Sommets courants d'un bord rond : deux arêtes vives (dièdre de plus de 25°) presque dans le
-// prolongement l'une de l'autre, et dont les projections sur le plan ne reviennent pas en arrière.
+// prolongement l'une de l'autre, avec un sommet voisin qui tourne du même angle (un coin isolé de
+// 10° reste un coin), et dont les projections sur le plan ne reviennent pas en arrière.
 function roundVertices(mesh, f) {
   const V = mesh.vertices, T = mesh.triangles, n = V.length / 3, at = (i) => [V[3 * i], V[3 * i + 1], V[3 * i + 2]];
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -161,13 +162,16 @@ function roundVertices(mesh, f) {
     for (let k = 0; k < 3; k++) {
       const a = T[t + k], b = T[t + ((k + 1) % 3)], key = Math.min(a, b) * n + Math.max(a, b), M = edges.get(key);
       if (!M) edges.set(key, N);
-      else if (dot(M, N) < 0.906) for (const [i, j] of [[a, b], [b, a]]) (sharp.get(i) ?? sharp.set(i, []).get(i)).push(unit(sub(at(j), at(i))));
+      else if (dot(M, N) < 0.906) for (const [i, j] of [[a, b], [b, a]]) (sharp.get(i) ?? sharp.set(i, []).get(i)).push({ j, d: unit(sub(at(j), at(i))) });
     }
   }
   const ex = [f.x.x, f.x.y, f.x.z], ey = [f.y.x, f.y.y, f.y.z];
-  for (const [i, ds] of sharp) {
-    if (ds.length !== 2 || dot(ds[0], ds[1]) > -0.94 || dot(ds[0], ds[1]) < -0.999999) continue;
-    if (dot(ds[0], ex) * dot(ds[1], ex) + dot(ds[0], ey) * dot(ds[1], ey) < -1e-6) out.add(i);
+  const turn = new Map(); // sommet → cosinus entre ses deux arêtes
+  for (const [i, es] of sharp) { const c = es.length === 2 ? dot(es[0].d, es[1].d) : 0; if (c < -0.94 && c > -0.999999) turn.set(i, c); }
+  for (const [i, c] of turn) {
+    const [a, b] = sharp.get(i);
+    if (![a, b].some(({ j }) => Math.abs((turn.get(j) ?? 0) - c) < 1e-3)) continue;
+    if (dot(a.d, ex) * dot(b.d, ex) + dot(a.d, ey) * dot(b.d, ey) < -1e-6) out.add(i);
   }
   return out;
 }
