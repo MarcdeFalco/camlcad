@@ -3,6 +3,12 @@ on:
   push:
     branches: [main]
   pull_request:
+# Une nouvelle poussée sur une PR annule l'exécution précédente ; main n'est jamais annulée.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   build:
     strategy:
@@ -31,7 +37,9 @@ jobs:
       - run: opam exec -- dune build @test_native/runtest-native
 
   # Scénarios d'interface : vraie UI (worker OCaml compilé) pilotée par Playwright.
-  ui:
+  # `site` construit l'éditeur une fois, `plan` répartit les scénarios par durée, `ui` les
+  # lance en parallèle, `bilan` vérifie que chacun a tourné une fois et réussi.
+  site:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,16 +48,122 @@ jobs:
           ocaml-compiler: "5.2"
       - run: opam install . --deps-only -y
       - run: opam exec -- dune build --profile release @web/site
+      - run: cp -rL _build/default/web/site site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: site
+          retention-days: 14
+          overwrite: true
+
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      lots: ${{ steps.plan.outputs.lots }}
+      doc: ${{ steps.doc.outputs.doc }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      # PR dont tous les fichiers modifiés sont du Markdown : pas de scénarios.
+      - id: doc
+        run: |
+          doc=false
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            files=$(git diff --name-only HEAD^1 HEAD)
+            if [ -n "$files" ] && ! grep -qv '\.md$' <<< "$files"; then doc=true; fi
+          fi
+          echo "doc=$doc" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache/restore@v4
+        with:
+          path: test_ui/durees.json
+          key: durees-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: durees-
+      - run: npm ci --prefix test_ui
+      - id: plan
+        working-directory: test_ui
+        run: node ci_plan.mjs 6 durees.json ${{ steps.doc.outputs.doc == 'true' && '--sans-scenarios' || '' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan-ui
+          path: test_ui/plan.json
+          overwrite: true
+
+  ui:
+    needs: [site, plan]
+    if: needs.plan.outputs.doc != 'true'
+    name: ui (${{ matrix.lot.lot }})
+    strategy:
+      fail-fast: false
+      matrix:
+        lot: ${{ fromJSON(needs.plan.outputs.lots) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci --prefix test_ui
       - run: cd test_ui && npx playwright install --with-deps chromium
-      - run: cd test_ui && npx playwright test
+      - working-directory: test_ui
+        env:
+          CAMLCAD_SITE: ${{ github.workspace }}/site
+          PLAYWRIGHT_JSON_OUTPUT_NAME: rapport/rapport.json
+        run: npx playwright test --reporter=list,json ${{ matrix.lot.files }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: captures-ui
+          name: rapport-ui-${{ matrix.lot.lot }}
+          path: test_ui/rapport/
+          overwrite: true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-ui-${{ matrix.lot.lot }}
           path: |
             test_ui/shots/
             test_ui/results/
+          overwrite: true
+
+  # Vérification unique : verte seulement si tout l'est (c'est elle qu'on regarde pour fusionner).
+  bilan:
+    needs: [build, site, plan, ui]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{plan,rapport}-ui*"
+          path: rapports
+      - name: Chaque scénario a tourné une fois et réussi
+        run: |
+          mkdir -p rapports/ui && mv rapports/rapport-ui-* rapports/ui/ 2>/dev/null || true
+          node test_ui/ci_bilan.mjs rapports/plan-ui/plan.json rapports/ui test_ui/durees.json
+      - if: needs.plan.outputs.doc != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: test_ui/durees.json
+          key: durees-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Tous les jobs sont verts
+        if: always()
+        env:
+          BUILD: ${{ needs.build.result }}
+          SITE: ${{ needs.site.result }}
+          PLAN: ${{ needs.plan.result }}
+          UI: ${{ needs.ui.result }}
+          DOC: ${{ needs.plan.outputs.doc }}
+        run: |
+          echo "build=$BUILD site=$SITE plan=$PLAN ui=$UI documentation seule=$DOC"
+          [ "$BUILD" = success ] && [ "$SITE" = success ] && [ "$PLAN" = success ] || exit 1
+          [ "$UI" = success ] || { [ "$UI" = skipped ] && [ "$DOC" = true ]; } || exit 1
