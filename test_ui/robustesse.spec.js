@@ -315,3 +315,19 @@ test('Abandonner une esquisse dessinée demande un second clic', async ({ page }
   await page.locator('#sketch-cancel').click();
   await expect.poll(() => page.evaluate(() => window.camlcadSketch.active)).toBe(false);
 });
+
+test('supprimer un paramètre qui ne sert à rien, depuis le dialogue', async ({ page }) => {
+  await open(page, 'support');
+  await page.getByRole('button', { name: 'Paramètres' }).click();
+  await page.locator('#param-new-name').fill('essai');
+  await page.locator('#param-new-value').fill('3');
+  await page.getByRole('button', { name: '+ Ajouter' }).click();
+  await expect.poll(() => code(page)).toContain('let%param essai');
+  const row = page.locator('#dialog .prow', { hasText: 'essai' });
+  await expect(row).toHaveClass(/unused/);
+  await expect(page.locator('#dialog .prow', { hasText: 'longueur' }).locator('.pdrop')).toHaveCount(0); // utilisé : pas de ✕
+  await row.locator('.pdrop').click();
+  await expect.poll(() => code(page)).not.toContain('let%param essai');
+  await expect(page.locator('#dialog .prow', { hasText: 'essai' })).toHaveCount(0); // dialogue rouvert sans lui
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+});
