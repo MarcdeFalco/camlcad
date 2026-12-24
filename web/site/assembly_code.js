@@ -135,15 +135,20 @@ export function removeItem(code, items, k) { // élément k d'une liste, avec so
 }
 // Pièces d'une liaison « en place » : leur position dessinée (~at) fait partie de la liaison.
 export const seated = (code) => new Set((assemblyCall(code)?.jointItems ?? []).map((it) => parseJoint(it.text)).filter((j) => j?.here).flatMap((j) => [j.a, j.b]));
+// Argument ~stages de l'assemblage, quelle que soit l'écriture des pièces et des liaisons (« Part.[ … ] »).
+function stagesArg(code) {
+  const m = /\bAssembly\.(assemble|make)\b/.exec(code); if (!m) return null; const head = m.index + m[0].length;
+  return { head, stages: readArgs(code, head).args.find((a) => a.label === 'stages') ?? null };
+}
 // Étapes d'un pliage, écrites « ~stages:[ [ ("pli", 90.); … ]; … ] » ; null si elles sont écrites autrement.
 export function readStages(code) {
-  const g = assemblyCall(code)?.stages; if (!g) return []; if (code[g.from] !== '[') return null;
+  const g = stagesArg(code)?.stages; if (!g) return []; if (code[g.from] !== '[') return null;
   const out = listItems(code, g.from, g.to).map((l) => (l.text[0] === '[' ? listItems(code, l.from, l.to).map((x) => { const m = /^\(\s*("(?:[^"\\]|\\.)*")\s*,\s*\(?\s*(-?[\d.]+)\s*\)?\s*\)$/.exec(x.text); return m && [unquote(m[1]), Number(m[2])]; }) : [null]));
   return out.flat().includes(null) ? null : out;
 }
 // Écrit les étapes (aucune : l'argument s'en va) → changements ; null sans assemblage.
 export function setStages(code, stages) {
-  const c = assemblyCall(code); if (!c) return null; const g = c.stages, kept = stages.filter((l) => l.length);
+  const c = stagesArg(code); if (!c) return null; const g = c.stages, kept = stages.filter((l) => l.length);
   if (JSON.stringify(readStages(code)) === JSON.stringify(kept)) return [];
   const text = `[ ${kept.map((l) => `[ ${l.map(([n, q]) => `(${JSON.stringify(n)}, ${num(q)})`).join('; ')} ]`).join('; ')} ]`;
   if (!g) return kept.length ? [{ from: c.head, to: c.head, insert: ` ~stages:${text}` }] : [];

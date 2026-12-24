@@ -1,7 +1,7 @@
-Assembly : along clamp coordinates coords driver_of gaps interferences items joints loops parts placements pull roots shapes solve stage stages sweep travel welded with_stages
+Assembly : clamp coordinates coords driver_of gaps interferences items joints loops parts placements pull roots shapes solve stage stages sweep travel welded with_stages
 Cam : point
 Doc : ( and* ) ( and+ ) ( let* ) ( let+ ) both feature param param_int run
-Face : corner_x corner_y corners distance find frame frame_of_plane named_corners names planes
+Face : corner_x corner_y corners distance find frame frame_of_plane named_corners names planes sides
 Frame : apply_dir equal pp to_matrix
 Gear : tooth_half_angle
 Gearing : twist
@@ -12,11 +12,11 @@ Rim : all balls frame_of
 Shape : equal id of_mesh on subterms view
 Sketch : bind map pos return solve to_doc
 Snap : free_length
-Stages : at names
+Stages : at names order
 Swept : skin
 Text : strokes
 Thread : section
 V2 : cross equal pp
 V3 : equal pp
 Worm : lead lead_angle
-Modules sans documentation : Axis Bbox Clash Closure Common_frame Contour Eval Hollow Journal_json Kernel Loc Loft Loft_smooth Mesh Nlsolve Sketch_desc Source_edit Table
+Modules sans documentation : Axis Barrel Bbox Clash Closure Common_frame Contour Eval Folding Hollow Inside Journal_json Kernel Loc Loft Loft_smooth Mesh Nlsolve Rib Round Sketch_desc Source_edit Table

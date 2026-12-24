@@ -84,9 +84,15 @@ let%expect_test "ordre de pliage : préféré, forcé, réuni, impossible" =
   show (fun ~done_ m -> not (has "b" m && (has "a" done_ || has "a" m)));
   show (fun ~done_:_ m -> not (has "b" m));
   show ~budget:2 (fun ~done_:_ _ -> true);
-  [%expect]
+  [%expect {|
+    a+b+c
+    c puis a puis b
+    b puis a+c
+    aucun
+    aucun
+    |}]
 
 let%expect_test "regards supplémentaires autour d'une rencontre" =
   let p = Clash.{ pair = ("a", "b"); gap = 0.; volume = 1.; thickness = 0.1; first = 1.; last = 1.; worst = 1. } in
   print_endline (String.concat " " (List.map (Printf.sprintf "%g") (Clash.around ~step:0.1 [ p ])));
-  [%expect]
+  [%expect {| 0.92 0.94 0.96 0.98 1 1.02 1.04 1.06 1.08 |}]
