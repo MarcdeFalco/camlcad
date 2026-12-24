@@ -90,7 +90,7 @@ function typedLine(ed, s, L, ang, [eL, eA]) {
     // Sketch.angle : de la direction de la première ligne à celle de la seconde, telles que stockées.
     const dir = (k) => { const [a, b] = ed.lines[k]; return deg(Math.atan2(ed.pts[b].y - ed.pts[a].y, ed.pts[b].x - ed.pts[a].x)); };
     const t = norm(dir(l) - dir(ref.l)), refs = t >= 0 ? [ref.l, l] : [l, ref.l], v = Math.abs(t), same = Math.abs(v - ang) < 1e-6;
-    ed.cons.push({ kind: 'angle', refs, value: v, ...(eA ? { expr: same ? eA : `180. -. (${eA})` } : {}) });
+    ed.cons.push({ kind: 'angle', refs, value: same ? v : ang, ...(same ? {} : { ray: true }), ...(eA ? { expr: eA } : {}) }); // angle dessiné (sketch_angle.js)
   } // sans ligne au départ : angle depuis l'horizontale, tenu par la position seule
   ed.changed();
 }

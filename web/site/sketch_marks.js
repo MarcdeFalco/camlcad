@@ -192,12 +192,14 @@ export class SketchMarks {
         if (dist > 1e-6) { this.asking = null; this.addConstraint(['point_line_distance', 'Écart', [p, l1], dist]); return; }
       }
     }
-    const want = { l: 'length', c: 'radius', a: 'arc_radius', pp: 'distance', ll: 'angle' }[kinds];
+    const want = { l: 'length', c: 'radius', a: 'arc_radius', pp: 'distance', ll: 'angle', pl: 'point_line_distance', lp: 'point_line_distance' }[kinds];
     // Une ligne seule attend un éventuel second élément (angle) : cote proposée tout de suite.
     const c = want && this.candidates().find((x) => x[0] === want);
     if (c) { this.asking = null; this.addConstraint(c); } else this.redraw();
   }
 
+  // Distance du point p à la droite de la ligne l.
+  pointLine(p, l) { const [a, b] = this.lines[l], A = this.pts[a], B = this.pts[b], P = this.pts[p], L = Math.hypot(B.x - A.x, B.y - A.y) || 1; return Math.abs((B.x - A.x) * (P.y - A.y) - (B.y - A.y) * (P.x - A.x)) / L; }
   // Points isolés (outil Point) : centres de perçages.
   freePoints() { return this.pts.map((_, i) => i).filter((i) => !this.lines.some((l) => l.includes(i)) && !this.circles.some((c) => c.c === i) && !this.arcs.some((a) => [a.c, a.a, a.b].includes(i))); }
   // Arcs hors de toute boucle, en segments de 5° au plus (bouts exacts) : coude arrondi d'un tuyau.
