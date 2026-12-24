@@ -25,9 +25,26 @@ let rec radius p =
   | Rotate (_, a) -> radius a
 
 (* Déplacement rigide du plan : rotation puis translation. *)
-type motion = { rot : float; tr : Geom.V2.t }
+type motion = { rot : float; tr : Geom.V2.t; step : float }
+(* [step] : longueur maximale d'un côté de polygone, au-delà de laquelle il est redécoupé. *)
 
-let identity = { rot = 0.; tr = Geom.V2.zero }
+let identity = { rot = 0.; tr = Geom.V2.zero; step = infinity }
+
+let subdivide step ps =
+  match ps with
+  | p0 :: _ :: _ when step < infinity && step > 0. ->
+      let rec go = function
+        | a :: rest ->
+            let b = match rest with b :: _ -> b | [] -> p0 in
+            let k = max 1 (min 1000 (int_of_float (Float.ceil (Geom.V2.dist a b /. step)))) in
+            List.init k (fun i -> Geom.V2.(add a (scale (float i /. float k) (sub b a)))) @ go rest
+        | [] -> []
+      in
+      go ps
+  | _ -> ps
+
+(* La règle de remplissage « positive » du noyau ne garde que les contours directs. *)
+let direct ps = if Loft.area (Array.of_list ps) < 0. then List.rev ps else ps
 let move m p = Geom.V2.add (Geom.V2.rotate ~deg:m.rot p) m.tr
 
 module Make (K : Kernel.S) = struct
@@ -45,7 +62,8 @@ module Make (K : Kernel.S) = struct
   let rec section_m c m p =
     let compute () =
       match Profile.view p with
-      | Profile.Polygon ps -> K.section_of_contours [ List.map (move m) ps ]
+      | Profile.Polygon ps -> K.section_of_contours [ List.map (move m) (subdivide m.step (direct ps)) ]
+      | Circle r when not (r > 0.) -> K.section_of_contours []
       | Circle r ->
           let n = segments c.quality ~r ~deg:360. in
           let pts =
@@ -84,6 +102,13 @@ module Make (K : Kernel.S) = struct
         let k =
           match Shape.view s with
           | Shape.Empty -> K.empty
+          (* Cote nulle, négative ou indéfinie : solide vide, élément neutre de la suite. *)
+          | Cube { size; _ } when not (size.x > 0. && size.y > 0. && size.z > 0.) -> K.empty
+          | Cylinder { r; h; _ } when not (r > 0. && h > 0.) -> K.empty
+          | Sphere r when not (r > 0.) -> K.empty
+          | Extrude { h; _ } when not (h > 0.) -> K.empty
+          | Revolve { deg; _ } when not (Float.abs deg > 0.) -> K.empty
+          | Scale (f, _) when f.x = 0. || f.y = 0. || f.z = 0. -> K.empty
           | Cube { size; center } ->
               let k = K.cube ~size in
               if center then K.transform (Geom.Frame.translate (Geom.V3.scale (-0.5) size) Geom.Frame.world) k
@@ -92,23 +117,34 @@ module Make (K : Kernel.S) = struct
               let k = K.cylinder ~r ~h ~segments:(segments q ~r ~deg:360.) in
               if center then K.transform (Geom.Frame.at 0. 0. (-.h /. 2.)) k else k
           | Sphere r -> K.sphere ~r ~segments:(segments q ~r ~deg:360.)
+          | Extrude { profile; h; twist; scale_top; taper = 0. } when twist <> 0. ->
+              (* Un long côté vrillé est une surface gauche : deux triangles par tranche s'en
+                 écartent de (côté × angle / 4). On le découpe en pas d'un cinquième du rayon. *)
+              K.extrude (section_m c { identity with step = 0.2 *. radius profile } profile) ~h ~twist ~scale_top
           | Extrude { profile; h; twist; scale_top; taper = 0. } -> K.extrude (section c profile) ~h ~twist ~scale_top
           | Extrude { profile; h; taper; twist = 0.; scale_top = 1. } -> (
               match Loft.outline ~segments:(segments q ~r:(radius profile) ~deg:360.) profile with
               | None -> K.empty
               | Some o ->
                   let top = Loft.offset_outline (-.h *. Float.tan (taper *. Float.pi /. 180.)) o in
-                  K.of_mesh (Loft.mesh [ (Geom.Frame.world, o); (Geom.Frame.at 0. 0. h, top) ]))
+                  if not (Loft.offset_valid o top) then K.empty
+                  else K.of_mesh (Loft.mesh ~matched:true [ (Geom.Frame.world, o); (Geom.Frame.at 0. 0. h, top) ]))
           | Extrude _ -> K.empty
           | Revolve { profile; deg } ->
-              K.revolve (section c profile) ~deg ~segments:(segments q ~r:(radius profile) ~deg)
+              let a = Float.min 360. (Float.abs deg) in
+              let k = K.revolve (section c profile) ~deg:a ~segments:(segments q ~r:(radius profile) ~deg:a) in
+              if deg < 0. && a < 360. then K.transform (Geom.Frame.rotate ~axis:Geom.V3.ez ~deg Geom.Frame.world) k else k
           | Union (a, b) -> K.union (solid c a) (solid c b)
           | Difference (a, b) -> K.difference (solid c a) (solid c b)
           | Intersection (a, b) -> K.intersection (solid c a) (solid c b)
           | Place (f, a) -> K.transform f (solid c a)
           | Mirror (n, a) -> K.mirror ~normal:n (solid c a)
           | Scale (f, a) -> K.scale f (solid c a)
-          | Cavity { t; openings; body } -> K.of_mesh (Hollow.cavity ~t ~openings (K.to_mesh (solid c body)))
+          | Cavity { t; openings; body } ->
+              let m = K.to_mesh (solid c body) in
+              let v = Hollow.cavity ~t ~openings m in
+              (* Paroi plus épaisse que la pièce : il ne reste pas de vide, la coque est pleine. *)
+              if Mesh.volume v <= 1e-6 *. Mesh.volume m || Hollow.folded_area m v > 0.25 then K.empty else K.of_mesh v
           | Loft { sections = l; smooth; start; finish } ->
               let outline p = Loft.outline ~segments:(segments q ~r:(radius p) ~deg:360.) p in
               let ls = List.filter_map (fun (f, p) -> Option.map (fun o -> (f, o)) (outline p)) l in
@@ -116,7 +152,7 @@ module Make (K : Kernel.S) = struct
           | Sweep (p, path) -> (
               match Loft.outline ~segments:(segments q ~r:(radius p) ~deg:360.) p with
               | None -> K.empty
-              | Some o -> K.of_mesh (Loft.mesh (Loft.sweep_sections o path)))
+              | Some o -> K.of_mesh (Loft.mesh ~matched:true (Loft.sweep_sections o path)))
           | Mesh m -> K.of_mesh m
         in
         c.calls <- c.calls + 1;

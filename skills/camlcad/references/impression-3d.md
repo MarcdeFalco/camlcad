@@ -48,7 +48,7 @@ Les trous horizontaux sortent légèrement ovales (le haut s'affaisse) : donner 
   la face de 0,01 à 1 mm (`~h:(e +. 2.)` translaté de −1) : une différence à faces
   confondues peut laisser une peau.
 - **Pièces jointes qui se chevauchent** de 0,01 mm plutôt que de se toucher par une face.
-- **Polygones dans le sens trigonométrique** (anti-horaire), sans auto-intersection.
+- **Polygones sans auto-intersection** (sens du contour indifférent).
 - Solides réels : pas de volume nul, pas de profil vide (vérifier les paramètres extrêmes
   des `[@range]`).
 - Réseaux : `Shape.union (List.init n …)` plutôt qu'une boucle d'unions imbriquées.

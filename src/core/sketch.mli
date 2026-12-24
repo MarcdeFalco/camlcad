@@ -171,7 +171,8 @@ val solve : region t -> (solved, string) result
     position initiale trop lointaine). Un résidu final d'au plus [1e-6] (mm ou
     radian, sous le micromètre) est accepté même si {!Nlsolve} n'a pas atteint sa
     tolérance : la convergence lente des esquisses redondantes (tangences, symétries)
-    n'est pas une incompatibilité. *)
+    n'est pas une incompatibilité. Un échec est retenté une fois en écartant les points de
+    départ de quelques centièmes (points confondus, où une distance n'a pas de gradient). *)
 
 val pos : solved -> point -> Geom.V2.t
 

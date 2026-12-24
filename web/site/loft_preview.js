@@ -33,8 +33,10 @@ export function sweepSections(outline, pts) {
   let x = d[0].clone().cross(new THREE.Vector3(0, 0, 1)); x = x.length() < 1e-9 ? new THREE.Vector3(1, 0, 0) : x.normalize();
   return pts.map((o, i) => {
     const z = i === 0 ? d[0].clone() : i === pts.length - 1 ? d[i - 1].clone() : d[i - 1].clone().add(d[i]).normalize();
-    x = x.clone().addScaledVector(z, -x.dot(z)).normalize();
-    return { frame: { origin: o, x, y: z.clone().cross(x), z }, outline: prof };
+    // Transport parallèle, comme Cad.Loft : x suit la rotation d'un tronçon au suivant.
+    const from = d[Math.max(0, i - 1)], turn = (to) => x.clone().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(from, to));
+    const xi = turn(z); if (i > 0 && i < pts.length - 1) x = turn(d[i]);
+    return { frame: { origin: o, x: xi, y: z.clone().cross(xi), z }, outline: prof };
   });
 }
 
