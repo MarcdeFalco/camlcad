@@ -26,6 +26,11 @@ val split : string -> (string * t list) option
 (** Ouvertures de modules du début, puis étapes (définitions qui précèdent [model] comprises) ; la dernière est la seule [Final]. [None] si le
     code ne se lit pas, contient autre chose (type, module, [and]…), ou n'a pas au moins une étape liée. *)
 
+val deps : (t * 'c) list -> t -> (string list * 'c) list
+(** Variables et cellule des étapes que lit une étape. [before] : les précédentes, {e la plus
+    récente d'abord}. Un nom lié plusieurs fois désigne sa dernière définition. Résultat dans
+    l'ordre du modèle : relues dans cet ordre, les définitions se masquent comme dans le code. *)
+
 val phrase : id:int -> cell:string option -> deps:(string list * string) list -> t -> string * string
 (** Ce qui entoure [text] pour définir la phrase : préfixe et suffixe. [deps] : variables et
     cellule de chaque étape lue, dans l'ordre du modèle. [cell] : cellule existante, de même type,

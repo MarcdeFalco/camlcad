@@ -73,8 +73,7 @@ const whole = (code) => code + '\nlet _ = 0\n';
 function restructure(code, random, kind) {
   const steps = [...code.matchAll(/^  let%(?:feat|param|sketch) (\w+)/gm)], feats = steps.slice(0, -1).filter((m) => m[0].includes('feat'));
   const insert = (at, text) => code.slice(0, at) + text + code.slice(at);
-  if (kind === 'insérée') return insert(steps[random(steps.length)].index, '  let%feat ajout = Shape.(cylinder ~r:2.5 ~h:3. ()) in\n');
-  if (!feats.length) return null;
+  if (kind === 'insérée' || !feats.length) return insert(steps[random(steps.length)].index, '  let%feat ajout = Shape.(cylinder ~r:2.5 ~h:3. ()) in\n');
   const f = feats[random(feats.length)], after = steps.filter((m) => m.index > f.index), name = f[1];
   if (kind === 'redéfinie') return insert(after[0].index, `  let ${name} = Shape.(translate (Geom.V3.v 0.5 0. 0.) ${name}) in\n`);
   return code.replace(new RegExp(`(?<![\\w.~'"])${name}(?![\\w'"])`, 'g'), `${name}_bis`);
@@ -104,26 +103,26 @@ async function check(top, name, original) {
   }
   const end = await live.ask(good);
   const d = (await compare(good, end)) ?? (errors.length ? await compare(...errors[0]) : null);
-  // Puis la structure, chaque modification partant du même modèle ; le retour ne compile rien.
+  // Puis la structure, chaque modification partant du même modèle ; y revenir ne compile rien.
   const notes = [];
   for (const kind of ['insérée', 'redéfinie', 'renommée']) {
     const base = await live.ask(good), next = restructure(good, random, kind);
-    if (!next) continue;
-    const m = await live.ask(next), d = m.ok ? await compare(next, m) : m.error.message;
+    const m = await live.ask(next), bad = m.ok ? await compare(next, m) : m.error.message;
     await live.ask(good);
     const back = await live.ask(next);
-    notes.push(`${kind} ${m.timings.steps - base.timings.steps}${back.timings.steps === m.timings.steps ? '' : ' (retour recompilé)'}${d ? ` DIFFÉRENT : ${d}` : ''}`);
+    notes.push(`${kind} ${m.timings.steps - base.timings.steps} (${back.timings.steps - m.timings.steps} au retour) ${bad ? `DIFFÉRENT :${bad}` : 'identique'}`);
   }
   live.stop();
   return `${name} : ${first.ok}, 12 nombres changés dont ${errors.length} refusés, ${recompiled} recompilations, ${d ? `DIFFÉRENT d'une évaluation neuve :${d}` : 'comme une évaluation neuve'} ; étapes compilées sur ${first.timings.steps} : ${notes.join(', ')}`;
 }
 
 async function main() {
-  const [top, dir] = process.argv.slice(2);
+  const [top, dir, half] = process.argv.slice(2); // half : 0 ou 1, un exemple sur deux
   const files = fs.readdirSync(dir).filter((f) => /^[a-z_0-9]+\.ml$/.test(f)).sort()
-    .map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]).filter(([, code]) => /^let model/m.test(code));
+    .map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]).filter(([, code]) => /^let model/m.test(code))
+    .filter((_, i) => i % 2 === Number(half));
   const lines = [];
-  const next = async () => { while (files.length) { const [f, code] = files.shift(); lines.push(await check(top, f, code)); } };
+  const next = async () => { while (files.length) { const f = files.shift(); lines.push(await check(top, ...f)); } };
   await Promise.all([next(), next()]); // deux à la fois
   console.log(lines.sort().join('\n'));
 }

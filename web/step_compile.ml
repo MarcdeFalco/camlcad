@@ -40,13 +40,6 @@ let reset () =
   Js_of_ocaml_toplevel.Direct.reset_toplevel_env ();
   env := Some !Toploop.toplevel_env
 
-(* Étapes lues : la dernière qui lie chaque nom utilisé, dans l'ordre du modèle. *)
-let deps_of before (s : S.t) =
-  let before = List.rev before in
-  let definer x = List.find_opt (fun (t : S.t) -> List.mem x t.binds) (List.map fst before) in
-  let read = List.filter_map definer s.uses in
-  List.filter (fun (t, _) -> List.memq t read) before |> List.rev_map (fun ((t : S.t), cell) -> (t.binds, cell))
-
 type plan = Reuse of entry | Compile of int * string * (string list * string) list
 
 (* Choisit, pour chaque étape, une version compilée ou une nouvelle. *)
@@ -55,7 +48,7 @@ let plan steps =
   let once binds l = List.length (List.filter (fun b -> b = binds) l) = 1 in
   let now = List.map (fun (s : S.t) -> s.binds) steps and old = List.map (fun ((s : S.t), _) -> s.binds) !current in
   let step (before, acc) (s : S.t) =
-    let deps = deps_of before s in
+    let deps = S.deps before s in
     let same e =
       if Hashtbl.mem taken e.cell || e.kind <> s.kind || e.binds <> s.binds || e.deps <> deps then None
       else Option.map (fun live -> { e with live }) (Cad_live.patch e.live s.text)

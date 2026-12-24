@@ -150,3 +150,21 @@ let%expect_test "phrases et positions" =
     )
 
     3 27 47 |}]
+
+let%expect_test "nom redéfini : la dernière définition est lue" =
+  let _, steps =
+    Option.get (Cad_steps.split "let model = let a = 1. in let b, c = a, 2. in let a = a +. b in let c, a = a, c in Doc.return (a +. b)")
+  in
+  ignore
+    (List.fold_left
+       (fun (before, i) (s : Cad_steps.t) ->
+         let deps = Cad_steps.deps before s in
+         Printf.printf "%d lit %s\n" i (String.concat " " (List.map (fun (v, c) -> Printf.sprintf "%d(%s)" c (String.concat "," v)) deps));
+         ((s, i) :: before, i + 1))
+       ([], 1) steps);
+  [%expect {|
+    1 lit
+    2 lit 1(a)
+    3 lit 1(a) 2(b,c)
+    4 lit 2(b,c) 3(a)
+    5 lit 2(b,c) 4(c,a) |}]

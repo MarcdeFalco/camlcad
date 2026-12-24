@@ -92,6 +92,10 @@ let split code =
           | _ -> None)
       | _ -> None)
 
+let deps before (s : t) =
+  let read = List.filter_map (fun x -> List.find_opt (fun (t, _) -> List.mem x t.binds) before) s.uses in
+  List.filter (fun (t, _) -> List.exists (fun (r, _) -> r == t) read) before |> List.rev_map (fun (t, c) -> (t.binds, c))
+
 let name = Printf.sprintf "__s%d"
 let tuple l = "(" ^ String.concat ", " l ^ ")"
 
