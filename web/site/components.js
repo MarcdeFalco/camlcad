@@ -81,6 +81,23 @@ export class Components {
     name.select();
   }
 
+  // « Nouveau corps » dans un dialogue : l'étape [feat], écrite par [steps], devient une pièce à part,
+  // là où elle a été dessinée (un couvercle sur sa boîte), au lieu de se souder à la pièce ouverte.
+  addBody(steps, feat) {
+    const { mech, notify, docName } = this.ctx, d = this.def(), at = d && mech.state?.base[mech.index(d.name)]; let c = this.ctx.code();
+    if (!assemblyCall(c)) {
+      const first = docName() === 'sans titre' ? 'corps 1' : docName();
+      c = toAssembly(c, identFor(c + steps, first), first); if (!c) { notify('Le code ne finit pas par « Doc.return … » : écrivez l’assemblage dans le code.', true); return; }
+    }
+    if (!assemblyCall(c).parts) { notify('Assemblage écrit avec Assembly.make : ajoutez la pièce dans le code.', true); return; }
+    const names = new Set(partDefs(c).map((x) => x.name)); let n = names.size + 1; while (names.has(`corps ${n}`)) n++;
+    const name = `corps ${n}`, id = identFor(c + steps, name);
+    // « ~at » toujours écrit : la pièce reste où elle a été dessinée (voir finish).
+    const [def, list] = addParts(c, [{ id, def: `Part.make ~at:${at ? atCode(at) : '(Geom.Frame.at 0. 0. 0.)'} ~color:${nextColor(c)} ${JSON.stringify(name)} ${feat}` }]);
+    this.active = id; mech.selected.clear(); this.ctx.write(applyChanges(c, [{ ...def, insert: steps + def.insert }, list]));
+    notify(`« ${name} » est une pièce à part, qui s’exporte seule. « Terminer le composant » montre l’ensemble.`);
+  }
+
   // Copie des composants choisis, avec leurs liaisons mutuelles, à côté de l'assemblage.
   copy() {
     const { mech, dialogs, notify } = this.ctx, s = mech.state, code = this.ctx.code(), call = assemblyCall(code);

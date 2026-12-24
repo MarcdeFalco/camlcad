@@ -132,7 +132,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `drawing_bom.js` : nomenclature et bulles d'un assemblage.
   - `drawing_pdf.js` : PDF vectoriel à l'échelle.
   - `assembly.js` : branchement de l'éditeur d'assemblage.
-  - `components.js` : composant ouvert, copie, dossiers.
+  - `components.js` : composant ouvert, nouveau corps, copie, dossiers.
   - `assembly_code.js` : réécritures de `Assembly.assemble` et `Part.make`.
   - `joint_snap.js` : accroches cliquées.
   - `mech_drag.js` : pièce tirée.
@@ -142,7 +142,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `cylinder_face.js` : axe et rayon d'une face cylindrique.
   - `dim_input.js` : champ de cote : nombre, calcul ou expression de paramètres.
   - `sketch_fillet.js` : outil Congé : sommet, ou deux courbes sans sommet commun.
-  - `export.js` : export STL et 3MF, corps séparés compris.
+  - `export.js` : export STL et 3MF, corps séparés et pièces d'un assemblage compris.
   - `dialogs_fasten.js` : bossages de vissage, clips.
   - `dialogs_grid.js` : motif de trous sur une région.
   - `dialogs_pattern.js` : réseau.

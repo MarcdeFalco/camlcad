@@ -2,7 +2,7 @@
 // taillé sur une face cylindrique de la pièce (arbre ou trou).
 import * as THREE from 'three';
 import { el } from './timeline.js';
-import { num, choice, row, OPS } from './dialogs.js';
+import { num, choice, row, BODY_OPS } from './dialogs.js';
 import { lit, litp, v3, v3n } from './dialogs_features.js';
 
 // Filetages métriques ISO, pas gros (Cad_parts.Thread.pitch).
@@ -29,7 +29,7 @@ export function threadRod(d) {
     row('Taille', choice(METRIC_LABELS, P.size, (v) => { P.size = v; preview(); })),
     row('Longueur', num(P.h, (v) => { P.h = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
     row('Axe', choice({ X: 'X', Y: 'Y', Z: 'Z' }, P.axis, (v) => { P.axis = v; preview(); })), row('Position', xyz),
-    row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; gap.hidden = v !== 'cut'; preview(); })),
+    row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; gap.hidden = v !== 'cut'; preview(); })),
     gap, el('div', { className: 'hint', textContent: 'Couper : trou taraudé. Jeu au rayon : 0,15 mm pour visser serré, 0,4 mm pour tourner librement une fois imprimé.' }),
   ], {
     key: 'thread',
