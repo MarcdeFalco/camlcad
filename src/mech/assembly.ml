@@ -179,22 +179,23 @@ let law_residuals a pose =
   let get n = List.assoc n pose in
   List.map (fun c -> get c.output -. c.f (get c.input)) a.laws
 
-(* Départ du solveur : ce que les lois tirent directement des pilotes, puis des valeurs de
-   départ. Une loi à paliers ou à sauts est ainsi suivie exactement, là où des pas de Newton
-   pourraient s'arrêter. *)
-let propagate a drivers init =
+(* Valeurs que les lois tirent directement de valeurs connues, dans leur sens ; [guess] donne
+   celles des entrées que rien ne détermine. *)
+let propagate a drivers guess =
   let rec go known = function
-    | [] -> known @ init
+    | [] -> known
     | todo -> (
         let has n = List.mem_assoc n known in
         let todo = List.filter (fun c -> not (has c.output)) todo in
         let ready c = has c.input in
-        let free c = not (List.exists (fun d -> d.output = c.input) todo) in
+        let free c = guess <> [] && not (List.exists (fun d -> d.output = c.input) todo) in
         match (List.find_opt ready todo, List.find_opt free todo) with
-        | Some c, _ | None, Some c -> go ((c.output, c.f (List.assoc c.input (known @ init))) :: known) todo
-        | None, None -> known @ init)
+        | Some c, _ | None, Some c -> go ((c.output, c.f (List.assoc c.input (known @ guess))) :: known) todo
+        | None, None -> known)
   in
-  go drivers a.laws
+  (* Départ du solveur : une loi à paliers ou à sauts est ainsi suivie exactement, là où des
+     pas de Newton pourraient s'arrêter. *)
+  go drivers a.laws @ guess
 
 let residuals a pose =
   let w = if a.loops = [] then [] else world_frames a pose in
@@ -290,6 +291,25 @@ let clamp a pose =
       | _ -> (n, q))
     pose
   |> within a
+
+let travel a name =
+  let all = List.concat_map (fun (j : Joint.t) -> List.map (fun c -> (c, Joint.span j.kind c)) j.coords) (joints a) in
+  match List.find_opt (fun ((c : Joint.coord), _) -> c.coord = name) all with
+  | None -> invalid_arg ("Assembly.travel : coordonnée inconnue " ^ name)
+  | Some (c, (lo, hi)) ->
+      let limited = List.filter_map (fun ((c : Joint.coord), _) -> Option.map (fun r -> (c.coord, r)) c.limits) all in
+      let free q =
+        propagate a [ (name, q) ] []
+        |> List.for_all (fun (n, v) -> match List.assoc_opt n limited with Some (lo, hi) -> v >= lo -. 1e-9 && v <= hi +. 1e-9 | None -> true)
+      in
+      let start = Float.min hi (Float.max lo c.init) in
+      (* De proche en proche jusqu'au premier refus, puis par dichotomie. *)
+      let reach stop =
+        let at k = start +. ((stop -. start) *. float k /. 180.) in
+        let rec edge ok bad k = if k = 0 then ok else let m = (ok +. bad) /. 2. in if free m then edge m bad (k - 1) else edge ok m (k - 1) in
+        let rec go k = if k > 180 then stop else if free (at k) then go (k + 1) else edge (at (k - 1)) (at k) 30 in
+        go 1 in
+      if (start = lo && start = hi) || not (free start) then (lo, hi) else (reach lo, reach hi)
 
 let pull ?(from = []) a ~part ~point ~ray:(o, d) =
   let p0 = start a from in

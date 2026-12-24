@@ -4,8 +4,9 @@
     soit 144 par tour avec les 36 segments par défaut. Filet à droite, un seul filet. Axe : z, de 0 à [h]. Unités : mm. *)
 
 val pitch : float -> float
-(** Pas gros ISO pour un diamètre nominal (M2 … M24), par exemple [pitch 6. = 1.] ;
-    lève [Invalid_argument] pour un diamètre hors de la table. *)
+(** Pas gros ISO pour un diamètre nominal de M2 à M24, par exemple [pitch 6. = 1.] ; entre deux
+    diamètres de la table, pas interpolé (un diamètre réglé au curseur reste valable). Lève
+    [Invalid_argument] en dehors. *)
 
 val section : ?segments:int -> d:float -> pitch:float -> unit -> Cad.Profile.t
 (** Section à z = 0 : diamètre extérieur [d], profondeur du filet [0.6134 pitch]

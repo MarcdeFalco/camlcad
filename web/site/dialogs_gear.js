@@ -1,7 +1,7 @@
 // Engrenages (Cad_parts.Gear) : roue droite, ou roue conique pour un renvoi d'angle à 90°.
 import * as THREE from 'three';
 import { el, fmt } from './timeline.js';
-import { num, choice, row, OPS } from './dialogs.js';
+import { num, choice, row, BODY_OPS } from './dialogs.js';
 import { lit } from './dialogs_features.js';
 import { placing, placed } from './dialogs_thread.js';
 
@@ -52,7 +52,7 @@ export function gear(d) {
     row('Largeur', n('w', { min: 0 }), unit('mm')), row('Alésage', n('bore', { min: 0 }), unit('mm')), row('Diamètre du moyeu', n('hubD', { min: 0 }), unit('mm')), hubL, mount,
     row('Jeu', n('gap', { min: 0, step: 0.05 }), unit('mm')),
     row('Axe', choice({ X: 'X', Y: 'Y', Z: 'Z' }, P.axis, (v) => { P.axis = v; preview(); })), row('Position', xyz),
-    row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; preview(); })), hint,
+    row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; preview(); })), hint,
   ], {
     key: 'gear',
     ok: () => {

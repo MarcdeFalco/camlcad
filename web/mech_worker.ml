@@ -67,12 +67,7 @@ let reply cache ~fail id json timings (a : A.t) =
           (fun (j : Cad_mech.Joint.t) ->
             List.map
               (fun (c : Cad_mech.Joint.coord) ->
-                let lo, hi =
-                  match (c.limits, j.kind) with
-                  | Some r, _ -> r
-                  | None, Screw _ -> (-1080., 1080.)
-                  | None, _ -> if c.linear then (c.init -. 50., c.init +. 50.) else (-180., 180.)
-                in
+                let lo, hi = A.travel a c.coord in
                 jsobj [ ("name", str c.coord); ("lo", num lo); ("hi", num hi); ("unit", str (if c.linear then "mm" else "°")) ])
               j.coords)
           (A.joints a)

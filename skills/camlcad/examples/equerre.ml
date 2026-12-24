@@ -1,6 +1,6 @@
 (* Équerre de fixation : profil en L esquissé sous contraintes dans le plan XZ (vu de
-   face), extrudé en largeur, renfort central, trous de vis fraisés. Imprimée couchée sur
-   le flanc (profil en L sur le plateau) : les couches suivent le L, l'angle est solide. *)
+   face), extrudé en largeur, renfort central, trous de vis fraisés. À imprimer couchée
+   (Impression 3D, cliquer un flanc en L) : les couches suivent le L, l'angle est solide. *)
 open Cad
 open Geom
 

@@ -44,3 +44,29 @@ let%expect_test "Loft.offset_outline : carré, sens indirect" =
     (-6, -6) (6, -6) (6, 6) (-6, 6)
     (-3, -3) (3, -3) (3, 3) (-3, 3)
     |}]
+
+let%expect_test "contour d'un rectangle arrondi" =
+  let r = Profile.rect ~w:20. ~h:10. () in
+  let show name p =
+    match Loft.outline ~segments:360 p with
+    | None -> Printf.printf "%s : pas un contour simple\n" name
+    | Some ps ->
+        let xs = List.map (fun (p : V2.t) -> p.x) ps in
+        Printf.printf "%s : %d points, aire %.2f, x de %g à %g\n" name (List.length ps) (Loft.area (Array.of_list ps))
+          (List.fold_left Float.min 99. xs) (List.fold_left Float.max (-99.) xs)
+  in
+  Printf.printf "aire attendue %.2f\n" (200. +. (60. *. 3.) +. (Float.pi *. 9.));
+  show "élargi de 3" (Profile.offset 3. r);
+  show "sens indirect" (Profile.offset 3. (Profile.polygon V2.[ v 0. 0.; v 0. 10.; v 20. 10.; v 20. 0. ]));
+  show "puis retiré de 2" (Profile.offset (-2.) (Profile.offset 3. r));
+  show "retiré plus que l'arrondi" (Profile.offset (-4.) (Profile.offset 3. r));
+  show "cercle" (Profile.offset (-1.) (Profile.circle ~r:3.));
+  show "en L" (Profile.offset 1. (Profile.polygon V2.[ v 0. 0.; v 9. 0.; v 9. 3.; v 3. 3.; v 3. 9.; v 0. 9. ]));
+  [%expect {|
+    aire attendue 408.27
+    élargi de 3 : 364 points, aire 408.27, x de -3 à 23
+    sens indirect : 364 points, aire 408.27, x de -3 à 23
+    puis retiré de 2 : 364 points, aire 263.14, x de -1 à 21
+    retiré plus que l'arrondi : pas un contour simple
+    cercle : 360 points, aire 12.57, x de -2 à 2
+    en L : pas un contour simple |}]

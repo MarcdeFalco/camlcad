@@ -68,3 +68,7 @@ val ball : ?name:string -> ?limits:float * float -> ?tilt:float -> ?init:float -
 val motion : kind -> float list -> Geom.Frame.t
 (** Position relative pour les valeurs des coordonnées, dans l'ordre de [coords]. Lève
     [Invalid_argument] si leur nombre ne convient pas. *)
+
+val span : kind -> coord -> float * float
+(** Course à proposer : les butées, ou à défaut [±180°] pour un angle, [±3] tours pour une vis,
+    [init ± 50 mm] pour une translation. *)

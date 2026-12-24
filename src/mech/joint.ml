@@ -44,3 +44,9 @@ let motion kind qs =
   | Ball, [ q; x; y ] ->
       Frame.world |> Frame.rotate ~axis:V3.ez ~deg:q |> Frame.rotate ~axis:V3.ey ~deg:y |> Frame.rotate ~axis:V3.ex ~deg:x
   | _ -> invalid_arg "Joint.motion : nombre de coordonnées"
+
+let span kind c =
+  match (c.limits, kind) with
+  | Some r, _ -> r
+  | None, Screw _ -> (-1080., 1080.)
+  | None, _ -> if c.linear then (c.init -. 50., c.init +. 50.) else (-180., 180.)

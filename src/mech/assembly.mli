@@ -77,6 +77,12 @@ val solve : ?from:pose -> t -> (string * float) list -> (pose, string) result
 val clamp : t -> pose -> pose
 (** Chaque coordonnée ramenée dans ses butées, chaque bras de rotule dans son cône. *)
 
+val travel : t -> string -> float * float
+(** Course à proposer pour une coordonnée : ses butées, ou à défaut {!Joint.span}, réduites à ce que permettent les butées des coordonnées
+    qu'elle entraîne par couplages et lois (un pignon s'arrête quand sa crémaillère est au
+    bout). Les boucles ne sont pas examinées. Lève [Invalid_argument] si la coordonnée est
+    inconnue. *)
+
 val pull : ?from:pose -> t -> part:string -> point:Geom.V3.t -> ray:Geom.V3.t * Geom.V3.t -> pose
 (** Tirer une pièce à la souris : la pose la plus proche de [from] qui amène le point [point]
     (repère de la pièce) au plus près de la droite [ray] (origine, direction, repère du monde),
