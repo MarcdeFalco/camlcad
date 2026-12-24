@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import * as feats from './dialogs_features.js';
 import { faceLoops, frameCode, faceSketch } from './planes.js';
 import { textDialog } from './dialogs_text.js';
-import { bossDialog } from './dialogs_fasten.js';
+import { bossDialog, snapDialog } from './dialogs_fasten.js';
 
 export class FaceCommands {
   // ctx : mesh() (maillage évalué), hint(texte|null), notify(texte, erreur?), dialogs
@@ -22,6 +22,7 @@ export class FaceCommands {
       thread: () => feats.threadRod(dialogs),
       text: () => this.start('Cliquez la face plane où écrire (centre du texte)', (hit, f) => textDialog(dialogs, hit.point.clone(), f.frame, faceSketch(dialogs.ctx.journal(), f))),
       boss: () => this.start('Cliquez la face plane où poser le bossage', (hit, f) => bossDialog(dialogs, hit.point.clone(), f, faceLoops(mesh(), f))),
+      snap: () => this.start('Cliquez la face plane où poser le clip', (hit, f) => snapDialog(dialogs, hit.point.clone(), f, faceLoops(mesh(), f))),
       // Plan milieu (ch. 3, Midplane) : entre deux faces planes parallèles.
       midplane: () => this.start('Cliquez la première face', (h1, f1) => setTimeout(() => this.start('Cliquez la seconde face (parallèle)', (h2, f2) => {
         const n = f1.frame.z;

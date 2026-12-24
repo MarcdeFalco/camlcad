@@ -4,3 +4,13 @@ bossage à insert : borgne (genre 0)                         ok
 bossage à insert : volume                                   ok
 bossage nervuré : une seule pièce, posée sur z = 0        ok
 bossage nervuré : nervures de 4,25 de débord               ok
+clip à 45° : crochet d'un seul tenant, haut de 15, dent de 1 ok
+clip à 45° : logement borgne                               ok
+clip à 45° : en place, sans toucher                        ok
+clip à 45° : retenu si on tire de 0,5                      ok
+clip à 45° : passe quand la lame s'efface de 1             ok
+clip à 90° : crochet d'un seul tenant, haut de 15, dent de 1 ok
+clip à 90° : logement borgne                               ok
+clip à 90° : en place, sans toucher                        ok
+clip à 90° : retenu si on tire de 0,5                      ok
+clip à 90° : passe quand la lame s'efface de 1             ok

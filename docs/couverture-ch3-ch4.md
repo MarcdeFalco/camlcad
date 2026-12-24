@@ -81,7 +81,8 @@ mécanismes. « Testé » : un scénario de `test_ui/` ou une suite OCaml vérif
 | Épaissir, remplissage de frontière | | sans intérêt | supposent des surfaces ; paroi mince et coque les remplacent |
 | Forme libre, feature de base, circuit imprimé | | sans intérêt | hors du modèle paramétrique en code |
 | Règles plastiques | | sans intérêt | propres au moulage par injection |
-| Clip (Snap Fit) | crochet et logement | à faire | assembler deux pièces imprimées sans vis |
+| Clip (Snap Fit) | crochet et logement assortis, démontable ou définitif, allongement affiché | testé | `ch4_clip`, `parts_geom.ml` |
+| Clip (Snap Fit) | crochet et boucle, choix des deux corps en une fois | sans intérêt | un document camlcad porte une pièce : le logement se pose dans l’autre |
 | Bossage (Boss) | fût de vissage (vis, insert, passage), borgne, nervures, aux quatre coins | testé | `ch4_bossage`, `parts_geom.ml` |
 | Bossage (Boss) | visserie dessinée, demi-emboîtement des deux côtés | sans intérêt | la vis ne s’imprime pas ; un lamage fait l’autre côté |
 | Appui (Rest) | méplat sur une surface | sans intérêt | une extrusion coupée le fait |

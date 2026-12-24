@@ -1,5 +1,6 @@
-// Assembler des pièces imprimées (Black Book ch. 4, Boss) : bossages de vissage posés sur une
-// face plane cliquée. La géométrie est dans Cad_parts.Boss ; le code écrit suit la face.
+// Assembler des pièces imprimées (Black Book ch. 4, Boss et Snap Fit) : bossages de vissage et
+// clips posés sur une face plane cliquée. La géométrie est dans Cad_parts.Boss et Cad_parts.Snap ;
+// le code écrit suit la face.
 import * as THREE from 'three';
 import { el } from './timeline.js';
 import { num, choice, row } from './dialogs.js';
@@ -15,7 +16,8 @@ const HOLES = { Tap: { 2: 1.6, 2.5: 2.05, 3: 2.5, 4: 3.3, 5: 4.2, 6: 5 }, Insert
 const FITS = { Tap: 'Vis dans le plastique', Insert: 'Insert posé à chaud', Clearance: 'Passage libre' };
 
 // Emplacements sur une face : un point (u, v) du repère écrit, ou ses symétriques par rapport au
-// centre de la face (les quatre coins d'un boîtier d'un seul geste). refresh() : aperçu à refaire.
+// centre de la face (les quatre coins d'un boîtier d'un seul geste) : [x, y, i], i le côté dont il est l'image
+// (0 : lui-même ; 1 : en x ; 2 : en x et y ; 3 : en y). refresh() : aperçu à refaire.
 export function facePlaces(face, loops, fs, point, refresh) {
   const R = faceRepere(face, fs), F = fs.ref ? fs.frame : face.frame, o = point.clone().sub(F.origin);
   const pts = loops[0].map(R.to), mid = (k) => (Math.min(...pts.map((p) => p[k])) + Math.max(...pts.map((p) => p[k]))) / 2, c = { x: mid('x'), y: mid('y') };
@@ -26,8 +28,8 @@ export function facePlaces(face, loops, fs, point, refresh) {
     rows: [row('Position x, y', n('x'), n('y'), mm()),
       row('Répéter', choice({ one: 'Une fois', x: '2, symétriques en x', y: '2, symétriques en y', four: '4 coins' }, P.rep, (v) => { P.rep = v; refresh(); }))],
     list() {
-      const X = r2(2 * c.x - P.x), Y = r2(2 * c.y - P.y), a = [P.x, P.y];
-      return { one: [a], x: [a, [X, P.y]], y: [a, [P.x, Y]], four: [a, [X, P.y], [X, Y], [P.x, Y]] }[P.rep];
+      const X = r2(2 * c.x - P.x), Y = r2(2 * c.y - P.y), a = [[P.x, P.y, 0], [X, P.y, 1], [X, Y, 2], [P.x, Y, 3]];
+      return { one: [0], x: [0, 1], y: [0, 3], four: [0, 1, 2, 3] }[P.rep].map((i) => a[i]);
     },
   };
 }
@@ -75,6 +77,51 @@ export function bossDialog(d, point, face, loops) {
       const opts = [P.fit === 'Tap' ? '' : `~fit:${P.fit} `, P.wall === P.d ? '' : `~wall:${lit(P.wall)} `, P.depth > 0 && P.depth < P.h ? `~depth:${lit(P.depth)} ` : '', P.ribs ? `~ribs:${P.ribs} ` : ''].join('');
       const at = S.list().map(([x, y]) => `(${litp(x)}, ${litp(y)})`).join('; ');
       d.ctx.insert(`  let%feat ${name} =\n    let fut = Cad_parts.Boss.(post ${opts}~d:${lit(P.d)} ~h:${lit(P.h)} ()) in\n    Shape.(union (List.map (fun (x, y) -> fut |> translate (Geom.V3.v x y 0.)) [ ${at} ])\n           |> place (${S.code}))\n  in\n`, name, 'join', n);
+    },
+  });
+  preview();
+}
+
+// Clip (Snap Fit) : crochet sur cette pièce (Joindre), ou logement de mêmes cotes dans l'autre
+// (Couper). L'allongement au pied de la lame est affiché, comme Cad_parts.Snap.strain.
+export function snapDialog(d, point, face, loops) {
+  if (!loops.length) { d.ctx.notify('Face sans contour lisible.', true); return; }
+  const P = { side: 'hook', w: 6, l: 15, t: 1.5, d: 1, catch: '45', c: 0.2, deg: 0 };
+  const info = el('span', { className: 'hint', id: 'snap-info' }), rise = () => (P.catch === '90' ? 0 : P.d), free = () => P.l - rise() - 0.5 - P.d * Math.sqrt(3);
+  const ready = () => ['w', 'l', 't', 'd'].every((k) => P[k] > 0) && P.c >= 0 && free() >= 2 * P.t;
+  // Orientation de chaque exemplaire : la dent, tournée de deg, est l'image de celle du premier.
+  const turn = (i) => [P.deg, -P.deg, P.deg + 180, 180 - P.deg][i];
+  const preview = () => {
+    const e = (150 * P.t * P.d) / free() ** 2;
+    info.textContent = !ready() ? 'lame trop courte pour cette dent : allongez le clip' : `allongement au pied : ${e.toFixed(1)} %${e > 2 ? ' (élevé pour du PLA : lame plus longue, plus fine, ou dent plus petite)' : ''}`;
+    gapRow.hidden = P.side === 'hook';
+    if (!ready()) { d.setPreview(null); return; }
+    const y = P.t / 2, z0 = free(), z1 = z0 + rise(), s = P.side === 'hook' ? 1 : -1, g = new THREE.Group();
+    const prof = new THREE.Shape([[-y, 0], [y, 0], [y, z0], [y + P.d, z1], [y + P.d, z1 + 0.5], [y, P.l], [-y, P.l]].map(([a, b]) => new THREE.Vector2(a, s * b)));
+    for (const [px, py, i] of S.list()) {
+      const geo = new THREE.ExtrudeGeometry(prof, { depth: P.w, bevelEnabled: false }); geo.translate(0, 0, -P.w / 2);
+      geo.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
+      geo.rotateZ((turn(i) * Math.PI) / 180); geo.translate(px, py, 0); g.add(new THREE.Mesh(geo));
+    }
+    d.setPreview(placed(g, S.frame), P.side === 'hook' ? 0x2ecc71 : 0xe74c3c);
+  };
+  const S = facePlaces(face, loops, faceSketch(d.ctx.journal(), face), point, () => preview());
+  const dim = (k) => num(P[k], (v) => { P[k] = v; preview(); }, { min: 0 }), gapRow = row('Jeu', dim('c'), mm());
+  d.open('CLIP D’ASSEMBLAGE', [
+    row('Élément', choice({ hook: 'Crochet (joindre)', socket: 'Logement (couper)' }, P.side, (v) => { P.side = v; preview(); })),
+    row('Largeur', dim('w'), mm()), row('Longueur', dim('l'), mm()), row('Épaisseur', dim('t'), mm()), row('Dent', dim('d'), mm()),
+    row('Retenue', choice({ 45: 'Démontable (45°)', 90: 'Définitive (90°)' }, P.catch, (v) => { P.catch = v; preview(); })),
+    gapRow, info,
+    row('Orientation', num(P.deg, (v) => { P.deg = v; preview(); }, { step: 90 }), el('span', { className: 'unit', textContent: '°' })),
+    ...S.rows,
+  ], {
+    key: 'snap',
+    ok: () => {
+      if (!ready()) { d.ctx.notify('Clip : cotes strictement positives, et une lame au moins deux fois plus longue que son épaisseur sous la dent.', true); return false; }
+      const n = d.ctx.nextIndex(), hook = P.side === 'hook', name = `${hook ? 'crochet' : 'logement'}${n}`;
+      const opts = `${P.catch === '45' ? '' : `~catch:${lit(P.catch)} `}${hook || P.c === 0.2 ? '' : `~clearance:${lit(P.c)} `}`;
+      const at = S.list().map(([x, y, i]) => `(${litp(x)}, ${litp(y)}, ${litp((((turn(i) % 360) + 360) % 360))})`).join('; ');
+      d.ctx.insert(`  let%feat ${name} =\n    let clip = Cad_parts.Snap.(${P.side} ${opts}~w:${lit(P.w)} ~l:${lit(P.l)} ~t:${lit(P.t)} ~d:${lit(P.d)} ()) in\n    Shape.(union (List.map (fun (x, y, deg) -> clip |> rotate ~axis:Geom.V3.ez ~deg |> translate (Geom.V3.v x y 0.)) [ ${at} ])\n           |> place (${S.code}))\n  in\n`, name, hook ? 'join' : 'cut', n);
     },
   });
   preview();
