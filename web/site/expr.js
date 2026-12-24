@@ -19,6 +19,7 @@ export function parseDim(text, params) {
   toks.forEach((k, i) => { const l = k[0].toLowerCase() + k.slice(1); if (!vals.has(k) && vals.has(l)) toks[i] = l; }); // « D » : le paramètre d
   let js = '', ml = [], prev = null;
   for (const k of toks) {
+    if (prev != null && /^[\w)]/.test(prev) && /^[\w(]/.test(k)) return null; // « 15 15 » : deux nombres côte à côte, pas 1515
     if (/^\d/.test(k)) { js += k; ml.push(/[.e]/.test(k) ? k : k + '.'); }
     else if (/^[a-z_]/.test(k)) { if (!vals.has(k)) return null; js += `(${vals.get(k)})`; ml.push(ints.has(k) ? `float ${k}` : k); }
     else if (k === '-' && (prev == null || /^[-+*/(]$/.test(prev))) { js += '-'; ml.push('-.'); }

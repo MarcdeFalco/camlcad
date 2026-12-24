@@ -12,6 +12,16 @@ export const KIND = {
   cube: 'boîte', cylinder: 'cylindre', sphere: 'sphère', extrude: 'extrusion', revolve: 'révolution',
   union: 'union', difference: 'enlèvement', intersection: 'intersection', mirror: 'symétrie', empty: 'vide', loft: 'lissage', sweep: 'balayage', cavity: 'coque', rib: 'nervure', mesh: 'maillage',
 };
+// Étapes que l'éditeur écrit sous un nom parlant (« percage2 ») : leur opération (union du foret et
+// de la fraisure, extrusion du congé) n'est pas ce qu'on a fait ; la frise montre l'étape.
+const STEPS = {
+  percage: ['⊙', 'perçage'], conge: ['◜', 'congé'], chanfrein: ['◸', 'chanfrein'], poche: ['⊟', 'poche'], poussee: ['⇕', 'pousser / tirer'],
+  coque: ['⊔', 'coque'], nervure: ['◺', 'nervure'], tuyau: ['⌇', 'tuyau'], filetage: ['⌀', 'filetage'], bossage: ['⊕', 'bossage'],
+  reseau: ['⁙', 'réseau'], motif: ['⁙', 'motif de trous'], symetrie: ['⇋', 'symétrie'], texte: ['T', 'texte'], engrenage: ['⚙', 'engrenage'], ressort: ['⌇', 'ressort'],
+};
+const stepOf = (f) => STEPS[/^([a-z]+)\d+$/.exec(f.name)?.[1]];
+export const kindOf = (f) => stepOf(f)?.[1] ?? KIND[f.op] ?? f.op;
+export const iconOf = (f) => stepOf(f)?.[0] ?? ICONS[f.op] ?? '◇';
 export const fmt = (x) => (Math.abs(x) >= 100 ? x.toFixed(0) : Number(x.toPrecision(4)).toString());
 // Valeur d'un champ de saisie : `fmt` arrondit pour l'affichage (123.5 → 124), un champ doit montrer la cote elle-même.
 export const digits = (x) => Number(Number(x).toPrecision(8)).toString();
@@ -61,8 +71,8 @@ export class Timeline {
     const future = this.marker != null && f.id >= this.marker;
     const e = el('button', { className: 'feat' + (f.suppressed ? ' off' : '') + (f.id === this.selected ? ' sel' : '') + (future ? ' future' : '') });
     const deps = f.deps.map((d) => this.journal.features[d].name).join(', ');
-    e.title = `${f.name} · ${KIND[f.op] ?? f.op}${deps ? '\nutilise : ' + deps : ''}${f.suppressed ? '\n(désactivée)' : ''}\nDouble-clic : modifier · clic droit : actions`;
-    e.append(el('span', { className: 'icon', textContent: ICONS[f.op] ?? '◇' }), el('span', { className: 'name', textContent: f.name }));
+    e.title = `${f.name} · ${kindOf(f)}${deps ? '\nutilise : ' + deps : ''}${f.suppressed ? '\n(désactivée)' : ''}\nDouble-clic : modifier · clic droit : actions`;
+    e.append(el('span', { className: 'icon', textContent: iconOf(f) }), el('span', { className: 'name', textContent: f.name }));
     if (comb) {
       const op = { union: ['+', 'Joindre'], difference: ['−', 'Couper'], intersection: ['∩', 'Intersection'] }[comb.op];
       e.append(el('span', { className: 'op ' + comb.op, textContent: op[0] }));

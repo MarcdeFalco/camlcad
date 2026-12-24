@@ -199,7 +199,9 @@ const usedAsCut = (id) => journal.features.some((r) => r.op === 'difference' && 
 const freeSketch = () => { const c = asm.comps.text(); return [...c.matchAll(/let%sketch ([a-z_][\w']*)/g)].map((m) => m[1]).reverse().find((n) => (c.match(new RegExp(`\\b${n}\\b`, 'g')) ?? []).length === 1); };
 let waitPick = null; // clic envoyé au worker (true), et la commande lancée avant sa réponse (son nom)
 const needSel = (cmd) => { if (waitPick) { waitPick = cmd; return false; } if (selected == null) notify('Sélectionnez d’abord une étape (frise, navigateur ou pièce).', true); return selected != null; };
-const lastStep = () => journal?.features.findLast((f) => !f.suppressed)?.id ?? null; // sans sélection, Réseau répète la dernière étape
+// Sans sélection, Réseau répète la dernière étape de la frise : derrière « resultat3 = pièce - percage2 »,
+// c'est le perçage (la frise ne montre que lui), pas toute la pièce.
+const lastStep = () => { const f = journal?.features.findLast((g) => !g.suppressed); return !f ? null : /^resultat\d+$/.test(f.name) && ['union', 'difference', 'intersection'].includes(f.op) && f.id > 0 && f.deps.includes(f.id - 1) ? f.id - 1 : f.id; };
 const COMMANDS = {
   sketch: startPicking,
   // Extrusion : l'esquisse en cours, la face déjà cliquée, ou une face (ou un plan) à cliquer.
