@@ -213,3 +213,15 @@ test('décalage du contour qui fait disparaître le dessin : refusé, avec la va
   await expect.poll(() => page.locator('#status').innerText()).toMatch(/^2 × 12 × 5 mm/);
   expect(t).toBe(0);
 });
+
+test('impression 3D, 500 exemplaires ou écart négatif : dit, au lieu d’un plateau qui ne suit pas le champ', async ({ page }) => {
+  await open(page, 'support');
+  await page.getByRole('button', { name: 'Impression 3D' }).click();
+  await page.locator('#print-copies').fill('4');
+  await expect(page.locator('#print-size')).toHaveText('Encombrement : 125 × 55 × 30 mm ✓ tient dans le volume');
+  await page.locator('#print-copies').fill('500');
+  await expect(page.locator('#notice')).toContainText('Exemplaires : de 1 à 64');
+  await expect(page.locator('#print-size')).toHaveText('Encombrement : 125 × 55 × 30 mm ✓ tient dans le volume'); // toujours 4
+  await page.locator('#print-gap').fill('-20');
+  await expect(page.locator('#notice')).toContainText('Écart : positif ou nul');
+});
