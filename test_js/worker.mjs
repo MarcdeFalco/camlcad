@@ -34,6 +34,11 @@ show('erreur de typage', await ask({ kind: 'eval', id: 5, code: 'open Cad\nlet m
 show('exception', await ask({ kind: 'eval', id: 5, code: 'let model = failwith "boum"\n' }));
 show('sans model', await ask({ kind: 'eval', id: 6, code: 'let x = 1\n' }));
 show('ppx', await ask({ kind: 'eval', id: 7, code: 'open Cad\nlet model =\n  let%param r = 5. in\n  let%feat boule = Shape.sphere ~r in\n  Doc.return boule\n' }));
+{
+  // Plus d'une trentaine de variables dans une fonction : le toplevel réserve de la pile.
+  const vars = Array.from({ length: 40 }, (_, i) => `v${i}`);
+  show('grosse fonction', await ask({ kind: 'eval', id: 7, code: `open Cad\nlet f r =\n${vars.map((v, i) => `  let ${v} = r +. ${i}. in`).join('\n')}\n  Shape.sphere ~r:(List.fold_left (+.) 0. [ ${vars.join('; ')} ])\nlet model = Doc.return (f 1.)\n` }));
+}
 
 {
   const code = fs.readFileSync(path.join(dir, 'bielle.ml'), 'utf8');
