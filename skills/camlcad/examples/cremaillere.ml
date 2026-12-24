@@ -68,6 +68,6 @@ let make ?(module_ = 2.) ?(dents = 20) ?(n = 14) ?(jeu = 0.15) ?(e = 6.) () =
 
 let model : Assembly.t Doc.t =
   let%param module_ = 2. [@range 1., 3.] [@unit "mm"] in
-  let%param dents = 20. [@range 12., 40.] in
+  let%param dents = 20 [@range 12, 40] in
   let%param jeu = 0.15 [@range 0., 0.5] [@unit "mm"] in
-  Doc.return (make ~module_ ~dents:(int_of_float (Float.round dents)) ~jeu ())
+  Doc.return (make ~module_ ~dents ~jeu ())

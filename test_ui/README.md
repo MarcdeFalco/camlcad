@@ -56,6 +56,8 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `esquisse_decalage.spec.js` | Black Book ch. 2 (Offset) : rectangle décalé de 3 mm vers l'intérieur, cadre extrudé (volume 3,54 cm³) |
 | `filetage.spec.js` | Black Book ch. 4 : perçage taraudé M6 dans un bloc, tige filetée M6 (boîte englobante) |
 | `pousser.spec.js` | Black Book ch. 4 et 6 : tirer puis pousser la face du dessus d'une boîte ; ressort et tore (boîtes englobantes) |
+| `parametres_entiers.spec.js` | Nombre de dents réglé par pas de 1, valeur décimale tapée arrondie, entier écrit dans le code |
+| `bibliotheque.spec.js` | Chaque mécanisme du menu Exemples s'ouvre, se pilote au curseur, sans interférence |
 | `liaison.spec.js` | Black Book ch. 7 : deux pièces tapées dans le code, liaison pivot créée au dialogue, pilotée au curseur |
 | `esquisse_supprimer.spec.js` | Black Book ch. 2 et 3 : Suppr d'un cercle et d'un côté (contour ouvert), projection du contour d'une face, cercle accroché à un coin projeté |
 | `conge.spec.js` | Black Book ch. 6 : congé R3 puis chanfrein 2 sur deux arêtes d'une boîte (volumes) |

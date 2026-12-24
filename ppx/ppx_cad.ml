@@ -48,10 +48,16 @@ let param_binding (vb : value_binding) k =
   let default = { d with pexp_attributes = strip d.pexp_attributes [ "range"; "unit" ] } in
   let name = Ast_builder.Default.estring ~loc (var_name vb) in
   let range = match opt "range" with Some r -> [%expr Some [%e r]] | None -> [%expr None] in
+  (* valeur entière : paramètre entier *)
+  let param =
+    match d.pexp_desc with
+    | Pexp_constant (Pconst_integer _) -> [%expr Cad.Doc.param_int]
+    | _ -> [%expr Cad.Doc.param]
+  in
   let unit_ = match opt "unit" with Some u -> [%expr Some [%e u]] | None -> [%expr None] in
   [%expr
     Cad.Doc.bind
-      (Cad.Doc.param ~loc:[%e loc_expr d.pexp_loc] ?range:[%e range] ?unit_:[%e unit_] [%e name]
+      ([%e param] ~loc:[%e loc_expr d.pexp_loc] ?range:[%e range] ?unit_:[%e unit_] [%e name]
          [%e default])
       (fun [%p vb.pvb_pat] -> [%e k])]
 

@@ -4,6 +4,7 @@ type param_info = {
   p_value : float;
   p_range : (float * float) option;
   p_unit : string option;
+  p_integer : bool;
   p_loc : Loc.t;
 }
 
@@ -49,19 +50,26 @@ end
 
 let fail ?(loc = Loc.none) msg _ st = Error (msg, loc, st)
 
-let param ?(loc = Loc.none) ?range ?unit_ name default env st =
+let declare ~integer ~loc ~range ~unit_ name default env st =
   if List.exists (fun p -> p.p_name = name) st.params_rev then
     Error ("paramètre en double : " ^ name, loc, st)
   else
     let value = Option.value ~default (List.assoc_opt name env) in
+    let value = if integer then Float.round value else value in
     match range with
     | Some (lo, hi) when value < lo || value > hi ->
         Error (Printf.sprintf "%s : %g hors de [%g, %g]" name value lo hi, loc, st)
     | _ ->
         let p =
-          { p_name = name; p_default = default; p_value = value; p_range = range; p_unit = unit_; p_loc = loc }
+          { p_name = name; p_default = default; p_value = value; p_range = range; p_unit = unit_; p_integer = integer; p_loc = loc }
         in
         Ok (value, { st with params_rev = p :: st.params_rev })
+
+let param ?(loc = Loc.none) ?range ?unit_ name default = declare ~integer:false ~loc ~range ~unit_ name default
+
+let param_int ?(loc = Loc.none) ?range ?unit_ name default =
+  let range = Option.map (fun (lo, hi) -> (float_of_int lo, float_of_int hi)) range in
+  map int_of_float (declare ~integer:true ~loc ~range ~unit_ name (float_of_int default))
 
 let feature ?(loc = Loc.none) ?(suppressed = false) ~name shape _ st =
   if List.exists (fun f -> f.f_name = name) st.features_rev then

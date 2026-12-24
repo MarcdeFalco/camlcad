@@ -8,8 +8,8 @@ let model : Shape.t Doc.t =
   let%param epaisseur = 2. [@range 1., 5.] [@unit "mm"] in
   let%param rayon = 4. [@range 2.5, 10.] [@unit "mm"] in
   let%param jeu = 0.4 [@range 0.1, 1.] [@unit "mm"] in
-  let%param noeuds = 5. [@range 3., 11.] in
-  let n = int_of_float (Float.round noeuds) in
+  let%param noeuds = 5 [@range 3, 11] in
+  let n = noeuds in
   let pas = longueur /. float n in
   let r_axe = (rayon -. jeu) /. 2. in
   (* cylindre d'axe x, de x0 à x0 + l, centré sur l'axe de la charnière *)

@@ -7,11 +7,11 @@ let model : Shape.t Doc.t =
   let%param diametre = 30. [@range 20., 60.] [@unit "mm"] in
   let%param hauteur = 10. [@range 6., 25.] [@unit "mm"] in
   let%param chanfrein = 1. [@range 0.4, 3.] [@unit "mm"] in
-  let%param crans = 18. [@range 8., 40.] in
+  let%param crans = 18 [@range 8, 40] in
   let%param filetage = 6. [@range 3., 12.] [@unit "mm"] in
   let%param gravure = 0.6 [@range 0.3, 1.5] [@unit "mm"] in
   let r = diametre /. 2. and c = chanfrein in
-  let n = int_of_float (Float.round crans) in
+  let n = crans in
   (* Révolution : x du profil = rayon, y du profil = hauteur ; l'axe devient Z. *)
   let%feat disque =
     Shape.revolve

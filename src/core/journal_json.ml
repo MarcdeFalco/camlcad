@@ -34,9 +34,10 @@ let loc (l : Loc.t) =
 
 let param (p : Doc.param_info) =
   obj
+    ((if p.p_integer then fun l -> l @ [ ("integer", "true") ] else Fun.id)
     [ ("name", escape p.p_name); ("default", num p.p_default); ("value", num p.p_value);
       ("range", opt (fun (a, b) -> arr [ num a; num b ]) p.p_range);
-      ("unit", opt escape p.p_unit); ("loc", loc p.p_loc) ]
+      ("unit", opt escape p.p_unit); ("loc", loc p.p_loc) ])
 
 let rec op s =
   match Shape.view s with

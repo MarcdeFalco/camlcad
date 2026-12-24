@@ -29,8 +29,9 @@ export function openParams(ctx) {
   const rows = j.params.map((p) => {
     const [lo, hi] = p.range ?? [p.default / 4, p.default * 4 || 10];
     const v = overrides.get(p.name) ?? p.value, n = uses(p.name, code);
-    const slider = el('input', { type: 'range', min: lo, max: hi, step: 10 ** Math.floor(Math.log10((hi - lo) / 100)), value: v });
-    const box = num(v, (x) => { slider.value = x; preview(p.name, x); });
+    const slider = el('input', { type: 'range', min: lo, max: hi, step: p.integer ? 1 : 10 ** Math.floor(Math.log10((hi - lo) / 100)), value: v });
+    const box = num(v, (x) => { const y = p.integer ? Math.round(x) : x; slider.value = y; preview(p.name, y); });
+    if (p.integer) box.addEventListener('change', () => { box.value = slider.value; });
     slider.oninput = () => { box.value = fmt(Number(slider.value)); preview(p.name, Number(slider.value)); };
     return el('div', { className: 'prow' + (n ? '' : ' unused') },
       el('span', { className: 'pname', textContent: p.name, title: n ? `utilisé ${n} fois dans le code` : 'pas encore utilisé' }), box,
@@ -62,7 +63,7 @@ export function openParams(ctx) {
     for (const p of j.params) {
       const v = overrides.get(p.name);
       if (v == null || !p.loc) continue;
-      let lit = fmt(v); if (!/[.e]/.test(lit)) lit += '.';
+      let lit = p.integer ? String(Math.round(v)) : fmt(v); if (!p.integer && !/[.e]/.test(lit)) lit += '.';
       changes.push({ ...ctx.locRange(p.loc), insert: lit });
     }
     overrides.clear();

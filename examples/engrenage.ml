@@ -4,13 +4,12 @@ open Geom
 
 let model : Shape.t Doc.t =
   let%param module_ = 1.5 [@range 0.5, 5.] [@unit "mm"] in
-  let%param dents = 24. [@range 8., 120.] in
+  let%param dents = 24 [@range 8, 120] in
   let%param epaisseur = 6. [@range 1., 30.] [@unit "mm"] in
   let%param alesage = 5. [@range 1., 30.] [@unit "mm"] in
   let%param jeu = 0.1 [@range 0., 0.5] [@unit "mm"] in
-  let teeth = int_of_float (Float.round dents) in
   let%feat roue =
-    Shape.extrude ~h:epaisseur (Cad_parts.Gear.spur ~backlash:jeu ~module_ ~teeth ())
+    Shape.extrude ~h:epaisseur (Cad_parts.Gear.spur ~backlash:jeu ~module_ ~teeth:dents ())
   in
   let%feat alesage_ = Shape.cylinder ~r:(alesage /. 2.) ~h:epaisseur () [@name "alesage"] in
   let%feat clavette =

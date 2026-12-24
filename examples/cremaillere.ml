@@ -7,12 +7,12 @@ open Cad_parts
 
 let model : Assembly.t Doc.t =
   let%param module_ = 1.5 [@range 1., 3.] [@unit "mm"] in
-  let%param dents_pignon = 18. [@range 12., 40.] in
-  let%param dents_cremaillere = 16. [@range 10., 40.] in
+  let%param dents_pignon = 18 [@range 12, 40] in
+  let%param dents_cremaillere = 16 [@range 10, 40] in
   let%param epaisseur = 7. [@range 6., 15.] [@unit "mm"] in
   let%param axe = 3. [@range 2., 5.] [@unit "mm"] in
   let%param jeu = 0.25 [@range 0.1, 0.5] [@unit "mm"] in
-  let z = Float.to_int (Float.round dents_pignon) and n = Float.to_int (Float.round dents_cremaillere) in
+  let z = dents_pignon and n = dents_cremaillere in
   let pas = Float.pi *. module_ in
   let rp = Gear.pitch_radius ~module_ ~teeth:z in
   let rail_h = 3. and talon = 10. in

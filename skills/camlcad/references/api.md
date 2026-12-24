@@ -78,11 +78,11 @@ let%feat x = <Shape.t> [@@suppress] in                 (* suppression temporaire
 let%sketch p = <Sketch.region Sketch.t> in             (* résolu -> p : Profile.t ; échec localisé *)
 ```
 
-- `let%param` : valeur par défaut **littérale flottante** (`5.`, pas `5`), seule dans
+- `let%param` : valeur par défaut **littérale**, flottante (`5.`) pour une cote, entière pour un compte (ci-dessous), seule dans
   l'expression, pour que le curseur de l'éditeur puisse la réécrire. `[@range lo, hi]` et
   `[@unit "…"]` facultatifs mais conseillés (curseur). Override hors bornes = erreur.
 - Noms de paramètres uniques ; noms de features uniques ; le motif est une variable.
-- Pas d'entier : `let%param dents = 24. … in let z = int_of_float (Float.round dents) in`.
+- Entier : `let%param dents = 24 [@range 8, 120] in` donne un `int` (bornes entières, réglé par pas de 1).
 - `module` est un mot-clé : `module_`.
 
 ## Shape (solides, purs, hash-consés)
