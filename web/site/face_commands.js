@@ -3,8 +3,10 @@
 import * as THREE from 'three';
 import * as feats from './dialogs_features.js';
 import { faceLoops, frameCode, faceSketch, loopCircle } from './planes.js';
-import { textDialog, cylinderText } from './dialogs_text.js';
+import { hole } from './dialogs_hole.js';
+import { threadRod, threadFace } from './dialogs_thread.js';
 import { cylinderFace } from './cylinder_face.js';
+import { textDialog, cylinderText } from './dialogs_text.js';
 import { bossDialog, snapDialog } from './dialogs_fasten.js';
 import { gridDialog } from './dialogs_grid.js';
 
@@ -19,7 +21,7 @@ export class FaceCommands {
   // ctx : mesh() (maillage évalué), hint(texte|null), notify(texte, erreur?), dialogs
   constructor(ctx) {
     this.ctx = ctx; this.act = null;
-    const { dialogs } = ctx, mesh = () => ctx.mesh();
+    const { dialogs } = ctx, mesh = () => ctx.mesh(), sketchOf = (f) => faceSketch(dialogs.ctx.journal(), f);
     // « Traversant » : jusqu'au point de la pièce le plus loin sous la face, plus 1 mm.
     const through = (p, n) => { const V = mesh().vertices; let d = 0; for (let i = 0; i < V.length; i += 3) d = Math.max(d, (p.x - V[i]) * n.x + (p.y - V[i + 1]) * n.y + (p.z - V[i + 2]) * n.z); return Math.ceil(Math.round((d + 1) * 1e3) / 1e3); }; // arrondi : le point cliqué est à 1e-6 près sur la face
     // Clic près du centre d'un bord rond, ou du centre de la face : perçage centré (accroche de 12 pixels).
@@ -31,10 +33,16 @@ export class FaceCommands {
     const edge = (kind) => this.start('Cliquez la première face de l’arête', (h1, f1) =>
       setTimeout(() => this.start('Cliquez la seconde face de l’arête', (h2, f2) => feats.edgeFinish(dialogs, kind, f1, faceLoops(mesh(), f1), f2, faceLoops(mesh(), f2), mesh()))));
     this.commands = {
-      hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => { const p = centred(hit, f); feats.hole(dialogs, p, f.frame, through(p, f.frame.z), faceSketch(dialogs.ctx.journal(), f)); }),
-      presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => feats.pressPull(dialogs, f, faceLoops(mesh(), f), false, faceSketch(dialogs.ctx.journal(), f))),
+      hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => { const p = centred(hit, f); hole(dialogs, p, f.frame, through(p, f.frame.z), faceLoops(mesh(), f), sketchOf(f), !p.equals(hit.point)); }),
+      presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => feats.pressPull(dialogs, f, faceLoops(mesh(), f), false, sketchOf(f))),
       fillet: () => edge('fillet'), chamfer: () => edge('chamfer'),
-      text: () => this.start('Cliquez où écrire, au centre du texte : face plane ou flanc d’un arbre', (hit, f) => { const c = cylinderFace(mesh(), hit.faceIndex); if (c) cylinderText(dialogs, hit.point.clone(), c); else textDialog(dialogs, hit.point.clone(), f.frame, faceSketch(dialogs.ctx.journal(), f)); }),
+      // Filetage d'une face cylindrique (arbre ou trou) ; tige seule : « Tige filetée ».
+      thread: () => this.start('Cliquez la face cylindrique à fileter (arbre ou trou)', (hit) => {
+        const c = cylinderFace(mesh(), hit.faceIndex);
+        if (c) threadFace(dialogs, c, hit.point.clone()); else ctx.notify('Filetage : cette face n’est pas un cylindre. Pour une vis seule, « Tige filetée ».', true);
+      }),
+      rod: () => threadRod(dialogs),
+      text: () => this.start('Cliquez où écrire, au centre du texte : face plane ou flanc d’un arbre', (hit, f) => { const c = cylinderFace(mesh(), hit.faceIndex); if (c) cylinderText(dialogs, hit.point.clone(), c); else textDialog(dialogs, hit.point.clone(), f.frame, sketchOf(f)); }),
       boss: () => this.start('Cliquez la face plane où poser le bossage', (hit, f) => bossDialog(dialogs, hit.point.clone(), f, faceLoops(mesh(), f))),
       snap: () => this.start('Cliquez la face plane où poser le clip', (hit, f) => snapDialog(dialogs, hit.point.clone(), f, faceLoops(mesh(), f))),
       grid: () => this.start('Cliquez la face plane à ajourer', (hit, f) => gridDialog(dialogs, hit.point.clone(), f, faceLoops(mesh(), f), mesh())),

@@ -1,88 +1,43 @@
-// Dialogues des features du chapitre 4 du Black Book (Advanced 3D Modeling) : perçage sur
-// une face, symétrie (réseaux : dialogs_pattern.js). Chacun écrit une feature dans le
-// code (insert du contexte des dialogues) et la combine au résultat (Joindre, Couper…).
+// Dialogues des features du chapitre 4 du Black Book (Advanced 3D Modeling) : symétrie, combiner,
+// déplacer (réseaux : dialogs_pattern.js, perçage : dialogs_hole.js, filetage : dialogs_thread.js).
+// Chacun écrit une feature dans le code (insert du contexte des dialogues) et la combine au
+// résultat (Joindre, Couper…).
 import * as THREE from 'three';
 import { el, fmt } from './timeline.js';
 import { num, choice, row, OPS } from './dialogs.js';
 import { distanceHandle } from './gizmo.js'; import { faceRepere } from './planes.js';
-import { METRIC, METRIC_LABELS } from './dialogs_thread.js';
 
 export const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
-const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
+export const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
 export const v3 = (v) => `(Geom.V3.v ${litp(Math.round(v.x * 100) / 100 + 0)} ${litp(Math.round(v.y * 100) / 100 + 0)} ${litp(Math.round(v.z * 100) / 100 + 0)})`;
-const v3n = (v) => `(Geom.V3.v ${litp(Math.round(v.x * 1e6) / 1e6 + 0)} ${litp(Math.round(v.y * 1e6) / 1e6 + 0)} ${litp(Math.round(v.z * 1e6) / 1e6 + 0)})`;
+export const v3n = (v) => `(Geom.V3.v ${litp(Math.round(v.x * 1e6) / 1e6 + 0)} ${litp(Math.round(v.y * 1e6) / 1e6 + 0)} ${litp(Math.round(v.z * 1e6) / 1e6 + 0)})`;
 const AXES = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] };
 const AXIS_CODE = { X: 'Geom.V3.ex', Y: 'Geom.V3.ey', Z: 'Geom.V3.ez' };
 
-// Perçage au point `p` d'une face plane de repère `frame` (z = normale sortante).
-// through : profondeur pour « traversant » (diagonale de la pièce). fs : face de la pièce
-// (faceSketch) : le perçage est posé dans « Face.frame feature k » et suit la face.
-export function hole(d, p, frame, through, fs = {}) {
-  const P = { type: 'simple', dia: 5, depth: 10, thru: true, cbDia: 9, cbDepth: 3, csDia: 10, size: 'M5' };
-  const depth = () => (P.thru ? through : P.depth);
-  const preview = () => {
-    const g = new THREE.Group(), h = depth();
-    const cyl = (r, hh) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hh, 32)); c.rotation.x = Math.PI / 2; c.position.z = -hh / 2; g.add(c); };
-    cyl(P.dia / 2, h);
-    if (P.type === 'cb') cyl(P.cbDia / 2, P.cbDepth);
-    if (P.type === 'cs') { const hc = (P.csDia - P.dia) / 2; const c = new THREE.Mesh(new THREE.CylinderGeometry(P.csDia / 2, P.dia / 2, hc, 32)); c.rotation.x = Math.PI / 2; c.position.z = -hc / 2; g.add(c); }
-    g.matrixAutoUpdate = false; g.matrix.makeBasis(frame.x, frame.y, frame.z).setPosition(p);
-    d.setPreview(g, 0xe74c3c);
-  };
-  // Position modifiable (repère de la pièce) : ramenée dans le plan de la face.
-  const p0 = p.clone(), at = { x: p.x, y: p.y, z: p.z }, move = () => { p.set(at.x, at.y, at.z); p.addScaledVector(frame.z, -p.clone().sub(p0).dot(frame.z)); preview(); };
-  const place = ['x', 'y', 'z'].map((k) => Object.assign(num(Math.round(p[k] * 100) / 100, (v) => { at[k] = v; move(); }), { disabled: Math.abs(frame.z[k]) > 0.999, title: k }));
-  const extra = el('div');
-  const showExtra = () => {
-    extra.replaceChildren(...(P.type === 'tap' ? [row('Taraudage', choice(METRIC_LABELS, P.size, (v) => { P.size = v; P.dia = METRIC[v][0]; preview(); }))] : P.type === 'cb' ? [row('Ø lamage', num(P.cbDia, (v) => { P.cbDia = v; preview(); }, { min: 0 })), row('Prof. lamage', num(P.cbDepth, (v) => { P.cbDepth = v; preview(); }, { min: 0 }))]
-      : P.type === 'cs' ? [row('Ø fraisure (90°)', num(P.csDia, (v) => { P.csDia = v; preview(); }, { min: 0 }))] : []));
-  };
-  const depthIn = num(P.depth, (v) => { P.depth = v; preview(); }, { min: 0 });
-  depthIn.disabled = P.thru;
-  const thru = el('input', { type: 'checkbox', checked: P.thru });
-  thru.onchange = () => { P.thru = thru.checked; depthIn.disabled = P.thru; preview(); };
-  d.open('PERÇAGE', [
-    row('Position', el('span', { className: 'xyz' }, ...place)),
-    row('Type', choice({ simple: 'Simple', cb: 'Lamage', cs: 'Fraisure', tap: 'Taraudé (filetage)' }, P.type, (v) => { P.type = v; if (v === 'tap') P.dia = METRIC[P.size][0]; showExtra(); preview(); })),
-    row('Diamètre', num(P.dia, (v) => { P.dia = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
-    row('Traversant', thru), row('Profondeur', depthIn, el('span', { className: 'unit', textContent: 'mm' })),
-    extra,
-  ], {
-    key: 'hole',
-    ok: () => {
-      if (!(P.dia > 0 && depth() > 0)) return false;
-      const F = fs.ref && fs.frame; // traversant sur une face qui suit : assez long pour que la pièce grandisse (sauf taraudage, coûteux)
-      const n = d.ctx.nextIndex(), name = `percage${n}`, h = F && P.thru && P.type !== 'tap' ? Math.max(depth(), 1000) : depth(), e = 0.01; // dépasse un peu de la face
-      const cyl = (r, hh) => `cylinder ~r:${lit(r)} ~h:${lit(hh + e)} () |> translate (Geom.V3.v 0. 0. ${litp(-hh)})`;
-      let tool = cyl(P.dia / 2, h);
-      if (P.type === 'tap') { const [dm, pas] = METRIC[P.size]; tool = `Cad_parts.Thread.tap ~d:${lit(dm)} ~pitch:${lit(pas)} ~h:${lit(h)} () |> translate (Geom.V3.v 0. 0. ${litp(-h)})`; }
-      if (P.type === 'cb') tool = `(${tool}) + (${cyl(P.cbDia / 2, P.cbDepth)})`;
-      if (P.type === 'cs') { const hc = (P.csDia - P.dia) / 2; tool = `(${tool}) + (extrude ~h:${lit(hc + e)} ~scale_top:${lit((P.csDia / 2 + e) / (P.dia / 2))} (Profile.circle ~r:${lit(P.dia / 2)}) |> translate (Geom.V3.v 0. 0. ${litp(-hc)}))`; }
-      const o = F && p.clone().sub(F.origin), at = F ? ` |> translate ${v3({ x: o.dot(F.x), y: o.dot(F.y), z: 0 })}` : '';
-      const code = `  let%feat ${name} =\n    let repere = ${F ? fs.code : `Geom.Frame.make ~origin:${v3(p)} ~x:${v3n(frame.x)} ~z:${v3n(frame.z)}`} in\n    Shape.((${tool})${at} |> place repere)\n  in\n`;
-      d.ctx.insert(code, name, 'cut', n);
-    },
-  });
-  showExtra(); preview();
-}
-
-// Symétrie de la feature `f` par rapport à un plan d'origine.
+// Symétrie par rapport à un plan d'origine : de la feature `f` choisie, ou de toute la pièce
+// (sans sélection, ou choisie dans le dialogue : une demi-pièce dessinée une fois et complétée).
 export function mirror(d, f, geo, cut = false) {
-  const P = { plane: 'YZ', op: cut ? 'cut' : 'join' };
+  const part = d.ctx.part();
+  if (!f && !part) { d.ctx.notify('Pas de pièce à compléter par symétrie.', true); return; }
+  const P = { what: f ? 'feat' : 'part', plane: 'YZ', op: cut ? 'cut' : 'join' };
   const N = { XY: 'Z', XZ: 'Y', YZ: 'X' };
   const preview = () => {
-    const g = new THREE.Group();
-    if (geo) { const s = new THREE.Vector3(1, 1, 1).setComponent('XYZ'.indexOf(N[P.plane]), -1); const o = new THREE.Mesh(geo.clone()); o.scale.copy(s); g.add(o); }
-    d.setPreview(g, P.op === 'cut' ? 0xe74c3c : 0x2ecc71);
+    const g = new THREE.Group(), src = P.what === 'part' ? part?.geometry : geo;
+    if (src) { const s = new THREE.Vector3(1, 1, 1).setComponent('XYZ'.indexOf(N[P.plane]), -1); const o = new THREE.Mesh(src.clone()); o.scale.copy(s); g.add(o); }
+    opRow.hidden = P.what === 'part';
+    d.setPreview(g, P.what === 'feat' && P.op === 'cut' ? 0xe74c3c : 0x2ecc71);
   };
-  d.open(`SYMÉTRIE · ${f.name}`, [
+  const opRow = row('Opération', choice(OPS, P.op, (v) => { P.op = v; preview(); }));
+  d.open(f ? `SYMÉTRIE · ${f.name}` : 'SYMÉTRIE DE LA PIÈCE', [
     row('Plan', choice({ XY: 'Plan XY', XZ: 'Plan XZ', YZ: 'Plan YZ' }, P.plane, (v) => { P.plane = v; preview(); })),
-    row('Opération', choice(OPS, P.op, (v) => { P.op = v; preview(); })),
+    ...(f && part ? [row('Objet', choice({ feat: f.name, part: 'Toute la pièce' }, P.what, (v) => { P.what = v; preview(); }))] : []),
+    opRow,
   ], {
     key: 'mirror',
     ok: () => {
-      const n = d.ctx.nextIndex(), name = `symetrie${n}`;
-      d.ctx.insert(`  let%feat ${name} = Shape.(mirror ~normal:${AXIS_CODE[N[P.plane]]} ${f.name}) in\n`, name, P.op, n);
+      const n = d.ctx.nextIndex(), name = `symetrie${n}`, normal = AXIS_CODE[N[P.plane]];
+      if (P.what === 'part') d.ctx.insertResult(name, (x) => `Shape.(${x} + mirror ~normal:${normal} ${x})`);
+      else d.ctx.insert(`  let%feat ${name} = Shape.(mirror ~normal:${normal} ${f.name}) in\n`, name, P.op, n);
     },
   });
   preview();

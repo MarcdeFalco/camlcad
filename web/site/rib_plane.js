@@ -49,38 +49,62 @@ export function sectionLoops(part, f) {
   return out;
 }
 
-// Distance au premier bord de la coupe le long du rayon O + s n (s > 0), ou Infinity.
-function hit(segs, O, n) {
-  let best = Infinity;
+// Coins de la coupe : sommets où son bord tourne de plus de 15° (les facettes d'un cylindre n'en
+// sont pas). L'esquisse s'y accroche avant les autres sommets projetés de la pièce.
+export function sectionCorners(segs) {
+  const at = new Map(), r = (v) => Math.round(v * 100) / 100 + 0;
+  for (const [P, Q] of segs) for (const [a, b] of [[P, Q], [Q, P]]) {
+    const L = Math.hypot(b.x - a.x, b.y - a.y), k = `${r(a.x)},${r(a.y)}`;
+    if (L > 0.02) (at.get(k) ?? at.set(k, { x: r(a.x), y: r(a.y), dirs: [] }).get(k)).dirs.push([(b.x - a.x) / L, (b.y - a.y) / L]);
+  }
+  const turns = ([u, v], [s, t]) => Math.abs(u * t - v * s) > 0.26;
+  return [...at.values()].filter(({ dirs }) => dirs.some((d) => dirs.some((e) => turns(d, e)))).map(({ x, y }) => ({ x, y, corner: true }));
+}
+
+// Distances des bords de la coupe le long du rayon O + s n (s > 0), croissantes, sans doublons.
+function hits(segs, O, n) {
+  const out = [];
   for (const [P, Q] of segs) {
     const e = { x: Q.x - P.x, y: Q.y - P.y }, den = n.x * e.y - n.y * e.x;
     if (Math.abs(den) < 1e-12) continue;
     const w = { x: P.x - O.x, y: P.y - O.y }, s = (w.x * e.y - w.y * e.x) / den, u = (w.x * n.y - w.y * n.x) / den;
-    if (s > 1e-7 && u >= -1e-9 && u <= 1 + 1e-9 && s < best) best = s;
+    if (s > 1e-7 && u >= -1e-9 && u <= 1 + 1e-9) out.push(s);
   }
-  return best;
+  return out.sort((a, b) => a - b).filter((s, i, a) => i === 0 || s - a[i - 1] > 1e-7);
 }
+const hit = (segs, O, n) => hits(segs, O, n)[0] ?? Infinity;
 
 // Région balayée depuis la ligne AB, perpendiculairement, du côté side (+1 / -1 : normale à
-// gauche / à droite de AB) jusqu'au bord de la coupe. Rend le contour (sens direct) ou null
-// si un rayon ne rencontre rien (région ouverte). Exact : entre deux sommets de la coupe
-// projetés sur AB, la distance au bord varie linéairement.
+// gauche / à droite de AB) jusqu'au bord de la coupe. Un bout posé contre une paroi (ou dans la
+// matière) : la région va jusqu'à cette paroi, même quand la perpendiculaire s'en écarte. Rend
+// le contour (sens direct) ou null si un rayon ne rencontre rien (région ouverte). Exact : entre
+// deux sommets de la coupe projetés sur AB, la distance au bord varie linéairement.
 export function sweptRegion(segs, A, B, side) {
   const d = { x: B.x - A.x, y: B.y - A.y }, L2 = d.x * d.x + d.y * d.y;
   if (L2 < 1e-12 || !segs.length) return null;
   const L = Math.sqrt(L2), n = { x: (-side * d.y) / L, y: (side * d.x) / L }, eps = 1e-6;
-  const ts = new Set([eps, 1 - eps]);
-  for (const s of segs) for (const V of s) {
-    const t = ((V.x - A.x) * d.x + (V.y - A.y) * d.y) / L2;
-    for (const u of [t - eps, t + eps]) if (u > eps && u < 1 - eps) ts.add(u);
-  }
+  const at = (t, s) => ({ x: A.x + t * d.x + s * n.x, y: A.y + t * d.y + s * n.y });
+  const vs = segs.flat().map((V) => ((V.x - A.x) * d.x + (V.y - A.y) * d.y) / L2), all = [...new Set([eps, 1 - eps, -eps, 1 + eps, ...vs.flatMap((t) => [t - eps, t + eps])])].sort((a, b) => a - b);
+  // Vide sous la ligne à l'abscisse t : [début, fin] ; dans la matière, il commence à sa sortie.
+  const span = (t) => { const h = hits(segs, at(t, 0), n); return !h.length ? null : h.length % 2 === 0 ? [0, h[0], false] : h.length > 1 ? [h[0], h[1], true] : [0, h[0], null]; }; // dernier : dans la matière, avec du vide plus loin
   const back = [];
-  for (const t of [...ts].sort((a, b) => b - a)) {
-    const O = { x: A.x + t * d.x, y: A.y + t * d.y }, s = hit(segs, O, n);
-    if (!Number.isFinite(s)) return null;
-    back.push({ x: O.x + s * n.x, y: O.y + s * n.y });
+  for (const t of all.filter((t) => t >= eps && t <= 1 - eps).reverse()) {
+    const v = span(t);
+    if (!v) return null;
+    back.push(at(t, v[1]));
   }
-  return simplify([A, B, ...back]);
+  // Au-delà d'un bout, tant que le prolongement est dans la matière et que le vide continue.
+  const beyond = (ts, t0) => {
+    const near = [], far = []; let prev = span(t0);
+    for (const t of ts) {
+      const v = span(t);
+      const gap = Math.max(-t, t - 1) * L; // bout arrondi au centième, à un cheveu de la paroi
+      if (!v || (!v[2] && gap > 0.05) || prev[1] - prev[0] < 1e-3 || Math.min(v[1], prev[1]) - Math.max(v[0], prev[0]) < -1e-3) break;
+      near.push(at(t, v[0])); far.push(at(t, v[1])); prev = v;
+    }
+    return [...near, ...far.reverse()];
+  };
+  return simplify([A, B, ...beyond(all.filter((t) => t > 1), 1 - eps), ...back, ...beyond(all.filter((t) => t < 0).reverse(), eps).reverse()]);
 }
 
 // Contour arrondi au centième (comme le code écrit), sans doublons ni sommets alignés.

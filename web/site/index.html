@@ -57,13 +57,14 @@
         <button data-cmd="hole" title="Perçage : cliquez une face plane (simple, lamage, fraisure)"><i>⊙</i>Perçage</button>
         <button data-more data-cmd="importstl" title="Insérer un maillage STL ou 3MF comme corps joint à la pièce, réparé s'il le faut"><i>⇩</i>Insérer STL / 3MF</button>
         <button data-more data-cmd="text" title="Texte en relief ou gravé sur une face plane (police à traits)"><i>A</i>Texte</button>
-        <button data-more data-cmd="thread" title="Tige filetée ISO (M2 à M12), pour visser des pièces imprimées"><i>⌇</i>Filetage</button>
+        <button data-more data-cmd="thread" title="Filetage d'une face cylindrique : cliquez l'arbre ou le trou (diamètre lu, pas et longueur réglables)"><i>⌇</i>Filetage</button>
+        <button data-more data-cmd="rod" title="Tige filetée ISO (M2 à M12), pour visser des pièces imprimées"><i>🔩</i>Tige filetée</button>
         <button data-more data-cmd="boss" title="Bossage de vissage sur une face plane : vis dans le plastique, insert posé à chaud, nervures"><i>⌾</i>Bossage</button>
         <button data-more data-cmd="snap" title="Clip d’assemblage sur une face plane : crochet, ou logement dans l’autre pièce"><i>⮌</i>Clip</button>
         <button data-more data-cmd="gear" title="Engrenage à développante : roue droite, ou conique pour un renvoi d'angle"><i>⚙</i>Engrenage</button>
         <button data-cmd="pattern" title="Réseau rectangulaire ou circulaire de la feature sélectionnée"><i>⁙</i>Réseau</button>
         <button data-more data-cmd="grid" title="Motif de trous sur une face : grille d’aération, allègement (hexagones, ronds, carrés)"><i>⬡</i>Motif de trous</button>
-        <button data-more data-cmd="mirror" title="Symétrie de la feature sélectionnée par rapport à un plan d'origine"><i>⇋</i>Symétrie</button>
+        <button data-more data-cmd="mirror" title="Symétrie de la feature sélectionnée, ou de toute la pièce, par rapport à un plan d'origine"><i>⇋</i>Symétrie</button>
       </div><span>FEATURES</span></div>
       <div class="group"><div class="tools">
         <button data-cmd="fillet" title="Congé d'arête : cliquez les deux faces de l'arête"><i>◟</i>Congé</button>
@@ -137,7 +138,7 @@
         <button data-tool="break" title="Couper : scinde la ligne cliquée et celle qui la croise au point d'intersection"><i>⫶</i>Couper</button>
         <button data-tool="chamfer" title="Chanfrein d'esquisse : cliquez un sommet entre deux lignes, puis la longueur"><i>◺</i>Chanfrein</button>
         <button id="sketch-scale" title="Mettre toute l'esquisse à l'échelle (cotes comprises)"><i>⤡</i>Échelle</button>
-        <button data-tool="fillet" title="Congé : cliquez un sommet entre deux lignes, puis le rayon"><i>◜</i>Congé</button>
+        <button data-tool="fillet" title="Congé : cliquez un sommet, ou deux courbes (lignes, cercles), puis le rayon"><i>◜</i>Congé</button>
       </div><span>MODIFIER</span></div>
       <div class="group"><div class="tools">
         <button data-tool="dim" title="Cote : cliquez une ligne, un cercle, deux points ou deux lignes (D)"><i>↔</i>Cote</button>

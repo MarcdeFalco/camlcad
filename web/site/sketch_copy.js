@@ -1,7 +1,7 @@
 // Copies d'esquisse (Black Book ch. 2 : Mirror, Rectangular Pattern) : les éléments
 // sélectionnés sont recopiés et liés aux originaux par des contraintes (symétrie par
 // rapport à une ligne, écarts en x et y), ce qui garde la copie associative.
-import { loopPoints } from './sketch_arcs.js';
+import { loopPoints } from './sketch_arcs.js'; import { profileSets } from './sketch_faces.js'; import { key } from './sketch_trim.js';
 
 const cons = (ed, kind, refs, value) => ed.cons.push(value === undefined ? { kind, refs } : { kind, refs, value });
 
@@ -20,13 +20,11 @@ function usedPoints(ed, items) {
 
 // Copie générique : map(p) donne le point image (créé au besoin) ; flip : orientation inversée.
 function copy(ed, items, map, flip) {
-  const L = new Map(), A = new Map(), O = new Map();
+  const L = new Map(), A = new Map(), O = new Map(), prof = profileSets(ed), inLoop = new Set();
   const oval = (e) => { if (!O.has(e)) { const o = ed.ellipses[e]; O.set(e, ed.ellipses.push({ ...o, c: map(o.c), a: map(o.a) }) - 1); } return O.get(e); }; // ellipse copiée une fois, même portée par plusieurs arcs
   for (const { kind, i } of items) {
     if (kind === 'l') {
-      const [a, b] = ed.lines[i], k = (u, v) => (u < v ? `${u},${v}` : `${v},${u}`);
-      L.set(i, ed.lines.length); ed.lines.push([map(a), map(b)]);
-      if (ed.openProfile?.includes(k(a, b))) ed.openProfile = [...ed.openProfile, k(map(a), map(b))]; // une ligne de profil reste du profil
+      L.set(i, ed.lines.length); ed.lines.push(ed.lines[i].map(map));
     }
     if (kind === 'c') { const c = ed.circles[i]; ed.circles.push({ c: map(c.c), r: c.r }); cons(ed, 'equal_radius', [i, ed.circles.length - 1]); }
     if (kind === 'a') { const a = ed.arcs[i]; A.set(i, ed.arcs.length); ed.arcs.push({ c: map(a.c), a: map(flip ? a.b : a.a), b: map(flip ? a.a : a.b), ...(a.e == null ? {} : { e: oval(a.e) }) }); if (ed.openArcs?.has(i)) ed.openArcs.add(ed.arcs.length - 1); }
@@ -43,9 +41,13 @@ function copy(ed, items, map, flip) {
       return hasLine(it, next);
     });
     if (!arcsOk || !linesOk || !seq.length) continue;
+    seq.forEach((p, k) => inLoop.add(key(p, seq[(k + 1) % seq.length]))); l.forEach((it) => { if (typeof it !== 'number') inLoop.add(it.a ?? it.r); });
     const img = l.map((it) => (typeof it === 'number' ? map(it) : it.a != null ? { a: A.get(it.a) } : { r: A.get(it.r) }));
     ed.loops.push(flip ? img.reverse() : img);
   }
+  // Une ligne ou un arc de profil copié sans sa boucle entière reste du profil (pas de construction).
+  for (const [i, j] of L) { const k = key(...ed.lines[i]); if (prof.lines.has(k) && !inLoop.has(k)) ed.openProfile = [...(ed.openProfile ?? []), key(...ed.lines[j])]; }
+  for (const [i, j] of A) if (prof.arcs.has(i) && !inLoop.has(i)) ed.openArcs = new Set([...(ed.openArcs ?? []), j]);
 }
 
 // Symétrie par rapport à la ligne `axis` : les points sur l'axe restent eux-mêmes.

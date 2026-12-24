@@ -19,7 +19,7 @@ test('ch. 7 Practical 2 : répartiteur de freinage (1) support, barre et rotule'
     await sketchOn(page, 'Plan XZ', [-30, 0, 30, 50]); await circle(page, 0, 25, 20); await extrude(page, 54, { op: 'Joindre', dir: 'Symétrique' }); await feats(page, 6);
     await sketchOn(page, 'Plan XY', [-95, -30, 25, 30]); await circle(page, 0, 0, 30); await extrude(page, 60, { op: 'Couper', dir: 'Un côté' }); await feats(page, 7);
     await sketchOn(page, 'Plan XY', [-95, -30, 25, 30]); await circle(page, -72, 0, 16); await circle(page, -48, 0, 10); await extrude(page, 10, { op: 'Couper', dir: 'Un côté' }); await feats(page, 8);
-    await cmd(page, 'Filetage'); await sel(page, 'Taille').selectOption({ label: 'M14' }); await sel(page, 'Longueur').fill('64'); await sel(page, 'Axe').selectOption({ label: 'Y' });
+    await cmd(page, 'Tige filetée'); await sel(page, 'Taille').selectOption({ label: 'M14' }); await sel(page, 'Longueur').fill('64'); await sel(page, 'Axe').selectOption({ label: 'Y' });
     const xyz = page.locator('#dialog .drow', { hasText: 'Position' }).locator('input'); await xyz.nth(1).fill('-32'); await xyz.nth(2).fill('25');
     await sel(page, 'Opération').selectOption({ label: 'Couper' }); await sel(page, 'Jeu').fill('0.4'); await ok(page); await feats(page, 9);
     await page.locator('#home').click(); await page.waitForTimeout(400); await page.keyboard.press('f'); await page.waitForTimeout(400); await shot(page, 'ch7-p2-support');
@@ -28,7 +28,7 @@ test('ch. 7 Practical 2 : répartiteur de freinage (1) support, barre et rotule'
   await step('barre : arbre étagé, filet M14', async () => {
     await component(page, 'barre', 'support');
     await cylinder(page, 3, 108, [0, 0, -54]); await feats(page, 1); await cylinder(page, 5, 82, [0, 0, -41]); await feats(page, 2);
-    await cmd(page, 'Filetage'); await sel(page, 'Taille').selectOption({ label: 'M14' }); await sel(page, 'Longueur').fill('64'); await page.locator('#dialog .drow', { hasText: 'Position' }).locator('input').nth(2).fill('-32'); await ok(page); await feats(page, 3);
+    await cmd(page, 'Tige filetée'); await sel(page, 'Taille').selectOption({ label: 'M14' }); await sel(page, 'Longueur').fill('64'); await page.locator('#dialog .drow', { hasText: 'Position' }).locator('input').nth(2).fill('-32'); await ok(page); await feats(page, 3);
     expect(await box(page)).toEqual([expect.closeTo(-7, 1), expect.closeTo(-7, 1), -54, expect.closeTo(7, 1), expect.closeTo(7, 1), 54]);
     await shot(page, 'ch7-p2-barre'); await finishComponent(page);
   });

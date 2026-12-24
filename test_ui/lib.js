@@ -81,7 +81,14 @@ export async function humanClick(page, [x, y], opts = {}) {
   await page.mouse.move(X, Y, { steps: 4 });
   await page.mouse.click(X, Y, opts);
 }
-export async function humanSketch(page, x, y) { await humanClick(page, await sketchPoint(page, x, y)); }
+// Un point hors de la vue, ou sous la barre de navigation, le cube de vue ou un dialogue, est une
+// erreur du scénario : le clic tomberait sur autre chose que le dessin.
+async function onCanvas(page, [x, y], what) {
+  const over = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return !e ? 'hors de la page' : !e.closest('#view') ? 'hors de la vue' : e.closest('#navbar, #viewcube, #home, #dialog, #empty-hint, #hint, #notice')?.id; }, [x, y]);
+  if (over) throw new Error(`${what} n'est pas cliquable (${Math.round(x)}, ${Math.round(y)} : ${over}) ; cadrez d'abord (F, molette).`);
+  return [x, y];
+}
+export async function humanSketch(page, x, y) { await humanClick(page, await onCanvas(page, await sketchPoint(page, x, y), `le point (${x}, ${y})`)); }
 
 // Double-clic sur une cote d'esquisse, là où on la voit : les cotes laissent passer les clics
 // simples vers la vue, qui reçoit aussi le double-clic.
