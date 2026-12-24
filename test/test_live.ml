@@ -31,12 +31,19 @@ let%expect_test "arbre instrumenté : signe conservé, motifs et chaînes intact
       let module M =
         struct
           let model =
-            match ((f (Stdlib.(~-.) (H.float 0)) (H.int 1))
+            match ((f (Stdlib.(~-.) (H.float 0)) ((H.int 1)[@cad.int ]))
               [@range ((H.float 2), (H.float 3))])
             with
             | 0 -> "7"
             | n -> n - 0x10
         end in M.model |}]
+
+let%expect_test "paramètre entier : reconnu une fois son littéral lu dans la table" =
+  let str, _ = live "let model = let%param n = 14 [@range 8, 30] in let%param d = 5. in f n d" in
+  let text = Ppxlib.Pprintast.string_of_structure (Ppxlib.Driver.map_structure str) in
+  let count w = List.length (List.filter (( = ) w) (String.split_on_char ' ' (String.map (function '(' | ')' | '\n' -> ' ' | c -> c) text))) in
+  Printf.printf "param_int %d, param %d" (count "Cad.Doc.param_int") (count "Cad.Doc.param");
+  [%expect {| param_int 1, param 1 |}]
 
 let%expect_test "nombres changés" =
   show "let model = box 10. 20.5 (-3) (* 4 *)"

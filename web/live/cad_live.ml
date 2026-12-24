@@ -36,7 +36,9 @@ let instrument ~offset ~text ~getter str =
               let call f x = pexp_apply ~loc (pexp_ident ~loc { txt = f; loc }) [ (Nolabel, x) ] in
               let v = call (Longident.parse (getter ~int)) (eint ~loc i) in
               let v = if neg then call (Ldot (Lident "Stdlib", if int then "~-" else "~-.")) v else v in
-              { v with pexp_loc = e.pexp_loc; pexp_attributes = super#attributes e.pexp_attributes }
+              (* Marque lue par [let%param], qui ne voit plus le littéral entier. *)
+              let mark = if int then [ attribute ~loc ~name:{ txt = "cad.int"; loc } ~payload:(PStr []) ] else [] in
+              { v with pexp_loc = e.pexp_loc; pexp_attributes = mark @ super#attributes e.pexp_attributes }
         in
         match e.pexp_desc with
         | Pexp_constant (Pconst_float (s, None)) when decimal s -> read ~int:false s
