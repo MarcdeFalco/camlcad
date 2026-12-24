@@ -94,11 +94,15 @@ let frame_of_plane p =
   Frame.make ~origin ~x ~z:n
 
 let frame s k =
+  if Shape.equal s Shape.empty then Frame.world
+  else
   match List.nth_opt (planes s) k with
   | Some p when k >= 0 -> frame_of_plane p
   | _ -> invalid_arg (Printf.sprintf "Face.frame : pas de face %d" k)
 
 let distance f s k =
+  if Shape.equal s Shape.empty then 0.
+  else
   match List.nth_opt (planes s) k with
   | Some p when k >= 0 -> V3.dot (V3.sub p.point (Frame.origin f)) (Frame.z_axis f)
   | _ -> invalid_arg (Printf.sprintf "Face.distance : pas de face %d" k)

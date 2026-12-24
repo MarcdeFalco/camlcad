@@ -418,3 +418,21 @@ test('mode sombre : nom du document et boutons des dialogues lisibles', async ({
   expect(await contrast('#dialog .padd button')).toBeGreaterThan(100); // « + Ajouter »
   expect(await contrast('#param-new-name')).toBeGreaterThan(100);
 });
+
+test('supprimer temporairement une étape qui porte un perçage : le modèle s’évalue encore', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click(); await page.getByRole('button', { name: 'OK' }).click();
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.locator('#dialog .drow', { hasText: 'Position' }).locator('input').first().fill('30');
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(24);
+  await page.getByRole('button', { name: 'Perçage' }).click();
+  await clickAt(page, await worldPoint(page, [10, 10, 10])); // sur boite1
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => code(page)).toContain('Face.frame boite1 1');
+  await page.locator('#timeline .feat', { hasText: 'boite1' }).click({ button: 'right' });
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Supprimer temporairement' }).click();
+  await expect.poll(() => code(page)).toContain('[@@suppress]');
+  await expect(page.locator('#status')).toContainText('12 triangles'); // il reste boite2
+  await expect(page.locator('#status')).not.toHaveClass(/err/);
+});

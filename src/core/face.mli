@@ -35,13 +35,15 @@ val frame_of_plane : plane -> Geom.Frame.t
 
 val frame : Shape.t -> int -> Geom.Frame.t
 (** [frame s k] : repère d'esquisse de la face [k] (à partir de 0) de [planes s].
-    Lève [Invalid_argument] si [s] a moins de [k + 1] faces. *)
+    Lève [Invalid_argument] si [s] a moins de [k + 1] faces, sauf pour le solide vide
+    ([Shape.empty], ce que rend une étape supprimée temporairement) : repère du monde, pour
+    que ce qui était posé dessus s'évalue (à vide) au lieu de faire échouer le modèle. *)
 
 val distance : Geom.Frame.t -> Shape.t -> int -> float
 (** [distance f s k] : distance signée, le long de l'axe z de [f], de l'origine de [f] au
     plan de la face [k] de [s]. Sert à l'extrusion « jusqu'à une face » (Black Book ch. 3,
     Extent « To ») : la hauteur suit la face quand un paramètre la déplace. Lève
-    [Invalid_argument] comme {!frame}. *)
+    [Invalid_argument] comme {!frame} ; [0.] pour le solide vide. *)
 
 val corners : Shape.t -> int -> Geom.V3.t list
 (** Sommets de la face [k] (dans le monde), dans l'ordre de leur contour : les quatre coins
