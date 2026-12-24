@@ -19,7 +19,7 @@
            {kind:"sketch", id, sketch}         (résout une esquisse décrite comme Cad.Sketch_desc.t :
              {points:[[x,y,fixe]], lines:[[i,j]], circles:[[c,r]], constraints:[{kind, refs, value?}], loops})
    sortie  {kind:"ready", ms}
-           {kind:"result", id, ok, journal, error, vertices, triangles, timings}
+           {kind:"result", id, ok, journal, error, empty, vertices, triangles, timings}
            {kind:"feature", id, fid, vertices, triangles}
            mécanisme : {kind:"result", mode:"mech", parts:[{name, color, driver, root, ports:[{name, matrix}], vertices, triangles}],
                        coords:[{name, lo, hi, unit}], links:[{name, kind, a, b, loop}], matrices, interferences, pose}
@@ -31,7 +31,8 @@
            {kind:"bodies", id, bodies:[{vertices, triangles, volume}]}
            {kind:"sketch", id, ok, points:[[x,y]], radii, dof, redundant, code, error}
            {kind:"edit", id, op, ok, code, error, literals:[{value, int, label, before, text, after}]}
-   [journal] : JSON de [Cad.Journal_json] ; [error] : null ou {message, line, col, end_line, end_col}. *)
+   [journal] : JSON de [Cad.Journal_json] ; [error] : null ou {message, line, col, end_line, end_col} ;
+   [empty] : noms des features actives sans matière (pièce seule ; [] sinon). *)
 
 open Js_of_ocaml
 module Top = Js_of_ocaml_toplevel
@@ -70,10 +71,21 @@ let error_obj message (loc : (int * int) * (int * int)) =
 
 let no_loc = ((0, 0), (0, 0))
 
-let reply id ?(timings = []) ~ok ~journal ~error mesh =
+(* Features actives qui ne donnent aucune matière (décalage, cote ou paramètre trop grand) : l'éditeur
+   le dit, sinon elles disparaissent de la pièce sans un mot. [Shape.empty] écrit tel quel est voulu. *)
+let empty_features (j : Cad.Doc.journal) =
+  List.filter_map
+    (fun (f : Cad.Doc.feature_info) ->
+      match Cad.Shape.view f.f_shape with
+      | Cad.Shape.Empty -> None
+      | _ when f.f_suppressed -> None
+      | _ -> ( match K.is_empty (E.solid cache f.f_shape) with true -> Some f.f_name | false -> None | exception _ -> None))
+    j.features
+
+let reply id ?(timings = []) ?(empty = []) ~ok ~journal ~error mesh =
   let kvs =
     [ ("kind", str "result"); ("id", id); ("ok", Js.Unsafe.inject (Js.bool ok)); ("journal", str journal);
-      ("error", error);
+      ("error", error); ("empty", Js.Unsafe.inject (Js.array (Array.of_list (List.map Js.string empty))));
       ("timings", Js.Unsafe.inject (obj (List.map (fun (k, v) -> (k, num v)) (Live_compile.timing () :: Step_compile.timing () :: timings)))) ]
   in
   let o, transfer = mesh_msg mesh kvs in
@@ -119,7 +131,8 @@ let run_model id overrides t_compile =
           match E.mesh cache shape with
           | mesh ->
               let t3 = now () in
-              (reply id ~ok:true ~journal:json ~error:(Js.Unsafe.inject Js.null)
+              let empty = empty_features j in
+              (reply id ~ok:true ~empty ~journal:json ~error:(Js.Unsafe.inject Js.null)
                  ~timings:[ ("compile", t_compile); ("run", t2 -. t1); ("mesh", t3 -. t2) ] mesh : unit);
               sweep_kernel j [ shape ]
           | exception exn ->
