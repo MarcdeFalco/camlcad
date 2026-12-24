@@ -118,11 +118,16 @@ export function foldDialog(a, post) {
     const over = found.filter((p) => p.volume > 0).sort((x, y) => y.thickness - x.thickness), tight = found.filter((p) => !(p.volume > 0) && p.gap < tolerance.gap - 0.005).sort((x, y) => x.gap - y.gap);
     const bad = over.filter((p) => kind(p.thickness, p.volume) === 'bad').length;
     const li = (p, cls, text) => { const b = el('button', { className: 'link', textContent: text, title: 'Voir cette position' }); b.onclick = () => { halt(); go(p.worst); }; return el('li', { className: cls }, b); };
-    const worst = over[0] && `${over[0].a} et ${over[0].b} (${digits(over[0].thickness.toFixed(2))} mm)`;
-    const says = bad ? `Ne se replie pas librement : ${bad} collision${bad > 1 ? 's' : ''} en route, la pire entre ${worst}.` : worst ? `Se replie sans collision ; ça serre ${over.length > 1 ? `à ${over.length} endroits, surtout ` : ''}entre ${worst}.` : tight.length ? `Se replie sans collision ; ça risque de frotter ${tight.length > 1 ? `à ${tight.length} endroits, surtout ` : ''}entre ${tight[0].a} et ${tight[0].b} (${digits(tight[0].gap.toFixed(2))} mm de jeu).` : 'Se replie sans collision, sans forcer.';
+    // À la fermeture : la paire ne se rapproche qu'au dernier dixième d'une étape, puis reste ainsi, pièce
+    // repliée comprise (taquet dans son logement). Le reste frotte ou serre pendant le trajet.
+    const closing = (p) => p.first > 0 && p.first >= Math.ceil(p.first - 1e-6) - 0.1 && p.last >= count() - 1e-6;
+    const most = (l) => { const p = l[0], how = p.volume > 0 ? `${digits(p.thickness.toFixed(2))} mm de serrage` : `${digits(p.gap.toFixed(2))} mm de jeu`; return `${l.length > 1 ? `à ${l.length} endroits, surtout ` : ''}entre ${p.a} et ${p.b} (${how})`; };
+    const all = [...over, ...tight], end = all.filter(closing), route = all.filter((p) => !closing(p));
+    const says = bad ? `Ne se replie pas librement : ${bad} collision${bad > 1 ? 's' : ''} en route, la pire entre ${over[0].a} et ${over[0].b} (${digits(over[0].thickness.toFixed(2))} mm).`
+      : `Se replie sans collision${route.length ? '' : ' ni frottement'}.${route.length ? ` En route, ça ${route[0].volume > 0 ? 'serre' : 'risque de frotter'} ${most(route)}.` : ''}${end.length ? ` À la fermeture, ajustement serré ${most(end)}.` : ''}`;
     list.replaceChildren(el('li', { className: bad ? 'bad' : 'good', id: 'fold-verdict', textContent: says }),
       ...over.map((p) => li(p, kind(p.thickness, p.volume), `${kind(p.thickness, p.volume) === 'bad' ? 'Collision' : 'Serré'} : ${p.a} et ${p.b}, ${digits(p.thickness.toFixed(2))} mm d’épaisseur (${digits(p.volume.toFixed(2))} mm³), ${angles([p.a, p.b], p.first, p.last)}`)),
-      ...tight.map((p) => li(p, 'warn', `Jeu faible : ${p.a} et ${p.b}, ${digits(p.gap.toFixed(2))} mm, ${angles([p.a, p.b], p.worst)}`)),
+      ...tight.map((p) => li(p, closing(p) ? '' : 'warn', `${closing(p) ? 'À la fermeture' : 'Jeu faible'} : ${p.a} et ${p.b}, ${digits(p.gap.toFixed(2))} mm${closing(p) ? ' de jeu' : ''}, ${angles([p.a, p.b], p.worst)}`)),
       ...(tight.length ? [] : [el('li', { className: 'good', textContent: `Ailleurs, au moins ${digits(tolerance.gap)} mm de jeu.` })]));
   }
   // Pose affichée : recouvrements du moment, en rouge (collision) ou en orangé (serré).
