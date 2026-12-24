@@ -60,4 +60,6 @@ Pas d'accès à opam.ocaml.org : OCaml 4.14 + dune depuis apt (`ocaml-nox ocaml-
 libppx-expect-ocaml-dev libqcheck-ocaml-dev js-of-ocaml libjs-of-ocaml-dev`), Node 22 et npm disponibles. La CI GitHub utilise opam (4.14 et 5.2).
 Paquets apt en plus pour `dune test` : `libppx-hash-ocaml-dev libppx-enumerate-ocaml-dev libjane-street-headers-ocaml-dev`.
 Le js_of_ocaml d'apt (5.6) ne compile pas `web/toplevel.ml` (API 6.x) et les CDN sont bloqués : le worker
-se vérifie par la CI ; l'interface aussi (job `ui` : scénarios `test_ui/` sur le vrai site), à défaut dans Chromium avec un worker simulé.
+se vérifie par la CI. L'interface se teste en vrai dans le cloud : `scripts/ui-cloud.sh /tmp/ui` prend le worker compilé
+sur le site publié (main) et les modules des CDN sur npm, puis `cd test_ui && npm ci && CAMLCAD_CHROMIUM=/opt/pw-browsers/chromium
+CAMLCAD_SITE=/tmp/ui/site CAMLCAD_CDN=/tmp/ui/cdn npx playwright test --trace off SCÉNARIO` (relancer le script après une édition de `web/site`).
