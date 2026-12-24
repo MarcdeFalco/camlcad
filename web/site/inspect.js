@@ -1,9 +1,8 @@
-// Inspection (Black Book ch. 8) : mesurer (points, faces), coupe (section analysis),
+// Inspection (Black Book ch. 8) : coupe (section analysis),
 // propriétés physiques (volume, centre de gravité, masse pour l'impression).
 import * as THREE from 'three';
 import { el, fmt } from './timeline.js';
 import { num, choice, row } from './dialogs.js';
-import { planarFace } from './planes.js';
 
 const DENSITY = { PLA: 1.24, PETG: 1.27, ABS: 1.04, TPU: 1.21 }; // g/cm³
 
@@ -21,45 +20,8 @@ export function massProps({ vertices: V, triangles: T }) {
 
 export class Inspect {
   // ctx : viewport, dialogs, notify(texte, erreur?), mesh() (maillage affiché), hint(texte|null)
-  constructor(ctx) { this.ctx = ctx; this.measuring = false; this.picks = []; this.marks = null; this.plane = null; }
-
-  // ---------- Mesurer ----------
-  startMeasure() {
-    const { dialogs } = this.ctx;
-    if (!this.ctx.mesh()) { this.ctx.notify('Pas de pièce à mesurer.', true); return; }
-    this.measuring = true; this.picks = [];
-    dialogs.open('MESURER', [el('div', { id: 'measure-out', className: 'hint', textContent: 'Cliquez un point ou une face de la pièce, puis un second.' })],
-      { key: 'measure', okLabel: 'Fermer', cancel: false });
-    dialogs.ctx.onCloseExtra = () => this.stopMeasure();
-  }
-  stopMeasure() { this.measuring = false; this.picks = []; this.clearMarks(); }
+  constructor(ctx) { this.ctx = ctx; this.marks = null; this.plane = null; }
   clearMarks() { if (this.marks) { this.ctx.viewport.scene.remove(this.marks); this.marks.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); this.marks = null; } }
-  // Clic sur la pièce : point touché, face plane éventuelle.
-  pick(hit) {
-    const face = planarFace(this.ctx.mesh(), hit.faceIndex);
-    if (this.picks.length >= 2) this.picks = [];
-    this.picks.push({ p: hit.point.clone(), face });
-    this.clearMarks();
-    const g = (this.marks = new THREE.Group());
-    for (const k of this.picks) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff8a3d, depthTest: false })); s.position.copy(k.p); s.renderOrder = 5; g.add(s); }
-    const r2 = (x) => fmt(Math.round(x * 100) / 100 + 0); // au centième : pas de 1e-14 affiché
-    const out = document.getElementById('measure-out'), r = (v) => [v.x, v.y, v.z].map(r2).join(', ');
-    const lines = [];
-    const [a, b] = this.picks;
-    lines.push(`Point 1 : (${r(a.p)})${a.face ? ` · face plane ${r2(a.face.area)} mm²` : ''}`);
-    if (b) {
-      lines.push(`Point 2 : (${r(b.p)})${b.face ? ` · face plane ${r2(b.face.area)} mm²` : ''}`);
-      const d = b.p.clone().sub(a.p);
-      lines.push(`Distance : ${r2(d.length())} mm`, `Δx ${r2(d.x)} · Δy ${r2(d.y)} · Δz ${r2(d.z)} mm`);
-      if (a.face && b.face && Math.abs(Math.abs(a.face.frame.z.dot(b.face.frame.z)) - 1) < 1e-6)
-        lines.push(`Faces parallèles, écart ${r2(Math.abs(d.dot(a.face.frame.z)))} mm`);
-      else if (a.face && b.face) lines.push(`Angle entre les faces : ${r2((Math.acos(Math.max(-1, Math.min(1, a.face.frame.z.dot(b.face.frame.z)))) * 180) / Math.PI)}°`);
-      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a.p, b.p]), new THREE.LineBasicMaterial({ color: 0xff8a3d, depthTest: false }));
-      l.renderOrder = 5; g.add(l);
-    }
-    this.ctx.viewport.scene.add(g);
-    if (out) out.replaceChildren(...lines.map((t) => el('div', { textContent: t })));
-  }
 
   // ---------- Coupe ----------
   section() {
