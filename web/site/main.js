@@ -46,10 +46,11 @@ function send(msg) {
 }
 // Réécriture du code par le worker : seulement sur le code dont le journal est affiché.
 const edits = new Map();
-function edit(msg) {
-  const code = view.state.doc.toString();
-  if (inflight || pending || code !== evaluatedCode) return Promise.reject(new Error('Code en cours d\'évaluation : réessayez dans un instant.'));
-  const id = nextId++;
+async function edit(msg) { // pendant une évaluation : on l'attend (geste enchaîné), si la feature visée n'a pas changé
+  const was = journal?.features[msg.fid]?.name;
+  for (let t = 0; inflight || pending || view.state.doc.toString() !== evaluatedCode; t += 50) { if (t > 20000) throw new Error('Code en cours d\'évaluation : réessayez dans un instant.'); await new Promise((r) => setTimeout(r, 50)); }
+  if (msg.fid != null && journal?.features[msg.fid]?.name !== was) throw new Error('La pièce a changé entre-temps : refaites l\'action.');
+  const code = view.state.doc.toString(), id = nextId++;
   return new Promise((resolve) => { edits.set(id, resolve); worker.postMessage({ ...msg, kind: 'edit', id, code, overrides: [] }); });
 }
 function evalCode() { send({ kind: 'eval', code: view.state.doc.toString() }); }
@@ -134,8 +135,8 @@ function toggleCode() {
 $('toggle-code').onclick = toggleCode;
 
 const { deleteSketch, insertFeature, insertLets, insertResult, insertParam, insertPlane, constructionPlanes, allPlanes, nextIndex, sketchesInCode } = codeEdits({
-  view, notify, changed: () => { clearTimeout(debounce); evalCode(); }, journal: () => journal,
-  beforeInsert: () => { if (selected != null) selectFeature(null, false); showFace(null); },
+  view, notify, changed: () => { clearTimeout(debounce); evalCode(); }, journal: () => journal, isMech: () => mech.active,
+  beforeInsert: () => { if (selected != null) selectFeature(null, false); showFace(null); if (rollbackAt != null) { timeline.setMarker(null); notify('Retour arrière quitté : la nouvelle étape s’ajoute à la fin de l’historique.'); } }, // sinon elle partait, invisible, après le marqueur
 });
 // ---------- Vue 3D ----------
 const vp = new Viewport($('view'));
@@ -228,7 +229,7 @@ function hint(t) { $('hint').hidden = !t; $('hint').textContent = t ?? ''; }
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => sketch.setTool(b.dataset.tool);
 $('sketch-finish').onclick = () => sketch.finish('keep') || notify('Esquisse vide ou en erreur : rien à enregistrer.', true); $('sketch-extrude').onclick = () => sketch.finish();
 $('sketch-revolve').onclick = () => sketch.finish('revolve'); $('sketch-rib').onclick = () => sketch.finish('rib'); $('sketch-pipe').onclick = () => sketch.finish('pipe'); $('sketch-loft').onclick = () => sketch.finish('loft'); $('sketch-sweep').onclick = () => sketch.finish('sweep'); $('sketch-construct').onclick = () => { if (toggleConstruction(sketch)) sketch.changed(); }; $('sketch-holes').onclick = () => sketch.finish('holes'); $('sketch-delete').onclick = () => sketch.remove(); $('sketch-project').onclick = () => sketch.project(); $('sketch-scale').onclick = () => { sketch.asking = { kind: 'scale', label: 'Facteur d’échelle', refs: [], value: 2 }; sketch.redraw(); };
-$('sketch-cancel').onclick = () => sketch.stop();
+$('sketch-cancel').onclick = (e) => { const b = e.currentTarget, reset = () => { delete b.dataset.armed; b.lastChild.textContent = 'Abandonner'; }; if (!sketch.hist?.past.length || b.dataset.armed) { reset(); sketch.stop(); return; } b.dataset.armed = 1; b.lastChild.textContent = 'Confirmer ?'; notify('Cliquez encore pour abandonner l’esquisse : tout ce qui est dessiné sera perdu.'); setTimeout(reset, 4000); }; // un clic de travers ne perd plus les tracés (sans changement : abandon direct)
 // ---------- Barre d'outils ----------
 function showTab(tab) {
   const t = tab ?? (mech.active ? 'mech' : 'solid');
@@ -285,7 +286,7 @@ window.addEventListener('keydown', (e) => {
   if (sketch.active) { if (document.getElementById('sketch-type')) sketch.key(e); else if (e.key === 'f') COMMANDS.fit(); else if (e.key === 'e') sketch.finish(); else if (e.key === 'Enter') $('sketch-finish').click(); else sketch.key(e); return; }
   if (e.key === 'Escape' && picking) { stopPicking(); return; }
   if (e.key === 'Escape' && faces.active) { faces.cancel(); return; }
-  const keys = { s: 'sketch', e: 'extrude', f: 'fit', q: 'presspull', h: 'hole', m: 'measure', j: 'joint', Delete: 'delete', '?': 'help' };
+  const keys = { s: 'sketch', e: 'extrude', f: 'fit', q: 'presspull', h: 'hole', m: 'measure', j: 'joint', Delete: 'delete', Backspace: 'delete', '?': 'help' }; // Backspace : la touche « effacer » d'un Mac
   if (keys[e.key] && !e.ctrlKey && !e.metaKey) { e.preventDefault(); COMMANDS[keys[e.key]](); }
 });
 // ---------- Frise et navigateur ----------
@@ -332,13 +333,13 @@ function renderTimeline() {
 let afterEval = null; // une fois le code réévalué (dialogue des paramètres rouvert après un ajout)
 function openParams() { paramsDialog({ dialogs, journal: () => journal, overrides: () => overrides, setOverrides: (m) => { overrides = m; }, evalParams, code: () => view.state.doc.toString(), write: (changes) => view.dispatch({ changes }), locRange, addParam: insertParam, afterEval: (f) => { afterEval = f; } }); }
 // ---------- Résultats ----------
-function onResult(m) {
+let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résultat (pièce devenue vide)
   const t = m.timings || {};
   const ntri = m.mode === 'mech' ? m.parts.reduce((n, p) => n + p.triangles.length / 3, 0) : m.triangles.length / 3;
   $('status').textContent = lastStatus = m.ok
     ? `${m.mode === 'mech' ? m.parts.length + ' pièces · ' : ''}${ntri} triangles · compilation ${(t.compile ?? 0).toFixed(0)} ms · évaluation ${((t.run ?? 0) + (t.mesh ?? 0)).toFixed(0)} ms`
     : '⚠ erreur';
-  $('status').classList.toggle('err', !m.ok);
+  $('status').classList.toggle('err', !m.ok); if (!m.ok) $('export-stl').disabled = $('export-3mf').disabled = $('print3d').disabled = $('drawing').disabled = true; // pas d'export de l'ancienne pièce sous un code en erreur
   const diags = [];
   if (m.error) {
     notify(m.error.message.trim().split('\n').slice(-3).join('\n'), true);
@@ -358,6 +359,9 @@ function onResult(m) {
     journal = JSON.parse(m.journal);
     if (selected != null && selected >= journal.features.length) selected = null;
   }
+  // Pièce devenue vide (perçage plus large qu'elle, congé trop grand…) : dit, sinon la vue se vide sans explication.
+  if (m.ok && m.mode !== 'mech' && !ntri && lastTri && journal?.features.length) notify(`La pièce est devenue vide (dernière étape : « ${journal.features.filter((f) => !/^resultat\d+$/.test(f.name)).at(-1)?.name} ») : vérifiez ses dimensions, ou Ctrl+Z.`, true);
+  if (m.ok) lastTri = m.mode === 'mech' ? 0 : ntri;
   if (m.ok && m.mode === 'mech') {
     mech.show(m); lastMesh = null;
     $('export-stl').disabled = $('print3d').disabled = $('drawing').disabled = true; $('export-3mf').disabled = false;

@@ -341,10 +341,9 @@ export function edgeFinish(d, kind, fa, la, fb, lb, mesh) {
   let e = edge.e.clone(), p0 = edge.p0.clone();
   const y = e.clone().cross(d1);
   if (y.dot(d2) < 0) { e.negate(); p0 = p0.addScaledVector(edge.e, edge.len); } // d2 du côté y > 0
-  const theta = Math.acos(Math.max(-1, Math.min(1, d1.dot(d2))));
-  const convex = d2.dot(fa.frame.z) < 0;
-  const P = { r: 2 };
-  const fillet = kind === 'fillet';
+  const theta = Math.acos(Math.max(-1, Math.min(1, d1.dot(d2)))), convex = d2.dot(fa.frame.z) < 0, P = { r: 2 }, fillet = kind === 'fillet';
+  // Largeur de chaque face depuis l'arête : un congé plus grand mangerait toute la face (pièce vide, sans message).
+  const width = (f, l, dir) => Math.max(...l.flat().map((q) => f.frame.origin.clone().addScaledVector(f.frame.x, q.x).addScaledVector(f.frame.y, q.y).sub(p0).dot(dir))), wmax = Math.min(width(fa, la, d1), width(fb, lb, d2));
   d.open(fillet ? 'CONGÉ D’ARÊTE' : 'CHANFREIN', [
     row('Arête', el('span', { className: 'hint', textContent: `${fmt(Math.round(edge.len * 100) / 100)} mm, ${fmt(Math.round((theta * 180) / Math.PI))}°, ${convex ? 'vive' : 'rentrante'}` })),
     row(fillet ? 'Rayon' : 'Distance', num(P.r, (v) => { P.r = v; }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
@@ -353,7 +352,8 @@ export function edgeFinish(d, kind, fa, la, fb, lb, mesh) {
     ok: () => {
       if (!(P.r > 0) || theta < 1e-3 || theta > Math.PI - 1e-3) return false;
       const n = d.ctx.nextIndex(), name = `${fillet ? 'conge' : 'chanfrein'}${n}`, eps = 0.01;
-      const t = fillet ? P.r / Math.tan(theta / 2) : P.r;
+      const t = fillet ? P.r / Math.tan(theta / 2) : P.r, rmax = fillet ? wmax * Math.tan(theta / 2) : wmax;
+      if (t > wmax + 1e-6) { d.ctx.notify(`${fillet ? 'Rayon' : 'Distance'} trop grand : au plus ${fmt(Math.round(rmax * 100) / 100)} mm sur cette arête.`, true); return false; }
       const v2 = (x, y) => `Geom.V2.v ${litp(Math.round(x * 1e4) / 1e4 + 0)} ${litp(Math.round(y * 1e4) / 1e4 + 0)}`;
       // Coin et côtés un peu poussés hors de la matière (pas de faces confondues avec la pièce).
       const B = [t * Math.cos(theta) - eps * Math.sin(theta), t * Math.sin(theta) + eps * Math.cos(theta)];
