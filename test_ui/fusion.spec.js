@@ -62,3 +62,14 @@ test('aperçu : contour complet quand des sommets tombent pile à la hauteur de 
   });
   expect(len).toBeCloseTo(40, 6);
 });
+
+test('corps en l’air : la bielle-manivelle oui, la charnière non', async ({ page }) => {
+  await open(page, 'bielle');
+  await page.getByRole('button', { name: 'Impression 3D' }).click();
+  await expect(page.locator('#print-floating')).toContainText('« bielle » (à 8,5 mm)');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await open(page, 'charniere');
+  await page.getByRole('button', { name: 'Impression 3D' }).click();
+  await expect(page.locator('#print-fusion')).toContainText('2 corps');
+  await expect(page.locator('#print-floating')).toBeEmpty();
+});
