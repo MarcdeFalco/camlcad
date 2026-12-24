@@ -91,7 +91,7 @@ menu circulaire au clic droit dans la vue, frise en bas, annuler / rétablir (�
   pour OrcaSlicer et Bambu Studio ; « par groupe encastré » laisse chaque plaque avec ses lettres.
 
 Fichiers : `toplevel.ml` (worker, protocole en tête), `export3mf.ml` (paquet 3MF), `text_worker.ml` (aperçu d'un texte), `js_msg.ml` (messages JS), `hook/` (rendez-vous
-`model`), `site/` (HTML ; `main.js` : worker, code, résultats, commandes ; `viewport.js` : vue three.js, cube de vue ;
+`model`), `site/` (HTML ; `main.js` : worker, code, résultats, commandes ; `viewport.js`, `view_*.js` : vue three.js, cube de vue ;
 `timeline.js` : frise, navigateur, menu ; `dialogs.js` : dialogues de commande ; `sketch.js` ; `mech.js` ;
 `worker.js` qui charge manifold-3d puis le toplevel).
 

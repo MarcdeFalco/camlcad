@@ -36,6 +36,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/core/sketch`, `nlsolve` : esquisses contraintes (monade, poignées typées), Gauss-Newton à pas de norme minimale.
 - `src/core/face` : faces planes d'un solide calculées sur l'arbre ; `Face.on feature "haut"` (`Face.at` : origine choisie, `Face.upto` pour une hauteur) = plan d'esquisse sur une face désignée par son nom, qui suit les paramètres et résiste à la renumérotation (l'éditeur l'écrit pour une esquisse sur une face) ; `Face.frame feature k`, par numéro, reste lu.
 - `src/core/rim` : bords ronds d'un solide calculés sur l'arbre ; `Rim.frame feature k` = repère de liaison au centre d'un cercle, `Rim.ball feature k` au centre d'une sphère.
+- `src/core/edge` : arête commune à deux faces désignées par leur nom ; `Edge.between feature "haut" "droite"`, `Edge.length` : le congé et le chanfrein de l'éditeur suivent ainsi les paramètres.
 - `src/core/sketch_desc` : esquisse décrite par l'éditeur (indices, contraintes nommées) → résolution et code `let%sketch`.
 - `src/core/common_frame` : booléens entre solides posés sur un même plan incliné, calculés dans leur repère commun (parois confondues exactes) ; appliqué par `Eval`.
 - `src/core/loft` : lissage et balayage (contours → maillage fermé), passé au noyau par `of_mesh` ; `loft_smooth` : flancs lisses par plusieurs profils ; `hollow` : vide intérieur d'une coque (faces planes ouvertes).
@@ -44,7 +45,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/core/journal_json` : arbre de features en JSON (format dans le `.mli`).
 - `src/core/source_edit` : réécritures du source depuis la frise (cotes, → paramètre, `[@@suppress]`, renommer, supprimer), lexicales.
 - `src/parts` (`Cad_parts`) : pièces paramétriques réutilisables (`Gear` : développante, roues droites et coniques ; `Thread` : filetages ISO ; `Text` : police à traits ; `Font` : texte dans un fichier .ttf, contre fontTools dans `test/test_font.ml` ; `Gearing` : couronne, crémaillère, chevrons, mise en phase ; `Worm` : vis sans fin et roue ; `Pivot` : axe clipsé, pointes captives ; `Cam` : lois et profils de came ; `Slide` : queue d'aronde ; `Snap` : languettes à clip).
-- `src/mech` (`Cad_mech`) : `Part` (solide + ports), `Joint` (encastrement, pivot, glissière, vis, cylindrique, rainure, plane, rotule : zéro à trois coordonnées chacune), `Assembly` (arbre + boucles + couplages + lois de transmission résolus par `Nlsolve`, balayage, interférences, jeux ; `assemble` : liaisons dans n'importe quel ordre), `Rigid` (groupes de pièces encastrées).
+- `src/mech` (`Cad_mech`) : `Part` (solide + ports), `Joint` (encastrement, pivot, glissière, vis, cylindrique, rainure, plane, rotule : zéro à trois coordonnées chacune), `Assembly` (arbre + boucles + couplages + lois de transmission résolus par `Nlsolve`, balayage, interférences, jeux ; `assemble` : liaisons dans n'importe quel ordre), `Rigid` (groupes de pièces encastrées), `Contact` (recouvrements et jeux ; deux pièces encastrées ensemble se comparent dans leur propre repère).
 - `ppx/` (`ppx_cad`) : `let%feat`, `let%param`, `let%sketch` ; positions au format `__POS__` (voir `Loc`).
 - `examples/` (`Cad_examples`) : pièces de référence (support, engrenage, charnière, patte esquissée, bielle-manivelle), `all` ; `mechanisms` : bibliothèque de mécanismes imprimables, vérifiée par `test/suites/library_geom.ml` (solides fermés, course sans contact, variantes). Un exemple ajouté va aussi dans `web/site/documents.js` et `web/site/examples/dune`.
 - `bin/cad` : CLI natif (résumé, export STL/3MF, mécanismes à la pose de repos).
@@ -52,7 +53,9 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `web/` : éditeur web (toplevel OCaml + ppx dans un worker, three.js, CodeMirror), voir `web/README.md`.
 - `web/site/` (une ligne par module, pour que deux PR n'entrent pas en conflit) :
   - `main.js` : worker, code, commandes.
-  - `viewport.js` : vue, cube de vue.
+  - `viewport.js` : vue, pièce affichée, plans d'origine.
+  - `view_camera.js` : cadrage, cube de vue.
+  - `view_styles.js` : styles d'affichage, zébrures, dépouille.
   - `timeline.js` : frise, navigateur, menu.
   - `dialogs.js` : dialogues de commande.
   - `dialogs_features.js` : combiner, déplacer, échelle.
