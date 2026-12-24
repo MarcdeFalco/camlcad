@@ -3,6 +3,7 @@
 // surplombs à supporter (> 45°), exporter le STL dans cette orientation.
 import * as THREE from 'three';
 import { el, fmt, stlBlob } from './timeline.js';
+import { facets } from './status.js'; // 19.99 (facettes) se lit 20, comme la ligne d'état
 import { choice, row } from './dialogs.js';
 import { planarFace } from './planes.js';
 import { Layers } from './print_layers.js';
@@ -96,7 +97,7 @@ export class Print3D extends PrintBeds {
     const fits = o.size[0] <= P[1] && o.size[1] <= P[2] && o.size[2] <= P[3];
     const info = document.getElementById('print-info');
     if (info) info.replaceChildren(
-      el('div', { id: 'print-size', textContent: `Encombrement : ${o.size.map((x) => fmt(Math.round(x * 100) / 100)).join(' × ')} mm ${fits ? '✓ tient dans le volume' : '✗ dépasse le volume'}` }),
+      el('div', { id: 'print-size', textContent: `Encombrement : ${o.size.map((x) => fmt(facets(x))).join(' × ')} mm ${fits ? '✓ tient dans le volume' : '✗ dépasse le volume'}` }),
       el('div', { id: 'print-bed', textContent: `Appui sur le plateau : ${fmt(Math.round(bed))} mm²` }),
       el('div', { id: 'print-over', textContent: `Surplombs : ${fmt(Math.round(over))} mm² (${fmt(Math.round((100 * over) / total))} % de la surface)` }));
     this.fits = fits; this.overhang = over;

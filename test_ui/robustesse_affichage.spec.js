@@ -54,3 +54,12 @@ test('clic droit sur une pièce écrite à la main : dit où changer sa couleur,
   await expect(page.locator('#notice')).toContainText('écrite à la main');
   await expect(page.locator('#notice')).toContainText('~color');
 });
+
+test('impression 3D d’un cylindre Ø20 : encombrement 20 × 20 × 30, comme la ligne d’état, pas 19.99 (facettes)', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.locator('.cm-content').click(); await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.insertText('open Cad\nlet model =\n  let%feat b = Shape.cylinder ~r:10. ~h:30.5 () in\n  Doc.return b\n');
+  await expect(page.locator('#status')).toContainText('20 × 20 × 30,5 mm');
+  await page.getByRole('button', { name: 'Impression 3D' }).click();
+  await expect(page.locator('#print-size')).toHaveText('Encombrement : 20 × 20 × 30.5 mm ✓ tient dans le volume');
+});
