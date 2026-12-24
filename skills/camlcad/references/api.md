@@ -200,13 +200,13 @@ let bossage ~longueur ~largeur ~epaisseur =
 
 ```ocaml
 (* Arrondi d'une arête vive, qui suit les cotes de la pièce. *)
-let arrondi ~r piece a b =
+let conge_arete ~r piece a b =
   let coin = Profile.(rect ~w:(r +. 0.01) ~h:(r +. 0.01) () |> translate (V2.v (-0.01) (-0.01))) in
-  let outil = Profile.(coin - translate (V2.v r r) (circle ~r)) in
+  let outil = Profile.(difference coin (translate (V2.v r r) (circle ~r))) in
   let h = Edge.length piece a b +. 0.02 in
   Shape.(piece - (extrude ~h outil |> translate (V3.v 0. 0. (-0.01)) |> place (Edge.between piece a b)))
 
-let plaque_arrondie ~l = arrondi ~r:3. (Shape.cube (V3.v l 20. 8.)) "haut" "droite"
+let plaque_arrondie ~l = conge_arete ~r:3. (Shape.cube (V3.v l 20. 8.)) "haut" "droite"
 ```
 
 - Noms des faces : cube `bas haut avant arriere gauche droite` (avant : -y, gauche : -x) ; cylindre et

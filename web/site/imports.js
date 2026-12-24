@@ -87,7 +87,7 @@ export function importStl(d, worker) {
 // redemander, une fois par nom. Rend un message clair, ou null si l'erreur est autre.
 const asked = new Set();
 export function missingFile(d, worker, error, reeval) {
-  const name = /Sys_error "(?:[^"]*\/)?([^"/]+): No such file/.exec(error)?.[1]; if (!name) return null;
+  const name = /Sys_error ?\(?"(?:[^"]*\/)?([^"/]+): No such file/.exec(error)?.[1]; if (!name) return null;
   if (name in SITE_FONTS) { loadFont(name).then(reeval, (e) => d.ctx.notify(`${e.message}.`, true)); return `Chargement de la police « ${SITE_FONTS[name]} »…`; }
   if (/\.ttf$/i.test(name)) {
     if (!asked.has(name) && !d.key) {

@@ -8,7 +8,9 @@ export const SITE_FONTS = { 'FiraCode-Regular.ttf': 'Fira Code', 'FiraCode-Bold.
 let worker = null, seq = 0; const waiting = new Map(), given = new Map();
 export function initFonts(w) {
   worker = w; given.clear();
-  w.addEventListener('message', ({ data: m }) => { if (m.kind === 'text') { waiting.get(m.id)?.(m); waiting.delete(m.id); } });
+  // Avant le traitement général des réponses (main.js), qui attend un modèle évalué.
+  const next = w.onmessage;
+  w.onmessage = (e) => { const m = e.data; if (m.kind !== 'text') return next?.call(w, e); waiting.get(m.id)?.(m); waiting.delete(m.id); };
 }
 // Donne au worker une police du site, une seule fois ; les autres lui sont données au démarrage.
 export function loadFont(name) {

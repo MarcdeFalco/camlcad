@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const FONT = fileURLToPath(new URL('../web/site/fonts/FiraCode-Bold.ttf', import.meta.url));
 const field = (page, label) => page.locator('#dialog .drow', { hasText: label }).locator('input, select, textarea').first();
-const box = (page) => page.evaluate(() => { const p = window.camlcadDialogs?.preview ?? window.camlcadView.scene.children.find((o) => o.material?.opacity === 0.45); if (!p) return null; const b = p.geometry.boundingBox ?? (p.geometry.computeBoundingBox(), p.geometry.boundingBox); return [b.max.x - b.min.x, b.max.y - b.min.y, b.min.z, b.max.z].map((x) => Math.round(x * 10) / 10); });
+const box = (page) => page.evaluate(() => { const p = window.camlcadDialogs?.preview ?? window.camlcadView.scene.children.find((o) => o.material?.opacity === 0.45); if (!p) return null; const b = p.geometry.boundingBox ?? (p.geometry.computeBoundingBox(), p.geometry.boundingBox); return [b.max.x - b.min.x, b.max.y - b.min.y, b.min.z, b.max.z].map((x) => Math.round(x * 10) / 10 + 0); });
 
 async function plate(page) {
   await open(page, 'nouveau');
@@ -37,7 +37,7 @@ test('texte dans une police, sur deux lignes, et lettre incrustée d’une autre
   await field(page, 'Hauteur').fill('15'); await field(page, 'Épaisseur').fill('0,9');
   await page.locator('#dialog .xyz input').nth(0).fill('-20'); await page.locator('#dialog .xyz input').nth(1).fill('0');
   await field(page, 'Opération').selectOption('inlay'); await page.locator('.inlay-color').fill('#c81e1e');
-  await expect.poll(() => box(page)).toEqual([9, 15, -0.9, 0]); await shot(page, '434-incrustation');
+  await expect.poll(() => box(page)).toEqual([11.1, 15, -0.9, 0]); await shot(page, '434-incrustation');
   await page.getByRole('button', { name: 'OK' }).click();
   await expect(page.locator('.tree .row', { hasText: 'texte B' })).toBeVisible({ timeout: 20000 });
   await expect(page.locator('#status')).not.toHaveClass(/err/);
