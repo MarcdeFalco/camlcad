@@ -1,11 +1,11 @@
 // Exemples de la skill (skills/camlcad/examples) ouverts comme dans l'éditeur : chaque
-// fichier, tel quel, est compilé par le toplevel du worker (ppx compris) puis évalué.
+// fichier, tel quel, et chaque modèle complet de sa documentation, est compilé par le toplevel du worker (ppx compris) puis évalué.
 import Module from 'manifold-3d';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const [top, dir] = process.argv.slice(2);
+const [top, dir, ...docs] = process.argv.slice(2);
 const wasm = await Module(); wasm.setup(); globalThis.__manifold = wasm;
 let resolve;
 globalThis.postMessage = (m) => resolve(m);
@@ -13,8 +13,11 @@ const ask = (msg) => new Promise((r) => { resolve = r; if (msg) globalThis.onmes
 const readyP = ask(null);
 createRequire(import.meta.url)(path.resolve(top));
 await readyP;
-for (const ex of ['boite', 'equerre', 'molette', 'cremaillere']) {
-  const code = fs.readFileSync(path.join(dir, ex + '.ml'), 'utf8');
+const read = (f) => fs.readFileSync(f, 'utf8');
+const exemples = fs.readdirSync(dir).filter((f) => f.endsWith('.ml')).sort().map((f) => [path.basename(f, '.ml'), read(path.join(dir, f))]);
+// Modèles complets écrits dans la documentation.
+const complets = docs.flatMap((f) => [...read(f).matchAll(/^```ocaml\n([^]*?)^```/gm)].map((m) => m[1]).filter((c) => c.includes('let model')).map((c) => [path.basename(f), c]));
+for (const [ex, code] of [...exemples, ...complets]) {
   const m = await ask({ kind: 'eval', id: 1, code });
   if (!m.ok) { console.log(`${ex} : erreur l.${m.error.line} ${m.error.message.trim().split('\n').at(-1)}`); continue; }
   const j = JSON.parse(m.journal);

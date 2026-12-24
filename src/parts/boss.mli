@@ -13,7 +13,7 @@ val hole : fit -> float -> float
     - [Insert] : M2 3,2 ; M3 4 ; M4 5,6 ; M5 6,4 ; M6 8 (cotes courantes des fabricants
       d'inserts ; à vérifier sur la fiche de l'insert) ;
     - [Clearance] : ISO 273, série moyenne, de M2 (2,4) à M12 (13,5).
-    Lève [Invalid_argument] pour un diamètre hors de la table. *)
+    Entre deux diamètres d'une table, valeur interpolée ; [Invalid_argument] en dehors. *)
 
 val post : ?fit:fit -> ?wall:float -> ?depth:float -> ?ribs:int -> d:float -> h:float -> unit -> Cad.Shape.t
 (** Fût d'axe z, posé sur z = 0, de hauteur [h], percé depuis le dessus sur [depth] (défaut :

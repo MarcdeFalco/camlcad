@@ -1,0 +1,4 @@
+; Contrôle d'un fichier de modèle hors de l'éditeur (scripts/verifier-modele.sh).
+(library
+ (name cad_check)
+ (libraries geom cad cad_mech kernel_manifold_native))

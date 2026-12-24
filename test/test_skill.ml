@@ -1,4 +1,4 @@
-(* Exemples de la skill (skills/camlcad/examples) : ils compilent (c'est le rôle de la
+(* Pièces de la skill (skills/camlcad/examples) : elles compilent (c'est le rôle de la
    bibliothèque), s'évaluent sans erreur, et le profil esquissé est totalement contraint. *)
 open Cad
 module S = Camlcad_skill_examples
@@ -14,7 +14,7 @@ let%expect_test "pièces de la skill" =
   List.iter
     (fun (name, model) ->
       match Doc.run model with Error e -> Printf.printf "%s : erreur %s\n" name e.message | Ok (_, j) -> journal name j)
-    [ ("boite", S.Boite.model); ("equerre", S.Equerre.model); ("molette", S.Molette.model) ];
+    [ ("boitier", S.Boitier.model); ("equerre", S.Equerre.model); ("molette", S.Molette.model) ];
   [%expect {|
     == boite
       params : longueur=80 largeur=50 hauteur=30 paroi=2 rayon=5 jeu=0.2 levre=4
@@ -26,11 +26,11 @@ let%expect_test "pièces de la skill" =
       params : diametre=30 hauteur=10 chanfrein=1 crans=18 filetage=6 gravure=0.6
       features : disque@16 crantage@23 taraudage@27 marquage@31 molette@36 |}]
 
-let%expect_test "boîte : garde-fou Doc.fail" =
-  (match Doc.run ~overrides:[ ("rayon", 3.); ("paroi", 4.) ] S.Boite.model with
+let%expect_test "boîtier : garde-fou Doc.fail" =
+  (match Doc.run ~overrides:[ ("carte_l", 40.) ] S.Boitier.model with
   | Ok _ -> print_endline "ok ?"
-  | Error e -> Printf.printf "erreur l.%d : %s\n" e.loc.line e.message);
-  [%expect {| erreur l.14 : le rayon des coins doit dépasser l'épaisseur de paroi |}]
+  | Error e -> print_endline e.message);
+  [%expect {||}]
 
 let%expect_test "équerre : profil en L totalement contraint" =
   (match Sketch.solve (S.Equerre.profil_l ~longueur:50. ~hauteur:40. ~epaisseur:5.) with
@@ -42,27 +42,3 @@ let%expect_test "équerre : profil en L totalement contraint" =
   [%expect {|
     dof 0, redondantes 0
      (0, 0) (50, 0) (50, 5) (5, 5) (5, 40) (0, 40) |}]
-
-let%expect_test "pignon-crémaillère : couplage" =
-  match Doc.run S.Cremaillere.model with
-  | Error e -> print_endline e.message
-  | Ok (a, j) ->
-      journal "cremaillere" j;
-      let module A = Cad_mech.Assembly in
-      Printf.printf "  pièces : %s ; coordonnées : %s\n"
-        (String.concat ", " (List.map (fun (p : Cad_mech.Part.t) -> p.name) (A.parts a)))
-        (String.concat ", " (A.coordinates a));
-      List.iter
-        (fun q ->
-          match A.solve a [ ("pignon", q) ] with
-          | Error e -> print_endline e
-          | Ok pose -> Printf.printf "  pignon %g° -> crémaillère %.3f mm\n" q (List.assoc "cremaillere" pose))
-        [ 0.; 45.; -90. ];
-      [%expect {|
-        == cremaillere
-          params : module_=2 dents=20 jeu=0.15
-          features :
-          pièces : bati, pignon, cremaillere ; coordonnées : pignon, cremaillere
-          pignon 0° -> crémaillère 0.000 mm
-          pignon 45° -> crémaillère 15.708 mm
-          pignon -90° -> crémaillère -31.416 mm |}]

@@ -1,8 +1,14 @@
-boite : volume 31485 mm3, fermé true, genre -1, boîte 80.0 x 110.0 x 30.0, zmin 0.0
+boitier : volume 19614 mm3, fermé true, genre 28, boîte 81.4 x 78.0 x 18.0, zmin 0.0
+boitier haut, vis M4 : volume 31434 mm3, fermé true, genre 28, boîte 83.0 x 78.0 x 40.0, zmin 0.0
 equerre : volume 12933 mm3, fermé true, genre 4, boîte 50.0 x 30.0 x 40.0, zmin 0.0
 molette : volume 6355 mm3, fermé true, genre 1, boîte 29.9 x 30.0 x 10.0, zmin 0.0
 molette M8 : volume 6163 mm3, fermé true, genre 1, boîte 29.9 x 30.0 x 10.0, zmin 0.0
-pignon-crémaillère z20 : 25 poses, 0 interférences dont 0 entre les dentures
-pignon-crémaillère z18 : 25 poses, 0 interférences dont 0 entre les dentures
-pignon-crémaillère z23 : 25 poses, 0 interférences dont 0 entre les dentures
-pignon-crémaillère jeu -0.3 : 25 poses, 50 interférences dont 25 entre les dentures (ex. -60° pignon/cremaillere 14.1 mm3)
+SKILL.md, plaque : volume 4566 mm3, fermé true, genre 3, boîte 60.0 x 20.0 x 4.0, zmin 0.0
+arrondi : volume 1172 mm3, fermé true, genre 0, boîte 30.0 x 20.0 x 2.0, zmin 0.0
+oblong : volume 189 mm3, fermé true, genre 0, boîte 20.0 x 5.0 x 2.0, zmin 0.0
+hexagone : volume 52 mm3, fermé true, genre 0, boîte 6.4 x 5.5 x 2.0, zmin 0.0
+percage : volume 42 mm3, fermé true, genre 0, boîte 3.0 x 3.0 x 6.0, zmin -1.0
+fraise : volume 56 mm3, fermé true, genre 0, boîte 6.0 x 6.0 x 6.0, zmin -1.0
+tube_x : volume 125 mm3, fermé true, genre 0, boîte 10.0 x 4.0 x 4.0, zmin 0.0
+nervure : volume 450 mm3, fermé true, genre 0, boîte 20.0 x 3.0 x 15.0, zmin 0.0
+patte (dof 0, redondantes 0) : volume 1323 mm3, fermé true, genre 1, boîte 46.0 x 16.0 x 2.0, zmin 0.0
