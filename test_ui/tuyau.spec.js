@@ -11,7 +11,7 @@ test('tuyau', async ({ page }) => {
   await clickAt(page, await worldPoint(page, [30, 30, 0]));
   await page.locator('[data-tool=poly]').click();
   await clickSketch(page, -25, -10); await clickSketch(page, 0, -10); await clickSketch(page, 0, 15); await page.keyboard.press('Escape');
-  await page.locator('#sketch-pipe').click();
+  await cmd(page, 'Tuyau');
   await expect(page.locator('#dialog')).toContainText('2 segment(s), 1 coude(s)');
   await field(page, 'Rayon').fill('4'); await field(page, 'Paroi').fill('1');
   await page.getByRole('button', { name: 'OK' }).click();

@@ -34,7 +34,7 @@ test('Chapitre 9, Practice 2 (bouteille) au clic humain', async ({ page }) => {
   await page.getByRole('button', { name: 'Congé' }).click(); await humanSketch(page, 14, 0); await page.keyboard.press('ControlOrMeta+A'); await type(4);
   await expect(page.locator('#sketch-status')).toContainText('Entièrement contrainte');
   await shot(page, 'cmp9-bouteille-1-profil');
-  await page.getByRole('button', { name: 'Révolution' }).click(); await ok(); await home('cmp9-bouteille-2-revolution');
+  await cmd(page, 'Révolution'); await ok(); await home('cmp9-bouteille-2-revolution');
   await cmd(page, 'Coque'); await page.locator('#dialog input[type=number]').fill('1'); await humanClick(page, await worldPoint(page, [0, 0, 73])); await expect(page.locator('#shell-faces li button')).toHaveCount(1); await ok();
   expect(await code(page)).toMatch(/~openings:\[ Face\.frame revolution1 \d+ \] revolution1/); // le goulot suit la hauteur
 
@@ -44,7 +44,7 @@ test('Chapitre 9, Practice 2 (bouteille) au clic humain', async ({ page }) => {
   await page.keyboard.press('Escape'); await line(await pt(0)); await go(1, 0, 5); await page.keyboard.press('Escape');
   await cmd(page, 'Arc 3 points'); await humanSketch(page, ...await pt(9)); await humanSketch(page, ...await pt(10)); await humanSketch(page, 9.4, 78.6);
   await zoom(0, 60, -12); await dim(80, await pt(0), [0, 0]);
-  await page.getByRole('button', { name: 'Révolution' }).click(); await ok(); await home('cmp9-bouteille-3-bouchon');
+  await cmd(page, 'Révolution'); await ok(); await home('cmp9-bouteille-3-bouchon');
 
   // Languette : disque et bras, la fente de la charnière laissée vide.
   await cmd(page, 'Plan décalé'); await page.locator('#tree .row', { hasText: 'Plan XY' }).click(); await type(78); await page.keyboard.press('s'); await expect(page.locator('#palette')).toBeVisible(); await page.waitForTimeout(400); await zoom(-3, 0, 8);

@@ -19,7 +19,7 @@ test('nervures', async ({ page }) => {
   await clickSketch(page, 5, 15); await clickSketch(page, 35, 15); await page.keyboard.press('Escape');
   await clickSketch(page, 20, 5); await clickSketch(page, 20, 25); await page.keyboard.press('Escape');
   await expect(page.locator('#sketch-rib')).toBeEnabled();
-  await page.locator('#sketch-rib').click();
+  await cmd(page, 'Nervure');
   await expect(page.locator('#dialog')).toContainText('2 ligne(s) ouverte(s)');
   await field(page, 'Épaisseur').fill('2'); await field(page, 'Hauteur').fill('6');
   await page.getByRole('button', { name: 'OK' }).click();

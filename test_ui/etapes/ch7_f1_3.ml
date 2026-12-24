@@ -305,12 +305,12 @@ let model : Cad_mech.Assembly.t Doc.t =
   let%sketch esquisse25 =
     let open Sketch.Syntax in
     let* p0 = Sketch.point ~fixed:true 40. 0.
-    and* p1 = Sketch.point 51.39 (-0.04)
-    and* p2 = Sketch.point 45.73 9.85
-    and* p3 = Sketch.point 34.34 9.89
-    and* p4 = Sketch.point 28.61 0.04
-    and* p5 = Sketch.point 34.27 (-9.85)
-    and* p6 = Sketch.point 45.66 (-9.89)
+    and* p1 = Sketch.point 51.34 (-0.04)
+    and* p2 = Sketch.point 45.71 9.8
+    and* p3 = Sketch.point 34.37 9.84
+    and* p4 = Sketch.point 28.66 0.04
+    and* p5 = Sketch.point 34.29 (-9.8)
+    and* p6 = Sketch.point 45.63 (-9.84)
     in
     let* l0 = Sketch.line p1 p2
     and* l1 = Sketch.line p2 p3
@@ -337,7 +337,7 @@ let model : Cad_mech.Assembly.t Doc.t =
                  equal_length l6 l10;
                  equal_length l0 l5;
                  equal_length l6 l11;
-                 length l6 11.39 ]
+                 length l6 11.34 ]
     in
     Sketch.(loop [ p1; p2; p3; p4; p5; p6 ])
   in
@@ -349,12 +349,12 @@ let model : Cad_mech.Assembly.t Doc.t =
   let%sketch esquisse26 =
     let open Sketch.Syntax in
     let* p0 = Sketch.point ~fixed:true 88. 0.
-    and* p1 = Sketch.point 101.83 0.63
-    and* p2 = Sketch.point 94.37 12.29
-    and* p3 = Sketch.point 80.54 11.66
-    and* p4 = Sketch.point 74.17 (-0.63)
-    and* p5 = Sketch.point 81.63 (-12.29)
-    and* p6 = Sketch.point 95.46 (-11.66)
+    and* p1 = Sketch.point 101.83 0.62
+    and* p2 = Sketch.point 94.38 12.29
+    and* p3 = Sketch.point 80.55 11.67
+    and* p4 = Sketch.point 74.17 (-0.62)
+    and* p5 = Sketch.point 81.62 (-12.29)
+    and* p6 = Sketch.point 95.45 (-11.67)
     in
     let* l0 = Sketch.line p1 p2
     and* l1 = Sketch.line p2 p3
@@ -381,7 +381,7 @@ let model : Cad_mech.Assembly.t Doc.t =
                  equal_length l6 l10;
                  equal_length l0 l5;
                  equal_length l6 l11;
-                 length l6 13.84 ]
+                 length l6 13.85 ]
     in
     Sketch.(loop [ p1; p2; p3; p4; p5; p6 ])
   in
