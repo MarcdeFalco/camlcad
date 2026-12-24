@@ -76,7 +76,7 @@ function restructure(code, random, kind) {
   if (kind === 'insérée') return insert(steps[random(steps.length)].index, '  let%feat ajout = Shape.(cylinder ~r:2.5 ~h:3. ()) in\n');
   if (!feats.length) return null;
   const f = feats[random(feats.length)], after = steps.filter((m) => m.index > f.index), name = f[1];
-  if (kind === 'redéfinie') return insert(after[0].index, `  let%feat ${name} = Shape.(translate (Geom.V3.v 0.5 0. 0.) ${name}) in\n`);
+  if (kind === 'redéfinie') return insert(after[0].index, `  let ${name} = Shape.(translate (Geom.V3.v 0.5 0. 0.) ${name}) in\n`);
   return code.replace(new RegExp(`(?<![\\w.~'"])${name}(?![\\w'"])`, 'g'), `${name}_bis`);
 }
 

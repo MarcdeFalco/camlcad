@@ -101,15 +101,22 @@ let%expect_test "découpage" =
     149 let [f] "let f x = x +. d" lit +. d x
     171 forme [a] "let%feat a = Shape.sphere ~r:(f r) [@@suppress]" lit f r
     224 fin : Shape.t Doc.t [] "Doc.return a" lit a |}];
+  split "open Cad\nlet r = 5.\nlet rec f x = f (x +. r)\nlet model = Doc.return (f r)";
+  [%expect {|
+    "open Cad"
+    9 let [r] "let r = 5." lit
+    20 let [f] "let rec f x = f (x +. r)" lit +. f r x
+    57 fin [] "Doc.return (f r)" lit f r |}];
   split "let model = let%feat a = b in (let%feat c = a in Doc.return c)";
   [%expect {|
     ""
     12 forme [a] "let%feat a = b" lit b
     30 fin [] "(let%feat c = a in Doc.return c)" lit a c |}];
   List.iter split
-    [ "let r = 5.\nlet model = let%feat a = b r in Doc.return a"; "let model = Doc.return a"; "let model = let%feat a = in a";
+    [ "let r = 5.\nopen Cad\nlet model = Doc.return r"; "type t = int\nlet model = let%feat a = b in a"; "let model = Doc.return a"; "let model = let%feat a = in a";
       "let autre = let%feat a = b in Doc.return a"; "" ];
   [%expect {|
+    tout compiler
     tout compiler
     tout compiler
     tout compiler

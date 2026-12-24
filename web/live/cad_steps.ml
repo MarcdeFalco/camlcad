@@ -39,6 +39,14 @@ let bound code kind start (vb : value_binding) =
     Some { start; text; kind; binds; uses = List.sort_uniq compare (idents#value_binding vb []) }
   else None
 
+(* Définitions qui précèdent [model] : des étapes comme les autres. [None] s'il y a autre chose. *)
+let rec helpers code acc = function
+  | [] -> None
+  | [ last ] -> Some (acc, last)
+  | { pstr_desc = Pstr_value (_, [ vb ]); pstr_loc } :: rest ->
+      Option.bind (bound code Bind (from pstr_loc) vb) (fun s -> helpers code (s :: acc) rest)
+  | _ -> None
+
 let rec steps code ty acc e =
   let final () =
     let start = from e.pexp_loc in
@@ -65,9 +73,10 @@ let split code =
   | exception _ -> None
   | str -> (
       let opens, rest = List.partition (fun i -> match i.pstr_desc with Pstr_open _ -> true | _ -> false) str in
-      match rest with
-      | [ { pstr_desc = Pstr_value (Nonrecursive, [ { pvb_pat; pvb_expr; pvb_attributes = []; _ } ]); pstr_loc } ]
-        when List.for_all (fun o -> from o.pstr_loc < from pstr_loc) opens -> (
+      let first = match rest with i :: _ -> from i.pstr_loc | [] -> 0 in
+      match helpers code [] rest with
+      | Some (before, { pstr_desc = Pstr_value (Nonrecursive, [ { pvb_pat; pvb_expr; pvb_attributes = []; _ } ]); _ })
+        when List.for_all (fun o -> from o.pstr_loc < first) opens -> (
           let ty t = Some (slice code (from t.ptyp_loc) (upto t.ptyp_loc)) in
           let named p = match p.ppat_desc with Ppat_var { txt = "model"; _ } -> true | _ -> false in
           let ty, e =
@@ -77,7 +86,7 @@ let split code =
             | _ -> (None, pvb_expr)
           in
           let is_model = match pvb_pat.ppat_desc with Ppat_constraint (p, _) -> named p | _ -> named pvb_pat in
-          match steps code ty [] e with
+          match steps code ty before e with
           | _ :: _ :: _ as l when is_model && List.for_all (fun s -> s.text <> "") l ->
               Some (String.concat "\n" (List.map (fun o -> slice code (from o.pstr_loc) (upto o.pstr_loc)) opens), l)
           | _ -> None)

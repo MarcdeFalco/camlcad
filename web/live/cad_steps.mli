@@ -23,8 +23,8 @@ type t = {
 }
 
 val split : string -> (string * t list) option
-(** Ouvertures de modules du début, puis étapes ; la dernière est la seule [Final]. [None] si le
-    code ne se lit pas, définit autre chose que [model], ou n'a pas au moins une étape liée. *)
+(** Ouvertures de modules du début, puis étapes (définitions qui précèdent [model] comprises) ; la dernière est la seule [Final]. [None] si le
+    code ne se lit pas, contient autre chose (type, module, [and]…), ou n'a pas au moins une étape liée. *)
 
 val phrase : id:int -> cell:string option -> deps:(string list * string) list -> t -> string * string
 (** Ce qui entoure [text] pour définir la phrase : préfixe et suffixe. [deps] : variables et
