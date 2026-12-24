@@ -41,6 +41,11 @@ let inverse f =
   let g = { origin = V3.zero; x; y; z } in
   { g with origin = V3.neg (apply_dir g f.origin) }
 
+let flip f = { f with y = V3.neg f.y; z = V3.neg f.z }
+let shift ?(x = 0.) ?(y = 0.) ?(z = 0.) ?(deg = 0.) f =
+  compose f { (rotate ~axis:V3.ez ~deg world) with origin = V3.v x y z }
+let between a b = shift ~z:(V3.dot (V3.sub b.origin a.origin) a.z /. 2.) a
+
 let to_matrix f =
   [| f.x.x; f.x.y; f.x.z; 0.; f.y.x; f.y.y; f.y.z; 0.; f.z.x; f.z.y; f.z.z; 0.;
      f.origin.x; f.origin.y; f.origin.z; 1. |]

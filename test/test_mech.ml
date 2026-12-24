@@ -58,3 +58,133 @@ let%expect_test "couplage d'engrenages et erreurs" =
     pose inaccessible (résidu 15)
     Assembly.make : liaisons non reliées à la pièce fixe (ou cycle)
     |}]
+
+(* ---------- Assembly.assemble : liaisons dans n'importe quel ordre ---------- *)
+let cube1 = Cad.Shape.cube (Geom.V3.v 1. 1. 1.)
+let show_pose = function
+  | Ok p -> print_endline (String.concat " " (List.map (fun (n, q) -> Printf.sprintf "%s=%.4g" n q) p))
+  | Error e -> print_endline e
+let origins a pose =
+  List.iter
+    (fun ((p : Part.t), f) -> let o = Geom.Frame.origin f in Printf.printf "%s (%.4g %.4g %.4g)\n" p.name o.x (o.y +. 0.) (o.z +. 0.))
+    (Assembly.placements a pose)
+
+let%expect_test "assemble : même bielle-manivelle, liaisons mélangées et retournées" =
+  let ref_ = Cad_examples.Bielle.make () in
+  let get n = List.find (fun (p : Part.t) -> p.name = n) (Assembly.parts ref_) in
+  let b = get "bati" and m = get "manivelle" and l = get "bielle" and c = get "coulisseau" in
+  let a =
+    Assembly.assemble [ b; m; l; c ]
+      [ Joint.revolute ~name:"bouton" Part.(l @: "tete") Part.(c @: "axe");
+        Joint.revolute ~name:"tete" Part.(l @: "pied") Part.(m @: "maneton");
+        Joint.revolute ~name:"manivelle" Part.(b @: "pivot") Part.(m @: "axe");
+        Joint.prismatic ~name:"coulisseau" ~init:65. Part.(b @: "glissiere") Part.(c @: "rail") ]
+  in
+  Printf.printf "coordonnées %s ; boucles %s\n" (String.concat " " (Assembly.coordinates a))
+    (String.concat " " (List.map (fun (j : Joint.t) -> j.name) (Assembly.loops a)));
+  let worst =
+    List.fold_left
+      (fun w -> function
+        | Ok (q, p) -> Float.max w (Float.abs (List.assoc "coulisseau" p -. Cad_examples.Bielle.x_theorique q))
+        | Error e -> print_endline e; w)
+      0. (Assembly.sweep ~steps:36 a ~driver:"manivelle" (0., 360.))
+  in
+  Printf.printf "écart à la formule < 1e-6 : %b\n" (worst < 1e-6);
+  [%expect {|
+    coordonnées manivelle coulisseau bouton ; boucles tete
+    écart à la formule < 1e-6 : true
+    |}]
+
+let%expect_test "assemble : pièces libres posées à leur place, groupes, copie" =
+  let port = [ ("p", Geom.Frame.world) ] in
+  let b = Part.make "bati" cube1 ~ports:port in
+  let x = Part.make "x" cube1 ~ports:port ~at:(Geom.Frame.at 50. 0. 0.) in
+  let y = Part.copy "y" x ~at:(Geom.Frame.at 0. 70. 0.) in
+  let a = Assembly.assemble [ b; x; y ] [ Joint.prismatic ~name:"g" ~init:5. Part.(y @: "p") Part.(x @: "p") ] in
+  Printf.printf "racines %s\n" (String.concat " " (Assembly.roots a));
+  origins a [];
+  let dr n = Option.value (Assembly.driver_of a n) ~default:"-" in
+  Printf.printf "mènent : %s %s %s\n" (dr "bati") (dr "x") (dr "y");
+  [%expect {|
+    racines bati x
+    bati (0 0 0)
+    x (50 0 0)
+    y (50 0 -5)
+    mènent : - - g
+    |}]
+
+let%expect_test "vis : l'écrou avance d'un pas par tour" =
+  let port = [ ("p", Geom.Frame.world) ] in
+  let b = Part.make "bati" cube1 ~ports:port and v = Part.make "vis" cube1 ~ports:port in
+  let a = Assembly.assemble [ b; v ] [ Joint.screw ~name:"vis" ~pitch:1.5 Part.(b @: "p") Part.(v @: "p") ] in
+  origins a [ ("vis", 720.) ];
+  [%expect {|
+    bati (0 0 0)
+    vis (0 0 3)
+    |}]
+
+let%expect_test "assemble : erreurs" =
+  let port = [ ("p", Geom.Frame.world) ] in
+  let b = Part.make "bati" cube1 ~ports:port and v = Part.make "v" cube1 ~ports:port and w = Part.make "w" cube1 ~ports:port in
+  let essai f = match f () with _ -> print_endline "?" | exception Invalid_argument e -> print_endline e in
+  let pp = Part.(fun x y -> (x @: "p", y @: "p")) in
+  essai (fun () -> Assembly.assemble [ b; b ] []);
+  essai (fun () -> let x, y = pp b w in Assembly.assemble [ b; v ] [ Joint.fixed ~name:"f" x y ]);
+  essai (fun () -> let x, y = pp b b in Assembly.assemble [ b; v ] [ Joint.fixed ~name:"f" x y ]);
+  essai (fun () -> let x, y = pp b v in Assembly.assemble [ b; v ] [ Joint.fixed ~name:"f" x y; Joint.screw ~name:"s" ~pitch:1. x y ]);
+  essai (fun () -> let x, y = pp b v in Assembly.assemble [ b; v ] [ Joint.fixed ~name:"f" x y ] ~couplings:[ { driver = "f"; driven = "f"; ratio = 1. } ]);
+  essai (fun () -> let x, y = pp b v in Joint.screw ~pitch:0. x y);
+  [%expect {|
+    Assembly.assemble : deux pièces « bati »
+    Assembly.assemble : « f » relie « w », absente de la liste des pièces
+    Assembly.assemble : « f » relie une pièce à elle-même
+    Assembly.assemble : la vis « s » fermerait une boucle
+    Assembly.assemble : couplage sur une coordonnée inconnue : f/f
+    Joint.screw : pas nul
+    |}]
+
+let%expect_test "boucle impossible : la liaison fautive est nommée" =
+  let b = Part.make "bati" cube1 ~ports:[ ("p", Geom.Frame.world); ("loin", Geom.Frame.at 100. 0. 0.) ] in
+  let v = Part.make "v" cube1 ~ports:[ ("p", Geom.Frame.world); ("q", Geom.Frame.at 10. 0. 0.) ] in
+  let a = Assembly.assemble [ b; v ] [ Joint.revolute ~name:"j" Part.(b @: "p") Part.(v @: "p"); Joint.revolute ~name:"k" Part.(b @: "loin") Part.(v @: "q") ] in
+  show_pose (Assembly.solve a []);
+  [%expect {| pose inaccessible (résidu 90) : « k » ne se ferme pas |}]
+
+let%expect_test "tirer une pièce à la souris" =
+  let a = Cad_examples.Bielle.make () in
+  let down x y = (Geom.V3.v x y 100., Geom.V3.v 0. 0. (-1.)) in
+  let from = match Assembly.solve a [ ("manivelle", 40.) ] with Ok p -> p | Error e -> failwith e in
+  (* le maneton suit la souris autour de son cercle *)
+  let p = Assembly.pull ~from a ~part:"manivelle" ~point:(Geom.V3.v 15. 0. 0.) ~ray:(down 0. 30.) in
+  Printf.printf "maneton tiré vers le haut : manivelle %.1f\n" (List.assoc "manivelle" p);
+  (* tirer le coulisseau fait tourner la manivelle *)
+  let x = Cad_examples.Bielle.x_theorique 75. in
+  let p = Assembly.pull ~from a ~part:"coulisseau" ~point:Geom.V3.zero ~ray:(down x 0.) in
+  Printf.printf "coulisseau tiré : manivelle %.2f\n" (List.assoc "manivelle" p);
+  (* une butée arrête la pièce *)
+  let port = [ ("p", Geom.Frame.world) ] in
+  let b = Part.make "bati" cube1 ~ports:port and v = Part.make "v" cube1 ~ports:port in
+  let a = Assembly.assemble [ b; v ] [ Joint.revolute ~name:"j" ~limits:(0., 30.) Part.(b @: "p") Part.(v @: "p") ] in
+  show_pose (Ok (Assembly.pull a ~part:"v" ~point:(Geom.V3.v 10. 0. 0.) ~ray:(down 0. 10.)));
+  [%expect {|
+    maneton tiré vers le haut : manivelle 66.6
+    coulisseau tiré : manivelle 75.00
+    j=30
+    |}]
+
+let%expect_test "liaisons couplées, butée atteinte en même temps" =
+  let port = [ ("p", Geom.Frame.world) ] in
+  let b = Part.make "bati" cube1 ~ports:port and v = Part.make "v" cube1 ~ports:port and w = Part.make "w" cube1 ~ports:port in
+  let limits = (-540., 540.) in
+  let a =
+    Assembly.assemble [ b; v; w ]
+      [ Joint.screw ~name:"vis" ~pitch:2. ~limits Part.(b @: "p") Part.(v @: "p"); Joint.revolute ~name:"libre" ~limits Part.(v @: "p") Part.(w @: "p") ]
+      ~couplings:[ { driver = "vis"; driven = "libre"; ratio = -1. } ]
+  in
+  let refus = ref 0 and pose = ref [] in
+  for k = 0 to 72 do
+    let q = -540. +. (float k *. 15.) in
+    List.iter (fun q -> match Assembly.solve ~from:!pose a [ ("vis", q) ] with Ok p -> pose := p | Error e -> incr refus; print_endline e) [ q; -540.; q; 540. ]
+  done;
+  Printf.printf "%d refus\n" !refus;
+  [%expect {| 0 refus |}]

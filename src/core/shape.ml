@@ -1,3 +1,5 @@
+type takeoff = Loft_smooth.takeoff = { weight : float; angle : float }
+
 type t = { id : int; v : view }
 
 and view =
@@ -13,7 +15,7 @@ and view =
   | Place of Geom.Frame.t * t
   | Mirror of Geom.V3.t * t
   | Scale of Geom.V3.t * t
-  | Loft of { sections : (Geom.Frame.t * Profile.t) list; smooth : bool }
+  | Loft of { sections : (Geom.Frame.t * Profile.t) list; smooth : bool; start : takeoff option; finish : takeoff option }
   | Cavity of { t : float; openings : Geom.Frame.t list; body : t }
   | Sweep of Profile.t * Geom.V3.t list
   | Mesh of Mesh.t
@@ -31,7 +33,7 @@ type key =
   | KPlace of Geom.Frame.t * int
   | KMirror of Geom.V3.t * int
   | KScale of Geom.V3.t * int
-  | KLoft of (Geom.Frame.t * int) list * bool
+  | KLoft of (Geom.Frame.t * int) list * bool * takeoff option * takeoff option
   | KCavity of float * Geom.Frame.t list * int
   | KSweep of int * Geom.V3.t list
   | KMesh of string
@@ -49,7 +51,7 @@ let key = function
   | Place (f, a) -> KPlace (f, a.id)
   | Mirror (n, a) -> KMirror (n, a.id)
   | Scale (f, a) -> KScale (f, a.id)
-  | Loft { sections; smooth } -> KLoft (List.map (fun (f, p) -> (f, Profile.id p)) sections, smooth)
+  | Loft { sections; smooth; start; finish } -> KLoft (List.map (fun (f, p) -> (f, Profile.id p)) sections, smooth, start, finish)
   | Cavity { t; openings; body } -> KCavity (t, openings, body.id)
   | Sweep (p, path) -> KSweep (Profile.id p, path)
   | Mesh m -> KMesh (Digest.string (Marshal.to_string m []))
@@ -95,7 +97,9 @@ let scale ?about f s =
   | None -> mk (Scale (f, s))
   | Some p -> translate p (mk (Scale (f, translate (Geom.V3.neg p) s)))
 
-let loft ?(smooth = false) sections = mk (Loft { sections; smooth })
+let takeoff ?(weight = 1.) ?(angle = 0.) () = { weight; angle }
+let loft ?(smooth = false) ?start ?finish sections =
+  mk (Loft { sections; smooth = smooth || start <> None || finish <> None; start; finish })
 let cavity ~t ~openings body = mk (Cavity { t; openings; body })
 let shell ~t ~openings s = s - cavity ~t ~openings s
 let sweep profile path = mk (Sweep (profile, path))

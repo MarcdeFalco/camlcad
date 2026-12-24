@@ -107,7 +107,11 @@ val translate : Geom.V3.t -> t -> t
 val rotate : axis:Geom.V3.t -> deg:float -> t -> t  (* autour d'un axe passant par l'ORIGINE *)
 val mirror : normal:Geom.V3.t -> t -> t             (* plan par l'origine, de normale donnée *)
 val scale : ?about:Geom.V3.t -> Geom.V3.t -> t -> t
-val loft : ?smooth:bool -> (Geom.Plane.t * Profile.t) list -> t  (* profils simples ; ~smooth:true : flancs lisses par tous les profils *)
+val loft : ?smooth:bool -> ?start:takeoff -> ?finish:takeoff -> (Geom.Plane.t * Profile.t) list -> t
+  (* profils simples ; ~smooth:true : flancs lisses par tous les profils ;
+     ~start:(Shape.takeoff ()) : flancs perpendiculaires au premier profil, donc tangents à l'extrusion qu'il
+     termine ; ~finish : de même au dernier *)
+val takeoff : ?weight:float -> ?angle:float -> unit -> takeoff  (* étendue du raccord (1.), évasement en degrés (0.) *)
 val sweep : Profile.t -> Geom.V3.t list -> t        (* profil simple le long d'une ligne brisée *)
 val shell : t:float -> openings:Geom.Frame.t list -> t -> t   (* coque : paroi t, faces planes ouvertes (Face.frame feature k) *)
 val cavity : t:float -> openings:Geom.Frame.t list -> t -> t  (* le vide seul, à retrancher : Shape.(corps + anse - cavity ~t:1. ~openings corps) *)
@@ -126,7 +130,8 @@ des parenthèses) ; l'arithmétique flottante `+.` `-.` `*.` `/.` reste disponib
 - `Face.frame s k : Geom.Frame.t` : repère d'esquisse de la face plane `k` de `s` (z = normale sortante,
   origine = projection de l'origine du monde ; face debout : y = verticale). Il suit les paramètres :
   `let plan = Face.frame plaque 1 in … |> place plan` pose une esquisse sur le dessus de `plaque`,
-  quelle que soit sa hauteur. Lève `Invalid_argument` si la face n'existe pas.
+  quelle que soit sa hauteur. Lève `Invalid_argument` si la face n'existe pas (solide vide, étape
+  supprimée temporairement : repère du monde).
 - Ordre des faces : cube −z, +z, −y, +y, −x, +x ; cylindre bas, haut ; extrusion bas, haut, puis un flanc
   par côté des polygones du profil ; union / différence : gauche puis droite (droite retournée) ;
   placements traversés. `Face.planes s` les liste, `Face.find s plan` retrouve un numéro.
@@ -139,7 +144,7 @@ des parenthèses) ; l'arithmétique flottante `+.` `-.` `*.` `/.` reste disponib
 ## Profile (2D, purs)
 
 ```ocaml
-val polygon : Geom.V2.t list -> t     (* SENS TRIGONOMÉTRIQUE ; horaire = matière retirée (vide seul) *)
+val polygon : Geom.V2.t list -> t     (* contour simple, sens indifférent *)
 val path : string -> t                (* tracé façon SVG, absolu, mm, y vers le haut : "M 0 0 L 10 0 10 5 Z M 2 1 L 4 1 4 3 Z" ; contour intérieur = trou *)
 val rect : ?center:bool -> w:float -> h:float -> unit -> t   (* coin en 0 ; noter le () *)
 val circle : r:float -> t
@@ -225,6 +230,13 @@ val Gear.spur : ?pressure_angle:float -> ?backlash:float -> ?flank_points:int ->
                 module_:float -> teeth:int -> unit -> Cad.Profile.t   (* centré, dent sur +x *)
 val Gear.pitch_radius / tip_radius / root_radius : module_:float -> teeth:int -> float
 val Gear.center_distance : module_:float -> int -> int -> float       (* m (z1 + z2) / 2 *)
+(* Roues prêtes : droite (moyeu : diamètre, longueur) et conique à axes perpendiculaires, posée
+   sur son dessous, sommet du cône à [mount] au-dessus (au moins bevel_mount) *)
+val Gear.wheel : ?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float * float ->
+  module_:float -> teeth:int -> width:float -> unit -> Cad.Shape.t
+val Gear.bevel : ?pressure_angle:float -> ?backlash:float -> ?bore:float -> ?hub:float -> ?mount:float ->
+  module_:float -> teeth:int -> mate:int -> width:float -> unit -> Cad.Shape.t
+val Gear.bevel_mount : module_:float -> teeth:int -> mate:int -> float
   (* Invalid_argument si teeth < 4 ou module_ <= 0 *)
 
 (* Thread : filetage ISO à 60°, axe Z de 0 à h *)

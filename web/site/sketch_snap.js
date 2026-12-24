@@ -54,29 +54,39 @@ export function snapPoint(ed, q) {
     }
     for (const X of xs) consider(X, 'inter', [...tag(u), ...tag(v)]);
   }
-  hits.sort((a, b) => a.d - b.d);
+  // Croisement au milieu de deux lignes : le même point, l'intersection l'emporte (liée aux deux).
+  hits.sort((a, b) => (Math.abs(a.d - b.d) < 1e-6 ? (b.kind === 'inter') - (a.kind === 'inter') : a.d - b.d));
   if (hits.length) return hits[0];
   const f = faceVertex(ed, q);
   if (f) return { ...f, kind: 'face', cons: [] };
   if (ed.nearest(q)) return null;
   // Dans le vide, près d'un axe du repère : tenu dessus si l'esquisse a son origine, sinon posé (une cote peut l'en écarter).
   const a = axisSnap(ed, q);
+  const grid = document.getElementById('snap-grid')?.checked, free = (v) => (grid ? Math.round(v) : v); // le long de l'axe : au millimètre, comme dans le vide
   if (a) return { ...a, kind: 'axis' };
   const ax = Math.abs(q.x) < t / 2, ay = Math.abs(q.y) < t / 2;
-  return ax || ay ? { x: ax ? 0 : q.x, y: ay ? 0 : q.y, kind: 'axis', cons: [] } : null;
+  return ax || ay ? { x: ax ? 0 : free(q.x), y: ay ? 0 : free(q.y), kind: 'axis', cons: [] } : null;
 }
 
 // Axes du repère (le x et le y projetés d'un modeleur), en dernier recours (rien d'autre sous le
 // curseur), et seulement si l'esquisse a déjà son point fixe à l'origine : le point posé garde
-// le y (axe x) ou le x (axe y) de l'origine. Rend { x, y, cons: [[kind, origine, 0]] } ou null.
+// le y (axe x) ou le x (axe y) de l'origine, et l'autre cote suit la grille si elle accroche. Rend { x, y, cons: [[kind, origine, 0]] } ou null.
 export function axisSnap(ed, q) {
   if (!q) return null;
   const o = ed.pts.findIndex((p) => p.fixed && Math.hypot(p.x, p.y) < 1e-9);
   if (o < 0) return null;
+  const on = document.getElementById('snap-grid')?.checked, free = (v) => (on ? Math.round(v) : v);
   const t = ed.tol() * 0.6, ax = Math.abs(q.x), ay = Math.abs(q.y);
-  if (ay < t && ay <= ax) return { x: q.x, y: 0, cons: [['vdistance', o, 0]] };
-  if (ax < t) return { x: 0, y: q.y, cons: [['hdistance', o, 0]] };
+  if (ay < t && ay <= ax) return { x: free(q.x), y: 0, cons: [['vdistance', o, 0]] };
+  if (ax < t) return { x: 0, y: free(q.y), cons: [['hdistance', o, 0]] };
   return null;
+}
+
+// Second clic d'un outil (coin opposé, rayon…) : au millimètre si la grille accroche et que rien
+// d'autre n'est sous le curseur.
+export function gridPoint(ed, q) {
+  if (!q || !document.getElementById('snap-grid')?.checked || ed.nearest(q) || snapPoint(ed, q)) return q;
+  return { x: Math.round(q.x), y: Math.round(q.y) };
 }
 
 // Point accroché à un sommet de la face d'appui (plan « Face.frame ») : libre, mais placé par
