@@ -66,13 +66,16 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     notify(`Paramètre « ${name} » créé.`);
   }
   const inside = (m) => { const r = region(); return !r || [r, ...(r.shared ?? [])].some((x) => m.index >= x.from && m.index < x.to); };
+  // Plan de construction : aussi ceux d'un composant écrit avant celui qui est ouvert (déjà définis,
+  // comme dans Fusion où le plan milieu d'une fente sert à esquisser le crochet de l'autre pièce).
+  const inScope = (m) => { const r = region(); return inside(m) || (r && m.index < r.from); };
   // Plans de construction : « let planN = Geom.Plane.offset d Geom.Plane.xy » (plan décalé).
   function constructionPlanes() {
     const out = {};
     const doc = view.state.doc.toString(), faces = facePlanes(doc, journal());
     // Référence : plan d'origine, plan déjà nommé (décalé, de face), ou « (Face.on feature "nom") ».
     for (const m of doc.matchAll(/let\s+([a-z_][\w']*)\s*=\s*Geom\.Plane\.offset\s+([^\n]+?)\s+(?:Geom\.Plane\.(xy|xz|yz)\b|([a-z_][\w']*) in\b|\((Face\.(?:frame [a-z_][\w']* \d+|on [a-z_][\w']* "[^"]*"))\))/g)) {
-      if (!inside(m)) continue;
+      if (!inScope(m)) continue;
       const base = m[3] ? basePlanes[m[3].toUpperCase()].frame : m[4] ? (out[m[4]] ?? faces[m[4]] ?? alias(doc, m[4], out))?.frame : facePlanes(`let f = ${m[5]} in`, journal()).f?.frame, d = evalExpr(m[2], journal()?.params ?? []); // distance : nombre ou expression de paramètres
       if (!base || !Number.isFinite(d)) continue;
       out[m[1]] = { frame: { ...base, origin: base.origin.clone().addScaledVector(base.z, d) }, code: m[1], label: m[1], line: view.state.doc.lineAt(m.index).number };
@@ -80,7 +83,7 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     // Plan milieu, plan à un angle : repère littéral marqué « (* construction *) ».
     const n = '\\(?\\s*(-?[\\d.e-]+)\\s*\\)?', v = `\\(Geom\\.V3\\.v ${n} ${n} ${n}\\)`;
     const lit = new RegExp(`let\\s+([a-z_][\\w']*)\\s*=\\s*\\(\\* construction \\*\\)\\s*Geom\\.Frame\\.make ~origin:${v} ~x:${v} ~z:${v}`, 'g');
-    for (const m of view.state.doc.toString().matchAll(lit)) if (inside(m))
+    for (const m of view.state.doc.toString().matchAll(lit)) if (inScope(m))
       out[m[1]] = { frame: frameFromNumbers(m.slice(2, 11).map(Number)), code: m[1], label: m[1], line: view.state.doc.lineAt(m.index).number };
     return out;
   }
