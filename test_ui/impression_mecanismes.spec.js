@@ -11,7 +11,7 @@ for (const [name, parts] of [['ch7_f1_4', 10], ['ch7_moteur_3', 12], ['ch7_vileb
     await page.getByRole('button', { name: 'Impression 3D' }).click(); await expect(page.locator('#print-size')).toContainText('mm', { timeout: 30000 }); await shot(page, `impression-${name}`);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '3MF, pièces à plat' }).click()]);
     const xml = (await readFile(await dl.path())).toString('latin1'), boxes = [];
-    const mesh = Object.fromEntries([...xml.matchAll(/<object id="(\d+)"[\s\S]*?<\/object>/g)].map((m) => [m[1], [...m[0].matchAll(/<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"/g)].map((v) => v.slice(1).map(Number))]));
+    const mesh = Object.fromEntries([...xml.matchAll(/<object id="(\d+)"[^>]*type="model"[\s\S]*?<\/object>/g)].map((m) => [m[1], [...m[0].matchAll(/<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"/g)].map((v) => v.slice(1).map(Number))]));
     for (const [item] of xml.matchAll(/<item [^>]*>/g)) {
       const t = /transform="([^"]+)"/.exec(item)?.[1].split(' ').map(Number) ?? [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], b = [[Infinity, -Infinity], [Infinity, -Infinity], [Infinity, -Infinity]];
       for (const p of mesh[/objectid="(\d+)"/.exec(item)[1]]) for (let k = 0; k < 3; k++) { const v = p[0] * t[k] + p[1] * t[3 + k] + p[2] * t[6 + k] + t[9 + k]; b[k] = [Math.min(b[k][0], v), Math.max(b[k][1], v)]; }

@@ -123,6 +123,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `frise.spec.js` | Double-clic sur une feature, cote modifiée ; marqueur glissé (corps présents à l'étape), menu contextuel « Revenir avant cette étape », lecteur |
 | `vue.spec.js` | Cube de vue : face Dessus, flèches vers les faces voisines, orbite à la souris, vue de départ, face Avant |
 | `export.spec.js` | Bouton STL : fichier téléchargé, STL binaire cohérent avec la pièce ; pièce en deux corps : un STL par corps ou un seul, 3MF en un objet qui garde les places ou un objet par corps |
+| `export_couleurs.spec.js` | Plaque et lettres d'une autre couleur : couleur choisie au clic droit et gardée dans le code, 3MF à un filament par couleur, écrit pour PrusaSlicer ou OrcaSlicer, en place, par groupe encastré ou pièce par pièce |
 | `lissage_raccord.spec.js` | Raccord tangent d'un lissage au départ d'un cylindre, puis évasé de 30° |
 | `mecanisme.spec.js` | Bielle-manivelle : onglet MÉCANISME, animation (l'image change), curseur de mouvement, interférences |
 | `tuto_demarrage.spec.js` | Audit UX : ouverture sur un document vide (carte de départ, Esquisse qui pulse), plaque extrudée, nom du document, exemple puis ↶, Nouveau |
