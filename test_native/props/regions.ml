@@ -7,16 +7,18 @@ open Geom
    inscrit de demi-côté 0,3 fois celui de la case, partagé en 1 à 4. *)
 type tree = { ps : V2.t list option; r : float; c : V2.t; kids : tree list }
 
+let rec sequence = function [] -> G.return [] | g :: r -> G.map2 (fun x l -> x :: l) g (sequence r)
+
 let rec tree depth (c : V2.t) half =
   let* disk = G.bool in
   let* ps = star ~min_n:8 (0.85 *. half) (0.95 *. half) in
   let* rev = G.bool in
   let* n = if depth = 0 then G.return 0 else G.int_range 0 4 in
   let q = 0.15 *. half in
-  let+ kids = G.flatten_l (List.init n (fun i -> tree (depth - 1) V2.(v (c.x +. (if i land 1 = 0 then q else -.q)) (c.y +. (if i < 2 then q else -.q))) (0.9 *. q))) in
+  let+ kids = sequence (List.init n (fun i -> tree (depth - 1) V2.(v (c.x +. (if i land 1 = 0 then q else -.q)) (c.y +. (if i < 2 then q else -.q))) (0.9 *. q))) in
   { ps = (if disk then None else Some (let l = List.map (V2.add c) ps in if rev then List.rev l else l)); r = 0.9 *. half; c; kids }
 
-let gen = G.(let* n = int_range 1 3 in flatten_l (List.init n (fun i -> tree 2 (V2.v (Stdlib.float i *. 200.) 7.) 95.)))
+let gen = G.(let* n = int_range 1 3 in sequence (List.init n (fun i -> tree 2 (V2.v (Stdlib.float i *. 200.) 7.) 95.)))
 let contour t = match t.ps with Some ps -> Profile.polygon ps | None -> Profile.translate t.c (Profile.circle ~r:t.r)
 let own t = match t.ps with Some ps -> Float.abs (area ps) | None -> ngon_area t.r
 let rec all d t = (d, t) :: List.concat_map (all (d + 1)) t.kids

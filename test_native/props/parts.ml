@@ -9,7 +9,7 @@ let vx x y = V2.v x y
 (* Chemin de l'espace : pas de 20 à 60 mm, coudes d'au plus ~120°. *)
 let path =
   let* n = G.int_range 1 5 in
-  let+ l = G.list_repeat n (G.pair dir (mm 20. 60.)) and+ o = v3 50. in
+  let+ l = G.list_size (G.return n) (G.pair dir (mm 20. 60.)) and+ o = v3 50. in
   let _, _, ps =
     List.fold_left
       (fun (p, prev, acc) (d, len) ->

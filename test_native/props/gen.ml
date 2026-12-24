@@ -61,13 +61,13 @@ let frame b = let+ o = v3 b and+ axis = dir and+ deg = mm (-180.) 180. in Frame.
 (* Polygone étoilé autour de l'origine, direct, en général non convexe ; rayons de [lo] à [hi]. *)
 let star ?(min_n = 3) ?(max_n = 12) lo hi =
   let* n = G.int_range min_n max_n in
-  let+ l = G.list_repeat n (G.pair (mm lo hi) (mm 0. 0.8)) in
+  let+ l = G.list_size (G.return n) (G.pair (mm lo hi) (mm 0. 0.8)) in
   List.mapi (fun i (r, d) -> let t = 2. *. Float.pi *. (float i +. d) /. float n in V2.v (r *. cos t) (r *. sin t)) l
 
 (* Polygone convexe : points d'un cercle affinement déformé, écarts angulaires bornés. *)
 let convex ?(max_n = 9) lo hi =
   let* n = G.int_range 3 max_n in
-  let+ l = G.list_repeat n (mm 0. 0.5) and+ a = mm lo hi and+ b = mm lo hi in
+  let+ l = G.list_size (G.return n) (mm 0. 0.5) and+ a = mm lo hi and+ b = mm lo hi in
   List.mapi (fun i d -> let t = 2. *. Float.pi *. (float i +. d) /. float n in V2.v (a *. cos t) (b *. sin t)) l
 
 let pts ps = "[" ^ String.concat "; " (List.map (fun (p : V2.t) -> Printf.sprintf "v %h %h (* %.4g %.4g *)" p.x p.y p.x p.y) ps) ^ "]"

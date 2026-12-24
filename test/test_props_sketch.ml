@@ -58,7 +58,7 @@ let figure = G.(let* n = int_range 3 8 in
   let i = int_range 0 (n - 1) in
   let c = oneof [ map2 (fun a b -> Dist (a, b)) i i; map2 (fun a b -> Hd (a, b)) i i; map2 (fun a b -> Vd (a, b)) i i;
                   map3 (fun a b c -> Ang (a, b, c)) i i i; map3 (fun a b c -> On (a, b, c)) i i i; map2 (fun a b -> Sym (a, b)) i i ] in
-  triple (list_repeat n (pair (mm (-100.) 100.) (mm (-100.) 100.))) (list_repeat n (pair (mm (-2.) 2.) (mm (-2.) 2.))) (list_size (int_range 1 (2 * n)) c))
+  triple (list_size (return n) (pair (mm (-100.) 100.) (mm (-100.) 100.))) (list_size (return n) (pair (mm (-2.) 2.) (mm (-2.) 2.))) (list_size (int_range 1 (2 * n)) c))
 
 let pfig (ps, ds, cs) =
   let l = List.map (fun (x, y) -> Printf.sprintf "(%h, %h)" x y) in
@@ -114,7 +114,7 @@ let%expect_test "figure quelconque : cotes compatibles, solution qui les respect
 
 let%expect_test "rang numérique d'un produit de matrices" =
   let gen = G.(let* m = int_range 1 9 and* n = int_range 1 9 in let* r = int_range 0 (min m n) in
-    let mat a b = array_repeat a (array_repeat b (mm (-1.) 1.)) in
+    let mat a b = array_size (return a) (array_size (return b) (mm (-1.) 1.)) in
     let* e = mm (-3.) 3. in let+ a = mat m r and+ b = mat r n in (r, e, a, b)) in
   prop "rang" ~print:(fun (r, e, a, _) -> Printf.sprintf "r=%d e=%g m=%d" r e (Array.length a)) gen (fun (r, e, a, b) ->
       let n = if r = 0 then 1 else Array.length b.(0) in
