@@ -3,8 +3,9 @@
 // par trait ; un contour dans un autre est un trou.
 import * as THREE from 'three';
 import { el } from './timeline.js';
-import { choice, row, OPS } from './dialogs.js';
+import { choice, row, OPS, mm } from './dialogs.js';
 import { dims } from './dim_input.js';
+import { inside } from './polygon.js';
 
 const c2 = (x) => String(Math.round(x * 100) / 100 + 0);
 
@@ -15,7 +16,6 @@ function pathCode(polys, k) {
   for (const w of words) { if (lines[lines.length - 1].length + w.length > 100) lines.push(''); lines[lines.length - 1] += `${w} `; }
   return `"${lines.join('\\\n      ').trimEnd()}"`;
 }
-const inside = (p, l) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) c = !c; } return c; };
 
 // polys : contours fermés ([{x, y}…], mm) ; frame, planeCode : plan où ils sont posés.
 export function drawingSolid(d, polys, frame, planeCode) {
@@ -30,7 +30,6 @@ export function drawingSolid(d, polys, frame, planeCode) {
     m.matrixAutoUpdate = false; m.matrix.makeBasis(frame.x, frame.y, frame.z).setPosition(frame.origin);
     d.setPreview(m, P.op === 'cut' ? 0xe74c3c : 0x2ecc71);
   };
-  const mm = () => el('span', { className: 'unit', textContent: 'mm' });
   d.open('DESSIN', [
     el('div', { className: 'hint', textContent: `${polys.length} contour${polys.length > 1 ? 's' : ''}, trop de traits pour une esquisse : extrudé${polys.length > 1 ? 's' : ''} d’un bloc.` }),
     row('Largeur', C.input('w', { min: 0 }), mm()),

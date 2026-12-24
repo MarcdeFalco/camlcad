@@ -3,13 +3,11 @@
 // le code écrit suit la face.
 import * as THREE from 'three';
 import { el } from './timeline.js';
-import { num, choice, row } from './dialogs.js';
+import { num, choice, row, mm } from './dialogs.js';
 import { dims } from './dim_input.js';
 import { faceSketch, faceRepere, faceCorners, cornerCode } from './planes.js';
+import { lit, litp } from './code_text.js';
 
-const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
-const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
-const mm = () => el('span', { className: 'unit', textContent: 'mm' });
 const r2 = (x) => Math.round(x * 100) / 100 + 0;
 
 // Trous, comme Cad_parts.Boss.hole (l'aperçu et le diamètre affiché ; le code appelle la bibliothèque).

@@ -2,6 +2,7 @@
 // (« 0.3*d ») ; onchange(valeur, code OCaml de l'expression ou null). Une saisie illisible est
 // marquée et ne change rien ; le dialogue refuse alors OK (d.open cherche .bad).
 import { parseDim } from './expr.js';
+import { litp as lit } from './code_text.js';
 
 let params = () => [];
 export const useParams = (f) => { params = f; }; // paramètres du document, donnés par main.js
@@ -20,7 +21,6 @@ export function dimInput(value, onchange, { min } = {}) {
   return i;
 }
 
-const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(), t = /[.e]/.test(s) ? s : s + '.'; return Number(x) < 0 ? `(${t})` : t; };
 // Cotes d'un dialogue : P leurs valeurs, `after` appelé après chaque saisie. Chaque cote garde son
 // expression de paramètres (X) et s'écrit telle quelle dans le code : la pièce suit le paramètre.
 //   input(k)      champ de la cote k
