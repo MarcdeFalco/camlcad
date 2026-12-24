@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { el, fmt } from './timeline.js';
 import { choice, row } from './dialogs.js';
+import { bodiesOf, fusions, fusionText } from './print_fusion.js';
 
 // Segments du contour à la hauteur z : pour chaque triangle traversé, les deux points où ses
 // arêtes coupent le plan (tableau plat x, y, z de paires de points).
@@ -12,7 +13,7 @@ export function sliceSegments({ vertices: V, triangles: T }, z) {
     const pts = [];
     for (const [i, j] of [[T[t], T[t + 1]], [T[t + 1], T[t + 2]], [T[t + 2], T[t]]]) {
       const zi = V[3 * i + 2] - z, zj = V[3 * j + 2] - z;
-      if ((zi < 0 && zj > 0) || (zi > 0 && zj < 0)) {
+      if (zi < 0 !== zj < 0) { // un sommet pile à z compte au-dessus : le contour reste fermé
         const u = zi / (zi - zj);
         pts.push(V[3 * i] + u * (V[3 * j] - V[3 * i]), V[3 * i + 1] + u * (V[3 * j + 1] - V[3 * i + 1]), z);
       }
@@ -28,8 +29,9 @@ export class Layers {
   rows() {
     this.slider = el('input', { type: 'range', min: 1, max: 1, step: 1, value: 1, id: 'print-layer' });
     this.out = el('div', { id: 'print-layer-info', className: 'hint' });
+    this.weld = el('div', { id: 'print-fusion', className: 'hint' });
     this.slider.oninput = () => this.show(Number(this.slider.value));
-    return [row('Couches', choice({ 0.1: '0,1 mm', 0.2: '0,2 mm', 0.3: '0,3 mm' }, '0.2', (v) => { this.h = Number(v); this.reset(); }), this.slider), this.out];
+    return [row('Couches', choice({ 0.1: '0,1 mm', 0.2: '0,2 mm', 0.3: '0,3 mm' }, '0.2', (v) => { this.h = Number(v); this.reset(); }), this.slider), this.out, this.weld];
   }
   // Nouvelle orientation ou hauteur de couche : toutes les couches (pièce entière).
   reset() {
@@ -38,6 +40,13 @@ export class Layers {
     this.n = Math.max(1, Math.ceil(o.size[2] / this.h - 1e-9));
     this.slider.max = this.n; this.slider.value = this.n;
     this.show(this.n);
+    this.checkBodies(o.one);
+  }
+  // Corps que la hauteur de couche souderait (charnière imprimée en place, pièces d'un mécanisme).
+  checkBodies(one) {
+    const B = this.print.ctx.mesh()?.bodies ?? bodiesOf(one);
+    const [text, bad] = fusionText(fusions(one, B, this.h), B, this.h);
+    this.weld.textContent = text; this.weld.classList.toggle('bad', bad);
   }
   show(k) {
     const p = this.print, o = p.lastO;
