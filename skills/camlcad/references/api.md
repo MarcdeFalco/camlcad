@@ -395,6 +395,12 @@ module Swept : sig
     (* r : rayon du centre du fil ; d : diamètre du fil *)
   val point : h:float -> Plane.t -> Profile.t -> Shape.t   (* pointe à h au-dessus du profil *)
 end
+(* Chanfrein ou congé de TOUT le bord d'une face plane (lignes et arcs raccordés, ex. dessus d'un
+   boîtier aux coins arrondis) : outil à retirer, sous z = 0 dans le repère de la face (z sortant). *)
+module Edge_band : sig
+  val chamfer : d:float -> V2.t list -> Shape.t   (* 45°, de d ; vide si trop grand *)
+  val fillet : r:float -> V2.t list -> Shape.t
+end
 ```
 
 - **Filets** : à droite ; `tap` évide aussi l'âme ; profondeur 0,61 × pas. `rod` et `tap` de même pas,
