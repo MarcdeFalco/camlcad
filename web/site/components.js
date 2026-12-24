@@ -31,7 +31,14 @@ export class Components {
   target() { return assemblyCall(this.ctx.code()) ? this.def() ?? { error: 'Document de mécanisme : ouvrez d’abord un composant (double-clic dans le navigateur), ou créez-en un.' } : null; }
   // Code du composant ouvert (étapes et définition), ou tout le document.
   text() { const d = this.def(), c = this.ctx.code(); return d ? c.slice(regionOf(c, d).from, d.end) : c; }
-  region() { const d = this.def(); return d ? regionOf(this.ctx.code(), d) : null; }
+  region() { const d = this.def(); return d ? { ...regionOf(this.ctx.code(), d), shared: this.shared(d) } : null; }
+  // Étapes des pièces écrites avant d et posées au même endroit : leurs esquisses et leurs plans tombent juste
+  // dans d aussi (un couvercle reprend le contour de sa boîte, un cadre celui de son logement).
+  shared(d) {
+    const code = this.ctx.code(), c = assemblyCall(code), root = c?.ground ? code.slice(c.ground.from, c.ground.to).trim() : c?.partIds?.[0]?.text;
+    const place = (x) => (x.atArg ? code.slice(x.atArg.from, x.atArg.to) : x.id === root ? 'Geom.Frame.at 0. 0. 0.' : `? ${x.id}`).replace(/[()\s]/g, '');
+    return this.defs().filter((x) => x.start < d.start && place(x) === place(d)).map((x) => regionOf(code, x));
+  }
   // Journal réduit aux étapes du composant ouvert (les numéros restent ceux du journal).
   scope(journal) {
     const r = journal && this.region(); if (!r) return journal;
