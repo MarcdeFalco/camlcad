@@ -270,3 +270,12 @@ test('ajouter une étape pendant un retour arrière : on revient à la fin, elle
   await expect(page.locator('#status')).toContainText(/^\d+ triangles/);
   await expect(page.locator('#timeline .feat.future')).toHaveCount(0);
 });
+
+test('touche effacer d’un Mac (Backspace) : supprime l’étape sélectionnée', async ({ page }) => {
+  await open(page, 'support');
+  await page.locator('#timeline .feat').filter({ hasText: /^\W*trou_aile$/ }).click();
+  await page.keyboard.press('Backspace');
+  await expect.poll(() => code(page)).not.toContain('let%feat trou_aile');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => code(page)).toContain('let%feat trou_aile');
+});
