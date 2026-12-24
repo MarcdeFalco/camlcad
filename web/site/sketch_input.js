@@ -55,7 +55,9 @@ export function typedDims(ed, e) {
     const at = ed.tool === 'rect' ? { x: A.x + sx * val[0], y: A.y + sy * h }
       : ed.tool === 'crect' ? { x: A.x + (sx * val[0]) / 2, y: A.y + (sy * h) / 2 }
         : ed.tool === 'circle' || ed.tool === 'polygon' || ed.tool === 'cpolygon' ? { x: A.x + val[0] / 2, y: A.y } // polygone : Ø circonscrit, ou sur plats (apothème)
-          : (() => { const L = Math.hypot(q.x - A.x, q.y - A.y) || 1, f = ed.tool === 'cslot' ? val[0] / 2 : val[0]; return { x: A.x + ((q.x - A.x) / L) * f, y: A.y + ((q.y - A.y) / L) * f }; })();
+          : (() => { // oblong : direction du curseur, calée sur l'horizontale ou la verticale à moins de 6°
+            const f = ed.tool === 'cslot' ? val[0] / 2 : val[0], ph = (Math.atan2(q.y - A.y, q.x - A.x) * 180) / Math.PI, th = ([0, 90, 180, -90, -180].find((a) => Math.abs(ph - a) < 6) ?? ph) * Math.PI / 180;
+            return { x: A.x + Math.cos(th) * f, y: A.y + Math.sin(th) * f }; })();
     const k = ed.arcs.length;
     ed.pending = null; box.remove();
     if (ed.tool === 'tarc') { if (tangentArc(ed, a, q, val[0]) >= 0) { if (exprs[0]) ed.cons[ed.cons.length - 1].expr = exprs[0]; ed.changed(); } else ed.redraw(); return; } // rayon tapé, fin du côté du curseur

@@ -356,6 +356,18 @@ export function toggleConstruction(ed) {
   const profile = new Set(ed.openProfile ?? []);
   for (const l of ed.loops) if (l.every((x) => typeof x === 'number')) l.forEach((p, k) => profile.add(key(p, l[(k + 1) % l.length])));
   for (const i of lines) { const k = key(...ed.lines[i]); if (profile.has(k)) profile.delete(k); else profile.add(k); }
+  // Une ligne passée en construction défait le contour à arcs qui la contenait : ses autres
+  // côtés restent du profil, ses arcs redeviennent des arcs de profil libres.
+  const gone = new Set(lines.map((i) => key(...ed.lines[i])));
+  ed.loops = ed.loops.filter((l) => {
+    if (l.every((x) => typeof x === 'number')) return true;
+    const arcsIn = l.filter((x) => typeof x !== 'number' && !x.s).map((x) => x.a ?? x.r), pairs = new Set(arcsIn.map((k) => key(ed.arcs[k].a, ed.arcs[k].b))), q = loopPoints(ed, l);
+    const sides = q.map((p, i) => key(p, q[(i + 1) % q.length])).filter((k, i) => q[i] !== q[(i + 1) % q.length] && !pairs.has(k));
+    if (!sides.some((k) => gone.has(k))) return true;
+    sides.forEach((k) => { if (!gone.has(k)) profile.add(k); });
+    ed.openArcs = new Set([...(ed.openArcs ?? []), ...arcsIn]);
+    return false;
+  });
   ed.sel = [];
   return relink(ed, profile);
 }

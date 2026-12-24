@@ -157,6 +157,8 @@ function cslot(ed, o, q) {
   const c2 = ed.arcs[ed.arcs.length - 1].c, l = ed.lines.length;
   ed.lines.push([c1, c2]);
   cons(ed, 'midpoint', [o, l]);
+  const A = ed.pts[c1], B = ed.pts[c2], ang = Math.abs((Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI) % 180; // tracé presque horizontal ou vertical : il le reste
+  if (ang < 3 || ang > 177 || Math.abs(ang - 90) < 3) { cons(ed, ang < 3 || ang > 177 ? 'horizontal' : 'vertical', [l]); ed.autoCons = ed.cons[ed.cons.length - 1]; }
   return true;
 }
 
