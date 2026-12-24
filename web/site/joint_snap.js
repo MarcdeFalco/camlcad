@@ -60,8 +60,30 @@ export class JointSnap {
 
   // Juste à côté de la matière (bord d'un trou, d'un axe fin) : on vise à quelques pixels près.
   find(e) {
+    const q = this.front(e); if (q) return q;
     for (const [dx, dy] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5], [4, 4], [-4, 4], [4, -4], [-4, -4]]) { const p = this.under({ clientX: e.clientX + dx, clientY: e.clientY + dy }); if (p) return p; }
     return null;
+  }
+  // Bord rond d'une pièce de devant, à moins de 4 pixels, quand le rayon la manque de peu et finit
+  // sur une pièce de derrière : c'est le bord de devant qu'on voit et qu'on montre.
+  front(e) {
+    const { mech, viewport: vp } = this.ctx, s = mech.state; if (!s) return null;
+    const ray = vp.ray(e), seen = s.meshes.filter((o) => o.visible), hit = ray.intersectObjects(seen, false)[0]; if (!hit) return null;
+    const eye = vp.camera.position, box = vp.renderer.domElement.getBoundingClientRect(), dir = ray.ray.direction; let best = null;
+    const screen = (X) => { const v = X.clone().project(vp.camera); return { clientX: box.left + ((v.x + 1) / 2) * box.width, clientY: box.top + ((1 - v.y) / 2) * box.height }; };
+    for (const o of seen) if (o !== hit.object) for (const c of this.circles(o.userData.part)) {
+      const C = o.localToWorld(c.center.clone()), n = c.normal.clone().transformDirection(o.matrixWorld), slope = dir.dot(n); if (Math.abs(slope) < 0.05) continue;
+      const w = eye.clone().addScaledVector(dir, C.clone().sub(eye).dot(n) / slope).sub(C), r = w.length(); if (r < 1e-6) continue;
+      const X = C.clone().addScaledVector(w, c.r / r), far = X.distanceTo(eye); if (far > hit.distance - 0.5) continue;
+      const at = screen(X), px = Math.hypot(at.clientX - e.clientX, at.clientY - e.clientY); if (px > 4 || (best && px >= best.px)) continue;
+      // Visible : la matière est juste d'un côté ou de l'autre du bord.
+      const step = (3 * far * 2 * Math.tan(THREE.MathUtils.degToRad(vp.camera.fov / 2))) / box.height;
+      for (const k of [-1, 1]) {
+        const p = screen(X.clone().addScaledVector(w, (k * step) / r)), h = vp.ray(p).intersectObjects(seen, false)[0];
+        if (h?.object === o && Math.abs(h.distance - far) < 0.5 + 2 * step) { const u = this.under(p); if (u?.r && u.part === o.userData.part) { best = { px, pick: u }; break; } }
+      }
+    }
+    return best?.pick ?? null;
   }
   under(e) {
     const { mech, viewport: vp } = this.ctx, s = mech.state; if (!s) return null;

@@ -79,6 +79,8 @@ export function jointDialog(a, k = null) {
     mech.shiftParts(moved); mech.group.updateMatrixWorld(true);
     const at = (q, x) => { const m = x >= 0 && matrix(q); return m ? { matrix: m, r: S[q].pick?.r, object: mech.state.meshes[x] } : null; };
     snap.mark([at('a', i), at('b', j)]);
+    // Aperçu hors de la vue (on a zoomé sur la pièce qui vient de partir) : les deux pièces recadrées.
+    if (moved && !vp.sees([new THREE.Vector3().setFromMatrixPosition(mech.state.meshes[i].matrixWorld.clone().multiply(A))])) vp.fit([mech.state.meshes[i], mech.state.meshes[j]]);
   }
 
   d.open(old ? 'MODIFIER LA LIAISON' : 'LIAISON', [

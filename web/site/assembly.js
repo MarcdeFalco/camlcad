@@ -16,7 +16,7 @@ export function initAssembly(ctx) {
   const mech = new Mech({ viewport: vp, dialogs, pose: (d, check) => post({ kind: 'pose', overrides: [...d], check }) });
   vp.content = () => (mech.state && !mech.only ? mech.state.meshes : null); // cube de vue : cadre l'assemblage
   let fitNext = false;
-  const comps = new Components({ code: ctx.code, write: ctx.write, mech, dialogs, notify, docName: ctx.docName, rerender: ctx.rerender, refit: () => { fitNext = true; }, editJoint: (k) => joint(k), opened: () => { showBar(); ctx.opened(); } });
+  const comps = new Components({ code: ctx.code, write: ctx.write, mech, dialogs, notify, docName: ctx.docName, rerender: ctx.rerender, settled: ctx.settled, refit: () => { fitNext = true; }, editJoint: (k) => joint(k), opened: () => { showBar(); ctx.opened(); } });
   const snap = new JointSnap({ mech, viewport: vp, requestRims: () => post({ kind: 'rims' }), features: (name) => {
     const defs = partDefs(ctx.code()), o = original(defs, defs.find((d) => d.name === name)), was = comps.active; comps.active = o?.id ?? null;
     const f = o ? comps.scope(ctx.journal())?.features ?? [] : []; comps.active = was; return f;

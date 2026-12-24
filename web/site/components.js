@@ -52,13 +52,14 @@ export class Components {
   async finish() {
     const d = this.def(), { mech } = this.ctx; this.active = null; this.ctx.opened();
     if (!d || d.atArg) return;
+    if (!await this.ctx.settled()) return; // dernière étape encore en cours d'évaluation
     await mech.ask();
-    const s = mech.state, i = mech.index(d.name); if (!s || i < 0 || this.active || mech.grounded(i)) return;
+    const s = mech.state, i = mech.index(d.name); if (!s || i < 0 || this.active === d.id || mech.grounded(i)) return;
     if (!s.inter.some((t) => t.startsWith(`${d.name} / `) || t.includes(` / ${d.name} : `))) return;
     const box = (k) => new THREE.Box3().setFromBufferAttribute(s.meshes[k].geometry.attributes.position).applyMatrix4(s.base[k]);
     const others = s.meshes.reduce((b, _, k) => (k === i ? b : b.union(box(k))), new THREE.Box3()), dx = Math.ceil(others.max.x - box(i).min.x + 10);
     const now = this.defs().find((x) => x.id === d.id);
-    if (now && !now.atArg) { this.ctx.write(applyChanges(this.ctx.code(), [setArg(now, null, 'at', `(Geom.Frame.at ${num(dx)} 0. 0.)`)])); this.ctx.refit(); }
+    if (now && !now.atArg) { this.ctx.write(applyChanges(this.ctx.code(), [setArg(now, null, 'at', `(Geom.Frame.at ${num(dx)} 0. 0.)`)])); if (!this.active) this.ctx.refit(); } // un autre composant a pu s'ouvrir entre-temps
   }
 
   create() {

@@ -44,10 +44,10 @@ function send(msg) {
   worker.postMessage({ ...msg, id: nextId++, overrides: [...overrides] });
 }
 // Réécriture du code par le worker : seulement sur le code dont le journal est affiché.
-const edits = new Map();
+const edits = new Map(), settled = async () => { for (let t = 0; inflight || pending || view.state.doc.toString() !== evaluatedCode; t += 50) { if (t > 20000) return false; await new Promise((r) => setTimeout(r, 50)); } return true; }; // code affiché évalué
 async function edit(msg) { // pendant une évaluation : on l'attend (geste enchaîné), si la feature visée n'a pas changé
   const was = journal?.features[msg.fid]?.name;
-  for (let t = 0; inflight || pending || view.state.doc.toString() !== evaluatedCode; t += 50) { if (t > 20000) throw new Error('Code en cours d\'évaluation : réessayez dans un instant.'); await new Promise((r) => setTimeout(r, 50)); }
+  if (!await settled()) throw new Error('Code en cours d\'évaluation : réessayez dans un instant.');
   if (msg.fid != null && journal?.features[msg.fid]?.name !== was) throw new Error('La pièce a changé entre-temps : refaites l\'action.');
   const code = view.state.doc.toString(), id = nextId++;
   return new Promise((resolve) => { edits.set(id, resolve); worker.postMessage({ ...msg, kind: 'edit', id, code, overrides: [] }); });
@@ -143,13 +143,13 @@ window.camlcadView = vp; // inspection (tests)
 const bodies = new Bodies({ viewport: vp, featureMesh: (fid, id) => featureMesh(fid, id) });
 const dialogs = new Dialogs({
   mesh: () => lastMesh, scene: vp.scene, viewport: vp, resolveSketch: (desc) => new Promise((ok) => { waiter = ok; worker.postMessage({ kind: 'sketch', id: 0, sketch: desc, overrides: [] }); }), insert: insertFeature, insertLets, showSketch: (n, sk) => showSketch(vp.scene, n, sk), hideSketch: (n) => hideSketch(vp.scene, n), pickFace: (t, cb) => faces.start(t, cb), codeText: () => view.state.doc.toString(), allPlanes, insertResult, addParam: insertParam, nextIndex, part: () => vp.part, edit, notify, journal: () => here(),
-  run: (msg, done) => timeline.run(msg, done), isEmpty: () => !here()?.features.length,
+  run: (msg, done) => timeline.run(msg, done), isEmpty: () => !/let%feat\b/.test(asm.comps.text()), // d’après le code : l’évaluation peut être en retard sur des commandes enchaînées
   onClose: () => { if (picking) stopPicking(); if (faces.active) faces.cancel(); },
 });
 const inspect = new Inspect({ viewport: vp, dialogs, notify, mesh: () => (rollbackAt == null ? lastMesh : null) });
 const print = new Print3D({ viewport: vp, dialogs, notify, mesh: () => lastMesh, name: () => docName(), download: (b, ext, name) => download(b, ext, name) });
 // Assemblage et composant ouvert : la vue, la frise et les commandes se limitent à lui.
-const asm = initAssembly({ viewport: vp, dialogs, notify, worker, code: () => view.state.doc.toString(), docName: () => docName(), journal: () => journal, rerender: () => renderTimeline(),
+const asm = initAssembly({ viewport: vp, dialogs, notify, worker, code: () => view.state.doc.toString(), docName: () => docName(), journal: () => journal, rerender: () => renderTimeline(), settled,
   write: (c) => { replaceCode(view, c); clearTimeout(debounce); evalCode(); }, opened: () => { if (sketch.active) sketch.stop(); stopPicking(); selected = null; vp.setHighlight(null); showFace(null); if (rollbackAt != null) timeline.setMarker(null); asm.reopen(); showMesh(asm.mesh()); if (lastMesh) vp.fit(); showTab(null); renderTimeline(); } });
 const mech = asm.mech, here = () => asm.comps.scope(journal);
 window.camlcadMech = mech; // inspection (tests)

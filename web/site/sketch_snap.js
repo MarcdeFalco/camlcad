@@ -72,3 +72,10 @@ export function axisSnap(ed, q) {
   if (ax < t) return { x: 0, y: free(q.y), cons: [['hdistance', o, 0]] };
   return null;
 }
+
+// Second clic d'un outil (coin opposé, rayon…) : au millimètre si la grille accroche et que rien
+// d'autre n'est sous le curseur.
+export function gridPoint(ed, q) {
+  if (!q || !document.getElementById('snap-grid')?.checked || ed.nearest(q) || snapPoint(ed, q)) return q;
+  return { x: Math.round(q.x), y: Math.round(q.y) };
+}

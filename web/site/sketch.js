@@ -4,7 +4,7 @@
 import * as THREE from 'three'; import { SketchMarks } from './sketch_marks.js';
 import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick, ellipseClick, ellipseOutline } from './sketch_tools.js'; import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc, fillet } from './sketch_arcs.js';
 import { parseDim } from './expr.js'; import { splitIntoFaces, closesLoop } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo, forgetSketch } from './sketch_history.js';
-import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js'; import { snapPoint, axisSnap } from './sketch_snap.js';
+import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js'; import { snapPoint, axisSnap, gridPoint } from './sketch_snap.js';
 import { deleteSelection } from './sketch_delete.js'; import { boxSelect } from './sketch_box.js'; import { solverCons, rayFlip, drawnAngle } from './sketch_angle.js'; import { dropAuto } from './sketch_auto.js'; import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js'; export { toggleConstruction };
 const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
 
@@ -125,7 +125,7 @@ export class SketchEditor extends SketchMarks {
 
   // Survol : élastique du tracé en cours et point d'accroche.
   move(e) {
-    this.hover = this.local(e);
+    this.hover = this.local(e); if (this.pending != null && TWO_CLICK[this.tool]) this.hover = gridPoint(this, this.hover);
     this.drawRubber();
   }
 
@@ -136,7 +136,7 @@ export class SketchEditor extends SketchMarks {
     const q = this.local(e); if (!q) return;
     if (TWO_CLICK[this.tool]) {
       if (this.pending == null) { this.pending = this.pointAt(q); this.redraw(); }
-      else { const a = this.pending; this.pending = null; if (TWO_CLICK[this.tool][0](this, a, q, this.sides())) this.changed(); else this.redraw(); }
+      else { const a = this.pending; this.pending = null; if (TWO_CLICK[this.tool][0](this, a, gridPoint(this, q), this.sides())) this.changed(); else this.redraw(); }
     } else if (this.tool === 'arc' || THREE_CLICK[this.tool]) {
       if (this.pending == null) this.pending = this.pointAt(q);
       else if (this.pending2 == null) this.pending2 = this.pointAt(q);

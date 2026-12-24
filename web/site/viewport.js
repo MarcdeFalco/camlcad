@@ -68,7 +68,7 @@ export class Viewport {
   get room() { const r = this.el.getBoundingClientRect(); return (r.width - (this.inset ?? 0)) / r.height; }
   // Ces objets tiennent-ils à l'écran, hors du dialogue ?
   sees(objs) {
-    const b = new THREE.Box3(), w = 1 - (2 * (this.inset ?? 0)) / this.el.getBoundingClientRect().width; for (const o of objs) b.expandByObject(o);
+    const b = new THREE.Box3(), w = 1 - (2 * (this.inset ?? 0)) / this.el.getBoundingClientRect().width; for (const o of objs) if (o.isVector3) b.expandByPoint(o); else b.expandByObject(o);
     this.camera.updateMatrixWorld();
     return [0, 1, 2, 3, 4, 5, 6, 7].every((k) => { const p = new THREE.Vector3(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).project(this.camera); return Math.abs(p.y) < 1 && p.x > -1 && p.x < w; });
   }
