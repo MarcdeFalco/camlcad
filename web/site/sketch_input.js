@@ -29,7 +29,7 @@ export function lineRef(ed, s, phi) {
 // d'un paramètre (« aile/2 ») : elle passe alors avant les raccourcis d'outils.
 export function startsDim(ed, e) {
   if (!TYPED[ed.tool] || (ed.pending == null && !(ed.tool === 'poly' && ed.chain)) || e.ctrlKey || e.metaKey || e.altKey || document.getElementById('sketch-type')) return false;
-  if (e.target.closest?.('input,select,textarea,.cm-editor')) return false;
+  if (e.target.closest?.('input:not([type=checkbox]),select,textarea,.cm-editor')) return false; // une case de la palette cochée garde le clavier : la cote tapée doit passer
   return /^[0-9.(]$/.test(e.key) || (/^[a-z_]$/i.test(e.key) && (ed.ctx.params?.() ?? []).some((p) => p.name[0].toLowerCase() === e.key.toLowerCase()));
 }
 
