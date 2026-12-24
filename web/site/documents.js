@@ -5,7 +5,7 @@
 
 export const EXAMPLES = {
   'Pièces': ['support', 'engrenage', 'charniere', 'patte'],
-  'Mécanismes': ['bielle', 'quatre_barres', 'cardan', 'engrenages', 'reducteur', 'planetaire', 'cremaillere', 'vis_sans_fin', 'came', 'croix_de_malte', 'cliquet', 'coffret', 'boite_vissee', 'clip', 'cube_pliant'],
+  'Mécanismes': ['bielle', 'quatre_barres', 'cardan', 'engrenages', 'reducteur', 'planetaire', 'cremaillere', 'vis_sans_fin', 'came', 'croix_de_malte', 'cliquet', 'coffret', 'boite_vissee', 'clip', 'cube_pliant', 'boite_a_plat'],
 };
 export const BLANK_NAME = 'sans titre';
 export const BLANK = 'open Cad\n\n(* Commencez par « Esquisse » ou « Boîte » dans la barre d\'outils. *)\nlet model : Shape.t Doc.t =\n  Doc.return Shape.empty\n';

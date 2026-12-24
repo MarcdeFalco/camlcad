@@ -313,7 +313,8 @@
   "Cad_mech.Part": [
     { "n": "make", "t": "?color:int * int * int -> ?at:Geom.Frame.t -> ?ports:(string * Geom.Frame.t) list -> string -> Cad.Shape.t -> t", "d": "at : le repère du monde par défaut." },
     { "n": "copy", "t": "?color:int * int * int -> ?at:Geom.Frame.t -> string -> t -> t", "d": "copy nom p : un autre exemplaire de p, mêmes solide et ports ; color et at : ceux de p par défaut." },
-    { "n": "port", "t": "t -> string -> Geom.Frame.t", "d": "Lève Invalid_argument si le port n'existe pas." }
+    { "n": "port", "t": "t -> string -> Geom.Frame.t", "d": "Lève Invalid_argument si le port n'existe pas." },
+    { "n": "in_place", "t": "t -> t * string -> t * string", "d": "in_place b (a @: \"axe\") : b, saisie là où passe le port \"axe\" de a quand les deux pièces sont à leur place dessinée (at)." }
   ],
   "Cad_mech.Joint": [
     { "n": "fixed", "t": "?name:string -> Part.t * string -> Part.t * string -> t", "d": "" },
@@ -328,8 +329,8 @@
     { "n": "span", "t": "kind -> coord -> float * float", "d": "Course à proposer : les butées, ou à défaut ±180° pour un angle, ±3 tours pour une vis, init ± 50 mm pour une translation." }
   ],
   "Cad_mech.Assembly": [
-    { "n": "make", "t": "?loops:Joint.t list -> ?couplings:coupling list -> ?laws:law list -> ground:Part.t -> Joint.t list -> t", "d": "joints doit former un arbre couvrant enraciné en ground (chaque autre pièce est l'enfant d'exactement une liaison, sans cycle)." },
-    { "n": "assemble", "t": "?couplings:coupling list -> ?laws:law list -> ?ground:Part.t -> Part.t list -> Joint.t list -> t", "d": "assemble pièces liaisons : comme on assemble dans un modeleur, sans penser à l'arbre." },
+    { "n": "make", "t": "?loops:Joint.t list -> ?couplings:coupling list -> ?laws:law list -> ?stages:Stages.t -> ground:Part.t -> Joint.t list -> t", "d": "joints doit former un arbre couvrant enraciné en ground (chaque autre pièce est l'enfant d'exactement une liaison, sans cycle)." },
+    { "n": "assemble", "t": "?couplings:coupling list -> ?laws:law list -> ?stages:Stages.t -> ?ground:Part.t -> Part.t list -> Joint.t list -> t", "d": "assemble pièces liaisons : comme on assemble dans un modeleur, sans penser à l'arbre." },
     { "n": "parts", "t": "t -> Part.t list", "d": "make : ground d'abord, puis dans l'ordre de l'arbre ; assemble : l'ordre donné." },
     { "n": "loops", "t": "t -> Joint.t list", "d": "Liaisons qui ferment une boucle." },
     { "n": "roots", "t": "t -> string list", "d": "La pièce fixe, puis la pièce menante de chaque groupe que rien ne relie à elle." },
@@ -337,10 +338,14 @@
     { "n": "joints", "t": "t -> Joint.t list", "d": "Liaisons de l'arbre, dans l'ordre de parcours depuis la pièce fixe." },
     { "n": "coordinates", "t": "t -> string list", "d": "Noms des coordonnées de l'arbre : celui de la liaison, plus \".x\", \".y\", \".z\" pour les suivantes." },
     { "n": "coords", "t": "t -> Joint.coord list", "d": "Les mêmes, avec unité, butées et valeur initiale." },
+    { "n": "stages", "t": "t -> Stages.t", "d": "" },
+    { "n": "with_stages", "t": "t -> Stages.t -> t", "d": "Le même assemblage, avec d'autres étapes." },
+    { "n": "stage", "t": "t -> float -> (string * float) list", "d": "Pilotes à l'avancement donné du mouvement par étapes (Stages.at), depuis les valeurs init." },
+    { "n": "welded", "t": "t -> string -> string -> bool", "d": "Les deux pièces ne bougent pas l'une par rapport à l'autre : même pièce, ou encastrées de proche en proche (une lettre incrustée dans sa plaque)." },
     { "n": "solve", "t": "?from:pose -> t -> (string * float) list -> (pose, string) result", "d": "solve asm pilotes : complète les pilotes en une pose qui ferme les boucles et respecte les couplages." },
     { "n": "clamp", "t": "t -> pose -> pose", "d": "Chaque coordonnée ramenée dans ses butées, chaque bras de rotule dans son cône." },
     { "n": "travel", "t": "t -> string -> float * float", "d": "Course à proposer pour une coordonnée : ses butées, ou à défaut Joint.span, réduites à ce que permettent les butées des coordonnées qu'elle entraîne par couplages et lois (un pignon s'arrête quand sa crémaillère est au bout)." },
-    { "n": "pull", "t": "?from:pose -> t -> part:string -> point:Geom.V3.t -> ray:Geom.V3.t * Geom.V3.t -> pose", "d": "Tirer une pièce à la souris : la pose la plus proche de from qui amène le point point (repère de la pièce) au plus près de la droite ray (origine, direction, repère du monde), boucles et couplages fermés, butées respectées." },
+    { "n": "pull", "t": "?from:pose -> ?alone:bool -> t -> part:string -> point:Geom.V3.t -> ray:Geom.V3.t * Geom.V3.t -> pose", "d": "Tirer une pièce à la souris : la pose la plus proche de from qui amène le point point (repère de la pièce) au plus près de la droite ray (origine, direction, repère du monde), boucles et couplages fermés, butées respectées." },
     { "n": "placements", "t": "t -> pose -> (Part.t * Geom.Frame.t) list", "d": "Repère monde de chaque pièce pour une pose (coordonnées absentes : init)." },
     { "n": "shapes", "t": "t -> pose -> (Part.t * Cad.Shape.t) list", "d": "Solides placés." },
     { "n": "sweep", "t": "?steps:int -> t -> driver:string -> float * float -> ((float * pose), string) result list", "d": "Parcours de la course d'un pilote (steps intervalles, défaut 36), chaque pose partant de la précédente." },

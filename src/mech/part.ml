@@ -23,3 +23,8 @@ let port p n =
   | None -> invalid_arg (Printf.sprintf "Part.port : %s n'a pas de port %s" p.name n)
 
 let ( @: ) p n = ignore (port p n); (p, n)
+
+let in_place b (a, n) =
+  let f = Geom.Frame.(compose (inverse b.at) (compose a.at (port a n))) in
+  let n = a.name ^ "." ^ n in
+  ({ b with ports = (n, f) :: List.remove_assoc n b.ports }, n)
