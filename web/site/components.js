@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { el } from './timeline.js';
 import { row, num as numField } from './dialogs.js';
-import { partDefs, original, assemblyCall, regionOf, toAssembly, addParts, addJoints, applyChanges, nextColor, removePart, removeItem, setArg, parseJoint, jointCode, num, relink, follow, seated } from './assembly_code.js';
+import { partDefs, original, assemblyCall, regionOf, toAssembly, addParts, addJoints, applyChanges, nextColor, removePart, dropJoints, setArg, parseJoint, editJoint, num, relink, follow, seated, isAssembly, listParts, whereMade, takesSteps, lineOf } from './assembly_code.js';
 import { inlayCode } from './inlay.js';
 
 const KEYWORDS = /^(and|as|assert|begin|class|constraint|do|done|downto|else|end|exception|external|false|for|fun|function|functor|if|in|include|inherit|initializer|lazy|let|match|method|module|mutable|new|nonrec|object|of|open|or|private|rec|sig|struct|then|to|true|try|type|val|virtual|when|while|with|mod|land|lor|lxor|lsl|lsr|asr|model|not|ignore)$/;
@@ -29,7 +29,7 @@ export class Components {
   defs() { return partDefs(this.ctx.code()); }
   def() { return this.active == null ? null : this.defs().find((d) => d.id === this.active) ?? null; }
   // Où les commandes de modelage écrivent (voir code_edit.js).
-  target() { return assemblyCall(this.ctx.code()) ? this.def() ?? { error: 'Document de mécanisme : ouvrez d’abord un composant (double-clic dans le navigateur), ou créez-en un.' } : null; }
+  target() { return isAssembly(this.ctx.code()) ? this.def() ?? { error: 'Document de mécanisme : ouvrez d’abord un composant (double-clic dans le navigateur), ou créez-en un.' } : null; }
   // Code du composant ouvert (étapes et définition), ou tout le document.
   text() { const d = this.def(), c = this.ctx.code(); return d ? c.slice(regionOf(c, d).from, d.end) : c; }
   region() { const d = this.def(); return d ? { ...regionOf(this.ctx.code(), d), shared: this.shared(d) } : null; }
@@ -49,10 +49,13 @@ export class Components {
 
   open(id) {
     const defs = this.defs(), d = defs.find((x) => x.id === id), o = original(defs, d);
-    if (!o?.value) { this.ctx.notify('Ce composant est écrit à la main : modifiez-le dans le code.', true); return; }
+    if (!o?.value) { this.byHand(d?.name, 'sa forme se modifie dans le code'); return; }
+    if (!takesSteps(this.ctx.code(), o)) { this.byHand(o.name, 'écrite hors de « model », dans une fonction sans étapes : sa forme se modifie dans le code'); return; }
     if (o !== d) this.ctx.notify(`« ${d.name} » est une copie : vous modifiez « ${o.name} », et toutes ses copies avec.`);
     this.active = o.id; this.ctx.mech.selected.clear(); this.ctx.opened();
   }
+  // Ce qui ne se fait pas à la souris : où c'est écrit, et quoi changer.
+  byHand(name, what) { this.ctx.notify(`« ${name} » est ${whereMade(this.ctx.code(), name)} : ${what}.`, true); }
   byName(name) { return this.defs().find((d) => d.name === name); }
 
   // Retour à l'assemblage. Une pièce encore libre qui en traverse une autre est posée à côté
@@ -72,7 +75,7 @@ export class Components {
 
   create() {
     const { dialogs, notify, docName } = this.ctx, code = this.ctx.code(), asm = assemblyCall(code), n = this.defs().length;
-    if (asm && !asm.parts) { notify('Assemblage écrit avec Assembly.make : ajoutez la pièce dans le code.', true); return; }
+    if (isAssembly(code)) { const r = listParts(code); if (r.error) { notify(r.error, true); return; } }
     const empty = !asm && !/let%(feat|sketch)/.test(code), input = (v, id) => el('input', { value: v, id, spellcheck: false });
     const cur = input(docName() === 'sans titre' ? 'composant 1' : docName(), 'comp-current'), name = input(`composant ${asm ? n + 1 : empty ? 1 : 2}`, 'comp-name');
     dialogs.open('NOUVEAU COMPOSANT', [...(asm || empty ? [] : [row('Pièce actuelle', cur)]), row('Nom', name),
@@ -82,6 +85,7 @@ export class Components {
         const nm = name.value.trim(), first = cur.value.trim(); let c = this.ctx.code();
         if (!nm || (!asm && !empty && (!first || first === nm)) || this.byName(nm)) { notify('Composant : un nom différent pour chaque pièce.', true); return false; }
         if (!asm) { const f = empty ? nm : first; const id = identFor(c, f); c = toAssembly(c, id, f); if (!c) { notify('Le code ne finit pas par « Doc.return … » : écrivez l’assemblage dans le code.', true); return false; } this.active = id; }
+        else c = applyChanges(c, listParts(c).changes ?? []);
         if (!empty || asm) { const id = identFor(c, nm); c = applyChanges(c, addParts(c, [{ id, def: `Part.make ~color:${nextColor(c)} ${JSON.stringify(nm)} Shape.empty` }])); this.active = id; }
         this.ctx.mech.selected.clear(); this.ctx.write(c);
       },
@@ -93,12 +97,12 @@ export class Components {
   // ou null (la raison est dite). [steps] : code à venir, dont les noms sont pris.
   asAssembly(steps) {
     const { notify, docName } = this.ctx; let c = this.ctx.code();
-    if (!assemblyCall(c)) {
+    if (!isAssembly(c)) {
       const first = docName() === 'sans titre' ? 'corps 1' : docName();
       c = toAssembly(c, identFor(c + steps, first), first); if (!c) { notify('Le code ne finit pas par « Doc.return … » : écrivez l’assemblage dans le code.', true); return null; }
     }
-    if (!assemblyCall(c).parts) { notify('Assemblage écrit avec Assembly.make : ajoutez la pièce dans le code.', true); return null; }
-    return c;
+    const r = listParts(c); if (r.error) { notify(r.error, true); return null; }
+    return applyChanges(c, r.changes);
   }
   // « Nouveau corps » dans un dialogue : l'étape [feat], écrite par [steps], devient une pièce à part,
   // là où elle a été dessinée (un couvercle sur sa boîte), au lieu de se souder à la pièce ouverte.
@@ -121,11 +125,12 @@ export class Components {
 
   // Copie des composants choisis, avec leurs liaisons mutuelles, à côté de l'assemblage.
   copy() {
-    const { mech, dialogs, notify } = this.ctx, s = mech.state, code = this.ctx.code(), call = assemblyCall(code);
+    const { mech, dialogs, notify } = this.ctx, s = mech.state, src0 = this.ctx.code(), full = listParts(src0), code = applyChanges(src0, full.changes ?? []), call = assemblyCall(code);
     const names = s ? s.parts.map((p) => p.name).filter((x) => mech.selected.has(x)) : [];
     if (!names.length) { notify('Choisissez d’abord un ou plusieurs composants (Ctrl-clic pour plusieurs).', true); return; }
-    const defs = this.defs(), src = names.map((x) => defs.find((d) => d.name === x));
-    if (!call?.parts || src.some((d) => !d)) { notify('Composant écrit à la main : copiez-le dans le code.', true); return; }
+    const defs = partDefs(code), src = names.map((x) => defs.find((d) => d.name === x));
+    if (full.error) { notify(full.error, true); return; }
+    const lost = names.find((_, i) => !src[i]); if (lost) { this.byHand(lost, 'il se copie dans le code (Part.copy)'); return; }
     const P = { n: 1 };
     dialogs.open('COPIER', [row('Composants', el('span', { className: 'hint', textContent: names.join(', ') })), row('Exemplaires', numField(1, (v) => { P.n = Math.max(1, Math.min(20, Math.round(v))); }, { step: 1, min: 1 })),
       el('div', { className: 'hint', textContent: 'Les liaisons entre les composants copiés suivent ; la forme reste celle de l’original.' })], {
@@ -133,7 +138,7 @@ export class Components {
       ok: () => {
         const box = new THREE.Box3(); mech.group.updateMatrixWorld(true); s.meshes.forEach((o) => box.expandByObject(o));
         const sel = new THREE.Box3(); names.forEach((x) => sel.expandByObject(s.meshes[mech.index(x)]));
-        const inner = call.jointItems.map((it) => parseJoint(it.text)).filter((j) => j && src.some((d) => d.id === j.a) && src.some((d) => d.id === j.b));
+        const inner = call.jointItems.map((it) => ({ ...parseJoint(it.text), text: it.text })).filter((j) => j.kind && j.name && src.some((d) => d.id === j.a) && src.some((d) => d.id === j.b));
         let c = code; const taken = new Set([...defs.map((d) => d.name)]), jn = new Set([...code.matchAll(/~name:"([^"]+)"/g)].map((m) => m[1])), made = [];
         const free = (set, x) => { const b = x.replace(/[ _]\d+$/, ''), sep = /\s|^[^_]*$/.test(x) ? ' ' : '_'; let k = 2; while (set.has(`${b}${sep}${k}`)) k++; set.add(`${b}${sep}${k}`); return `${b}${sep}${k}`; };
         const seats = seated(code), drawn = (d) => new THREE.Matrix4().fromArray(s.parts[mech.index(d.name)].at);
@@ -148,7 +153,7 @@ export class Components {
             out.push({ id, def: `Part.copy${at} ${JSON.stringify(nm)} ${original(defs, d).id}` });
           }
           c = applyChanges(c, addParts(c, out));
-          c = applyChanges(c, addJoints(c, inner.map((j) => jointCode({ ...j, name: free(jn, j.name), a: ids.get(j.a), b: ids.get(j.b) }))));
+          c = applyChanges(c, addJoints(c, inner.map(({ text, ...j }) => editJoint(text, { ...j, name: free(jn, j.name), a: ids.get(j.a), b: ids.get(j.b) }))));
         }
         mech.selected = new Set(made); this.ctx.write(c); this.ctx.refit();
       },
@@ -172,17 +177,20 @@ export class Components {
   }
   ground(d) {
     const code = this.ctx.code(), c = assemblyCall(code);
-    if (c) this.ctx.write(applyChanges(code, [c.ground ? { from: c.ground.from, to: c.ground.to, insert: d.id } : { from: c.head, to: c.head, insert: ` ~ground:${d.id}` }]));
+    if (c) this.ctx.write(applyChanges(code, [c.ground ? { from: c.ground.from, to: c.ground.to, insert: c.ground.punned ? `ground:${d.id}` : d.id } : { from: c.head, to: c.head, insert: ` ~ground:${d.id}` }]));
   }
   remove(d) {
     const r = removePart(this.ctx.code(), d.id); if (r.error) { this.ctx.notify(r.error, true); return; }
     this.ctx.mech.selected.delete(d.name); this.ctx.write(applyChanges(this.ctx.code(), r.changes));
     this.ctx.notify(`« ${d.name} » supprimé${r.joints ? `, avec ${r.joints} liaison${r.joints > 1 ? 's' : ''}` : ''} (Ctrl+Z pour annuler).`);
   }
-  removeJoint(k) { const code = this.ctx.code(), c = assemblyCall(code); const old = parseJoint(c.jointItems[k].text), links = old?.name ? relink(code, follow(old, null)) : [];
-    this.ctx.write(applyChanges(code, [removeItem(code, c.jointItems, k), ...links]));
+  removeJoint(k) { const code = this.ctx.code(), c = assemblyCall(code); const old = parseJoint(c.jointItems[k].text) ?? this.linkOf(c.jointItems[k]), links = old?.name ? relink(code, follow(old, null)) : [];
+    this.ctx.write(applyChanges(code, [...dropJoints(code, c, [k]), ...links]));
     this.ctx.notify(`Liaison « ${old?.name ?? ''} » supprimée${links.length ? ', avec son lien de mouvement' : ''} (Ctrl+Z pour annuler).`);
   }
+
+  // Liaison faite par une fonction (« charniere "pli" … ») : retrouvée dans le mécanisme évalué par son nom.
+  linkOf(it) { return this.ctx.mech.state?.links.find((l) => it.text.includes(JSON.stringify(l.name))) ?? null; }
 
   select(name, multi) {
     const { mech } = this.ctx, sel = mech.selected, had = sel.has(name);
@@ -198,14 +206,19 @@ export class Components {
       const d = defs.find((x) => x.name === p.name), li = tl.leaf(i === fixed ? '⏚' : '⬢', p.name, {
         cls: act && act.name === p.name ? 'open-comp' : mech.selected.has(p.name) ? 'sel' : '', sub: act && act.name === p.name ? 'ouvert' : i === fixed ? 'fixe' : mech.grounded(i) ? '' : 'libre',
         title: 'Clic : choisir (Ctrl : plusieurs) · double-clic : ouvrir pour modéliser dedans · clic droit : actions',
-        onclick: (e) => this.select(p.name, e.ctrlKey || e.metaKey), ondblclick: () => (d ? this.open(d.id) : this.ctx.notify('Pièce écrite à la main : modifiez-la dans le code.', true)) });
-      if (!d) li.firstChild.oncontextmenu = (e) => { e.preventDefault(); this.ctx.notify('Pièce écrite à la main : son nom et sa couleur (~color:(r, g, b)) se modifient dans le code.', true); };
+        onclick: (e) => this.select(p.name, e.ctrlKey || e.metaKey), ondblclick: () => (d ? this.open(d.id) : this.byHand(p.name, 'sa forme se modifie dans le code')) });
+      if (!d) li.firstChild.oncontextmenu = (e) => { e.preventDefault(); this.byHand(p.name, 'son nom et sa couleur (~color:(r, g, b)) se modifient dans le code'); };
       else li.firstChild.oncontextmenu = (e) => { e.preventDefault(); if (!mech.selected.has(p.name)) this.select(p.name); tl.menuAt([['Ouvrir', () => this.open(d.id)], ['Copier…', () => this.copy()], ['Renommer…', () => this.rename(d)], ['Couleur…', () => this.color(d)], ...(i === fixed ? [] : [['Rendre fixe', () => this.ground(d)]]), ['Supprimer', () => this.remove(d)]], e.clientX, e.clientY); };
       return li;
     });
-    const js = (c?.jointItems ?? []).map((it, k) => ({ k, j: parseJoint(it.text) })).filter(({ j }) => j?.name).map(({ j, k }) => {
-      const li = tl.leaf({ fixed: '⚓', revolute: '↻', prismatic: '⇔', screw: '⌇', cylindrical: '⟳', pin_slot: '⊷', planar: '▱', ball: '◉' }[j.kind], j.name, { title: 'Double-clic : modifier · clic droit : actions', ondblclick: () => this.ctx.editJoint(k) });
-      li.firstChild.oncontextmenu = (e) => { e.preventDefault(); tl.menuAt([['Modifier…', () => this.ctx.editJoint(k)], ['Supprimer', () => this.removeJoint(k)]], e.clientX, e.clientY); };
+    // Liaisons du mécanisme évalué ; celles que le code ne donne pas en clair se suppriment, ou disent où elles sont écrites.
+    const items = c?.jointItems ?? [], name = (id) => defs.find((x) => x.id === id)?.name, ends = (j) => s.links.find((l) => s.parts[l.a]?.name === name(j.a) && s.parts[l.b]?.name === name(j.b));
+    const read = items.map((it) => { const j = parseJoint(it.text); return j?.name ? j : j ? ends(j) : this.linkOf(it); }), ICON = { fixed: '⚓', revolute: '↻', prismatic: '⇔', screw: '⌇', cylindrical: '⟳', pin_slot: '⊷', planar: '▱', ball: '◉' };
+    const js = s.links.filter((l) => l.name).map((l) => {
+      const k = read.findIndex((x) => x?.name === l.name), clear = k >= 0 && parseJoint(items[k].text);
+      const edit = () => { if (clear) { this.ctx.editJoint(k); return; } const at = k >= 0 ? items[k].from : code.indexOf(JSON.stringify(l.name)); this.ctx.notify(`Liaison « ${l.name} » : faite par une fonction ou une répétition du code${at >= 0 ? ` (ligne ${lineOf(code, at)})` : ''}, elle se modifie dans le code.`, true); };
+      const li = tl.leaf(ICON[l.kind] ?? '↻', l.name, { title: 'Double-clic : modifier · clic droit : actions', ondblclick: edit });
+      li.firstChild.oncontextmenu = (e) => { e.preventDefault(); tl.menuAt([['Modifier…', edit], ...(k >= 0 ? [['Supprimer', () => this.removeJoint(k)]] : [])], e.clientX, e.clientY); };
       return li;
     });
     return [tl.folder('mech', `Composants (${parts.length})`, parts), ...(js.length ? [tl.folder('joints', `Liaisons (${js.length})`, js)] : [])];
