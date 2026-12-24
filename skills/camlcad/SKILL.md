@@ -68,8 +68,8 @@ let model : Shape.t Doc.t =    (* mécanisme : Cad_mech.Assembly.t Doc.t *)
 - `Shape.revolve p` : x du profil = rayon (≥ 0), y = hauteur ; l'axe devient Z.
 - `Shape.rotate ~axis ~deg` tourne autour d'un axe passant par **l'origine** : tourner
   d'abord, translater ensuite. Rotation de +90° autour de Y : l'axe Z devient +X.
-- `Profile.polygon` : sommets dans le **sens trigonométrique** (un contour horaire seul
-  donne un profil vide). `Profile.offset` arrondit les coins.
+- `Profile.polygon` : sommets dans l'ordre du contour, un sens ou l'autre, sans
+  auto-intersection. `Profile.offset` arrondit les coins.
 - Dans `Shape.( … )`, `+ - *` sont union, différence, intersection : y écrire les
   opérations sur les formes, et faire l'arithmétique entière en dehors.
 - Les outils de coupe **dépassent** des faces (≥ 0,01 mm, typiquement 1 mm).
@@ -125,7 +125,7 @@ let model : Shape.t Doc.t =    (* mécanisme : Cad_mech.Assembly.t Doc.t *)
       `~r ~h ()`, `~w ~h ()`, `~axis ~deg`, `~normal`, `~module_ ~teeth ()`).
 - [ ] Aucune fonction ordinaire avec plus d'une dizaine de `let` locaux (découper).
 - [ ] Arithmétique flottante partout (`2. *. r`, pas `2 * r`) ; pas d'entier dans `Shape.( )`.
-- [ ] Polygones anti-horaires, sans auto-intersection ; esquisses à 0 degré de liberté.
+- [ ] Polygones sans auto-intersection ; esquisses à 0 degré de liberté.
 - [ ] Outils de coupe qui dépassent ; pièces jointes qui se chevauchent.
 - [ ] Encombrement calculé ; z min = 0 ; tient sur le plateau (≈ 200 × 200 mm par défaut).
 - [ ] Jeux et parois conformes ; le jeu est un paramètre.

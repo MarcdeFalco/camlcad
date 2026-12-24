@@ -55,7 +55,7 @@
       </div><span>CRÉER</span></div>
       <div class="group"><div class="tools">
         <button data-cmd="hole" title="Perçage : cliquez une face plane (simple, lamage, fraisure)"><i>⊙</i>Perçage</button>
-        <button data-more data-cmd="importstl" title="Insérer un maillage STL (binaire) comme corps joint à la pièce"><i>⇩</i>Insérer STL</button>
+        <button data-more data-cmd="importstl" title="Insérer un maillage STL ou 3MF comme corps joint à la pièce, réparé s'il le faut"><i>⇩</i>Insérer STL / 3MF</button>
         <button data-more data-cmd="text" title="Texte en relief ou gravé sur une face plane (police à traits)"><i>A</i>Texte</button>
         <button data-more data-cmd="thread" title="Tige filetée ISO (M2 à M12), pour visser des pièces imprimées"><i>⌇</i>Filetage</button>
         <button data-cmd="pattern" title="Réseau rectangulaire ou circulaire de la feature sélectionnée"><i>⁙</i>Réseau</button>
@@ -87,7 +87,7 @@
       <div class="group"><div class="tools">
         <button data-more data-cmd="look" title="Vue de face sur la face sélectionnée"><i>⊡</i>Regarder</button>
         <button data-cmd="fit" title="Ajuster la vue (F)"><i>⤢</i>Ajuster</button>
-        <button data-cmd="measure" title="Mesurer : distance entre deux points, aire d'une face plane"><i>📏</i>Mesurer</button>
+        <button data-cmd="measure" title="Mesurer : distance, angle, entraxe, jeu entre deux éléments cliqués (M)"><i>📏</i>Mesurer</button>
         <button data-cmd="section" title="Coupe : voir l'intérieur de la pièce"><i>◩</i>Coupe</button>
         <button data-more data-cmd="zebra" title="Analyse zébrée : continuité des surfaces"><i>▦</i>Zébrures</button>
         <button data-more data-cmd="thickness" title="Épaisseur : parois trop fines pour l'impression (seuil réglable)"><i>▤</i>Épaisseur</button>
@@ -120,6 +120,7 @@
       <div class="group"><div class="tools">
         <button data-tool="offset" title="Décalage : cliquez une ligne d'un contour fermé, puis la distance (paroi)"><i>⧈</i>Décalage</button>
         <button id="sketch-project" title="Projeter le contour de la face d'appui (points fixes, construction)"><i>⤓</i>Projeter</button>
+        <button id="sketch-import" title="Insérer un dessin SVG ou DXF dans l'esquisse, à sa taille réelle"><i>⇩</i>Insérer SVG / DXF</button>
         <button id="sketch-construct" title="Construction : les lignes sélectionnées passent de profil à construction ou l'inverse (X)"><i>┄</i>Construction</button>
         <button id="sketch-delete" title="Supprimer les éléments sélectionnés (Suppr)"><i>✕</i>Supprimer</button>
         <button data-tool="trim" title="Ajuster : cliquez le morceau de ligne à retirer, entre deux intersections (T)"><i>✂</i>Ajuster</button>
@@ -151,16 +152,22 @@
         <button data-cmd="motion" title="Piloter les articulations"><i>⟲</i>Mouvement</button>
         <button data-cmd="study" title="Étude de mouvement : étapes (temps, valeur) d'une articulation, lues dans l'ordre"><i>⏱</i>Étude</button>
         <button data-cmd="video" title="Enregistrer un cycle de l'animation en vidéo (WebM)"><i>⏺</i>Vidéo</button>
+        <button data-cmd="images" title="Une course de la première articulation en 24 images PNG (archive ZIP)"><i>🖼</i>Images</button>
       </div><span>MOUVEMENT</span></div>
       <div class="group"><div class="tools">
         <button data-cmd="interference" title="Interférences entre pièces à la pose courante"><i>⚠</i>Interférences</button>
-        <button data-cmd="explode" title="Vue éclatée : écarter les pièces"><i>✳</i>Éclater</button>
+        <button data-cmd="explode" title="Vue éclatée : écarter les pièces, animer, exporter en vidéo ou en images"><i>✳</i>Éclater</button>
         <button data-cmd="link" title="Lien de mouvement : une liaison en mène une autre (rapport)"><i>⛓</i>Lien</button>
         <button data-cmd="joint" title="Nouvelle liaison entre deux pièces (pivot, glissière, encastrement)"><i>⚭</i>Liaison</button>
       </div><span>ASSEMBLER</span></div>
       <div class="group"><div class="tools">
         <button data-cmd="params" title="Modifier les paramètres"><i>ƒx</i>Paramètres</button>
       </div><span>MODIFIER</span></div>
+      <div class="group"><div class="tools">
+        <button data-cmd="measure" title="Mesurer : distance, angle, entraxe, jeu entre deux éléments cliqués, d'une pièce à l'autre (M)"><i>📏</i>Mesurer</button>
+        <button data-cmd="section" title="Coupe : voir et mesurer l'intérieur du mécanisme, en mouvement"><i>◩</i>Coupe</button>
+        <button data-cmd="props" title="Propriétés : volume, masse par matière, centre de gravité"><i>⚖</i>Propriétés</button>
+      </div><span>INSPECTER</span></div>
     </div>
   </div>
 </nav>
