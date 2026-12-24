@@ -16,7 +16,7 @@ import { groupMenus, shortcutsHelp, foldablePalette } from './toolbar.js';
 import { markingMenu } from './marking.js';
 import { initFiles, saveBlob } from './files.js'; import { initDocuments } from './documents.js'; import { openParams as paramsDialog } from './params.js'; import { showSketch, hideSketch, refreshSketches } from './sketch_overlay.js'; import { importStl, sendImports } from './imports.js'; import { sketchUndo, sketchRedo, savedSketch } from './sketch_history.js'; import { appearanceDialog, applyLook } from './appearance.js'; import { thicknessDialog } from './thickness.js';
 import { jointDialog, linkDialog } from './mech_joint.js'; import { motionStudy } from './mech_study.js';
-import { Timeline, replaceCode, notify, stlBlob, fmt } from './timeline.js';
+import { Timeline, replaceCode, clearKept, notify, stlBlob, fmt } from './timeline.js';
 import { Viewport } from './viewport.js'; import { showStatus } from './status.js'; import { apiHelp, explain } from './api.js';
 import { Dialogs } from './dialogs.js';
 import { Mech } from './mech.js';
@@ -337,9 +337,10 @@ let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résul
   const ntri = m.mode === 'mech' ? m.parts.reduce((n, p) => n + p.triangles.length / 3, 0) : m.triangles.length / 3;
   lastStatus = showStatus($('status'), m, ntri); if (!m.ok) $('export-stl').disabled = $('export-3mf').disabled = $('print3d').disabled = $('drawing').disabled = true; // pas d'export de l'ancienne pièce sous un code en erreur
   const diags = [];
-  if (m.error) {
+  if (!m.error) clearKept();
+  else {
     const help = explain(m.error, view.state.doc);
-    notify(m.error.message.trim().split('\n').slice(-3).join('\n') + (help ? `\n→ ${help}` : ''), true);
+    notify(m.error.message.trim().split('\n').slice(-3).join('\n') + (help ? `\n→ ${help}` : ''), true, true);
     if (m.error.line > 0) {
       const l0 = view.state.doc.line(Math.min(m.error.line, view.state.doc.lines));
       const from = Math.min(l0.from + m.error.col, l0.to);
@@ -348,7 +349,7 @@ let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résul
         const l1 = view.state.doc.line(Math.min(m.error.end_line, view.state.doc.lines));
         to = Math.max(from + 1, Math.min(l1.from + m.error.end_col, view.state.doc.length));
       }
-      diags.push({ from, to, severity: 'error', message: m.error.message });
+      diags.push({ from, to, severity: 'error', message: m.error.message.trim() + (help ? `\n→ ${help}` : '') });
     }
   }
   view.dispatch(setDiagnostics(view.state, diags));

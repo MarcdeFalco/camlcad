@@ -92,7 +92,7 @@ test('renommer avec un nom libre : ramené à un identifiant', async ({ page }) 
   await open(page, 'support');
   await page.locator('#timeline .feat').filter({ hasText: /^\W*trous_semelle$/ }).click({ button: 'right' });
   await page.getByRole('button', { name: 'Renommer…' }).click();
-  const name = page.locator('#dialog input').first();
+  const name = page.locator('#dialog input:focus'); // « Renommer… » place le curseur dans le nom
   await name.fill('Trous de fixation');
   await name.press('Enter');
   await expect.poll(() => code(page)).toContain('let%feat trous_de_fixation = Shape.(trou_vertical 10.');

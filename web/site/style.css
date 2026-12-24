@@ -121,7 +121,7 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 .xyz { display:flex; gap:3px; flex:1; min-width:0; }
 .xyz input { width:0; flex:1; }
 .unit { color:var(--muted); font-size:11px; white-space:nowrap; }
-#print-fusion.bad { color:var(--err); font-weight:600; }
+#print-fusion.bad, #print-floating { color:var(--err); font-weight:600; }
 .hint { color:var(--muted); font-size:11.5px; margin:3px 0; }
 .lit { border-top:1px solid var(--line); padding:3px 0; }
 .lit .ctx { display:block; font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

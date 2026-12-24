@@ -241,21 +241,29 @@ export function replaceCode(view, code) {
 }
 
 let noticeTimer = null;
-export function notify(text, isError) {
+// keep : erreur du code, affichée jusqu'à sa correction (clearKept) ; les autres messages s'effacent.
+export function notify(text, isError, keep = false) {
   const n = document.getElementById('notice');
+  n.dataset.keep = keep ? '1' : '';
   n.textContent = text; n.className = isError ? 'err' : ''; n.hidden = false;
-  clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { n.hidden = true; }, isError ? 7000 : 3500);
+  clearTimeout(noticeTimer); if (!keep) noticeTimer = setTimeout(() => { n.hidden = true; }, isError ? 7000 : 3500);
 }
+export function clearKept() { const n = document.getElementById('notice'); if (n.dataset.keep) { n.hidden = true; n.dataset.keep = ''; } }
 
 // STL binaire d'un maillage {vertices, triangles}.
 export function stlBlob({ vertices: v, triangles: t }) {
   // Sans les triangles réduits à une arête une fois les sommets arrondis en float32 (comme Cad_export.Stl).
   const f = Float32Array.from(v), at = (i) => `${f[3 * i] + 0},${f[3 * i + 1] + 0},${f[3 * i + 2] + 0}`;
   t = Array.from({ length: t.length / 3 }, (_, i) => [t[3 * i], t[3 * i + 1], t[3 * i + 2]]).filter((q) => { const [a, b, c] = q.map(at); return a !== b && b !== c && c !== a; }).flat();
+  // Avec les normales : sans elles, une pièce aux cotes rondes n'a aucun octet > 127 en tête et
+  // PrusaSlicer la prend pour un STL texte, illisible.
   const n = t.length / 3, buf = new ArrayBuffer(84 + 50 * n), dv = new DataView(buf);
   dv.setUint32(80, n, true);
   for (let i = 0; i < n; i++) {
     const o = 84 + 50 * i;
+    const [a, b, c] = [0, 1, 2].map((k) => [0, 1, 2].map((x) => v[3 * t[3 * i + k] + x])), u = b.map((x, k) => x - a[k]), w = c.map((x, k) => x - a[k]);
+    const nrm = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...nrm) || 1;
+    nrm.forEach((x, k) => dv.setFloat32(o + 4 * k, x / l, true));
     for (let k = 0; k < 3; k++) for (let c = 0; c < 3; c++) dv.setFloat32(o + 12 + 12 * k + 4 * c, v[3 * t[3 * i + k] + c], true);
   }
   return new Blob([buf], { type: 'model/stl' });

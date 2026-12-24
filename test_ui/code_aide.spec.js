@@ -59,6 +59,8 @@ test('erreurs : le message dit quoi écrire', async ({ page }) => {
   await expect(notice(page)).toContainText('doit définir « model »');
   await write(page, 'open Cad\nlet model = Shape.sphere ~r:10.\n');
   await expect(notice(page)).toContainText('let model = Doc.return');
+  await page.waitForTimeout(8000); // une erreur du code reste affichée tant qu'elle est là (les autres messages : 7 s)
+  await expect(notice(page)).toBeVisible();
   // Le conseil suffit : la pièce s'affiche.
   await write(page, 'open Cad\nlet model = Doc.return (Shape.sphere ~r:10.)\n');
   await expect(notice(page)).toBeHidden();

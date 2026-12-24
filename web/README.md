@@ -70,7 +70,7 @@ menu circulaire au clic droit dans la vue, frise en bas, annuler / rétablir (�
   qu'on bouge devient le pilote, les autres sont résolus, boucles fermées
   comprises) ; ▶ anime la première ; Vidéo enregistre un cycle en WebM ; interférences listées à chaque pose.
 - **Impression 3D** (barre du haut) : cliquer la face à poser sur le plateau, volume de
-  l'imprimante, appui, surplombs > 45° en rouge, STL exporté dans cette orientation ; corps que la hauteur de couche souderait (charnière imprimée en place) ; mécanisme : 3MF en place ou pièces à plat.
+  l'imprimante, appui, surplombs > 45° en rouge, STL exporté dans cette orientation ; corps que la hauteur de couche souderait (charnière imprimée en place), corps qui commencent en l'air ; mécanisme : 3MF en place ou pièces à plat.
 - **Plan** (barre du haut) : mise en plan A4 (vues de face, dessus, gauche en projection
   européenne, coupe A-A hachurée, cotes d'encombrement, cartouche) en SVG ; capture PNG de la vue.
 - **Raccourcis** : S esquisse, E extrusion, Q pousser/tirer, H perçage, M mesurer, J liaison,
