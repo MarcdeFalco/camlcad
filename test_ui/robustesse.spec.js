@@ -258,3 +258,15 @@ test('une étape qui vide la pièce est signalée', async ({ page }) => {
   await page.getByRole('button', { name: 'OK' }).click();
   await expect(page.locator('#notice')).toContainText('La pièce est devenue vide (dernière étape : « percage2 »)');
 });
+
+test('ajouter une étape pendant un retour arrière : on revient à la fin, elle se voit', async ({ page }) => {
+  await open(page, 'support');
+  await page.locator('#timeline .feat').filter({ hasText: /^\W*trou_aile$/ }).click({ button: 'right' });
+  await page.getByRole('button', { name: 'Revenir avant cette étape' }).click();
+  await expect(page.locator('#status')).toContainText('retour à l’étape 3 / 5');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#notice')).toContainText('Retour arrière quitté');
+  await expect(page.locator('#status')).toContainText(/^\d+ triangles/);
+  await expect(page.locator('#timeline .feat.future')).toHaveCount(0);
+});
