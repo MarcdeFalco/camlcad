@@ -62,6 +62,17 @@ test('dessins placés : largeur, centre et rotation, deux dans la même esquisse
   expect(Math.abs(await volume(page) - 5 * (400 + 100))).toBeLessThan(15);
 });
 
+test('petit dessin : sommets à quelques centièmes, contour gardé tel quel', async ({ page }, info) => {
+  // Carré de 10 mm dont un coin est arrondi à R 0,1 par cinq points distants de 0,03 mm.
+  const coin = Array.from({ length: 6 }, (_, k) => { const a = (Math.PI / 10) * k; return `L${9.9 + 0.1 * Math.sin(a)} ${0.1 - 0.1 * Math.cos(a)}`; }).join('');
+  await sketchWith(page, info, 'coin.svg', `<svg xmlns="http://www.w3.org/2000/svg" width="10mm" height="10mm" viewBox="0 0 10 10"><path d="M0 0${coin}L10 10L0 10Z"/></svg>`);
+  await expect(page.locator('#notice')).toContainText('1 contour fermé');
+  await extrude(page, 5);
+  await expect(page.locator('#status')).toContainText('10 × 10 × 5 mm');
+  expect(await code(page)).not.toContain('parallel');
+  expect(Math.abs(await volume(page) - 500)).toBeLessThan(1);
+});
+
 test('DXF : polyligne à arcs, bloc, spline, pouces', async ({ page }, info) => {
   const e = (...p) => p.join('\n');
   // Oblong de 2 × 1 pouces (deux demi-cercles, « bulge » 1), trou d'un quart de pouce dans un bloc inséré deux fois.

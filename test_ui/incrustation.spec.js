@@ -64,3 +64,25 @@ test('poche, puis pièce incrustée avec du jeu', async ({ page }) => {
   await expect.poll(() => code(page)).toMatch(/Face\.on \w+ "[^"]*decale:p\d+-p\d+"/);
   await expect(page.locator('#status')).toContainText('2 pièces');
 });
+
+// Une pièce posée au fond d'une poche : le plan de l'esquisse d'origine, sur le dessus de la plaque,
+// passe devant elle à l'écran (bloc plus haut que les plans d'origine, qui se choisissent toujours) ; un clic d'esquisse prend quand même sa face, celle que l'on voit.
+test('esquisse sur une pièce au fond d’une poche', async ({ page }) => {
+  await open(page, 'nouveau');
+  await cmd(page, 'Esquisse'); await clickAt(page, await worldPoint(page, [30, 30, 0]));
+  await box(page, '60', '40');
+  await page.locator('#sketch-extrude').click(); await field(page, 'Distance').fill('45'); await ok(page);
+  await expect.poll(() => status(page)).toMatch(/^60 × 40 × 45 mm/);
+  await cmd(page, 'Esquisse'); await clickAt(page, await worldPoint(page, [-20, -15, 45]));
+  await expect(page.locator('#palette')).toBeVisible();
+  await box(page, '40', '20');
+  await page.locator('#sketch-extrude').click();
+  await page.locator('#dialog .drow', { hasText: 'Opération' }).locator('select').selectOption({ label: 'Nouveau corps' });
+  await field(page, 'Distance').fill('1');
+  await page.locator('#extrude-more summary').click(); await page.locator('#extrude-start').fill('-3');
+  const t = await triangles(page); await ok(page); await waitEval(page, t);
+  const piece = (await code(page)).match(/let%feat (\w+)/g).at(-1).split(' ')[1];
+  await cmd(page, 'Esquisse'); await clickAt(page, await worldPoint(page, [8, 6, 43]));
+  await expect(page.locator('#palette')).toBeVisible();
+  expect(await page.evaluate(() => window.camlcadSketch.planeCode)).toBe(`Face.on ${piece} "haut"`);
+});

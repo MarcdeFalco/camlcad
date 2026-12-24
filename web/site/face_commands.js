@@ -54,7 +54,7 @@ export class FaceCommands {
     this.commands = {
       hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => { const p = centred(hit, f); hole(dialogs, p, f.frame, through(p, f.frame.z), faceLoops(mesh(), f), sketchOf(f), !p.equals(hit.point)); }),
       // Face d'un cylindre : ses facettes ne sont pas des faces ; en tirer une ferait une ailette.
-      presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => (cylinderFace(mesh(), hit.faceIndex) ? ctx.notify('Pousser/tirer : cette face est courbe (cylindre). Pour changer son rayon, modifiez l’étape qui la crée (double-clic dans la frise).', true) : feats.pressPull(dialogs, f, faceLoops(mesh(), f), false, sketchOf(f)))),
+      presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => (cylinderFace(mesh(), hit.faceIndex) ? ctx.notify('Pousser/tirer : cette face est courbe (cylindre). Pour changer son rayon, modifiez l’étape qui la crée (double-clic dans la frise).', true) : feats.pressPull(dialogs, f, faceLoops(mesh(), f), false, faceSketch(dialogs.ctx.journal(), f, true)))),
       fillet: () => edge('fillet'), chamfer: () => edge('chamfer'),
       // Filetage d'une face cylindrique (arbre ou trou) ; tige seule : « Tige filetée ».
       thread: () => this.start('Cliquez la face cylindrique à fileter (arbre ou trou)', (hit) => {
@@ -95,7 +95,7 @@ export class FaceCommands {
     };
   }
   // Extrusion d'une face plane (sans esquisse), même dialogue que Pousser/tirer.
-  extrude(f) { this.ctx.clearFace?.(); feats.pressPull(this.ctx.dialogs, f, faceLoops(this.ctx.mesh(), f), true, faceSketch(this.ctx.dialogs.ctx.journal(), f)); }
+  extrude(f) { this.ctx.clearFace?.(); feats.pressPull(this.ctx.dialogs, f, faceLoops(this.ctx.mesh(), f), true, faceSketch(this.ctx.dialogs.ctx.journal(), f, true)); }
   get active() { return this.act != null; }
   // Arête survolée pendant Congé ou Chanfrein : montrée avant le clic.
   hover(e) {
