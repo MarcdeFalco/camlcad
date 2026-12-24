@@ -93,11 +93,12 @@ test('ch. 6 Practical 2 : écrou papillon au clic humain', async ({ page }) => {
     const a = await page.evaluate(() => { const c = window.camlcadView.camera.position; return Math.atan2(c.y, c.x) + Math.PI; }); // paroi du fond, vue par le haut
     await humanClick(page, await worldPoint(page, [5 * Math.cos(a), 5 * Math.sin(a), 9]));
     await expect(page.locator('#dialog')).toContainText('trou Ø10, long de 10 mm');
-    // Ø10 est l'avant-trou d'une M12 (pas 1,75) : c'est la vis qui se visse dans ces filets.
-    await expect(page.locator('#dialog .drow', { hasText: 'Pas' }).locator('input')).toHaveValue('1.75');
+    await expect(page.locator('#dialog .drow', { hasText: 'Pas' }).locator('input')).toHaveValue('1.5');
     await page.getByRole('button', { name: 'OK' }).click();
     await expect.poll(() => triangles(page), { timeout: 30000 }).toBeGreaterThan(n0 + 200);
-    expect(await volume(page)).toBeLessThan(v0 - 50);
+    // Trou Ø10 lu au nominal, comme Fusion : resserré au Ø intérieur, filets compris (de la matière en plus).
+    expect(await code(page)).toMatch(/cylinder ~r:5\.01 ~h:10\. \(\) - Cad_parts\.Thread\.tap ~d:10\. ~pitch:1\.5/);
+    expect(await volume(page)).toBeGreaterThan(v0 + 50); expect(await volume(page)).toBeLessThan(v0 + 200);
     await page.waitForTimeout(500); await shot(page, 'cmp7-108-filetage');
   });
 });

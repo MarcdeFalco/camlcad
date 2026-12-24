@@ -2,14 +2,14 @@ open Cad
 open Cad_mech
 
 let model : Cad_mech.Assembly.t Doc.t =
-  let%param aisance = 0.6 [@range 0.15, 2.4] [@unit "mm"] in
-  let%param prise = 10. [@range 2.5, 40.] [@unit "mm"] in
-  let%param taquet = 2. [@range 0.5, 8.] [@unit "mm"] in
-  let%param lang = 5. [@range 1.25, 20.] [@unit "mm"] in
-  let%param jeu = 0.3 [@range 0.075, 1.2] [@unit "mm"] in
-  let%param axe = 2. [@range 0.5, 8.] [@unit "mm"] in
-  let%param e = 5. [@range 1.25, 20.] [@unit "mm"] in
   let%param cote = 30. [@range 7.5, 120.] [@unit "mm"] in
+  let%param e = 5. [@range 1.25, 20.] [@unit "mm"] in
+  let%param axe = 2. [@range 0.5, 8.] [@unit "mm"] in
+  let%param jeu = 0.3 [@range 0.075, 1.2] [@unit "mm"] in
+  let%param lang = 5. [@range 1.25, 20.] [@unit "mm"] in
+  let%param taquet = 2. [@range 0.5, 8.] [@unit "mm"] in
+  let%param prise = 10. [@range 2.5, 40.] [@unit "mm"] in
+  let%param aisance = 0.6 [@range 0.15, 2.4] [@unit "mm"] in
   let%feat boite1 = Shape.(cube (Geom.V3.v (cote) (cote) (e)) |> translate (Geom.V3.v (-. (cote /. 2.)) (-. (cote /. 2.)) 0.)) in
   let%feat conge2 =
     let rayon = (e /. 2.) in

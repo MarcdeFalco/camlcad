@@ -90,9 +90,32 @@ export function patternX(ed, items, n, d) {
 
 // Décalage (Offset) d'un contour de lignes : nouveau contour aux côtés parallèles, à la distance
 // d (> 0 : vers l'intérieur). Dans une boucle, le contour intérieur est un trou (paroi d'épaisseur d).
+// Contour fermé de lignes passant par la ligne `line`, chaque sommet n'ayant que ses deux lignes
+// (bord de face projeté, contour tracé au trait) : indices des points dans l'ordre, ou null.
+function lineChain(ed, line) {
+  const at = new Map();
+  ed.lines.forEach(([a, b], i) => { for (const p of [a, b]) at.set(p, [...(at.get(p) ?? []), i]); });
+  const [start, first] = ed.lines[line], out = [start];
+  for (let p = first, li = line; p !== start; ) {
+    const ls = at.get(p);
+    if (ls.length !== 2 || out.length > ed.lines.length) return null;
+    out.push(p); li = ls[0] === li ? ls[1] : ls[0];
+    const [a, b] = ed.lines[li]; p = a === p ? b : a;
+  }
+  return out.length >= 3 && at.get(start).length === 2 ? out : null;
+}
+
 export function offsetLoop(ed, line, d) {
-  const loop = ed.loops.find((l) => l.every((it) => typeof it === 'number') && l.some((p, k) => { const q = l[(k + 1) % l.length]; const [a, b] = ed.lines[line]; return (p === a && q === b) || (p === b && q === a); }));
+  const loop0 = ed.loops.find((l) => l.every((it) => typeof it === 'number') && l.some((p, k) => { const q = l[(k + 1) % l.length]; const [a, b] = ed.lines[line]; return (p === a && q === b) || (p === b && q === a); }));
+  const loop = loop0 ?? lineChain(ed, line);
   if (!loop) return 'Décalage : cliquez une ligne d’un contour fermé fait de lignes.';
+  // Bord de face projeté : la paroi va de lui au contour décalé. Il devient un contour de profil,
+  // et les autres bords projetés de la face (le trou d'une coque) aussi.
+  if (!loop0) {
+    const inLoop = new Set(ed.loops.flat());
+    const proj = ed.lines.map((_, i) => lineChain(ed, i)).filter((c) => c && c.every((p) => ed.pts[p].fixed && !inLoop.has(p)));
+    for (const c of [loop, ...proj]) if (!c.some((p) => inLoop.has(p))) { ed.loops.push(c); c.forEach((p) => inLoop.add(p)); }
+  }
   const n = loop.length, P = loop.map((i) => ed.pts[i]);
   const area = P.reduce((s, p, k) => s + p.x * P[(k + 1) % n].y - P[(k + 1) % n].x * p.y, 0);
   const sgn = area > 0 ? 1 : -1; // normale intérieure : à gauche si le contour tourne dans le sens direct
@@ -149,10 +172,30 @@ function asCircle(l) {
   const side = Math.max(...l.map((p, i) => { const q = l[(i + 1) % l.length]; return Math.hypot(q.x - p.x, q.y - p.y); }));
   return r - Math.min(...R) < 0.004 * r && side < 0.5 * r ? { ...c, r } : null;
 }
+// Contour d'une face nettoyé : sans pas de moins de 0,05 mm ni sommets à moins de 0,03 mm de la
+// droite de leurs voisins (raccords de congés à un centième près, qui feraient des zigzags et
+// retourneraient un décalage) ; vide pour un éclat du maillage.
+function cleanLoop(l0) {
+  let l = l0.filter((p, k) => { const q = l0[(k + 1) % l0.length]; return Math.hypot(q.x - p.x, q.y - p.y) >= 0.05; });
+  for (let again = true; again && l.length > 3; ) {
+    again = false;
+    for (let k = 0; k < l.length && l.length > 3; k++) {
+      const a = l[(k + l.length - 1) % l.length], p = l[k], b = l[(k + 1) % l.length], L = Math.hypot(b.x - a.x, b.y - a.y);
+      if (L > 1e-9 && Math.abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / L < 0.03) { l.splice(k, 1); again = true; k--; }
+    }
+  }
+  // Éclat (triangle d'un centième d'épaisseur le long d'un bord) : pas un contour.
+  const area = Math.abs(l.reduce((a, p, k) => { const q = l[(k + 1) % l.length]; return a + p.x * q.y - q.x * p.y; }, 0)) / 2;
+  const per = l.reduce((a, p, k) => { const q = l[(k + 1) % l.length]; return a + Math.hypot(q.x - p.x, q.y - p.y); }, 0);
+  return area < 0.05 * per ? [] : l;
+}
+
 export function projectFace(ed) {
   const loops = ed.faceLoops ?? ed.cutLoops;
   if (!loops?.length) return false;
-  for (const l of loops) {
+  for (const l0 of loops) {
+    const l = cleanLoop(l0);
+    if (l.length < 3) continue;
     const first = ed.pts.length, cut = !ed.faceLoops, c = cut && asCircle(l);
     if (c) {
       ed.pts.push({ x: r2(c.x), y: r2(c.y), fixed: true }); ed.circles.push({ c: first, r: r2(c.r) });

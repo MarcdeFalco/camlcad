@@ -49,16 +49,19 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     const t = lastReturn();
     if (t) write(t, `  let%feat ${name} = ${expr(t.prev)} in\n`, name); else noTarget('à transformer');
   }
-  // Paramètre utilisateur : « let%param nom = v [@unit …] in » au début du corps de model.
+  // Paramètre utilisateur : « let%param nom = v [@unit …] in » au début du corps de model, après
+  // les paramètres déjà là (ils restent dans l'ordre où on les a créés, comme dans Fusion).
   function insertParam(name, v, unit) {
-    const m = /^let model\b[^\n]*=\s*\n/m.exec(view.state.doc.toString());
+    const doc = view.state.doc.toString(), m = /^let model\b[^\n]*=\s*\n/m.exec(doc);
     if (!m) { notify('Pas de « let model … = » où ajouter le paramètre.', true); return; }
+    const next = /[ \t]*let%param\b[^\n]*\n/y; let at = m.index + m[0].length;
+    for (next.lastIndex = at; next.exec(doc); ) at = next.lastIndex;
     // Nombre entier (dents, copies…) : écrit sans point, let%param en fait un int.
     const int = unit === 'int'; if (int) v = Math.round(v);
     let lit = String(Number(v.toPrecision(10))); if (!int && !/[.e]/.test(lit)) lit += '.';
     const u = unit === 'mm' ? ' [@unit "mm"]' : unit === 'deg' ? ' [@unit "°"]' : '';
     const lo = int && v > 0 ? 1 : v > 0 ? v / 4 : v - 10, hi = v > 0 ? v * 4 : v + 10, f = (x) => { if (int) return String(Math.round(x)); let s = String(Number(x.toPrecision(6))); return /[.e]/.test(s) ? s : s + '.'; };
-    view.dispatch({ changes: { from: m.index + m[0].length, insert: `  let%param ${name} = ${lit} [@range ${f(lo)}, ${f(hi)}]${u} in\n` } , annotations: step });
+    view.dispatch({ changes: { from: at, insert: `  let%param ${name} = ${lit} [@range ${f(lo)}, ${f(hi)}]${u} in\n` } , annotations: step });
     changed();
     notify(`Paramètre « ${name} » créé.`);
   }

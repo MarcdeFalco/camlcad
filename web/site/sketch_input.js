@@ -69,7 +69,10 @@ export function typedDims(ed, e) {
     const k = ed.arcs.length;
     ed.pending = null; box.remove();
     if (ed.tool === 'tarc') { if (tangentArc(ed, a, q, val[0]) >= 0) { if (exprs[0]) ed.cons[ed.cons.length - 1].expr = exprs[0]; ed.changed(); } else ed.redraw(); return; } // rayon tapé, fin du côté du curseur
-    if (!TWO_CLICK[ed.tool][0](ed, a, at, ed.sides())) { ed.redraw(); return; }
+    // Le second coin vient des cotes tapées : il ne s'accroche pas aux sommets voisins (vue de loin,
+    // un sommet de la pièce à quelques dixièmes le rendrait fixe et les cotes incompatibles).
+    ed.exact = true; const made = TWO_CLICK[ed.tool][0](ed, a, at, ed.sides()); ed.exact = false;
+    if (!made) { ed.redraw(); return; }
     const dim = (kind, refs, v, ex) => ed.cons.push({ kind, refs, value: v, ...(ex ? { expr: kind === 'radius' ? `(${ex}) /. 2.` : ex } : {}) });
     if (ed.tool === 'polygon' || ed.tool === 'cpolygon') { const last = ed.cons[ed.cons.length - 1]; if (exprs[0]) last.expr = `(${exprs[0]}) /. 2.`; } // la cote du polygone est déjà posée
     else if (ed.tool === 'circle') dim('radius', [c], val[0] / 2, exprs[0]);

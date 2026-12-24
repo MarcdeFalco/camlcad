@@ -42,6 +42,7 @@ test('filet partiel d’un trou à travers deux parois : la paroi cliquée, long
   const nu = (await A.measure()).v;
   await cmd(page, 'Filetage'); await humanClick(page, await worldPoint(page, await flanc(page, [25, 0], 5.053, 38, true)));
   await expect(page.locator('#dialog')).toContainText('long de 14 mm');
+  await A.row('Le trou est').locator('select').selectOption('drill');
   await A.row('Toute la longueur').locator('input').uncheck(); await A.row('Longueur').last().locator('input').fill('prof');
   await A.shot('dialogue'); await A.ok(); await A.feats(3);
   expect(await code(page)).toMatch(/Thread\.cut ~span:[01] ~h:\(prof\)( ~far:true)? \S+ "/);
