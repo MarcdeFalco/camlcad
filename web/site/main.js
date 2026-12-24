@@ -132,7 +132,7 @@ const { resultExpr, deleteSketch, deletePlane, insertFeature, insertLets, insert
 });
 // ---------- Vue 3D ----------
 const vp = new Viewport($('view'));
-window.camlcadView = vp; // inspection (tests)
+window.camlcadView = vp; vp.upToDate = () => !inflight && !pending && view.state.doc.toString() === evaluatedCode; // inspection (tests)
 const bodies = new Bodies({ viewport: vp, featureMesh: (fid, id) => featureMesh(fid, id) });
 const dialogs = new Dialogs({
   mesh: () => lastMesh, scene: vp.scene, viewport: vp, resolveSketch: (desc) => new Promise((ok) => { waiter = ok; worker.postMessage({ kind: 'sketch', id: 0, sketch: desc, overrides: [] }); }), insert: insertFeature, insertLets, showSketch: (n, sk, on) => showSketch(vp.scene, n, sk, on), resultExpr, faceAt: (e) => { const h = vp.part && lastMesh ? vp.ray(e).intersectObject(vp.part)[0] : null; return h ? planarFace(lastMesh, h.faceIndex) : null; }, hideSketch: (n) => hideSketch(vp.scene, n), pickFace: (t, cb) => faces.start(t, cb), codeText: () => view.state.doc.toString(), allPlanes, insertResult, addParam: insertParam, nextIndex, part: () => vp.part, edit, notify, journal: () => here(),

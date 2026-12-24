@@ -65,6 +65,8 @@ import { expect } from '@playwright/test';
 import { code, cmd, humanClick, shot } from './lib.js';
 export const ok = async (page) => { await page.getByRole('button', { name: 'OK' }).click(); };
 export const feats = (page, n) => expect(page.locator('#timeline .feat')).toHaveCount(n);
+// Nombre d'étapes de la frise une fois le dernier geste évalué : compter plus tôt décale tout ce qui suit.
+export async function featCount(page) { await expect.poll(() => page.evaluate(() => window.camlcadView.upToDate()), { timeout: 60000 }).toBe(true); return page.locator('#timeline .feat').count(); }
 // Ouvre une esquisse sur un plan du navigateur (« Plan XZ », « plan5 »), grille d'accroche au millimètre.
 export async function sketchOn(page, plane, zone) {
   await page.locator('#tree .row', { hasText: plane }).last().click(); await expect(page.locator('#sketch-extrude')).toBeVisible(); await page.waitForTimeout(400);
