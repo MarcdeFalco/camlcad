@@ -63,13 +63,13 @@ export async function waitEval(page, prev) {
 }
 
 // Commande de la barre d'outils : visible, ou rangée dans le menu ▾ de son groupe (on l'ouvre).
-export async function cmd(page, name, opts = {}) {
+export async function cmd(page, name) {
   const b = page.locator('#toolbar .tabpanel:not([hidden]) button, .more-menu button').filter({ hasText: name }).first();
   if (!(await b.isVisible())) {
     const menu = await b.evaluate((x) => x.closest('.more-menu')?.id);
     if (menu) await page.locator(`.more-toggle[data-menu="${menu}"]`).click();
   }
-  await b.click(opts);
+  await b.click();
 }
 
 // Clic « humain » : à quelques pixels du point visé (décalage pseudo-aléatoire reproductible),

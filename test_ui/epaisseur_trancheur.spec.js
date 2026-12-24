@@ -33,7 +33,8 @@ test('filetage de 60 mm : analysé en quelques secondes, sans fausse paroi fine'
   await setCode(page, 'Shape.extrude ~twist:(360. *. 48.) ~h:60. (Cad_parts.Thread.section ~d:8. ~pitch:1.25 ())');
   await expect.poll(() => triangles(page), { timeout: 60000 }).toBeGreaterThan(20000);
   const t0 = Date.now();
-  await cmd(page, 'Épaisseur', { timeout: 60000 }); // l'analyse occupe la page : même limite que ci-dessous, pas les 15 s d'un clic
+  await cmd(page, 'Épaisseur');
+  await expect(page.locator('#thickness-info')).toContainText('Analyse…'); // le dialogue s'ouvre et avance pendant le calcul
   await expect(page.locator('#thickness-info')).toContainText('sous 1.2 mm : 0 %', { timeout: 60000 });
   expect(Date.now() - t0).toBeLessThan(60000);
 });
