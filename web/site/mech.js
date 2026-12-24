@@ -114,7 +114,7 @@ export class Mech {
     if (this.next) { const f = this.next; this.next = null; this.post(f); }
     const w = this.waiting ?? []; this.waiting = []; setTimeout(() => w.forEach((f) => f(m)));
     const s = this.state;
-    if (!s) return;
+    if (!s || (this.muted && m.ok)) return; // muted : contrôle dont la vue ne montre pas les poses
     if (!m.ok) { s.inter = [m.error]; this.refresh(); this.onFail?.(m.error); return; }
     s.base = s.meshes.map((_, i) => new THREE.Matrix4().fromArray(m.matrices.slice(16 * i, 16 * i + 16)));
     this.place(); this.frameGroup();

@@ -1,3 +1,16 @@
+let independent a goals =
+  let init n = (List.find (fun (c : Joint.coord) -> c.coord = n) (Assembly.coords a)).init in
+  let keep free (n, goal) =
+    let q0 = init n in
+    if Float.abs (goal -. q0) < 1e-9 then free
+    else
+      (* Un petit pas vers le but, les précédentes restant en place. *)
+      match Assembly.solve a (List.map (fun (m, _) -> (m, init m)) free @ [ (n, q0 +. (0.02 *. (goal -. q0))) ]) with
+      | Ok _ -> free @ [ (n, goal) ]
+      | Error _ -> free
+  in
+  List.fold_left keep [] goals
+
 module Make (K : Cad.Kernel.S) = struct
   module C = Assembly.Check (K)
 

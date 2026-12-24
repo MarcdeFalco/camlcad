@@ -136,15 +136,17 @@ let fold cache id d =
               in
               send_pose id ((("ok", bool true) :: pose_fields cache ~check:false a p) @ seen)))
 
-(* Ordre de pliage sans collision pour les buts [goals] ; [stages] nul s'il n'y en a pas. *)
+(* Ordre de pliage sans collision pour les buts [goals] ; [stages] nul s'il n'y en a pas. [auto] :
+   les articulations qui suivent les autres (boucle, couplage) sont écartées ; [free] : celles gardées. *)
 let fold_order cache id d =
   match !last_asm with
   | None -> ()
   | Some a ->
       let goals = Js.to_array (Js.Unsafe.get d "goals") |> Array.to_list |> List.map (fun p -> (Js.to_string (Js.Unsafe.get p 0), Js.float_of_number (Js.Unsafe.get p 1))) in
+      let goals = if Js.to_bool (Js.Unsafe.get d "auto") then Cad_mech.Folding.independent a goals else goals in
       let r = try F.order ~solid:(E.solid cache) ~search:(Js.float_of_number (Js.Unsafe.get d "search")) ~grip:(Js.float_of_number (Js.Unsafe.get d "grip")) a goals with Invalid_argument _ -> None in
       let stages = match r with None -> null | Some s -> jsarr (List.map (fun l -> jsarr (List.map (fun (n, q) -> jsarr [ str n; num q ]) l)) s) in
-      post (obj [ ("kind", str "order"); ("id", id); ("stages", stages) ]) (jsarr [])
+      post (obj [ ("kind", str "order"); ("id", id); ("stages", stages); ("free", jsarr (List.map (fun (n, _) -> str n) goals)) ]) (jsarr [])
 
 (* Pièce tirée à la souris : le point [point] (repère de la pièce) suit le rayon. *)
 let pull cache id d =
