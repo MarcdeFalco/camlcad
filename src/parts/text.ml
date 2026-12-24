@@ -104,3 +104,39 @@ let profile ?(center = false) ?stroke ~size s =
       (strokes s)
   in
   match bars with [] -> Cad.Profile.polygon [] | b :: rest -> List.fold_left Cad.Profile.union b rest
+
+let on_cylinder ?stroke ?(cut = false) ?(turn = 0.) ~r ~depth ~size s =
+  let fail m = invalid_arg ("Text.on_cylinder : " ^ m) in
+  let w = match stroke with Some w -> w | None -> size /. 7. in
+  if not (r > 0. && depth > 0. && size > 0. && w > 0.) then fail "cote négative ou nulle";
+  if cut && depth >= r then fail "gravure plus profonde que le rayon";
+  let k = size /. 6. in
+  let shift = V2.v (-.width ~size s /. 2.) (-.size /. 2.) in
+  let pt q = V2.rotate ~deg:turn (V2.add (V2.scale k q) shift) in
+  (* L'arbre est à facettes : [play] couvre l'écart entre ses cordes et le cylindre. *)
+  let play = 0.01 +. (0.004 *. r) in
+  let r0, r1 = if cut then (r -. depth, r +. play) else (Float.max (r /. 2.) (r -. play), r +. depth) in
+  let step = r *. Float.pi /. 36. in
+  let wrap rad (q : V2.t) =
+    let a = q.x /. r in
+    if Float.abs a > Float.pi then fail "texte de plus d'un tour";
+    V3.v (rad *. Float.cos a) (rad *. Float.sin a) q.y
+  in
+  (* Trait de a à b, bouts carrés : anneaux en travers du trait, redécoupés tous les 5°. *)
+  let bar a b =
+    let d = V2.sub b a in
+    let u = if V2.norm d < 1e-12 then V2.v 1. 0. else V2.normalize d in
+    let n = V2.v (-.u.y) u.x in
+    let a = V2.sub a (V2.scale (w /. 2.) u) and len = V2.norm d +. w in
+    let pieces l = max 1 (int_of_float (Float.ceil (l /. step))) in
+    let along = pieces len and across = pieces w in
+    let side f = List.init (across + 1) (fun j -> f ((float j /. float across) -. 0.5)) in
+    let flat = Array.of_list (side (fun t -> V2.v (t *. w) r0) @ List.rev (side (fun t -> V2.v (t *. w) r1))) in
+    let ring i =
+      let c = V2.add a (V2.scale (len *. float i /. float along) u) in
+      Array.map (fun (p : V2.t) -> wrap p.y (V2.add c (V2.scale p.x n))) flat
+    in
+    Swept.skin ~first:flat ~last:flat (List.init (along + 1) ring)
+  in
+  let rec bars = function [ q ] -> [ bar (pt q) (pt q) ] | a :: (b :: rest as l) -> bar (pt a) (pt b) :: (if rest = [] then [] else bars l) | [] -> [] in
+  Cad.Shape.union (List.concat_map bars (strokes s))

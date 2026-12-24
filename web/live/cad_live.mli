@@ -17,6 +17,7 @@ val instrument :
 (** Remplace chaque constante [n] flottante ou entière (sans suffixe) d'une expression par
     [getter ~int (first + i)], [i] étant son rang dans le tableau rendu (ordre du texte) ; [getter] donne le chemin de la
     fonction de lecture (["Cad_web_hook.float"]). Les motifs et les chaînes ne changent pas.
+    Un entier remplacé porte l'attribut [\@cad.int], pour que [let%param] en fasse un paramètre entier.
     Les emplacements de l'arbre sont conservés. [text] : le texte analysé, où le code occupe [len] octets
     depuis [offset] ; rien ne change en dehors. Un nombre qu'on ne retrouve pas dans [text] à la fin de son expression reste tel quel. *)
 

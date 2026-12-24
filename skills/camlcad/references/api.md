@@ -16,7 +16,7 @@ n'existe pas : ne pas inventer de fonction (pas de `fillet`, `chamfer`, `hull`, 
 | `Cad.Loc` | `Loc` | | positions (`Loc.of_pos __POS__`) |
 | `Geom.V2`, `Geom.V3` | | `V2`, `V3` | vecteurs |
 | `Geom.Frame`, `Geom.Plane` | | `Frame`, `Plane` | repères, plans d'esquisse |
-| `Cad_parts.Gear`, `.Thread`, `.Text` | | | engrenages, filetages, texte |
+| `Cad_parts.Gear`, `.Thread`, `.Text`, `.Boss`, `.Snap`, `.Grid`, `.Repeat`, `.Swept` | | | engrenages, filetages, texte, bossages de vissage, clips, motifs de trous, réseaux, ressorts et balayages vrillés |
 | `Cad_mech.Part`, `.Joint`, `.Assembly` | | | mécanismes (`open Cad_mech`) |
 
 ## Geom
@@ -78,11 +78,11 @@ let%feat x = <Shape.t> [@@suppress] in                 (* suppression temporaire
 let%sketch p = <Sketch.region Sketch.t> in             (* résolu -> p : Profile.t ; échec localisé *)
 ```
 
-- `let%param` : valeur par défaut **littérale flottante** (`5.`, pas `5`), seule dans
+- `let%param` : valeur par défaut **littérale**, flottante (`5.`) pour une cote, entière pour un compte (ci-dessous), seule dans
   l'expression, pour que le curseur de l'éditeur puisse la réécrire. `[@range lo, hi]` et
   `[@unit "…"]` facultatifs mais conseillés (curseur). Override hors bornes = erreur.
 - Noms de paramètres uniques ; noms de features uniques ; le motif est une variable.
-- Pas d'entier : `let%param dents = 24. … in let z = int_of_float (Float.round dents) in`.
+- Entier : `let%param dents = 24 [@range 8, 120] in` donne un `int` (bornes entières, réglé par pas de 1).
 - `module` est un mot-clé : `module_`.
 
 ## Shape (solides, purs, hash-consés)
@@ -248,6 +248,41 @@ val Thread.tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> 
 (* Text : police à traits, A-Z 0-9 espace - . : / + = ? (minuscules -> majuscules) *)
 val Text.profile : ?center:bool -> ?stroke:float -> size:float -> string -> Cad.Profile.t
 val Text.width : size:float -> string -> float
+val Text.on_cylinder : ?stroke:float -> ?cut:bool -> ?turn:float -> r:float -> depth:float -> size:float -> string -> Cad.Shape.t
+  (* autour d'un arbre d'axe Z, centré en (r, 0, 0) ; cut : outil à soustraire ; turn 90 : le long de l'axe *)
+
+(* Boss : fût de vissage d'axe Z posé sur z = 0 ; paroi d par défaut *)
+type Boss.fit = Tap | Insert | Clearance    (* vis dans le plastique, insert à chaud, passage *)
+val Boss.post : ?fit:Boss.fit -> ?wall:float -> ?depth:float -> ?ribs:int -> d:float -> h:float -> unit -> Cad.Shape.t
+val Boss.hole : Boss.fit -> float -> float  (* diamètre du trou pour une vis M d *)
+val Boss.outer : ?fit:Boss.fit -> ?wall:float -> d:float -> unit -> float
+
+(* Snap (languette à plat Snap.arm : voir mecanismes.md) ; lame selon Z depuis z = 0, dent vers +y ; catch 45 (démontable) à 90 (définitif) *)
+val Snap.hook : ?catch:float -> w:float -> l:float -> t:float -> d:float -> unit -> Cad.Shape.t
+val Snap.socket : ?catch:float -> ?clearance:float -> w:float -> l:float -> t:float -> d:float -> unit -> Cad.Shape.t
+  (* outil à SOUSTRAIRE de l'autre pièce, vers z < 0, mêmes cotes ; clearance 0.2 par défaut *)
+val Snap.hook_strain : ?catch:float -> l:float -> t:float -> d:float -> unit -> float   (* 0.02 = 2 % *)
+
+(* Grid : grille d'aération, allègement ; ouvertures entières dans la région, margin = wall par défaut *)
+type Grid.shape = Hex | Round | Square      (* size : plat à plat, diamètre ou côté *)
+val Grid.holes : ?shape:Grid.shape -> ?margin:float -> size:float -> wall:float -> Cad.Profile.t -> Cad.Profile.t
+  (* à retirer du profil (Profile.difference) ou à extruder pour couper *)
+val Grid.centres : ?shape:Grid.shape -> ?margin:float -> size:float -> wall:float -> Cad.Profile.t -> Geom.V2.t list
+
+(* Repeat : réunion de n copies, l'original compris ; skip : numéros omis, à partir de 0 *)
+val Repeat.around : ?deg:float -> ?center:bool -> ?skip:int list -> at:Geom.V3.t -> axis:Geom.V3.t -> n:int -> Cad.Shape.t -> Cad.Shape.t
+val Repeat.along : ?align:bool -> ?closed:bool -> ?step:float -> ?skip:int list -> from:Geom.V2.t -> n:int
+  -> Geom.Frame.t -> Geom.V2.t list -> Cad.Shape.t -> Cad.Shape.t
+  (* le long d'un chemin du plan xy du repère ; from : centre de la forme dans ce plan ; align : tourne avec le chemin *)
+val Repeat.mirror : Geom.Plane.t -> Cad.Shape.t -> Cad.Shape.t   (* image par un plan quelconque, original non compris *)
+val Repeat.outline : Cad.Profile.t -> Geom.V2.t list   (* contour d'un profil simple, chemin fermé *)
+
+(* Swept : profils simples seulement (polygone, cercle) *)
+val Swept.sweep : ?twist:float -> ?scale_end:float -> ?length:float -> Cad.Profile.t -> Geom.V3.t list -> Cad.Shape.t
+type Swept.wire = Round | Square
+val Swept.spring : ?wire:Swept.wire -> ?left:bool -> ?r_end:float -> r:float -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t
+  (* ressort d'axe Z ; r : rayon du centre du fil, d : diamètre du fil, r_end : rayon en haut *)
+val Swept.point : h:float -> Geom.Plane.t -> Cad.Profile.t -> Cad.Shape.t   (* pointe à h au-dessus du profil *)
 ```
 
 ## Cad_mech

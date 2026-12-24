@@ -57,6 +57,8 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `esquisse_decalage.spec.js` | Black Book ch. 2 (Offset) : rectangle décalé de 3 mm vers l'intérieur, cadre extrudé (volume 3,54 cm³) |
 | `filetage.spec.js` | Black Book ch. 4 : perçage taraudé M6 dans un bloc, tige filetée M6 (boîte englobante) |
 | `pousser.spec.js` | Black Book ch. 4 et 6 : tirer puis pousser la face du dessus d'une boîte ; ressort et tore (boîtes englobantes) |
+| `parametres_entiers.spec.js` | Nombre de dents réglé par pas de 1, valeur décimale tapée arrondie, entier écrit dans le code |
+| `bibliotheque.spec.js` | Chaque mécanisme du menu Exemples s'ouvre, se pilote au curseur, sans interférence |
 | `liaison.spec.js` | Black Book ch. 7 : deux pièces tapées dans le code, liaison pivot créée au dialogue, pilotée au curseur |
 | `esquisse_supprimer.spec.js` | Black Book ch. 2 et 3 : Suppr d'un cercle et d'un côté (contour ouvert), projection du contour d'une face, cercle accroché à un coin projeté |
 | `conge.spec.js` | Black Book ch. 6 : congé R3 puis chanfrein 2 sur deux arêtes d'une boîte (volumes) |
@@ -102,7 +104,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `importer.spec.js` | Black Book ch. 1 : STL binaire choisi au sélecteur de fichiers, corps importé (volume), revenu après rechargement |
 | `coupe.spec.js` | Black Book ch. 8 (Section Analysis) : flèche tirée, aire tranchée, plan sur une face cliquée, épaisseur mesurée dans la coupe ; mécanisme coupé en mouvement, masse et centre de gravité par matière |
 | `eclater_images.spec.js` | Black Book ch. 10 : vue éclatée le long d'un axe (pièces disjointes), animée, exportée en images et en vidéo ; course du mécanisme en 24 images |
-| `importer_maillage.spec.js` | 3MF exporté puis réinséré (volume), 3MF compressé en pouces à objet composé et symétrique, STL abîmé réparé, maillage ouvert montré, refusé, bouché sur demande, fichier tronqué |
+| `importer_maillage.spec.js` | 3MF exporté puis réinséré (volume), 3MF compressé en pouces à objet composé et symétrique, STL abîmé réparé, maillage ouvert montré, refusé, bouché sur demande, fichier tronqué ; fichier absent du navigateur redemandé |
 | `importer_maillage.spec.js` | 3MF exporté puis réinséré (volume), 3MF compressé en pouces à objet composé et symétrique, STL abîmé réparé, maillage ouvert montré, refusé, bouché sur demande, fichier tronqué |
 | `importer_dessin.spec.js` | Black Book ch. 2 (Insert SVG, DXF) : plaque SVG à coins ronds, trou et lumière en Béziers, oblong DXF en pouces avec blocs, extrudés (volumes calculés) ; gros dessin extrudé d'un bloc ; dessin sans trait refusé |
 | `exemplaires.spec.js` | Impression 3D : 4 puis 16 équerres en grille, encombrement, écart, STL à 4 × les triangles |
@@ -179,6 +181,17 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `robustesse_*.spec.js` | Chasse aux bugs (gestes hors des tutoriels, pertes de travail, résultats faux), un fichier par thème (dialogues, travail gardé, faces, évaluation, affichage) : un test par défaut corrigé, rouge avant sa correction. |
 | `frise_ordre.spec.js` | Frise réordonnée par glisser : poche passée avant la seconde boîte (volume), base immobile, Ctrl+Z |
 | `ch3_extrusion_options.spec.js` | Black Book ch. 3 (Extrude) au clic humain : deux côtés, découpe traversante, paroi mince, départ sur une face qui suit la hauteur (volumes du STL) ; tableau des outils : `docs/couverture-ch3-ch4.md` |
+| `ch4_bossage.spec.js` | Black Book ch. 4 (Boss) au clic humain : quatre fûts M3 à insert nervurés aux coins d’une plaque, trous borgnes relus dans le STL, qui suivent l’épaisseur ; taille sans insert refusée |
+| `ch4_clip.spec.js` | Black Book ch. 4 (Snap Fit) au clic humain : couvercle à deux crochets, corps à deux logements ; jeu de 0,2 et recul de la lame relus dans les deux STL ; clip trop court refusé |
+| `ch4_motif.spec.js` | Black Book ch. 4 (Geometric Pattern) au clic humain : paroi d’un bac ajourée d’hexagones sans toucher celle du fond, ronds dans la zone d’une esquisse et recalculés quand sa cote change (nombre de trous lu dans le STL) |
+| `ch4_reseaux.spec.js` | Black Book ch. 4 (Circular Pattern, Pattern on Path) au clic humain : trous autour d’un moyeu décentré dont on clique le flanc, une copie omise dans la vue ; trous le long du contour d’une face, à 5 mm du bord ; étendue totale ; chemin ouvert dessiné en esquisse |
+| `ch4_symetrie.spec.js` | Black Book ch. 4 (Mirror) au clic humain : pièce complétée par symétrie sur une de ses faces, qui suit sa longueur ; feature en miroir d’un plan de construction (positions et volume du STL) |
+| `ch3_plans.spec.js` | Black Book ch. 3 (Tangent Plane, Plane at Angle, Plane Along Path) au clic humain : trou borgne sur un plan tangent à un arbre, fût sur une face tournée autour de son arête, fût au bout d’un chemin en L (positions relues dans le STL) |
+| `ch3_ressort_balayage.spec.js` | Black Book ch. 3 (Coil, Sweep, Loft) au clic humain : ressort conique à gauche de section carrée, balayage vrillé, réduit et partiel, lissage d’un profil jusqu’à une pointe (volumes du STL) |
+| `ch3_texte_arbre.spec.js` | Black Book ch. 3 (Emboss) au clic humain : texte gravé autour d’un arbre, puis en relief le long de son axe (profondeur et longueur relues dans le STL) |
+| `ch3_intersection.spec.js` | Black Book ch. 3 (Intersect, extrusion en intersection) au clic humain : la coupe d’un arbre par le plan d’esquisse devient un profil, prolongé puis intersecté |
+| `ch3_lissage_regle.spec.js` | Black Book ch. 3 (Loft) au clic humain : trois carrés empilés, flancs réglés, volume des deux troncs de pyramide |
+| `ch4_percage_types.spec.js` | Black Book ch. 4 (Hole) au clic humain : perçage borgne à fond plat, fraisure à 90° traversante (cotes et volumes du STL) |
 
 ## Longs exercices en étapes
 
