@@ -2,7 +2,7 @@
 // le long d'un axe, que l'on tire à la souris ; onChange(distance) à chaque mouvement.
 import * as THREE from 'three';
 
-export function distanceHandle(vp, { origin, dir, value, onChange, onType }) {
+export function distanceHandle(vp, { origin, dir, value, onChange, onType, onClick }) {
   const d = dir.clone().normalize(), group = new THREE.Group();
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 1, 12), new THREE.MeshBasicMaterial({ color: 0x1f6feb, depthTest: false, transparent: true }));
   const head = new THREE.Mesh(new THREE.ConeGeometry(1.6, 4, 16), new THREE.MeshBasicMaterial({ color: 0x1f6feb, depthTest: false, transparent: true }));
@@ -26,14 +26,14 @@ export function distanceHandle(vp, { origin, dir, value, onChange, onType }) {
     group.updateMatrixWorld(true);
     if (!vp.ray(e).intersectObject(group, true).length) return;
     e.stopImmediatePropagation(); e.preventDefault();
-    drag = { t0: along(e), v0: v }; vp.controls.enabled = false; canvas.setPointerCapture?.(e.pointerId);
+    drag = { t0: along(e), v0: v, x: e.clientX, y: e.clientY, moved: false }; vp.controls.enabled = false; canvas.setPointerCapture?.(e.pointerId);
   };
   const move = (e) => {
-    if (!drag) return;
+    if (!drag || !(drag.moved ||= Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4)) return; // un clic qui tremble n'est pas un tirage
     const t = along(e); if (t == null || drag.t0 == null) return;
     v = Math.round((drag.v0 + (t - drag.t0)) * 2) / 2; place(); onChange(v); if (field) field.value = String(v);
   };
-  const up = () => { if (drag) { drag = null; vp.controls.enabled = true; } };
+  const up = (e) => { if (drag) { const click = !drag.moved; drag = null; vp.controls.enabled = true; if (click) onClick?.(e); } }; // simple clic : pour ce qui est sous la flèche
   canvas.addEventListener('pointerdown', down, true); canvas.addEventListener('pointermove', move, true); addEventListener('pointerup', up, true);
   place();
   // Champ flottant près de la pointe (comme dans un modeleur) : la distance s'y tape ; il suit la vue.

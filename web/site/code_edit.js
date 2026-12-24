@@ -9,7 +9,9 @@ const step = isolateHistory.of('full');
 
 // ctx : view (CodeMirror), notify(texte, erreur?), changed() (réévaluer tout de suite),
 // beforeInsert() (fin de commande : sélection effacée).
-export function codeEdits({ view, notify, changed, beforeInsert, journal = () => null }) {
+export function codeEdits({ view, notify, changed, beforeInsert, journal = () => null, isMech = () => false }) {
+  // Document de mécanisme (Assembly) : une feature de pièce ne se combine pas au résultat.
+  const mechRefused = () => isMech() && (notify('Document de mécanisme : les commandes de pièce s’écrivent dans une pièce (Part.make … dans le code), pas dans l’assemblage.', true), true);
   const lastReturn = () => {
     const re = /^([ \t]*)Doc\.return\s+(.+?)\s*$/gm, doc = view.state.doc.toString();
     let m, last = null; while ((m = re.exec(doc))) last = m;
@@ -17,6 +19,7 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
   };
   // Insère une feature avant le dernier « Doc.return X » et la combine : X + f, X - f ou X * f.
   function insertFeature(code, feat, op, n) {
+    if (mechRefused()) return;
     const last = lastReturn();
     if (!last) { notify('Pas de « Doc.return … » où insérer la feature.', true); return; }
     const prev = last[2].trim();
@@ -39,6 +42,7 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
   }
   // Remplace le résultat X du dernier Doc.return par une feature « name = expr(X) » (déplacer…).
   function insertResult(name, expr) {
+    if (mechRefused()) return;
     const last = lastReturn();
     if (!last) { notify('Pas de « Doc.return … » à transformer.', true); return; }
     beforeInsert();

@@ -114,6 +114,7 @@ export class Dialogs {
       key: kind,
       ok: () => {
         if (kind === 'coil' && !(P.pitch > 2 * P.rt)) { this.ctx.notify('Ressort : le pas doit dépasser le diamètre du fil.', true); return false; }
+        if ({ box: ['l', 'w', 'h'], cylinder: ['r', 'h'], sphere: ['r'], torus: ['R', 'rt'], coil: ['R', 'rt', 'pitch'] }[kind].some((k) => !(P[k] > 0)) || (kind === 'torus' && P.rt >= P.R)) { this.ctx.notify(kind === 'torus' && P.rt >= P.R ? 'Tore : le tube doit être plus fin que le rayon de l’axe.' : 'Dimensions : des valeurs strictement positives (une boîte plate ne donne pas de solide).', true); return false; }
         const n = this.ctx.nextIndex(), name = { box: 'boite', cylinder: 'cylindre', sphere: 'sphere', torus: 'tore', coil: 'ressort' }[kind] + n;
         const turn = { z: '', x: ' |> rotate ~axis:Geom.V3.ey ~deg:90.', y: ' |> rotate ~axis:Geom.V3.ex ~deg:(-90.)' }[P.axis]; // l'axe z amené sur x ou y
         const at = P.pos.x || P.pos.y || P.pos.z ? ` |> translate ${v3(P.pos.x, P.pos.y, P.pos.z)}` : '';
@@ -247,7 +248,7 @@ export class Dialogs {
       const pts = sk.loops.length ? sk.loops.flat() : sk.circles, f = sk.frame;
       const c = pts.reduce((a, p) => ({ x: a.x + p.x / pts.length, y: a.y + p.y / pts.length }), { x: 0, y: 0 });
       const origin = f.origin.clone().addScaledVector(f.x, c.x).addScaledVector(f.y, c.y);
-      this.gizmo = distanceHandle(this.ctx.viewport, { origin, dir: f.z, value: P.h, onChange: (v) => {
+      this.gizmo = distanceHandle(this.ctx.viewport, { origin, dir: f.z, value: P.h, onClick: (e) => regionClick?.(e), onChange: (v) => {
         if (v < 0 && P.dir === 'one') { P.dir = 'flip'; dirSel.value = 'flip'; } else if (v > 0 && P.dir === 'flip') { P.dir = 'one'; dirSel.value = 'one'; }
         P.h = Math.abs(v); hIn.value = String(P.h); preview();
       }, onType: (x) => {

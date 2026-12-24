@@ -51,9 +51,10 @@ test('Chapitre 9, Practice 2 (bouteille) au clic humain', async ({ page }) => {
   await page.keyboard.press('c'); await humanSketch(page, 1, 0); await page.mouse.move(...await sketchPoint(page, 2, 2), { steps: 3 }); await type(9);
   await page.locator('[data-tool=rect]').click(); for (const p of [[-0.5, -2.6], [-10.6, 2.6], [-8, -1.2], [-12, 1.2]]) await humanSketch(page, ...p);
   await page.keyboard.press('e'); await expect(page.locator('#dialog')).toContainText('EXTRUSION');
-  for (const q of [[-6, 0], [-2.2, 1.5], [3.5, -1.5]]) await humanClick(page, await worldPoint(page, [...q, 78]));
+  await page.locator('#gizmo-field').click({ clickCount: 3 }); await page.keyboard.type('4.5');
+  for (const q of [[-6, -1.6], [-2.2, 1.5], [3.5, -1.5]]) await humanClick(page, await worldPoint(page, [...q, 78]));
   await expect(page.locator('#dialog .drow', { hasText: 'Régions' }).locator('input:checked')).toHaveCount(3);
-  await page.locator('#gizmo-field').click({ clickCount: 3 }); await page.keyboard.type('4.5'); await shot(page, 'cmp9-bouteille-4-languette'); await ok();
+  await expect(page.locator('#gizmo-field')).toHaveValue('4.5'); await shot(page, 'cmp9-bouteille-4-languette'); await ok();
   await home('cmp9-bouteille-5-bouteille');
 
   const s = await exportStl(page), hits = (o, d) => rayHits(s.tris, o, d);
