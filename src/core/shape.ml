@@ -1,6 +1,7 @@
 type takeoff = Loft_smooth.takeoff = { weight : float; angle : float }
 
-type t = { id : int; v : view }
+(* [ghost] : le solide d'une étape désactivée ; [v] est alors [Empty]. *)
+type t = { id : int; v : view; ghost : t option }
 
 and view =
   | Empty
@@ -37,6 +38,7 @@ type key =
   | KCavity of float * Geom.Frame.t list * int
   | KSweep of int * Geom.V3.t list
   | KMesh of string
+  | KGhost of int
 
 let key = function
   | Empty -> KEmpty
@@ -56,20 +58,23 @@ let key = function
   | Sweep (p, path) -> KSweep (Profile.id p, path)
   | Mesh m -> KMesh (Digest.string (Marshal.to_string m []))
 
-let empty = { id = 0; v = Empty }
+let empty = { id = 0; v = Empty; ghost = None }
 let table : (key, t) Hashtbl.t = Hashtbl.create 256
 let () = Hashtbl.add table KEmpty empty
 let counter = ref 0
 
-let mk v =
-  let k = key v in
+let make k v ghost =
   match Hashtbl.find_opt table k with
   | Some s -> s
   | None ->
       incr counter;
-      let s = { id = !counter; v } in
+      let s = { id = !counter; v; ghost } in
       Hashtbl.add table k s;
       s
+
+let mk v = make (key v) v None
+let suppressed s = match s.ghost with Some _ -> s | None -> make (KGhost s.id) Empty (Some s)
+let original s = s.ghost
 
 let cube ?(center = false) size = mk (Cube { size; center })
 let cylinder ?(center = false) ~r ~h () = mk (Cylinder { r; h; center })

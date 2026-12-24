@@ -6,7 +6,7 @@ let flip p = { p with normal = V3.neg p.normal }
 let pl n p = { normal = V3.normalize n; point = p }
 
 (* Côtés des polygones d'un profil : nom, normale sortante dans le plan du profil, départ, arrivée. *)
-type side = { name : string; m : V2.t; u : V2.t; w : V2.t }
+type side = { name : string; m : V2.t; u : V2.t; w : V2.t; crossed : bool Lazy.t (* le contour se croise *) }
 
 let rec sides sign (p : Profile.t) =
   match Profile.view p with
@@ -17,11 +17,12 @@ let rec sides sign (p : Profile.t) =
         let area = ref 0. in
         Array.iteri (fun i u -> area := !area +. V2.cross u a.((i + 1) mod n)) a;
         let s = if !area >= 0. then sign else -.sign in
+        let crossed = lazy (Loft.crosses ps) in
         let names = match Profile.sides p with [] -> Array.init n (Printf.sprintf "c%d") | l -> Array.of_list l in
         List.init n (fun i ->
             let u = a.(i) and w = a.((i + 1) mod n) in
             let d = V2.sub w u in
-            { name = names.(i); m = V2.v (s *. d.y) (-.s *. d.x); u; w })
+            { name = names.(i); m = V2.v (s *. d.y) (-.s *. d.x); u; w; crossed })
         |> List.filter (fun e -> V2.norm e.m > 1e-12)
   | Union (a, b) | Intersection (a, b) -> sides sign a @ sides sign b
   | Difference (a, b) -> sides sign a @ sides (-.sign) b
@@ -33,30 +34,45 @@ let rec sides sign (p : Profile.t) =
 
 let transform f p = { normal = V3.normalize (Frame.apply_dir f p.normal); point = Frame.apply f p.point }
 
-let under tag l = List.map (fun (n, p) -> ((if n = "" then "" else tag ^ "/" ^ n), p)) l
-let on_planes f l = List.map (fun (n, p) -> (n, f p)) l
+(* Étape désactivée : son solide d'origine, pour que ce qui est posé dessus reste en place. *)
+let source s = Option.value ~default:s (Shape.original s)
+let is_empty s = match Shape.view s with Empty -> true | _ -> false
+
+(* Face de l'arbre ; [live] : pas dans une étape désactivée. Les noms comptent les deux, pour ne pas
+   changer de face quand on désactive une étape ; les numéros, seulement les vivantes. *)
+type face = { n : string; p : plane; live : bool; crossed : bool Lazy.t }
+
+let face (n, p) = { n; p; live = true; crossed = lazy false }
+let under tag l = List.map (fun x -> if x.n = "" then x else { x with n = tag ^ "/" ^ x.n }) l
+let on_planes f l = List.map (fun x -> { x with p = f x.p }) l
 
 let rec named (s : Shape.t) =
+  match Shape.original s with
+  | Some o -> List.map (fun x -> { x with live = false }) (named o)
+  | None -> node s
+
+and node s =
   match Shape.view s with
   | Cube { size; center } ->
       let o = if center then V3.scale (-0.5) size else V3.zero in
       let hi = V3.add o size in
-      [ ("bas", pl (V3.neg V3.ez) o); ("haut", pl V3.ez hi); ("avant", pl (V3.neg V3.ey) o);
+      List.map face [ ("bas", pl (V3.neg V3.ez) o); ("haut", pl V3.ez hi); ("avant", pl (V3.neg V3.ey) o);
         ("arriere", pl V3.ey hi); ("gauche", pl (V3.neg V3.ex) o); ("droite", pl V3.ex hi) ]
   | Cylinder { h; center; _ } ->
       let z0 = if center then -.h /. 2. else 0. in
-      [ ("bas", pl (V3.neg V3.ez) (V3.v 0. 0. z0)); ("haut", pl V3.ez (V3.v 0. 0. (z0 +. h))) ]
+      List.map face [ ("bas", pl (V3.neg V3.ez) (V3.v 0. 0. z0)); ("haut", pl V3.ez (V3.v 0. 0. (z0 +. h))) ]
   | Extrude { profile; h; twist; scale_top; taper } ->
       let ends = [ ("bas", pl (V3.neg V3.ez) V3.zero); ("haut", pl V3.ez (V3.v 0. 0. h)) ] in
+      let ends = List.map face ends in
       if twist <> 0. || scale_top <> 1. || taper <> 0. then ends
-      else ends @ List.map (fun { name; m; u; _ } -> (name, pl (V3.v m.x m.y 0.) (V3.v u.x u.y 0.))) (sides 1. profile)
+      else ends @ List.map (fun { name; m; u; crossed; _ } -> { (face (name, pl (V3.v m.x m.y 0.) (V3.v u.x u.y 0.))) with crossed }) (sides 1. profile)
   | Revolve { profile; deg } ->
       (* Le profil (x, y) tourne autour de z : un côté parallèle à x balaie un plan z = y. *)
       let flat { name; m; u; _ } =
         if Float.abs m.x < 1e-9 *. Float.abs m.y then Some (name, pl (V3.v 0. 0. m.y) (V3.v 0. 0. u.y)) else None
       in
       let a = deg *. Float.pi /. 180. in
-      List.filter_map flat (sides 1. profile)
+      List.map face @@ List.filter_map flat (sides 1. profile)
       @ (if Float.abs deg >= 360. then []
          else
            (* Angle négatif : la matière est de l'autre côté des deux plans de bout. *)
@@ -70,7 +86,7 @@ let rec named (s : Shape.t) =
       let f1, _ = List.nth l (n - 1) in
       if n < 2 then []
       else
-        [ ("debut", pl (V3.neg (out f0 (V3.sub (org 1) (org 0)))) (Frame.origin f0));
+        List.map face [ ("debut", pl (V3.neg (out f0 (V3.sub (org 1) (org 0)))) (Frame.origin f0));
           ("fin", pl (out f1 (V3.sub (org (n - 1)) (org (n - 2)))) (Frame.origin f1)) ]
   | Cavity { t; openings; body } ->
       let is_open p =
@@ -94,7 +110,7 @@ let rec named (s : Shape.t) =
         on_planes (fun p -> { normal = V3.normalize (div p.normal); point = mul p.point }) (named c)
   | Empty | Sphere _ | Loft { sections = []; _ } | Sweep _ | Mesh _ -> []
 
-let planes s = List.map snd (named s)
+let planes s = List.filter_map (fun x -> if x.live then Some x.p else None) (named s)
 let same ?(eps = 1e-4) p q = V3.dist p.normal q.normal < eps && Float.abs (V3.dot q.normal (V3.sub q.point p.point)) < eps
 
 let frame_of_plane p =
@@ -109,14 +125,16 @@ let frame_of_plane p =
   Frame.make ~origin ~x ~z:n
 
 let frame s k =
-  if Shape.equal s Shape.empty then Frame.world
+  let s = source s in
+  if is_empty s then Frame.world
   else
   match List.nth_opt (planes s) k with
   | Some p when k >= 0 -> frame_of_plane p
   | _ -> invalid_arg (Printf.sprintf "Face.frame : pas de face %d" k)
 
 let distance f s k =
-  if Shape.equal s Shape.empty then 0.
+  let s = source s in
+  if is_empty s then 0.
   else
   match List.nth_opt (planes s) k with
   | Some p when k >= 0 -> V3.dot (V3.sub p.point (Frame.origin f)) (Frame.z_axis f)
@@ -164,8 +182,10 @@ let vertices p =
 
 let numbered l = List.mapi (fun i v -> (string_of_int i, v)) l
 
-(* Sommets nommés des faces, dans l'ordre de [planes]. *)
-let rec named_corners (s : Shape.t) : (string * V3.t) list list =
+(* Sommets nommés des faces, dans l'ordre de [named]. *)
+let rec all_corners (s : Shape.t) : (string * V3.t) list list =
+  let named_corners = all_corners in
+  match Shape.original s with Some o -> all_corners o | None ->
   let map f = List.map (List.map (fun (n, v) -> (n, f v))) in
   match Shape.view s with
   | Cube { size; center } ->
@@ -204,11 +224,15 @@ let rec named_corners (s : Shape.t) : (string * V3.t) list list =
   | Scale (k, c) ->
       if k.x = 0. || k.y = 0. || k.z = 0. then []
       else map (fun (v : V3.t) -> V3.v (k.x *. v.x) (k.y *. v.y) (k.z *. v.z)) (named_corners c)
-  | Revolve _ | Cavity _ -> List.map (fun _ -> []) (planes s) (* numéros alignés sur [planes] ; sommets non calculés *)
+  | Revolve _ | Cavity _ -> List.map (fun _ -> []) (named s) (* alignés sur [named] ; sommets non calculés *)
   | Empty | Sphere _ | Loft { sections = []; _ } | Sweep _ | Mesh _ -> []
 
 
+let named_corners s =
+  List.concat (List.map2 (fun x c -> if x.live then [ c ] else []) (named s) (all_corners s))
+
 let corners s k =
+  let s = source s in
   match List.nth_opt (named_corners s) k with
   | Some c when k >= 0 -> List.map snd c
   | _ -> invalid_arg (Printf.sprintf "Face.corners : pas de face %d" k)
@@ -225,7 +249,7 @@ let corner_y s k i = (corner s k i).y
 (* ---------- Par nom ---------- *)
 
 let names s =
-  let l = named s and seen = Hashtbl.create 64 in
+  let l = List.map (fun x -> (x.n, x.p)) (named s) and seen = Hashtbl.create 64 in
   List.iter
     (fun (n, p) ->
       match Hashtbl.find_opt seen n with
@@ -233,7 +257,10 @@ let names s =
       | Some (Some q) when not (same q p) -> Hashtbl.replace seen n None
       | Some _ -> ())
     l;
-  List.map (fun (n, _) -> if n = "" then Some "" else Option.map (fun _ -> n) (Hashtbl.find seen n)) l
+  List.filter_map
+    (fun { n; live; _ } ->
+      if not live then None else Some (if n = "" then Some "" else Option.map (fun _ -> n) (Hashtbl.find seen n)))
+    (named s)
 
 let ends_with ~suffix n =
   let a = String.length n and b = String.length suffix in
@@ -259,7 +286,8 @@ let split_side l name =
   | _ -> []
 
 let locate fn s name =
-  let l = named s in
+  let faces = named s in
+  let l = List.map (fun x -> (x.n, x.p)) faces in
   let fail why =
     let known = List.sort_uniq compare (List.filter (( <> ) "") (List.map fst l)) in
     let shown = List.filteri (fun i _ -> i < 12) known in
@@ -276,17 +304,23 @@ let locate fn s name =
                 (fun () -> List.filter (fun (n, _) -> ends_with ~suffix:("/" ^ name) n) l);
                 (fun () -> split_side l name) ] in
   if name = "" then fail "pas de face"
-  else match List.find_map (fun f -> pick (f ())) first with Some p -> p | None -> fail "pas de face"
+  else match List.find_map (fun f -> pick (f ())) first with
+    | None -> fail "pas de face"
+    | Some p ->
+        (* Contour croisé (cotes incompatibles avec le dessin) : ses côtés n'ont plus de dehors. *)
+        if List.exists (fun x -> x.p == p && Lazy.force x.crossed) faces then
+          invalid_arg (Printf.sprintf "Face.%s : le contour de la face « %s » se croise avec ces cotes" fn name);
+        p
 
-let is_empty s = match Shape.view s with Empty -> true | _ -> false
-let on s name = if is_empty s then Frame.world else frame_of_plane (locate "on" s name)
+let gone s = is_empty (source s)
+let on s name = if gone s then Frame.world else frame_of_plane (locate "on" s name)
 
 let upto f s name =
-  if is_empty s then 0. else V3.dot (V3.sub (locate "upto" s name).point (Frame.origin f)) (Frame.z_axis f)
+  if gone s then 0. else V3.dot (V3.sub (locate "upto" s name).point (Frame.origin f)) (Frame.z_axis f)
 
 let point fn s face corner =
   let p = locate fn s face in
-  let l = List.combine (named s) (named_corners s) in
+  let l = List.combine (List.map (fun x -> (x.n, x.p)) (named s)) (all_corners s) in
   let is_named (n, _) = n = face || ends_with ~suffix:("/" ^ face) n in
   let on_plane = List.filter (fun ((_, q), _) -> same p q) l in
   let find l = List.concat_map (fun (_, cs) -> List.filter (fun (n, _) -> n = corner) cs) l in
@@ -302,5 +336,5 @@ let point fn s face corner =
       if List.for_all (fun (_, w) -> V3.dist v w < 1e-6) r then Frame.apply (Frame.inverse (frame_of_plane p)) v
       else fail "plusieurs sommets"
 
-let point_x s face corner = if is_empty s then 0. else (point "point_x" s face corner).x
-let point_y s face corner = if is_empty s then 0. else (point "point_y" s face corner).y
+let point_x s face corner = if gone s then 0. else (point "point_x" s face corner).x
+let point_y s face corner = if gone s then 0. else (point "point_y" s face corner).y

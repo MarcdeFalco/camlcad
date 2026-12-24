@@ -69,7 +69,8 @@ let%expect_test "[@@suppress] : la feature reste au journal et rend le vide" =
           Printf.printf "%s %s supprimée=%b deps=[%s]\n" f.f_name (pp_loc f.f_loc) f.f_suppressed
             (String.concat ";" (List.map string_of_int f.f_deps)))
         j.features;
-      Printf.printf "r = a - vide : %b\n" (Shape.equal r Shape.((List.hd j.features).f_shape - empty));
+      Printf.printf "r = a - vide : %b\n"
+        (match Shape.view r with Difference (a, t) -> Shape.equal a (List.hd j.features).f_shape && Shape.view t = Empty | _ -> false);
   [%expect {|
     a test/test_ppx.ml:59:4-46 supprimée=false deps=[]
     t test/test_ppx.ml:60:4-60 supprimée=true deps=[]

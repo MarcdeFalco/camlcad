@@ -43,7 +43,7 @@ let json s =
   "\"" ^ Buffer.contents b ^ "\""
 
 (* Pour l'éditeur et les tests, pas pour écrire une pièce. *)
-let internal = [ "id"; "equal"; "hash"; "view"; "subterms"; "pp"; "compare" ]
+let internal = [ "id"; "equal"; "hash"; "view"; "subterms"; "suppressed"; "original"; "pp"; "compare" ]
 
 let vals src =
   let n = String.length src in
