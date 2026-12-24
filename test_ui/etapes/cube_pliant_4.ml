@@ -312,12 +312,12 @@ let model : Cad_mech.Assembly.t Doc.t =
   let%feat resultat52 = Shape.(resultat46 - texte52) in
   let avant = Part.make ~color:(150, 100, 190) "avant" resultat52
       ~ports:[ ("repere", Geom.Frame.world) ] in
-  let texte_1 = Part.make ~color:(200, 30, 30) ~ports:[ ("repere", Geom.Frame.world) ] "texte 1" texte47 in
-  let texte_2 = Part.make ~color:(200, 30, 30) ~ports:[ ("repere", Geom.Frame.world) ] "texte 2" texte48 in
-  let texte_3 = Part.make ~color:(200, 30, 30) ~ports:[ ("repere", Geom.Frame.world) ] "texte 3" texte49 in
-  let texte_4 = Part.make ~color:(200, 30, 30) ~ports:[ ("repere", Geom.Frame.world) ] "texte 4" texte50 in
-  let texte_5 = Part.make ~color:(200, 30, 30) ~ports:[ ("repere", Geom.Frame.world) ] "texte 5" texte51 in
-  let texte_6 = Part.make ~color:(200, 30, 30) ~ports:[ ("repere", Geom.Frame.world) ] "texte 6" texte52 in
+  let texte_1 = Part.make ~color:(200, 30, 30) ~ports:[ ("repere", Geom.Frame.world) ] "texte 1" Shape.(texte47 * resultat9) in
+  let texte_2 = Part.make ~color:(200, 30, 30) ~ports:[ ("repere", Geom.Frame.world) ] "texte 2" Shape.(texte48 * resultat40) in
+  let texte_3 = Part.make ~color:(200, 30, 30) ~ports:[ ("repere", Geom.Frame.world) ] "texte 3" Shape.(texte49 * resultat42) in
+  let texte_4 = Part.make ~color:(200, 30, 30) ~ports:[ ("repere", Geom.Frame.world) ] "texte 4" Shape.(texte50 * resultat27) in
+  let texte_5 = Part.make ~color:(200, 30, 30) ~ports:[ ("repere", Geom.Frame.world) ] "texte 5" Shape.(texte51 * resultat44) in
+  let texte_6 = Part.make ~color:(200, 30, 30) ~ports:[ ("repere", Geom.Frame.world) ] "texte 6" Shape.(texte52 * resultat46) in
   Doc.return
     (Assembly.assemble
        [ fond; droite; couvercle; gauche; arriere; avant; texte_1; texte_2; texte_3; texte_4; texte_5; texte_6 ]

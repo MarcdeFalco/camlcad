@@ -43,7 +43,7 @@ test('texte dans une police, sur deux lignes, et lettre incrustée d’une autre
   await expect(page.locator('#status')).not.toHaveClass(/err/);
   await page.getByRole('button', { name: 'Terminer le composant' }).click(); await page.locator('#home').click(); await page.waitForTimeout(400); await shot(page, '435-incrustation-faite');
   const c = await code(page);
-  expect(c).toContain('Part.make ~color:(200, 30, 30) ~ports:[ ("repere", Geom.Frame.world) ] "texte B" texte');
+  expect(c).toContain('Part.make ~color:(200, 30, 30) ~ports:[ ("repere", Geom.Frame.world) ] "texte B" Shape.(texte');
   expect(c).toContain('Joint.fixed ~name:"incrustation_texte_b"');
   // À fleur, sans recouvrement : la lettre va de 3,1 à 4.
   const z = await page.evaluate(() => { const s = window.camlcadMech.state, o = s.meshes[1]; o.geometry.computeBoundingBox(); return [o.geometry.boundingBox.min.z, o.geometry.boundingBox.max.z, s.inter.length]; });

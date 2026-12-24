@@ -18,6 +18,23 @@ export function offsetOutline(pts, k) {
   return l.map((p, i) => { const a = nor[(i + n - 1) % n], b = nor[i], c = Math.max(0.1, 1 + a.x * b.x + a.y * b.y); return { x: p.x + (k * (a.x + b.x)) / c, y: p.y + (k * (a.y + b.y)) / c }; });
 }
 
+// Rayon du plus grand disque qui tient dans une région three.js (trous compris) : un contour réduit
+// d'autant disparaît. Grille, puis affinée autour du meilleur point ; au millième près.
+export function inradius(shape) {
+  const { shape: out, holes } = shape.extractPoints(32), rings = [out, ...holes], xs = out.map((p) => p.x), ys = out.map((p) => p.y);
+  const inside = (x, y, l) => { let k = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if ((l[i].y > y) !== (l[j].y > y) && x < ((l[j].x - l[i].x) * (y - l[i].y)) / (l[j].y - l[i].y) + l[i].x) k = !k; return k; };
+  const dist = (x, y) => { let d = Infinity; for (const l of rings) for (let i = 0, j = l.length - 1; i < l.length; j = i++) {
+    const a = l[j], b = l[i], ex = b.x - a.x, ey = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * ex + (y - a.y) * ey) / (ex * ex + ey * ey || 1)));
+    d = Math.min(d, Math.hypot(a.x + t * ex - x, a.y + t * ey - y)); } return d; };
+  const value = (x, y) => (inside(x, y, out) && !holes.some((h) => inside(x, y, h)) ? dist(x, y) : 0);
+  let x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, best = { r: 0, x: x0, y: y0 };
+  for (let pass = 0, n = 40; pass < 6 && w > 1e-4; pass++, n = 10) {
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const x = x0 + (w * i) / n, y = y0 + (h * j) / n, r = value(x, y); if (r > best.r) best = { r, x, y }; }
+    w = (4 * w) / n; h = (4 * h) / n; x0 = best.x - w / 2; y0 = best.y - h / 2;
+  }
+  return best.r;
+}
+
 // P : état du dialogue d'extrusion (h, dir, op, taper) ; changed() : aperçu à refaire.
 export function extrudeMore(d, sk, P, changed) {
   const M = { h2: 5, start: 0, from: null, all: false, thin: 0, side: 'in', off: 0 }, C = dims(M, (k) => { if (k === 'start') M.from = null; if (k === 'thin') sideRow.hidden = !(M.thin > 0); changed(); });
@@ -56,7 +73,12 @@ export function extrudeMore(d, sk, P, changed) {
       return list.flatMap((s) => { const { shape: out, holes } = s.extractPoints(32); return [[out, 1], ...holes.map((h) => [h, -1])].map(([c, k]) => { // un trou s'épaissit dans l'autre sens
         const w = shape(offsetOutline(c, k > 0 ? o : -i), THREE.Shape); w.holes.push(shape(offsetOutline(c, k > 0 ? i : -o), THREE.Path)); return w; }); });
     },
-    error() {
+    // list : les régions choisies (aperçu, avant décalage).
+    error(list = []) {
+      if (M.off < 0 && list.length) {
+        const r = Math.min(...list.map(inradius));
+        if (-M.off >= r - 1e-3) return `Décalage du contour : réduit de ${String(-M.off).replace('.', ',')} mm, le contour disparaît. Réduisez-le de moins de ${String(Math.round(r * 100) / 100).replace('.', ',')} mm.`;
+      }
       if (P.dir === 'two' && !(M.h2 > 0) && !M.all) return 'Deux côtés : la seconde distance doit être positive.';
       if (M.all && (P.op === 'join' || P.op === 'new')) return 'Traversant : choisissez Couper ou Intersection.';
       if (P.taper && (M.all || M.thin > 0 || P.dir === 'two')) return 'Dépouille : seulement d’un côté, à une distance donnée, sans paroi mince.';

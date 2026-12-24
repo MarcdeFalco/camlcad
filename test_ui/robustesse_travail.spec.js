@@ -210,3 +210,19 @@ test('texte incrusté en couleur puis 3MF : l’assemblage en couleurs, pas la p
   await expect(page.locator('#export-filaments span')).toHaveText(['1', '2']);
   expect(got).toHaveLength(0);
 });
+
+test('texte incrusté plus épais que la plaque : les lettres s’arrêtent à la plaque, rien ne dépasse dessous', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click(); // 20 × 20 × 10
+  await page.getByRole('button', { name: 'OK' }).click(); await expect.poll(() => triangles(page)).toBe(12);
+  await cmd(page, 'Texte'); await clickAt(page, await worldPoint(page, [10, 10, 10]));
+  await page.locator('#dialog .drow', { hasText: 'Texte' }).locator('input, textarea').first().fill('AB');
+  await page.locator('#dialog .drow', { hasText: 'Épaisseur' }).locator('input').first().fill('15');
+  await page.locator('#dialog .drow', { hasText: 'Opération' }).locator('select').selectOption({ label: 'Incrustation (couleur)' });
+  await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(page.locator('#status')).toContainText('2 pièces');
+  await page.getByRole('button', { name: 'Terminer le composant' }).click();
+  await expect.poll(() => page.evaluate(() => window.camlcadMech.state?.meshes.length)).toBe(2);
+  const z = await page.evaluate(() => { const o = window.camlcadMech.state.meshes[1]; o.geometry.computeBoundingBox(); return [o.geometry.boundingBox.min.z, o.geometry.boundingBox.max.z]; });
+  expect(z[0]).toBeCloseTo(0, 4); expect(z[1]).toBeCloseTo(10, 4); // à travers la plaque, à fleur des deux côtés
+});
