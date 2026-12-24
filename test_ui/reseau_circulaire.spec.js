@@ -12,10 +12,10 @@ test('réseau circulaire d’esquisse et menu du clic droit', async ({ page }) =
   await page.locator('[data-tool=point]').click();
   await clickSketch(page, -8, 0);
   await page.locator('[data-tool=circle]').click();
-  await clickSketch(page, 2, 0); await clickSketch(page, 4.5, 0);
+  await clickSketch(page, 4, 0); await clickSketch(page, 6.5, 0); // à 4 mm de l'origine : hors de son accroche
   // Sélection : le cercle, puis (Maj) le centre du réseau.
   await page.locator('[data-tool=select]').click();
-  await clickSketch(page, 2, -2.5); // bas du cercle
+  await clickSketch(page, 4, -2.5); // bas du cercle
   await page.keyboard.down('Shift'); await clickSketch(page, -8, 0); await page.keyboard.up('Shift');
   await page.getByRole('button', { name: 'Réseau circulaire' }).click();
   await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.type('6'); await page.keyboard.press('Enter');
