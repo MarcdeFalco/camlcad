@@ -102,7 +102,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `importer.spec.js` | Black Book ch. 1 : STL binaire choisi au sélecteur de fichiers, corps importé (volume), revenu après rechargement |
 | `coupe.spec.js` | Black Book ch. 8 (Section Analysis) : flèche tirée, aire tranchée, plan sur une face cliquée, épaisseur mesurée dans la coupe ; mécanisme coupé en mouvement, masse et centre de gravité par matière |
 | `eclater_images.spec.js` | Black Book ch. 10 : vue éclatée le long d'un axe (pièces disjointes), animée, exportée en images et en vidéo ; course du mécanisme en 24 images |
-| `importer_maillage.spec.js` | 3MF exporté puis réinséré (volume), 3MF compressé en pouces à objet composé et symétrique, STL abîmé réparé, maillage ouvert montré, refusé, bouché sur demande, fichier tronqué |
+| `importer_maillage.spec.js` | 3MF exporté puis réinséré (volume), 3MF compressé en pouces à objet composé et symétrique, STL abîmé réparé, maillage ouvert montré, refusé, bouché sur demande, fichier tronqué ; fichier absent du navigateur redemandé |
 | `importer_maillage.spec.js` | 3MF exporté puis réinséré (volume), 3MF compressé en pouces à objet composé et symétrique, STL abîmé réparé, maillage ouvert montré, refusé, bouché sur demande, fichier tronqué |
 | `importer_dessin.spec.js` | Black Book ch. 2 (Insert SVG, DXF) : plaque SVG à coins ronds, trou et lumière en Béziers, oblong DXF en pouces avec blocs, extrudés (volumes calculés) ; gros dessin extrudé d'un bloc ; dessin sans trait refusé |
 | `exemplaires.spec.js` | Impression 3D : 4 puis 16 équerres en grille, encombrement, écart, STL à 4 × les triangles |
