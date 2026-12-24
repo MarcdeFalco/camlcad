@@ -12,7 +12,7 @@ me=$(cksum < "$0")
 mkdir -p "$1" && cd "$1"
 rm -rf node_modules entries cm package.json package-lock.json
 echo '{"private":true}' > package.json
-npm install --silent --no-audit --no-fund three@0.170.0 manifold-3d@3.2.1 codemirror@6.0.1 \
+npm install --silent --no-audit --no-fund three@0.170.0 manifold-3d@3.5.5 codemirror@6.0.1 \
   @codemirror/commands@6.11.2 @codemirror/language@6.13.1 @codemirror/legacy-modes@6.5.5 \
   @codemirror/lint@6.9.8 @codemirror/state@6.7.6 @codemirror/view@6.44.5 esbuild@0.28.2
 mkdir -p entries
