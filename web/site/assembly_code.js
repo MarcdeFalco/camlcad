@@ -94,6 +94,10 @@ export function parseJoint(text) {
   return { kind: m[1], name: lab('name') ? unquote(lab('name')) : null, limits: lim, init: n(lab('init')), pitch: n(lab('pitch')), a: ends[0][1], pa: ends[0][2], b: ends[1][1], pb: ends[1][2] };
 }
 
+const flo = (x) => { const s = String(Number(Number(x).toFixed(4))); return /[.e]/.test(s) ? s : s + '.'; };
+export const num = (x) => (Number(x) < 0 ? `(${flo(x)})` : flo(x));
+export const jointCode = (j) => `Joint.${j.kind} ~name:${JSON.stringify(j.name)}${j.pitch != null ? ` ~pitch:${num(j.pitch)}` : ''}${j.limits ? ` ~limits:(${j.limits.map(num).join(', ')})` : ''}${j.init != null ? ` ~init:${num(j.init)}` : ''} Part.(${j.a} @: ${JSON.stringify(j.pa)}) Part.(${j.b} @: ${JSON.stringify(j.pb)})`;
+
 // ---------- Réécritures ----------
 const COLORS = ['(140, 154, 168)', '(220, 120, 40)', '(60, 130, 210)', '(80, 170, 90)', '(200, 70, 70)', '(150, 100, 190)', '(210, 170, 50)', '(70, 170, 170)'];
 export const nextColor = (code) => COLORS[partDefs(code).length % COLORS.length];

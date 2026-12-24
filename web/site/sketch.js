@@ -31,7 +31,7 @@ export class SketchEditor extends SketchMarks {
     this.plane = plane; this.planeCode = planeCode; this.editing = editing; this.faceLoops = faceLoops;
     this.pts = []; this.lines = []; this.circles = []; this.arcs = []; this.ellipses = []; this.cons = []; this.loops = [];
     if (data) Object.assign(this, structuredClone(data));
-    this.tool = 'rect'; this.chain = null; this.pending = null; this.hover = null; this.sel = []; this.dof = null; this.error = null; this.asking = null; this.code = null;
+    this.tool = 'rect'; this.chain = null; this.pending = null; this.hover = null; this.sel = []; this.dof = null; this.error = null; this.asking = null; this.code = null; this.busy = 0;
     this.show();
     if (data) this.changed();
   }
@@ -70,7 +70,7 @@ export class SketchEditor extends SketchMarks {
 
   // Retire l'esquisse de la vue ; ses données restent pour resume().
   suspend() {
-    const { scene, camera, controls } = this.ctx; this.pendingFinish = null; this.split = false; // fin en attente : pas pour l'esquisse suivante
+    const { scene, camera, controls } = this.ctx; this.pendingFinish = null; this.split = this.early = false; // fin en attente : pas pour l'esquisse suivante
     if (this.group) { scene.remove(this.group); this.group = null; }
     if (this.onCam) controls.removeEventListener('change', this.onCam);
     this.labels().replaceChildren();
@@ -175,7 +175,7 @@ export class SketchEditor extends SketchMarks {
   }
 
   key(e) {
-    if (e.target.closest('input,select,.cm-editor') || typedDims(this, e)) return;
+    if (e.target.closest('input:not([type=checkbox]),select,.cm-editor') || typedDims(this, e)) return;
     if (e.key === 'Escape') {
       // Échap annule le tracé en cours, puis revient à Sélection ; il ne quitte jamais l'esquisse (le travail serait perdu).
       if (this.chain || this.pending != null) { this.dropPending(); this.chain = null; this.redraw(); } else { this.sel = []; if (this.tool !== 'select') this.setTool('select'); else this.redraw(); }
@@ -197,9 +197,10 @@ export class SketchEditor extends SketchMarks {
 
   desc() { return descOf(this); }
 
-  changed() { this.toolError = null; this.ctx.solve(this.desc()); this.redraw(); }
+  changed() { this.toolError = null; this.busy = (this.busy ?? 0) + 1; this.ctx.solve(this.desc()); this.redraw(); }
 
   onSolved(m) {
+    this.busy = Math.max(0, (this.busy ?? 0) - 1);
     if (!this.active) return;
     if (m.ok) {
       m.points.forEach(([x, y], i) => { if (this.pts[i]) { this.pts[i].x = x; this.pts[i].y = y; } });
@@ -207,7 +208,7 @@ export class SketchEditor extends SketchMarks {
       this.dof = m.dof; this.redundant = m.redundant; this.code = m.code; this.error = null;
     } else this.error = m.error;
     this.redraw();
-    if (this.pendingFinish) { const k = this.pendingFinish; this.pendingFinish = null; if (m.ok) { this.split = true; this.finish(k); } } // découpé une fois : pas de nouvelle découpe
+    if (this.pendingFinish && !this.busy) { const k = this.pendingFinish; this.pendingFinish = null; if (m.ok) { this.split = !this.early; this.early = false; this.finish(k); } } // découpé une fois : pas de nouvelle découpe
   }
 
   // Contraintes applicables à la sélection courante.
@@ -292,6 +293,7 @@ export class SketchEditor extends SketchMarks {
 
   // Profil pour l'extrusion : points résolus, boucles et cercles, code let%sketch.
   finish(kind = 'extrude') {
+    if (this.busy && !this.pendingFinish) { this.early = true; this.pendingFinish = kind; return true; } // E juste après une cote : fin dès que l'esquisse est résolue
     if (this.pendingFinish) { this.pendingFinish = kind; return true; } // Terminer puis E aussitôt : la dernière demande l'emporte
     if (['extrude', 'revolve', 'keep'].includes(kind) && !this.error && !this.split && splitIntoFaces(this)) { this.pendingFinish = kind; this.changed(); return true; } // régions du dessin, puis fin après résolution
     const rib = (['rib', 'pipe', 'sweep'].includes(kind) && (this.openLines().length || (kind === 'pipe' && this.pipeSegments().length)) && !this.error) || (kind === 'holes' && this.freePoints().length && !this.error);

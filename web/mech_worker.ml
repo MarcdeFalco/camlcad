@@ -48,7 +48,7 @@ let reply cache ~fail id json timings (a : A.t) =
             let o, tr =
               mesh_msg (E.mesh cache p.shape)
                 [ ("name", str p.name); ("color", color); ("driver", mv); ("root", bool (List.mem p.name (A.roots a)));
-                  ("ports", jsarr (List.map (fun (n, _) -> str n) p.ports)) ]
+                  ("ports", jsarr (List.map (fun (n, f) -> jsobj [ ("name", str n); ("matrix", jsarr (List.map num (Array.to_list (Geom.Frame.to_matrix f)))) ]) p.ports)) ]
             in
             buffers := Js.to_array (Js.Unsafe.coerce tr) |> Array.to_list |> List.rev_append !buffers;
             Js.Unsafe.inject o)

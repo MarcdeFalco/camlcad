@@ -224,3 +224,13 @@ button { font:inherit; color:inherit; }
 /* Palette d'esquisse sous le navigateur : elle ne couvre plus la zone de dessin. */
 #browser #palette { position:static; width:auto; max-height:none; margin:10px 8px; box-shadow:none; }
 #gizmo-field { position:absolute; z-index:6; width:72px; padding:2px 6px; border:1px solid #1f6feb; border-radius:4px; background:#fff; color:#1f6feb; font:12px system-ui, sans-serif; }
+
+/* Assemblages : composant ouvert, accroches d'une liaison, contrôles. */
+#compbar { position:absolute; bottom:56px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px; padding:5px 6px 5px 12px; border:1px solid var(--accent); border-radius:6px; background:var(--panel2); box-shadow:var(--shadow); z-index:3; white-space:nowrap; }
+#compbar button { padding:4px 10px; border:0; border-radius:5px; background:var(--accent); color:#fff; cursor:pointer; }
+body:has([data-tab=sketch]:not([hidden])) #compbar { display:none; } /* rien par-dessus le dessin */
+.tree .row.open-comp { background:var(--accent-soft); font-weight:600; }
+.pickside { margin-left:4px; padding:1px 6px; border:1px solid var(--line); border-radius:4px; background:var(--panel2); cursor:pointer; }
+.pickside.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.inter-list li.bad { color:var(--err); } .inter-list li.good { color:var(--ok); }
+.inter-list button.link { padding:0; border:0; background:none; color:var(--accent); text-align:left; cursor:pointer; text-decoration:underline; }

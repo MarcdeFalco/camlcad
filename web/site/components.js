@@ -1,0 +1,167 @@
+// Composants d'un assemblage (Black Book ch. 7) : créer, ouvrir pour modéliser dedans, copier,
+// renommer, fixer, supprimer. Le composant ouvert est un état de l'éditeur ; tout le reste est
+// écrit dans le code (« let corps = Part.make … », liste de « Assembly.assemble »).
+import * as THREE from 'three';
+import { el } from './timeline.js';
+import { row, num as numField } from './dialogs.js';
+import { partDefs, original, assemblyCall, regionOf, toAssembly, addParts, addJoints, applyChanges, nextColor, removePart, removeItem, setArg, parseJoint, jointCode, num } from './assembly_code.js';
+
+const KEYWORDS = /^(and|as|assert|begin|class|constraint|do|done|downto|else|end|exception|external|false|for|fun|function|functor|if|in|include|inherit|initializer|lazy|let|match|method|module|mutable|new|nonrec|object|of|open|or|private|rec|sig|struct|then|to|true|try|type|val|virtual|when|while|with|mod|land|lor|lxor|lsl|lsr|asr|model|not|ignore)$/;
+// Identifiant OCaml libre tiré d'un nom de pièce.
+export function identFor(code, name) {
+  let s = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  if (!/^[a-z]/.test(s)) s = `piece_${s}`; if (KEYWORDS.test(s)) s += '_p';
+  const used = (x) => new RegExp(`(?<![\\w'"])${x}(?![\\w'"])`).test(code);
+  let id = s; for (let n = 2; used(id); n++) id = `${s}_${n}`;
+  return id;
+}
+// « ~at » d'une matrice de pose : translation seule, ou repère complet.
+export function atCode(m) {
+  const e = m.elements, v = (i) => `(Geom.V3.v ${num(e[i])} ${num(e[i + 1])} ${num(e[i + 2])})`;
+  const rot = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1].some((x, i) => Math.abs(e[i] - x) > 1e-6);
+  return rot ? `(Geom.Frame.make ~origin:${v(12)} ~x:${v(0)} ~z:${v(8)})` : `(Geom.Frame.at ${num(e[12])} ${num(e[13])} ${num(e[14])})`;
+}
+
+export class Components {
+  // ctx : code(), write(nouveau code), mech, dialogs, notify, docName(), opened() (vue à refaire), editJoint(k)
+  constructor(ctx) { this.ctx = ctx; this.active = null; }
+  defs() { return partDefs(this.ctx.code()); }
+  def() { return this.active == null ? null : this.defs().find((d) => d.id === this.active) ?? null; }
+  // Où les commandes de modelage écrivent (voir code_edit.js).
+  target() { return assemblyCall(this.ctx.code()) ? this.def() ?? { error: 'Ouvrez d’abord un composant (double-clic dans le navigateur), ou créez-en un.' } : null; }
+  // Code du composant ouvert (étapes et définition), ou tout le document.
+  text() { const d = this.def(), c = this.ctx.code(); return d ? c.slice(regionOf(c, d).from, d.end) : c; }
+  region() { const d = this.def(); return d ? regionOf(this.ctx.code(), d) : null; }
+  // Journal réduit aux étapes du composant ouvert (les numéros restent ceux du journal).
+  scope(journal) {
+    const r = journal && this.region(); if (!r) return journal;
+    const line = (i) => this.ctx.code().slice(0, i).split('\n').length, a = line(r.from), b = line(r.to);
+    return { ...journal, features: journal.features.filter((f) => f.loc && f.loc.line >= a && f.loc.line < b) };
+  }
+
+  open(id) {
+    const defs = this.defs(), d = defs.find((x) => x.id === id), o = original(defs, d);
+    if (!o?.value) { this.ctx.notify('Ce composant est écrit à la main : modifiez-le dans le code.', true); return; }
+    if (o !== d) this.ctx.notify(`« ${d.name} » est une copie : vous modifiez « ${o.name} », et toutes ses copies avec.`);
+    this.active = o.id; this.ctx.mech.selected.clear(); this.ctx.opened();
+  }
+  byName(name) { return this.defs().find((d) => d.name === name); }
+
+  // Retour à l'assemblage. Une pièce encore libre qui en traverse une autre est posée à côté
+  // (comme on l'écarte à la main avant de l'assembler) ; modélisée en place, elle y reste.
+  async finish() {
+    const d = this.def(), { mech } = this.ctx; this.active = null; this.ctx.opened();
+    if (!d || d.atArg) return;
+    await mech.ask();
+    const s = mech.state, i = mech.index(d.name); if (!s || i < 0 || this.active || mech.grounded(i)) return;
+    if (!s.inter.some((t) => t.startsWith(`${d.name} / `) || t.includes(` / ${d.name} : `))) return;
+    const box = (k) => new THREE.Box3().setFromBufferAttribute(s.meshes[k].geometry.attributes.position).applyMatrix4(s.base[k]);
+    const others = s.meshes.reduce((b, _, k) => (k === i ? b : b.union(box(k))), new THREE.Box3()), dx = Math.ceil(others.max.x - box(i).min.x + 10);
+    const now = this.defs().find((x) => x.id === d.id);
+    if (now && !now.atArg) { this.ctx.write(applyChanges(this.ctx.code(), [setArg(now, null, 'at', `(Geom.Frame.at ${num(dx)} 0. 0.)`)])); this.ctx.refit(); }
+  }
+
+  create() {
+    const { dialogs, notify, docName } = this.ctx, code = this.ctx.code(), asm = assemblyCall(code), n = this.defs().length;
+    if (asm && !asm.parts) { notify('Assemblage écrit avec Assembly.make : ajoutez la pièce dans le code.', true); return; }
+    const empty = !asm && !/let%(feat|sketch)/.test(code), input = (v, id) => el('input', { value: v, id, spellcheck: false });
+    const cur = input(docName() === 'sans titre' ? 'composant 1' : docName(), 'comp-current'), name = input(`composant ${asm ? n + 1 : empty ? 1 : 2}`, 'comp-name');
+    dialogs.open('NOUVEAU COMPOSANT', [...(asm || empty ? [] : [row('Pièce actuelle', cur)]), row('Nom', name),
+      el('div', { className: 'hint', textContent: 'Le composant s’ouvre : esquissez et extrudez dedans, puis « Terminer le composant ».' })], {
+      key: 'component',
+      ok: () => {
+        const nm = name.value.trim(), first = cur.value.trim(); let c = this.ctx.code();
+        if (!nm || (!asm && !empty && (!first || first === nm)) || this.byName(nm)) { notify('Composant : un nom différent pour chaque pièce.', true); return false; }
+        if (!asm) { const f = empty ? nm : first; const id = identFor(c, f); c = toAssembly(c, id, f); if (!c) { notify('Le code ne finit pas par « Doc.return … » : écrivez l’assemblage dans le code.', true); return false; } this.active = id; }
+        if (!empty || asm) { const id = identFor(c, nm); c = applyChanges(c, addParts(c, [{ id, def: `Part.make ~color:${nextColor(c)} ${JSON.stringify(nm)} Shape.empty` }])); this.active = id; }
+        this.ctx.mech.selected.clear(); this.ctx.write(c);
+      },
+    });
+    name.select();
+  }
+
+  // Copie des composants choisis, avec leurs liaisons mutuelles, à côté de l'assemblage.
+  copy() {
+    const { mech, dialogs, notify } = this.ctx, s = mech.state, code = this.ctx.code(), call = assemblyCall(code);
+    const names = s ? s.parts.map((p) => p.name).filter((x) => mech.selected.has(x)) : [];
+    if (!names.length) { notify('Choisissez d’abord un ou plusieurs composants (Ctrl-clic pour plusieurs).', true); return; }
+    const defs = this.defs(), src = names.map((x) => defs.find((d) => d.name === x));
+    if (!call?.parts || src.some((d) => !d)) { notify('Composant écrit à la main : copiez-le dans le code.', true); return; }
+    const P = { n: 1 };
+    dialogs.open('COPIER', [row('Composants', el('span', { className: 'hint', textContent: names.join(', ') })), row('Exemplaires', numField(1, (v) => { P.n = Math.max(1, Math.min(20, Math.round(v))); }, { step: 1, min: 1 })),
+      el('div', { className: 'hint', textContent: 'Les liaisons entre les composants copiés suivent ; la forme reste celle de l’original.' })], {
+      key: 'copy',
+      ok: () => {
+        const box = new THREE.Box3(); mech.group.updateMatrixWorld(true); s.meshes.forEach((o) => box.expandByObject(o));
+        const sel = new THREE.Box3(); names.forEach((x) => sel.expandByObject(s.meshes[mech.index(x)]));
+        const inner = call.jointItems.map((it) => parseJoint(it.text)).filter((j) => j && src.some((d) => d.id === j.a) && src.some((d) => d.id === j.b));
+        let c = code; const taken = new Set([...defs.map((d) => d.name)]), jn = new Set([...code.matchAll(/~name:"([^"]+)"/g)].map((m) => m[1])), made = [];
+        const free = (set, x) => { const b = x.replace(/[ _]\d+$/, ''), sep = /\s|^[^_]*$/.test(x) ? ' ' : '_'; let k = 2; while (set.has(`${b}${sep}${k}`)) k++; set.add(`${b}${sep}${k}`); return `${b}${sep}${k}`; };
+        for (let q = 0; q < P.n; q++) {
+          const dx = Math.ceil(box.max.x - sel.min.x + 10 + q * (sel.max.x - sel.min.x + 10)), ids = new Map(), out = [], done = new Set();
+          for (const d of src) {
+            const nm = free(taken, d.name), id = identFor(`${c} ${[...ids.values()].join(' ')}`, nm); ids.set(d.id, id); made.push(nm);
+            // La première pièce de chaque groupe relié mène les autres : elle seule a une place.
+            let at = ''; if (!done.has(d.id)) { const g = new Set([d.id]); for (let z = -1; z !== g.size;) { z = g.size; for (const j of inner) if (g.has(j.a) || g.has(j.b)) { g.add(j.a); g.add(j.b); } } g.forEach((x) => done.add(x)); at = ` ~at:${atCode(s.base[mech.index(d.name)].clone().premultiply(new THREE.Matrix4().makeTranslation(dx, 0, 0)))}`; }
+            out.push({ id, def: `Part.copy${at} ${JSON.stringify(nm)} ${original(defs, d).id}` });
+          }
+          c = applyChanges(c, addParts(c, out));
+          c = applyChanges(c, addJoints(c, inner.map((j) => jointCode({ ...j, name: free(jn, j.name), a: ids.get(j.a), b: ids.get(j.b) }))));
+        }
+        mech.selected = new Set(made); this.ctx.write(c); this.ctx.refit();
+      },
+    });
+  }
+
+  rename(d) {
+    const i = el('input', { value: d.name, spellcheck: false });
+    this.ctx.dialogs.open('RENOMMER LE COMPOSANT', [row('Nom', i)], { key: 'comp-rename', ok: () => {
+      const nm = i.value.trim(); if (!nm || (nm !== d.name && this.byName(nm))) { this.ctx.notify('Ce nom est vide ou déjà pris.', true); return false; }
+      const now = this.byName(d.name); if (now) this.ctx.write(applyChanges(this.ctx.code(), [{ from: now.nameArg.from, to: now.nameArg.to, insert: JSON.stringify(nm) }]));
+    } });
+    i.select();
+  }
+  color(d) {
+    const p = this.ctx.mech.state.parts[this.ctx.mech.index(d.name)]?.color ?? [140, 154, 168], i = el('input', { type: 'color', value: `#${p.map((x) => x.toString(16).padStart(2, '0')).join('')}` });
+    this.ctx.dialogs.open('COULEUR DU COMPOSANT', [row('Couleur', i)], { key: 'comp-color', ok: () => {
+      const h = parseInt(i.value.slice(1), 16), now = this.byName(d.name);
+      if (now) this.ctx.write(applyChanges(this.ctx.code(), [setArg(now, now.colorArg, 'color', `(${h >> 16}, ${(h >> 8) & 255}, ${h & 255})`)]));
+    } });
+  }
+  ground(d) {
+    const code = this.ctx.code(), c = assemblyCall(code);
+    if (c) this.ctx.write(applyChanges(code, [c.ground ? { from: c.ground.from, to: c.ground.to, insert: d.id } : { from: c.head, to: c.head, insert: ` ~ground:${d.id}` }]));
+  }
+  remove(d) {
+    const r = removePart(this.ctx.code(), d.id); if (r.error) { this.ctx.notify(r.error, true); return; }
+    this.ctx.mech.selected.delete(d.name); this.ctx.write(applyChanges(this.ctx.code(), r.changes));
+    this.ctx.notify(`« ${d.name} » supprimé${r.joints ? `, avec ${r.joints} liaison${r.joints > 1 ? 's' : ''}` : ''} (Ctrl+Z pour annuler).`);
+  }
+  removeJoint(k) { const code = this.ctx.code(), c = assemblyCall(code); this.ctx.write(applyChanges(code, [removeItem(code, c.jointItems, k)])); }
+
+  select(name, multi) {
+    const { mech } = this.ctx, sel = mech.selected, had = sel.has(name);
+    if (!multi) sel.clear(); if (name != null) { if (had && multi) sel.delete(name); else sel.add(name); }
+    mech.paint(); this.ctx.rerender();
+  }
+
+  // Dossiers « Composants » et « Liaisons » du navigateur (tl : Timeline).
+  folders(tl) {
+    const { mech } = this.ctx, s = mech.state; if (!s) return [];
+    const defs = this.defs(), code = this.ctx.code(), c = assemblyCall(code), fixed = s.parts.findIndex((p) => p.root), act = this.def();
+    const parts = s.parts.map((p, i) => {
+      const d = defs.find((x) => x.name === p.name), li = tl.leaf(i === fixed ? '⏚' : '⬢', p.name, {
+        cls: act && act.name === p.name ? 'open-comp' : mech.selected.has(p.name) ? 'sel' : '', sub: act && act.name === p.name ? 'ouvert' : i === fixed ? 'fixe' : mech.grounded(i) ? '' : 'libre',
+        title: 'Clic : choisir (Ctrl : plusieurs) · double-clic : ouvrir pour modéliser dedans · clic droit : actions',
+        onclick: (e) => this.select(p.name, e.ctrlKey || e.metaKey), ondblclick: () => (d ? this.open(d.id) : this.ctx.notify('Pièce écrite à la main : modifiez-la dans le code.', true)) });
+      if (d) li.firstChild.oncontextmenu = (e) => { e.preventDefault(); if (!mech.selected.has(p.name)) this.select(p.name); tl.popup([['Ouvrir', () => this.open(d.id)], ['Copier…', () => this.copy()], ['Renommer…', () => this.rename(d)], ['Couleur…', () => this.color(d)], ...(i === fixed ? [] : [['Rendre fixe', () => this.ground(d)]]), ['Supprimer', () => this.remove(d)]], e.clientX, e.clientY); };
+      return li;
+    });
+    const js = (c?.jointItems ?? []).map((it, k) => ({ k, j: parseJoint(it.text) })).filter(({ j }) => j?.name).map(({ j, k }) => {
+      const li = tl.leaf({ fixed: '⚓', revolute: '↻', prismatic: '⇔', screw: '⌇' }[j.kind], j.name, { title: 'Double-clic : modifier · clic droit : actions', ondblclick: () => this.ctx.editJoint(k) });
+      li.firstChild.oncontextmenu = (e) => { e.preventDefault(); tl.popup([['Modifier…', () => this.ctx.editJoint(k)], ['Supprimer', () => this.removeJoint(k)]], e.clientX, e.clientY); };
+      return li;
+    });
+    return [tl.folder('mech', `Composants (${parts.length})`, parts), ...(js.length ? [tl.folder('joints', `Liaisons (${js.length})`, js)] : [])];
+  }
+}

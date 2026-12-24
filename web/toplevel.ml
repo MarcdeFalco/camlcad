@@ -7,7 +7,7 @@
            {kind:"pull", id, part, point, origin, dir} (pièce tirée : point du repère de la pièce, rayon de la souris → "pose")
            {kind:"rims", id}                  (cercles de chaque pièce où accrocher une liaison)
            {kind:"gaps", id, search}          (jeux sous search mm entre pièces, à la pose courante)
-           {kind:"pick", id, point:[x,y,z]}   (feature sous un point de la surface)
+           {kind:"pick", id, point:[x,y,z], only} (feature sous un point de la surface ; only : ids admis, ou null)
            {kind:"export3mf", id}             (dernier résultat ; mécanisme : pièces à la pose courante)
            {kind:"edit", id, code, op, fid, index?, value?, name?, on?}
              (réécrit [code] pour la feature [fid] du dernier journal, voir Cad.Source_edit ;
@@ -17,7 +17,7 @@
    sortie  {kind:"ready", ms}
            {kind:"result", id, ok, journal, error, vertices, triangles, timings}
            {kind:"feature", id, fid, vertices, triangles}
-           mécanisme : {kind:"result", mode:"mech", parts:[{name, color, driver, root, ports, vertices, triangles}],
+           mécanisme : {kind:"result", mode:"mech", parts:[{name, color, driver, root, ports:[{name, matrix}], vertices, triangles}],
                        coords:[{name, lo, hi, unit}], links:[{name, kind, a, b, loop}], matrices, interferences, pose}
            {kind:"pose", id, ok, matrices, interferences (null : pas recalculées), pose, error}
            {kind:"rims", id, parts:[[{center, normal, r, feature, index}]]}
@@ -282,7 +282,7 @@ let sketch id (o : Js.Unsafe.any) =
 (* Sélection : la feature dont la surface passe le plus près du point (à moins
    de 0,5 mm) ; à
    égalité (surface commune), la plus élémentaire (moins de dépendances). *)
-let pick id (p : Geom.V3.t) =
+let pick id ?only (p : Geom.V3.t) =
   let fid =
     match !last_journal with
     | None -> -1
@@ -293,7 +293,7 @@ let pick id (p : Geom.V3.t) =
         in
         List.fold_left
           (fun best (f : Cad.Doc.feature_info) ->
-            if f.f_suppressed then best
+            if f.f_suppressed || (match only with Some l -> not (List.mem f.f_id l) | None -> false) then best
             else match best with Some (k, _) when k <= key f -> best | _ -> Some (key f, f.f_id))
           None j.features
         |> Option.fold ~none:(-1) ~some:(fun ((d, _, _), fid) -> if d > 50. then -1 else fid)
@@ -317,7 +317,12 @@ let () =
          | "sketch" -> sketch id (Js.Unsafe.get d "sketch")
          | "edit" -> edit id d
          | "pick" ->
-             pick id (to_vec (Js.Unsafe.get d "point"))
+             let ids : Js.number Js.t Js.js_array Js.t Js.Opt.t Js.Optdef.t = Js.Unsafe.get d "only" in
+             let only =
+               Option.bind (Js.Optdef.to_option ids) Js.Opt.to_option
+               |> Option.map (fun a -> Array.to_list (Js.to_array a) |> List.map (fun x -> int_of_float (Js.float_of_number x)))
+             in
+             pick id ?only (to_vec (Js.Unsafe.get d "point"))
          | "feature" -> feature id (int_of_float (Js.float_of_number (Js.Unsafe.get d "fid")))
          | "file" (* STL importé, lu par Cad_export.Stl.of_file "nom" *) ->
              let name = Filename.concat (Sys.getcwd ()) (Js.to_string (Js.Unsafe.get d "name")) in

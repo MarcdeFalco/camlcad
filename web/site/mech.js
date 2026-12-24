@@ -41,6 +41,19 @@ export class Mech {
     this.onPose(m);
     if (!vp.fitted && !this.only) { this.fit(); vp.fitted = true; }
   }
+  // Ouvre un composant (ou revient à l'assemblage : null) sans réévaluer.
+  open(name) { if (!this.state) return; this.stop(); this.only = this.state.parts.some((p) => p.name === name) ? name : null; this.place(); this.frameGroup(); this.paint(); }
+  index(name) { return this.state?.parts.findIndex((p) => p.name === name) ?? -1; }
+  // Pièces reliées à la pièce i par des liaisons (elle comprise).
+  cluster(i) {
+    const out = new Set([i]), l = this.state.links;
+    for (let n = -1; n !== out.size;) { n = out.size; for (const { a, b } of l) if (out.has(a) || out.has(b)) { out.add(a); out.add(b); } }
+    return out;
+  }
+  // Le groupe de la pièce i est-il tenu par la pièce fixe ? (elle est la première des racines)
+  grounded(i) { return this.cluster(i).has(this.state.parts.findIndex((p) => p.root)); }
+  // Déplacement provisoire de pièces (aperçu d'une liaison, pièce libre glissée) : Map i → matrice.
+  shiftParts(m) { if (this.state) { this.state.extra = m; this.place(); } }
   fit() { this.group.updateMatrixWorld(true); this.ctx.viewport.fit(this.state.meshes); }
   // Composant ouvert : la vue est dans son repère ; les autres pièces, à leur place autour de lui,
   // transparentes. Sinon le repère du monde.
@@ -56,6 +69,7 @@ export class Mech {
   onPose(m) {
     this.inflight = false;
     if (this.next) { const f = this.next; this.next = null; this.post(f); }
+    const w = this.waiting ?? []; this.waiting = []; setTimeout(() => w.forEach((f) => f(m)));
     const s = this.state;
     if (!s) return;
     if (!m.ok) { s.inter = [m.error]; this.refresh(); return; }
@@ -77,7 +91,8 @@ export class Mech {
     const mid = centers.reduce((a, c) => a.add(c), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, centers.length));
     s.meshes.forEach((o, i) => {
       const off = centers[i].clone().sub(mid).multiplyScalar(this.explode ?? 0);
-      o.matrix.copy(s.base[i]).premultiply(new THREE.Matrix4().makeTranslation(off.x, off.y, off.z));
+      o.matrix.copy(s.base[i]); if (s.extra?.has(i)) o.matrix.premultiply(s.extra.get(i));
+      o.matrix.premultiply(new THREE.Matrix4().makeTranslation(off.x, off.y, off.z));
       o.matrixWorldNeedsUpdate = true;
     });
   }
@@ -97,16 +112,6 @@ export class Mech {
     return true;
   }
 
-  // Interférences (Black Book ch. 8, Interference) : les paires de pièces qui se chevauchent à
-  // la pose courante, listées ; les pièces en cause sont rougies tant que le dialogue est ouvert.
-  interPanel() {
-    if (!this.state) return;
-    this.showInter = true;
-    this.ctx.dialogs.open('INTERFÉRENCES', [el('ul', { id: 'inter-list', className: 'inter-list' }),
-      el('div', { className: 'hint', textContent: 'À la pose courante (Mouvement pour en changer).' })], { key: 'inter', okLabel: 'Fermer', cancel: false });
-    this.ctx.dialogs.ctx.onCloseExtra = () => { this.showInter = false; this.paint(); };
-    this.paint();
-  }
   paint() {
     const s = this.state; if (!s) return;
     const pairs = (s.inter ?? []).map((t) => /^(.+) \/ (.+) : ([\d.]+) mm³$/.exec(t)).filter(Boolean);
@@ -128,6 +133,8 @@ export class Mech {
   // Un seul message en route : le dernier demandé remplace celui qui attend.
   post(f) { if (this.inflight) { this.next = f; return; } this.inflight = true; f(); }
   send(d, check = false) { this.post(() => this.ctx.pose(d, check)); }
+  // Pose demandée avec contrôle ; promesse de la réponse (ou du prochain résultat d'évaluation).
+  ask(d = new Map()) { return new Promise((ok) => { (this.waiting ??= []).push(ok); this.send(d, true); }); }
 
   // Panneau « Mouvement » (dialogue de droite).
   panel() {

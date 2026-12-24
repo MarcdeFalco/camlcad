@@ -1,0 +1,113 @@
+// Accroches d'une liaison dans la vue (Black Book ch. 7, Joint Origin) : sous le curseur, le
+// centre d'un cercle (Cad.Rim), d'une face plane, un sommet ou un milieu d'arête. Chaque accroche
+// est un repère (z : axe de la liaison) et le code qui le retrouve quand les paramètres changent.
+import * as THREE from 'three';
+import { planarFace, faceLoops, frameOfPlane, faceRef, loopCircle } from './planes.js';
+import { atCode } from './components.js';
+import { num } from './assembly_code.js';
+
+const NEAR = 14; // pixels
+const toMatrix = (f, o = f.origin) => new THREE.Matrix4().makeBasis(f.x, f.y, f.z).setPosition(o);
+const vec = (a) => new THREE.Vector3(...a);
+export const flipCode = (c) => (/^Geom\.Frame\.flip \(([\s\S]*)\)$/.exec(c)?.[1] ?? `Geom.Frame.flip (${c})`);
+export const flipMatrix = (m) => m.clone().multiply(new THREE.Matrix4().makeRotationX(Math.PI));
+
+// Facette d'une surface courbe : un voisin fait avec elle un petit angle.
+function curved(mesh, f) {
+  const V = mesh.vertices, T = mesh.triangles, p = (i) => new THREE.Vector3(V[3 * i], V[3 * i + 1], V[3 * i + 2]), own = new Set(f.tris);
+  for (const t of f.tris) for (let k = 0; k < 3; k++) {
+    const i = T[3 * t + k], j = T[3 * t + ((k + 1) % 3)];
+    for (const u of mesh.edges.get(i < j ? `${i},${j}` : `${j},${i}`)) if (!own.has(u)) {
+      const a = p(T[3 * u]), n = p(T[3 * u + 1]).sub(a).cross(p(T[3 * u + 2]).sub(a)).normalize(), c = n.dot(f.plane.n);
+      if (c > Math.cos((25 * Math.PI) / 180) && c < 1 - 1e-6) return true;
+    }
+  }
+  return false;
+}
+
+export class JointSnap {
+  // ctx : mech, viewport, requestRims(), features(nom de pièce) (étapes du journal de cette pièce)
+  constructor(ctx) { this.ctx = ctx; this.rims = null; this.onPick = null; this.glyph = null; this.marks = []; }
+  get active() { return this.onPick != null; }
+  // Attend un clic ; onPick({ part, code, matrix, label }).
+  start(onPick) { this.onPick = onPick; if (!this.rims) this.ctx.requestRims(); }
+  pause() { this.onPick = null; this.show(null); }
+  stop() { this.pause(); this.clearMarks(); }
+  reset() { this.rims = null; if (this.active) this.ctx.requestRims(); }
+  onRims(m) { this.rims = m.parts.map((l) => l.map((c) => ({ ...c, center: vec(c.center), normal: vec(c.normal) }))); this.kept = new Map(); }
+
+  // Cercles vraiment présents sur la pièce finie : au moins trois sommets du maillage dessus.
+  circles(i) {
+    if (!this.rims?.[i]) return [];
+    if (!this.kept.has(i)) {
+      const V = this.ctx.mech.state.parts[i].vertices, d = new THREE.Vector3();
+      this.kept.set(i, this.rims[i].filter((c) => {
+        let n = 0;
+        for (let k = 0; k < V.length && n < 3; k += 3) { d.set(V[k], V[k + 1], V[k + 2]).sub(c.center); const h = d.dot(c.normal); if (Math.abs(h) < 0.02 && Math.abs(Math.sqrt(Math.max(0, d.lengthSq() - h * h)) - c.r) < 0.02) n++; }
+        return n >= 3;
+      }));
+    }
+    return this.kept.get(i);
+  }
+
+  find(e) {
+    const { mech, viewport: vp } = this.ctx, s = mech.state; if (!s) return null;
+    const hit = vp.ray(e).intersectObjects(s.meshes.filter((o) => o.visible), false)[0]; if (!hit) return null;
+    const o = hit.object, i = o.userData.part, mesh = s.parts[i], P = o.worldToLocal(hit.point.clone());
+    const h = vp.renderer.domElement.clientHeight, pxmm = h / (2 * Math.tan(THREE.MathUtils.degToRad(vp.camera.fov / 2)) * hit.distance);
+    const f = planarFace(mesh, hit.faceIndex), n = f.plane.n;
+    let best = null; const offer = (score, make) => { if (!best || score < best.score) best = { score, make }; };
+    const rim = (c) => () => {
+      const m = toMatrix(frameOfPlane(c.normal, c.center), c.center), code = `Rim.frame ${c.feature} ${c.index}`, back = c.normal.dot(n) < -0.9;
+      return { code: back ? flipCode(code) : code, matrix: back ? flipMatrix(m) : m, r: c.r, label: `cercle ⌀${num(2 * c.r).replace(/\.$/, '')} de ${c.feature}` };
+    };
+    const at = (X, label) => () => {
+      const ref = faceRef(this.ctx.features(mesh.name), f.plane), fr = ref?.frame ?? frameOfPlane(n, f.plane.p), d = X.clone().sub(fr.origin), x = d.dot(fr.x), y = d.dot(fr.y), m = toMatrix(fr, X.clone());
+      const sh = [['x', x], ['y', y]].filter(([, v]) => Math.abs(v) > 5e-5).map(([k, v]) => ` ~${k}:${num(v)}`).join('');
+      return { code: ref ? ref.code + (sh ? ` |> Geom.Frame.shift${sh}` : '') : atCode(m).slice(1, -1), matrix: m, label };
+    };
+    for (const c of this.circles(i)) {
+      const d = P.clone().sub(c.center), hz = d.dot(c.normal), q = d.clone().addScaledVector(c.normal, -hz), rad = q.length();
+      const dist = Math.hypot(rad - c.r, hz), wall = Math.abs(rad - c.r) < 0.05 + 0.02 * c.r && Math.abs(n.dot(c.normal)) < 0.2;
+      if (dist * pxmm < NEAR / 0.7) offer(dist * pxmm * 0.7, rim(c));
+      else if (wall) offer(1e3 + Math.abs(hz), rim(c)); // flanc d'un cylindre : son bord le plus proche
+      else if (d.length() * pxmm < NEAR && Math.abs(hz) < 0.02) offer(d.length() * pxmm, rim(c));
+    }
+    if (!best || best.score < 1e3) {
+      const flat = !curved(mesh, f);
+      if (flat) {
+        const loops = faceLoops(mesh, f), W = (p) => f.frame.origin.clone().addScaledVector(f.frame.x, p.x).addScaledVector(f.frame.y, p.y), round = loops.map(loopCircle);
+        loops.forEach((l, k) => { if (!round[k]) l.forEach((p, q) => { const a = W(p), b = W(l[(q + 1) % l.length]), m = a.clone().add(b).multiplyScalar(0.5); offer(1 + P.distanceTo(a) * pxmm, at(a, 'sommet')); offer(1 + P.distanceTo(m) * pxmm, at(m, 'milieu d’arête')); }); });
+        if (best && best.score > NEAR) best = null;
+        // Ailleurs sur la face : son centre (celui du cercle si elle est ronde).
+        if (!best && loops.length) {
+          const c0 = round[0], C = c0 ? W(c0.c) : centroid(loops[0], W), same = c0 && this.circles(i).find((c) => c.center.distanceTo(C) < 0.02 && Math.abs(Math.abs(c.normal.dot(n)) - 1) < 1e-4);
+          offer(NEAR, same ? rim(same) : at(C, 'centre de la face'));
+        }
+      }
+    }
+    return best && { part: i, object: o, ...best.make() };
+  }
+
+  move(e) { if (this.active) this.show(this.find(e)); }
+  click(e) { const p = this.find(e); if (!p) return false; this.show(null); this.onPick(p); return true; }
+
+  // Repère dessiné : cercle, flèche z, trait x ; de taille constante à l'écran.
+  draw(p, color) {
+    const { viewport: vp } = this.ctx, M = p.object.matrixWorld.clone().multiply(p.matrix), o = new THREE.Vector3().setFromMatrixPosition(M);
+    const k = (o.distanceTo(vp.camera.position) * 2 * Math.tan(THREE.MathUtils.degToRad(vp.camera.fov / 2)) * 14) / vp.renderer.domElement.clientHeight;
+    const pts = [], seg = (a, b) => pts.push(...a, ...b), ring = (r) => { for (let i = 0; i < 48; i++) { const a = (i * Math.PI) / 24, b = ((i + 1) * Math.PI) / 24; seg([r * Math.cos(a), r * Math.sin(a), 0], [r * Math.cos(b), r * Math.sin(b), 0]); } };
+    ring(k); if (p.r) ring(p.r); seg([0, 0, 0], [0, 0, 3 * k]); seg([0, 0, 3 * k], [0.4 * k, 0, 2.3 * k]); seg([0, 0, 3 * k], [-0.4 * k, 0, 2.3 * k]); seg([0, 0, 0], [1.6 * k, 0, 0]);
+    const g = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true }));
+    g.matrixAutoUpdate = false; g.matrix.copy(M); g.renderOrder = 6; vp.scene.add(g); return g;
+  }
+  drop(g) { if (g) { this.ctx.viewport.scene.remove(g); g.geometry.dispose(); g.material.dispose(); } }
+  show(p) { this.drop(this.glyph); this.glyph = p ? this.draw(p, 0xff7a00) : null; this.hover = p; }
+  clearMarks() { this.marks.forEach((g) => this.drop(g)); this.marks = []; }
+  mark(ps) { this.clearMarks(); this.marks = ps.filter(Boolean).map((p) => this.draw(p, 0x1f6feb)); }
+}
+function centroid(l, W) {
+  let A = 0, x = 0, y = 0;
+  l.forEach((p, i) => { const q = l[(i + 1) % l.length], c = p.x * q.y - q.x * p.y; A += c; x += (p.x + q.x) * c; y += (p.y + q.y) * c; });
+  return W({ x: x / (3 * A), y: y / (3 * A) });
+}

@@ -2,7 +2,7 @@
 // perçage, pousser/tirer, congé et chanfrein d'arête (deux faces).
 import * as THREE from 'three';
 import * as feats from './dialogs_features.js';
-import { faceLoops, frameCode } from './planes.js';
+import { faceLoops, frameCode, loopCircle } from './planes.js';
 import { textDialog } from './dialogs_text.js';
 
 export class FaceCommands {
@@ -12,10 +12,16 @@ export class FaceCommands {
     const { dialogs } = ctx, mesh = () => ctx.mesh();
     // « Traversant » : jusqu'au point de la pièce le plus loin sous la face, plus 1 mm.
     const through = (p, n) => { const V = mesh().vertices; let d = 0; for (let i = 0; i < V.length; i += 3) d = Math.max(d, (p.x - V[i]) * n.x + (p.y - V[i + 1]) * n.y + (p.z - V[i + 2]) * n.z); return Math.ceil(Math.round((d + 1) * 1e3) / 1e3); }; // arrondi : le point cliqué est à 1e-6 près sur la face
+    // Clic près du centre d'un bord rond de la face : perçage concentrique (accroche de 12 pixels).
+    const centred = (hit, f) => {
+      const { camera, renderer } = dialogs.ctx.viewport, mm = (12 * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * hit.distance) / renderer.domElement.clientHeight, W = (c) => f.frame.origin.clone().addScaledVector(f.frame.x, c.x).addScaledVector(f.frame.y, c.y);
+      const cs = faceLoops(mesh(), f).map(loopCircle).filter(Boolean).map(({ c }) => W(c)).sort((a, b) => a.distanceTo(hit.point) - b.distanceTo(hit.point));
+      return cs.length && cs[0].distanceTo(hit.point) < mm ? cs[0] : hit.point.clone();
+    };
     const edge = (kind) => this.start('Cliquez la première face de l’arête', (h1, f1) =>
       setTimeout(() => this.start('Cliquez la seconde face de l’arête', (h2, f2) => feats.edgeFinish(dialogs, kind, f1, faceLoops(mesh(), f1), f2, faceLoops(mesh(), f2), mesh()))));
     this.commands = {
-      hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => feats.hole(dialogs, hit.point.clone(), f.frame, through(hit.point, f.frame.z))),
+      hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => { const p = centred(hit, f); feats.hole(dialogs, p, f.frame, through(p, f.frame.z)); }),
       presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => feats.pressPull(dialogs, f, faceLoops(mesh(), f))),
       fillet: () => edge('fillet'), chamfer: () => edge('chamfer'),
       thread: () => feats.threadRod(dialogs),

@@ -1,86 +1,127 @@
-// Liaisons d'assemblage à la souris (Black Book ch. 7, « Joint ») : deux pièces du code
-// (« let x = Part.make … "nom" »), un port de chacune, un type ; OK ajoute la liaison à la
-// liste de « Assembly.make ~ground:… [ … ] ». Le code reste la source.
+// Liaison (Black Book ch. 7, « Joint ») et lien de mouvement. On clique un point d'accroche sur
+// chaque pièce (joint_snap.js) ou on choisit des ports déjà nommés ; la pièce libre vient en place
+// tout de suite, OK écrit les ports et la liaison dans le code.
+import * as THREE from 'three';
 import { el } from './timeline.js';
 import { choice, row } from './dialogs.js';
+import { partsInCode, partDefs, original, assemblyCall, applyChanges, addJoints, portFor, parseJoint, jointCode, num } from './assembly_code.js';
+import { flipCode, flipMatrix } from './joint_snap.js';
+import { identFor } from './components.js';
 
-// Pièces définies dans le code : identifiant OCaml, nom, ports.
-export function partsInCode(code) {
-  const out = [];
-  for (const m of code.matchAll(/let\s+([a-z_][\w']*)\s*=\s*Part\.make\b/g)) {
-    const end = code.indexOf('\n  in', m.index), def = code.slice(m.index, end < 0 ? undefined : end);
-    const name = /"([^"]+)"\s*(?:\(|Shape|\w)/.exec(def.replace(/~ports:\s*\[[^\]]*\]/, '')) ?? /"([^"]+)"/.exec(def);
-    const ports = [...(/~ports:\s*\[([^\]]*)\]/.exec(def)?.[1] ?? '').matchAll(/\(\s*"([^"]+)"\s*,/g)].map((x) => x[1]);
-    out.push({ id: m[1], name: name ? name[1] : m[1], ports });
-  }
-  return out;
-}
+const KINDS = { revolute: 'Pivot (rotation)', prismatic: 'Glissière (translation)', fixed: 'Encastrement', screw: 'Vis (rotation et avance)' };
+const STEM = { fixed: 'encastrement', revolute: 'pivot', prismatic: 'glissiere', screw: 'vis' };
+const PICK = '\u0000pick';
 
-// Position du « ] » qui ferme la liste des liaisons de Assembly.make (ou -1).
-export function jointsListEnd(code) {
-  const m = /Assembly\.make[^[]*?~ground:\s*[a-z_][\w']*\s*\[/.exec(code);
-  if (!m) return -1;
-  let depth = 1;
-  for (let i = m.index + m[0].length; i < code.length; i++) {
-    if (code[i] === '[') depth++;
-    if (code[i] === ']' && --depth === 0) return i;
-  }
-  return -1;
-}
+// a : { dialogs, notify, code(), write(code), mech, snap } ; k : liaison à modifier (rang), ou rien.
+export function jointDialog(a, k = null) {
+  const { dialogs: d, mech, snap } = a, code = a.code(), call = assemblyCall(code), parts = partsInCode(code);
+  if (!call || parts.length < 2) { a.notify('Il faut au moins deux composants à relier.', true); return; }
+  const old = k == null ? null : parseJoint(call.jointItems[k].text);
+  const legacy = call.kind === 'make' && !old, first = legacy ? parts.filter((p) => p.ports.length) : [];
+  // Une extrémité : pièce (identifiant), port nommé ou accroche cliquée.
+  const S = { a: { id: old?.a ?? first[0]?.id ?? null, port: old?.pa ?? first[0]?.ports[0] ?? null, pick: null }, b: { id: old?.b ?? first[1]?.id ?? null, port: old?.pb ?? first[1]?.ports[0] ?? null, pick: null } };
+  const P = { kind: old?.kind ?? 'revolute', z: 0, deg: 0, flip: false }; let side = old ? null : 'a', between = null;
+  const part = (id) => parts.find((p) => p.id === id), index = (id) => (id ? mech.index(part(id).name) : -1);
+  const matrix = (q) => { const e = S[q]; if (e.pick) return e.pick.matrix; const m = mech.state?.parts[index(e.id)]?.ports.find((p) => p.name === e.port)?.matrix; return m ? new THREE.Matrix4().fromArray(m) : null; };
 
-const KINDS = { revolute: 'Pivot (rotation)', prismatic: 'Glissière (translation)', fixed: 'Encastrement' };
-
-// view : l'éditeur de code ; changed() : réévaluer.
-export function jointDialog(d, view, changed) {
-  const code = view.state.doc.toString();
-  const insert = (j) => {
-    const doc = view.state.doc.toString(), end = jointsListEnd(doc), open = doc.lastIndexOf('[', end);
-    const empty = !doc.slice(open + 1, end).trim();
-    view.dispatch({ changes: { from: end, insert: `${empty ? ' ' : ';\n      '}${j} ` } }); changed();
+  // ---------- Contrôles ----------
+  const cells = { a: { part: el('span'), port: el('span') }, b: { part: el('span'), port: el('span') } };
+  const hint = el('div', { className: 'hint', id: 'joint-hint' });
+  const fill = () => {
+    for (const q of ['a', 'b']) {
+      const e = S[q], c = cells[q], ports = e.id ? part(e.id).ports : [];
+      c.part.replaceChildren(choice({ ...(e.id ? {} : { '': '—' }), ...Object.fromEntries(parts.map((p) => [p.id, p.name])) }, e.id ?? '', (v) => { Object.assign(e, { id: v, pick: null, port: part(v).ports[0] ?? null }); fill(); }),
+        Object.assign(el('button', { className: 'pickside' + (side === q ? ' on' : ''), textContent: '◎', title: 'Cliquer l’accroche dans la vue' }), { onclick: () => aim(q) }));
+      c.port.replaceChildren(choice({ ...(e.pick ? { [PICK]: e.pick.label } : e.port ? {} : { '': 'cliquez dans la vue' }), ...Object.fromEntries(ports.map((x) => [x, x])) }, e.pick ? PICK : e.port ?? '', (v) => { if (v !== PICK) Object.assign(e, { port: v || null, pick: null }); fill(); }));
+    }
+    hint.textContent = between ? 'Entre deux faces : cliquez la seconde face de la même pièce.' : side ? `Cliquez dans la vue l’accroche de la pièce ${side === 'a' ? 1 : 2} : bord rond, face, sommet ou milieu d’arête.` : S.a.id && S.b.id && linked() && !old ? 'Ces pièces sont déjà reliées : la liaison fermera une boucle, résolue à l’OK.' : 'Vérifiez l’aperçu : « Retourner » si la pièce est à l’envers.';
+    preview();
   };
-  const parts = partsInCode(code).filter((p) => p.ports.length);
-  if (parts.length < 2 || jointsListEnd(code) < 0) { d.ctx.notify('Il faut un Assembly.make et au moins deux pièces à ports dans le code.', true); return; }
-  const P = { kind: 'revolute', a: parts[0].id, pa: parts[0].ports[0], b: parts[1].id, pb: parts[1].ports[0], name: '' };
-  const portSel = (side) => {
-    const part = parts.find((p) => p.id === P[side]);
-    if (!part.ports.includes(P['p' + side])) P['p' + side] = part.ports[0];
-    return choice(Object.fromEntries(part.ports.map((x) => [x, x])), P['p' + side], (v) => { P['p' + side] = v; });
+  const aim = (q) => { side = q; between = null; snap.start(onPick); fill(); };
+  const onPick = (p) => {
+    const nm = mech.state.parts[p.part].name, own = parts.find((x) => x.name === nm), other = S[side === 'a' ? 'b' : 'a'];
+    if (!own) { a.notify('Pièce écrite à la main : nommez un port dans le code.', true); return; }
+    if (other.id === own.id && (other.pick || other.port)) { a.notify('Une liaison relie deux pièces différentes : cliquez l’autre pièce.', true); return; }
+    if (two.checked) {
+      if (!between || between.part !== p.part) { between = p; fill(); return; }
+      const A = between, z = new THREE.Vector3().setFromMatrixColumn(A.matrix, 2), o = new THREE.Vector3().setFromMatrixPosition(A.matrix), h = new THREE.Vector3().setFromMatrixPosition(p.matrix).sub(o).dot(z) / 2;
+      p = { ...A, r: null, code: `Geom.Frame.between (${A.code}) (${p.code})`, matrix: A.matrix.clone().setPosition(o.addScaledVector(z, h)), label: 'milieu de deux faces' }; between = null; two.checked = false;
+    }
+    Object.assign(S[side], { id: own.id, pick: p });
+    if (side === 'b' && !old) { P.flip = true; flip.checked = true; } // face contre face
+    side = side === 'a' && !(S.b.pick || S.b.port) ? 'b' : null; if (!side) snap.pause();
+    fill();
   };
-  const pa = el('span'), pb = el('span');
-  const refresh = () => { pa.replaceChildren(portSel('a')); pb.replaceChildren(portSel('b')); };
-  const partChoice = (side) => choice(Object.fromEntries(parts.map((p) => [p.id, p.name])), P[side], (v) => { P[side] = v; refresh(); });
-  const name = el('input', { value: '', placeholder: 'automatique', className: 'noenter' });
-  // Limites et position initiale (ch. 7, Joint Limits ; Rest position) : vides = libres.
-  const field = (id) => el('input', { type: 'number', step: 'any', placeholder: '—', id, className: 'noenter' });
-  const lo = field('joint-lo'), hi = field('joint-hi'), init = field('joint-init');
-  const lit = (x) => { const s = String(Number(x)); return /[.e]/.test(s) ? s : s + '.'; }, litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
-  const unit = () => (P.kind === 'prismatic' ? 'mm' : '°');
-  d.open('LIAISON', [
-    row('Type', choice(KINDS, P.kind, (v) => { P.kind = v; })),
-    row('Pièce 1', partChoice('a')), row('Port 1', pa),
-    row('Pièce 2', partChoice('b')), row('Port 2', pb),
-    row('Nom', name),
-    row('Limites', lo, el('span', { className: 'unit', textContent: 'à' }), hi),
-    row('Position initiale', init),
+  const field = (id, v = '', ph = '—') => el('input', { type: 'number', step: 'any', placeholder: ph, id, className: 'noenter', value: v ?? '' });
+  const name = el('input', { value: old?.name ?? '', placeholder: 'automatique', className: 'noenter' });
+  const lo = field('joint-lo', old?.limits?.[0]), hi = field('joint-hi', old?.limits?.[1]), init = field('joint-init', old?.init), pitch = field('joint-pitch', old?.pitch ?? 1);
+  const off = field('joint-offset', '', '0'), ang = field('joint-angle', '', '0'), flip = el('input', { type: 'checkbox', id: 'joint-flip' }), two = el('input', { type: 'checkbox', id: 'joint-between' });
+  off.oninput = () => { P.z = Number(off.value) || 0; preview(); }; ang.oninput = () => { P.deg = Number(ang.value) || 0; preview(); };
+  flip.onchange = () => { P.flip = flip.checked; preview(); }; two.onchange = () => { between = null; if (!side) side = S.a.pick ? 'b' : 'a'; if (two.checked) snap.start(onPick); fill(); };
+  init.oninput = () => preview();
+  const unit = () => (P.kind === 'prismatic' ? 'mm' : '°'), moving = [row('Limites', lo, el('span', { className: 'unit', textContent: 'à' }), hi), row('Position initiale', init)], pas = row('Pas', pitch, el('span', { className: 'unit', textContent: 'mm/tour' }));
+  const shape = () => { for (const r of moving) r.hidden = P.kind === 'fixed'; pas.hidden = P.kind !== 'screw'; };
+
+  // ---------- Aperçu : le groupe qui n'est pas tenu par la pièce fixe vient en place ----------
+  const linked = () => { const i = index(S.a.id), j = index(S.b.id); return i >= 0 && j >= 0 && mech.cluster(i).has(j); };
+  const has = (i) => i.value.trim() !== '' && Number.isFinite(Number(i.value));
+  function preview() {
+    if (!mech.state) return;
+    const i = index(S.a.id), j = index(S.b.id), A = i >= 0 && matrix('a'), B = j >= 0 && matrix('b'); let moved = null;
+    if (A && B && i !== j && !linked()) {
+      const B2 = P.flip ? flipMatrix(B) : B, q = has(init) && P.kind !== 'fixed' ? Number(init.value) : 0, turn = P.deg + (P.kind === 'prismatic' ? 0 : q), run = P.z + (P.kind === 'prismatic' ? q : P.kind === 'screw' ? (q / 360) * Number(pitch.value) : 0);
+      const wa = mech.state.base[i].clone().multiply(A).multiply(new THREE.Matrix4().makeTranslation(0, 0, run)).multiply(new THREE.Matrix4().makeRotationZ((turn * Math.PI) / 180)), wb = mech.state.base[j].clone().multiply(B2);
+      const free = mech.grounded(j) ? i : j, D = free === j ? wa.multiply(wb.invert()) : wb.multiply(wa.invert());
+      moved = new Map([...mech.cluster(free)].map((x) => [x, D]));
+    }
+    mech.shiftParts(moved); mech.group.updateMatrixWorld(true);
+    const at = (q, x) => { const m = x >= 0 && matrix(q); return m ? { matrix: m, r: S[q].pick?.r, object: mech.state.meshes[x] } : null; };
+    snap.mark([at('a', i), at('b', j)]);
+  }
+
+  d.open(old ? 'MODIFIER LA LIAISON' : 'LIAISON', [
+    row('Type', choice(KINDS, P.kind, (v) => { P.kind = v; shape(); preview(); })),
+    row('Pièce 1', cells.a.part), row('Port 1', cells.a.port), row('Pièce 2', cells.b.part), row('Port 2', cells.b.port),
+    row('Entre 2 faces', two), row('Retourner', flip), row('Décalage', off, el('span', { className: 'unit', textContent: 'mm' })), row('Angle', ang, el('span', { className: 'unit', textContent: '°' })),
+    pas, ...moving, row('Nom', name), hint,
   ], {
     key: 'joint',
     ok: () => {
-      if (P.a === P.b) { d.ctx.notify('Liaison : deux pièces différentes.', true); return false; }
-      const nm = name.value.trim() || `${P.kind === 'fixed' ? 'encastrement' : P.kind === 'revolute' ? 'pivot' : 'glissiere'}_${parts.find((p) => p.id === P.b).name}`;
-      const moving = P.kind !== 'fixed', has = (i) => i.value.trim() !== '' && Number.isFinite(Number(i.value));
-      if (moving && has(lo) !== has(hi)) { d.ctx.notify('Liaison : donnez les deux limites, ou aucune.', true); return false; }
-      if (moving && has(lo) && !(Number(lo.value) < Number(hi.value))) { d.ctx.notify(`Liaison : limite basse < limite haute (${unit()}).`, true); return false; }
-      const opts = (moving && has(lo) ? ` ~limits:(${litp(lo.value)}, ${litp(hi.value)})` : '') + (moving && has(init) ? ` ~init:${litp(init.value)}` : '');
-      insert(`Joint.${P.kind} ~name:${JSON.stringify(nm)}${opts} Part.(${P.a} @: ${JSON.stringify(P.pa)}) Part.(${P.b} @: ${JSON.stringify(P.pb)})`);
+      const bad = (t) => { a.notify(`Liaison : ${t}`, true); return false; };
+      if (!S.a.id || !S.b.id || !(S.a.pick || S.a.port) || !(S.b.pick || S.b.port)) return bad('choisissez une accroche sur chaque pièce.');
+      if (S.a.id === S.b.id) return bad('deux pièces différentes.');
+      const mv = P.kind !== 'fixed';
+      if (mv && has(lo) !== has(hi)) return bad('donnez les deux limites, ou aucune.');
+      if (mv && has(lo) && !(Number(lo.value) < Number(hi.value))) return bad(`limite basse < limite haute (${unit()}).`);
+      if (mv && has(lo) && (() => { const q = has(init) ? Number(init.value) : 0; return !old && has(init) && (q < Number(lo.value) || q > Number(hi.value)); })()) return bad('la position initiale sort des limites.');
+      if (P.kind === 'screw' && !(has(pitch) && Number(pitch.value) !== 0)) return bad('donnez le pas de la vis.');
+      let c = a.code(); const taken = assemblyCall(c).jointItems.map((it) => parseJoint(it.text)?.name).filter((x) => x && x !== old?.name);
+      const own = mech.state && index(S.b.id) >= 0 && mech.grounded(index(S.b.id)) && index(S.a.id) >= 0 && !mech.grounded(index(S.a.id)) ? S.a : S.b;
+      let nm = name.value.trim(); if (!nm) { const b = `${STEM[P.kind]}_${part(own.id).name}`; nm = b; for (let n = 2; taken.includes(nm); n++) nm = `${b}_${n}`; }
+      if (taken.includes(nm)) return bad(`le nom « ${nm} » est déjà pris.`);
+      // Ports : un port nommé inchangé est repris ; sinon l'accroche devient un port de la pièce.
+      const port = (e, mod) => {
+        const defs = partDefs(c), o = original(defs, defs.find((x) => x.id === e.id)), base = e.pick?.code ?? o?.ports.find((p) => p.name === e.port)?.expr, expr = base && mod(base);
+        if (!e.pick && (!base || expr === base)) return e.port;
+        const r = portFor(c, e.id, expr, identFor('', nm)); if (!r) return null;
+        if (r.change) c = applyChanges(c, [r.change]); return r.name;
+      };
+      const sh = [['z', P.z], ['deg', P.deg]].filter(([, v]) => v).map(([x, v]) => ` ~${x}:${num(v)}`).join('');
+      const pa = port(S.a, (x) => (sh ? `${x} |> Geom.Frame.shift${sh}` : x)), pb = port(S.b, (x) => (P.flip ? flipCode(x) : x));
+      if (!pa || !pb) return bad('pièce écrite à la main, ajoutez le port dans le code.');
+      const text = jointCode({ kind: P.kind, name: nm, pitch: P.kind === 'screw' ? Number(pitch.value) : null, limits: mv && has(lo) ? [Number(lo.value), Number(hi.value)] : null, init: mv && has(init) ? Number(init.value) : null, a: S.a.id, pa, b: S.b.id, pb });
+      const now = assemblyCall(c); a.write(applyChanges(c, old ? [{ from: now.jointItems[k].from, to: now.jointItems[k].to, insert: text }] : addJoints(c, [text])));
     },
   });
-  refresh();
+  d.ctx.onCloseExtra = () => { snap.stop(); mech.shiftParts(null); };
+  shape(); if (side && !legacy) snap.start(onPick); else side = null; fill();
 }
 
 // Lien de mouvement (Black Book ch. 7, Motion Link) : q(menée) = rapport × q(menante),
-// écrit dans ~couplings de Assembly.make. coords : coordonnées du mécanisme (noms).
-export function linkDialog(d, view, coords, changed) {
-  if (coords.length < 2) { d.ctx.notify('Il faut deux liaisons mobiles pour un lien de mouvement.', true); return; }
+// écrit dans ~couplings de l'assemblage. coords : coordonnées du mécanisme (noms).
+export function linkDialog(a, coords) {
+  const d = a.dialogs;
+  if (coords.length < 2) { a.notify('Il faut deux liaisons mobiles pour un lien de mouvement.', true); return; }
   const names = Object.fromEntries(coords.map((c) => [c.name, c.name]));
   const P = { driver: coords[0].name, driven: coords[1].name, ratio: -1 };
   const ratio = el('input', { type: 'number', step: 'any', value: '-1', className: 'noenter' });
@@ -93,19 +134,12 @@ export function linkDialog(d, view, coords, changed) {
   ], {
     key: 'link',
     ok: () => {
-      if (P.driver === P.driven || !Number.isFinite(P.ratio)) { d.ctx.notify('Lien : deux liaisons différentes et un rapport numérique.', true); return false; }
+      if (P.driver === P.driven || ratio.value === '' || !Number.isFinite(P.ratio)) { a.notify('Lien : deux liaisons différentes et un rapport numérique.', true); return false; }
       let r = String(P.ratio); if (!/[.e]/.test(r)) r += '.';
       const rec = `{ driver = ${JSON.stringify(P.driver)}; driven = ${JSON.stringify(P.driven)}; ratio = ${P.ratio < 0 ? `(${r})` : r} }`;
-      const doc = view.state.doc.toString(), m = /~couplings:\s*\[/.exec(doc);
-      if (m) {
-        const end = doc.indexOf(']', m.index), empty = !doc.slice(m.index + m[0].length, end).trim();
-        view.dispatch({ changes: { from: end, insert: `${empty ? ' ' : '; '}${rec} ` } });
-      } else {
-        const a = /Assembly\.make\b/.exec(doc);
-        if (!a) { d.ctx.notify('Pas de Assembly.make dans le code.', true); return false; }
-        view.dispatch({ changes: { from: a.index + a[0].length, insert: ` ~couplings:[ ${rec} ]` } });
-      }
-      changed();
+      const code = a.code(), c = assemblyCall(code); if (!c) { a.notify('Pas d’assemblage dans le code.', true); return false; }
+      const g = c.couplings, inner = g && code.slice(g.from + 1, g.to - 1).trimEnd();
+      a.write(applyChanges(code, [g ? { from: g.from, to: g.to, insert: `[${inner.trim() ? `${inner}; ` : ' '}${rec} ]` } : { from: c.head, to: c.head, insert: ` ~couplings:[ ${rec} ]` }]));
     },
   });
 }

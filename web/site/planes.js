@@ -68,12 +68,15 @@ const faceVec = (a, i) => new THREE.Vector3(a[i], a[i + 1], a[i + 2]);
 // plan (faces de Cad.Face.planes) → « Face.frame feature k », qui suit les paramètres. Sinon
 // (face hors de l'arbre, ou origine ramenée au centre d'une face lointaine) : le repère littéral.
 export function faceSketch(journal, f) {
-  if (!f.far && f.plane) for (const ft of journal?.features ?? []) {
+  return (!f.far && f.plane && faceRef(journal?.features ?? [], f.plane)) || { frame: f.frame, code: frameCode(f.frame) };
+}
+export function faceRef(features, plane) {
+  for (const ft of features) {
     if (ft.suppressed) continue;
-    const k = (ft.faces ?? []).findIndex((a) => faceVec(a, 0).distanceTo(f.plane.n) < 1e-4 && Math.abs(f.plane.n.dot(faceVec(a, 3).sub(f.plane.p))) < 1e-3);
+    const k = (ft.faces ?? []).findIndex((a) => faceVec(a, 0).distanceTo(plane.n) < 1e-4 && Math.abs(plane.n.dot(faceVec(a, 3).sub(plane.p))) < 1e-3);
     if (k >= 0) { const a = ft.faces[k]; return { frame: frameOfPlane(faceVec(a, 0), faceVec(a, 3)), code: `Face.frame ${ft.name} ${k}`, ref: [ft.name, k] }; }
   }
-  return { frame: f.frame, code: frameCode(f.frame) };
+  return null;
 }
 // Plans « let planN = Face.frame feature k in » du code, repères pris dans le journal.
 export function facePlanes(code, journal) {
@@ -123,6 +126,13 @@ export function faceLoops(mesh, face) {
   }
   const area = (l) => Math.abs(l.reduce((s, p, k) => s + p.x * l[(k + 1) % l.length].y - l[(k + 1) % l.length].x * p.y, 0)) / 2;
   return loops.sort((a, b) => area(b) - area(a));
+}
+
+// Contour fermé rond ? → { c, r } dans le plan de la face.
+export function loopCircle(l) {
+  if (l.length < 12) return null;
+  const c = { x: l.reduce((s, p) => s + p.x, 0) / l.length, y: l.reduce((s, p) => s + p.y, 0) / l.length }, d = l.map((p) => Math.hypot(p.x - c.x, p.y - c.y)), r = Math.max(...d);
+  return r - Math.min(...d) < 0.01 * r ? { c, r } : null;
 }
 
 // Sommets de la pièce projetés sur le plan d'esquisse (repère f), sans doublons : ils
