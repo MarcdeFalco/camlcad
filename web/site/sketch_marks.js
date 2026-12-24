@@ -5,9 +5,11 @@ import * as THREE from 'three';
 import { TYPED, lineRef } from './sketch_input.js';
 import { TWO_CLICK, rubberShape } from './sketch_tools.js';
 import { snapPoint } from './sketch_snap.js';
+import { tangentRubber, tangentAt, tangentGeom } from './sketch_tangent.js';
 import { arcPoints, loopPoints, loopOutline } from './sketch_arcs.js';
 import { parseDim } from './expr.js';
 
+const tangentLabel = (ed, a, q) => { const t = tangentAt(ed, a), g = t && tangentGeom(ed.pts[a], t.dir, q); return t ? (g ? `R ${fmt(g.r)} mm` : 'arc tangent') : 'partir du bout d’une ligne ou d’un arc'; };
 const fmt = (x) => Number((Math.round(x * 100) / 100).toFixed(2)).toString();
 
 export class SketchMarks {
@@ -150,7 +152,7 @@ export class SketchMarks {
     const snap = this.tool !== 'select' ? this.nearest(q) : null;
     const fv = !(snap && snap.kind === 'p') && this.tool !== 'select' && snapPoint(this, q), at = snap && snap.kind === 'p' ? this.pts[snap.i] : fv || q;
     if (this.tool === 'poly' && this.chain) line([this.pts[this.chain[this.chain.length - 1]], at]);
-    if (TWO_CLICK[this.tool] && this.pending != null) line(rubberShape(this.tool, this.pts[this.pending], at, this.sides()));
+    if (TWO_CLICK[this.tool] && this.pending != null) line(this.tool === 'tarc' ? tangentRubber(this, this.pending, at) : rubberShape(this.tool, this.pts[this.pending], at, this.sides()));
     if ((snap && snap.kind === 'p') || fv) {
       const m = new THREE.Mesh(new THREE.RingGeometry(this.tol() * 0.45, this.tol() * 0.7, 16), new THREE.MeshBasicMaterial({ color: 0xff8a3d, depthTest: false, transparent: true }));
       m.position.set(at.x, at.y, 0); m.renderOrder = 6; g.add(m);
@@ -164,7 +166,7 @@ export class SketchMarks {
       const ang = Math.abs((((phi - (ref ? ref.dir : 0)) % 360) + 540) % 360 - 180); // angle à la ligne de départ, ou à l'horizontale
       txt = `${fmt(Math.hypot(at.x - A.x, at.y - A.y))} mm · ${fmt(ang)}° · tapez la cote`;
     }
-    if (TWO_CLICK[this.tool] && this.pending != null) txt = TWO_CLICK[this.tool][1](this.pts[this.pending], at);
+    if (TWO_CLICK[this.tool] && this.pending != null) txt = this.tool === 'tarc' ? tangentLabel(this, this.pending, at) : TWO_CLICK[this.tool][1](this.pts[this.pending], at);
     if (txt && TYPED[this.tool] && this.pending != null) txt += ' · tapez la cote';
     live.hidden = !txt; live.textContent = txt;
     if (txt) {
@@ -175,18 +177,29 @@ export class SketchMarks {
   }
 
 
-  // Outil Cote (D) : ligne → longueur, cercle → rayon, deux points → distance, deux lignes → angle.
+  // Outil Cote (D) : ligne → longueur, cercle → rayon, deux points → distance, deux lignes → angle (parallèles : écart).
   dimClick(q) {
     const n = this.nearest(q, true);
     if (!n) { this.sel = []; this.redraw(); return; }
     this.sel = [...this.sel.filter((x) => !(x.kind === n.kind && x.i === n.i)), { kind: n.kind, i: n.i }].slice(-2);
     const kinds = this.sel.map((x) => x.kind).join('');
-    const want = { l: 'length', c: 'radius', a: 'arc_radius', pp: 'distance', ll: 'angle' }[kinds];
+    // Deux lignes parallèles : leur écart (comme un modeleur), pas un angle.
+    if (kinds === 'll') {
+      const [l1, l2] = this.sel.map((x) => x.i), d = (l) => { const [a, b] = this.lines[l]; return { A: this.pts[a], x: this.pts[b].x - this.pts[a].x, y: this.pts[b].y - this.pts[a].y }; };
+      const u = d(l1), v = d(l2), L = Math.hypot(u.x, u.y) || 1;
+      if (Math.abs(u.x * v.y - u.y * v.x) < 0.02 * L * Math.hypot(v.x, v.y)) {
+        const p = this.lines[l2][0], P = this.pts[p], dist = Math.abs(u.x * (P.y - u.A.y) - u.y * (P.x - u.A.x)) / L;
+        if (dist > 1e-6) { this.asking = null; this.addConstraint(['point_line_distance', 'Écart', [p, l1], dist]); return; }
+      }
+    }
+    const want = { l: 'length', c: 'radius', a: 'arc_radius', pp: 'distance', ll: 'angle', pl: 'point_line_distance', lp: 'point_line_distance' }[kinds];
     // Une ligne seule attend un éventuel second élément (angle) : cote proposée tout de suite.
     const c = want && this.candidates().find((x) => x[0] === want);
     if (c) { this.asking = null; this.addConstraint(c); } else this.redraw();
   }
 
+  // Distance du point p à la droite de la ligne l.
+  pointLine(p, l) { const [a, b] = this.lines[l], A = this.pts[a], B = this.pts[b], P = this.pts[p], L = Math.hypot(B.x - A.x, B.y - A.y) || 1; return Math.abs((B.x - A.x) * (P.y - A.y) - (B.y - A.y) * (P.x - A.x)) / L; }
   // Points isolés (outil Point) : centres de perçages.
   freePoints() { return this.pts.map((_, i) => i).filter((i) => !this.lines.some((l) => l.includes(i)) && !this.circles.some((c) => c.c === i) && !this.arcs.some((a) => [a.c, a.a, a.b].includes(i))); }
   // Arcs hors de toute boucle, en segments de 5° au plus (bouts exacts) : coude arrondi d'un tuyau.

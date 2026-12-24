@@ -121,5 +121,7 @@ sur macOS, Chromium ne démarre pas : lancer hors bac à sable.
 | `tuto_humain_practice10.spec.js` | Black Book ch. 5, Practice 10 (vis à tête conique) au clic humain : révolution puis filetage M50 × 4 sur 60 d'une face cylindrique (volume) |
 | `tuto_humain_ch6_practice2.spec.js` | Black Book ch. 6, Practice 2 (écrou annulaire) au clic humain : plan décalé, extrusions et cotes en expressions de D ; D = 5, 6, 8, 10 (boîte, volume en D³) |
 | `tuto_humain_ch2_practical1.spec.js` | Black Book ch. 2, Practical 1 au clic humain : contour de huit lignes à longueurs tapées, calées sur l'horizontale ou la verticale quand le curseur en est proche ; esquisse entièrement contrainte |
+| `tuto_humain_ch2_practical2.spec.js` | Black Book ch. 2, Practical 2 au clic humain : Arc tangent de rayon tapé (fin accrochée à l'axe y), congé dans un tracé ouvert, sélection par fenêtre puis symétrie, écart entre deux parallèles ; entièrement contrainte, trois régions |
+| `esquisse_angle.spec.js` | Outil Cote : angle dessiné entre deux lignes qui se touchent (proposé à sa mesure, affiché, modifié et relu tel quel) ; point + ligne = distance au côté |
 | `tuto_regions_clic.spec.js` | Comme dans Fusion : pendant l'extrusion, régions choisies d'un clic dans la vue (anneau seul, puis la couronne ajoutée) |
 | `robustesse.spec.js` | Chasse aux bugs : Échap dans le champ de distance, paramètre hors plage refusé, annuler arrêté au document ouvert, fenêtre étroite, annuler / rétablir en esquisse, renommer avec un nom libre, perçage et pousser/tirer qui suivent leur face |

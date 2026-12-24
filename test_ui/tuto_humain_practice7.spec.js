@@ -37,7 +37,7 @@ test('Practice 7 (ch. 5) au clic humain', async ({ page }) => {
     await humanSketch(page, 14, -57); await humanSketch(page, 0, -57); await humanSketch(page, 0, 0); await page.waitForTimeout(400);
     await expect(page.locator('#sketch-status')).not.toContainText('⚠');
     await shot(page, 'pr7-1-section');
-    await dim([50, -75.96], [16.3, -66.5], 80); // TODO 100
+    await dim([50, -75.96], [16.3, -66.5], 100);
     // Profondeur de la rainure : deux points choisis, « Écart y ».
     await page.keyboard.press('Escape'); await page.locator('[data-tool=select]').click();
     const [a, b] = await page.evaluate(() => { const s = window.camlcadSketch, l = s.lines[4]; return l.map((i) => [s.pts[i].x, s.pts[i].y]); });
@@ -53,7 +53,7 @@ test('Practice 7 (ch. 5) au clic humain', async ({ page }) => {
     await page.keyboard.press('l'); await humanSketch(page, 50, 0); await humanSketch(page, 76, -31); await humanSketch(page, 50, -31); await humanSketch(page, 50, 0); await page.waitForTimeout(300);
     await dim([60, -31], null, 30);
     const m = await page.evaluate(() => { const s = window.camlcadSketch, l = s.lines[0]; return l.map((i) => [s.pts[i].x, s.pts[i].y]); });
-    await dim([(m[0][0] + m[1][0]) / 2, (m[0][1] + m[1][1]) / 2], [65, m[1][1]], 130); // TODO 50
+    await dim([(m[0][0] + m[1][0]) / 2, (m[0][1] + m[1][1]) / 2], [65, m[1][1]], 50);
     await expect(page.locator('#sketch-status')).toContainText('Entièrement contrainte');
     await shot(page, 'pr7-3-logement');
     await extrude(60, { op: 'Couper', dir: 'Symétrique' }); await page.keyboard.press('Enter'); await feats(2); await page.waitForTimeout(500);
