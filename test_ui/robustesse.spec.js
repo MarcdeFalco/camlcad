@@ -431,7 +431,7 @@ test('supprimer temporairement une étape qui porte un perçage : le modèle s�
   await page.getByRole('button', { name: 'OK' }).click();
   await expect.poll(() => code(page)).toContain('Face.frame boite1 1');
   await page.locator('#timeline .feat', { hasText: 'boite1' }).click({ button: 'right' });
-  await page.locator('#ctxmenu').getByRole('button', { name: 'Supprimer temporairement' }).click();
+  await page.locator('#ctxmenu').getByRole('button', { name: 'Désactiver' }).click();
   await expect.poll(() => code(page)).toContain('[@@suppress]');
   await expect(page.locator('#status')).toContainText('12 triangles'); // il reste boite2
   await expect(page.locator('#status')).not.toHaveClass(/err/);
