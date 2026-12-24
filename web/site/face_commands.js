@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import * as feats from './dialogs_features.js';
 import { faceLoops, frameCode, faceSketch } from './planes.js';
-import { edgeFinish, edgeUnder, edgeMark } from './dialogs_edge.js';
+import { edgeFinish, edgeUnder, edgeMark, sharedEdge } from './dialogs_edge.js';
+import { roundEdge, roundFinish, roundMark } from './dialogs_edge_round.js';
 import { textDialog } from './dialogs_text.js';
 
 export class FaceCommands {
@@ -15,7 +16,11 @@ export class FaceCommands {
     const through = (p, n) => { const V = mesh().vertices; let d = 0; for (let i = 0; i < V.length; i += 3) d = Math.max(d, (p.x - V[i]) * n.x + (p.y - V[i + 1]) * n.y + (p.z - V[i + 2]) * n.z); return Math.ceil(Math.round((d + 1) * 1e3) / 1e3); }; // arrondi : le point cliqué est à 1e-6 près sur la face
     // Congé, chanfrein : un clic sur l'arête ; sinon une face, puis l'autre.
     const edge = (kind) => {
-      const finish = (f1, f2) => edgeFinish(dialogs, kind, f1, faceLoops(mesh(), f1), f2, faceLoops(mesh(), f2), mesh());
+      const finish = (f1, f2, picked) => {
+        const l1 = faceLoops(mesh(), f1), e = !picked && sharedEdge(f1, l1, f2), round = picked || (e && roundEdge(mesh(), f1, f2, e.p0.clone().addScaledVector(e.e, e.len / 2)));
+        if (round) roundFinish(dialogs, kind, round);
+        else edgeFinish(dialogs, kind, f1, l1, f2, faceLoops(mesh(), f2), mesh());
+      };
       this.start('Cliquez une arête, ou l’une de ses deux faces', (h1, f1) => setTimeout(() => {
         ctx.showFace?.(f1);
         this.start('Cliquez la seconde face de l’arête', (h2, f2) => { ctx.showFace?.(null); finish(f1, f2); });
@@ -64,15 +69,24 @@ export class FaceCommands {
     if (!this.edge) return;
     const { viewport: vp } = this.ctx, u = e.buttons ? null : edgeUnder(vp, this.ctx.mesh(), e, (this.cache ??= {}));
     this.unmark();
-    if (u && !u.curved) vp.scene.add((this.mark = edgeMark(vp, u.a, u.b)));
+    const round = u?.curved && this.roundOf(u);
+    if (round) vp.scene.add((this.mark = roundMark(vp, round)));
+    else if (u && !u.curved) vp.scene.add((this.mark = edgeMark(vp, u.a, u.b)));
+  }
+  // Bord rond entier sous la souris (gardé tant qu'on reste sur la même facette).
+  roundOf(u) {
+    const k = this.cache, mid = u.a.clone().add(u.b).multiplyScalar(0.5);
+    if (k.round?.f1 !== u.f1 || k.round.mid.distanceTo(mid) > 1e-6) k.round = { f1: u.f1, mid, edge: roundEdge(this.ctx.mesh(), u.f1, u.f2, mid) };
+    return k.round.edge;
   }
   unmark() { if (this.mark) { this.ctx.viewport.scene.remove(this.mark); this.mark.geometry.dispose(); this.mark = null; } }
   // Clic pendant Congé ou Chanfrein : vrai s'il a pris une arête.
   pickEdge(e) {
     const u = this.edge && edgeUnder(this.ctx.viewport, this.ctx.mesh(), e, (this.cache ??= {}));
     if (!u) return false;
-    if (u.curved) { this.ctx.notify('Congé et chanfrein : arêtes droites seulement, celle-ci est courbe.', true); return true; }
-    const finish = this.edge; this.cancel(); finish(u.f1, u.f2);
+    const round = u.curved && this.roundOf(u);
+    if (u.curved && !round) { this.ctx.notify('Congé et chanfrein : arêtes droites et bords ronds entiers seulement.', true); return true; }
+    const finish = this.edge; this.cancel(); finish(u.f1, u.f2, round);
     return true;
   }
   start(text, act) {

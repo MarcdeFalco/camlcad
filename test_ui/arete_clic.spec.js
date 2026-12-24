@@ -34,14 +34,16 @@ test('chanfrein : arête de silhouette cliquée juste à côté de la pièce', a
   await expect(page.locator('#dialog')).toBeHidden();
 });
 
-test('arête courbe : refus expliqué, la commande reste active', async ({ page }) => {
-  await open(page, 'nouveau');
-  await cmd(page, 'Cylindre'); await page.keyboard.press('Enter');
-  await expect.poll(() => triangles(page)).toBeGreaterThan(20);
-  await cmd(page, 'Ajuster');
+test('bord courbe incomplet : refus expliqué, la commande reste active', async ({ page }) => {
+  await boite(page);
   await cmd(page, 'Congé');
-  await clickAt(page, await worldPoint(page, [0, -10, 10]));
-  await expect(page.locator('#notice')).toContainText('celle-ci est courbe');
+  await clickAt(page, await worldPoint(page, [30, 0, 5])); // arête verticale arrondie
+  await page.keyboard.type('6'); await page.keyboard.press('Enter');
+  await expect.poll(() => triangles(page)).toBeGreaterThan(20);
+  await cmd(page, 'Congé');
+  const k = 6 * (1 - Math.SQRT1_2);
+  await clickAt(page, await worldPoint(page, [30 - k, k, 10]));
+  await expect(page.locator('#notice')).toContainText('bords ronds entiers seulement');
   await expect(page.locator('#hint')).toContainText('Cliquez une arête');
 });
 
