@@ -14,7 +14,8 @@ import { FaceCommands } from './face_commands.js';
 import { groupMenus, shortcutsHelp, foldablePalette } from './toolbar.js';
 import { markingMenu } from './marking.js';
 import { initFiles, saveBlob } from './files.js'; import { initDocuments } from './documents.js'; import { openParams as paramsDialog } from './params.js'; import { showSketch, hideSketch, refreshSketches } from './sketch_overlay.js'; import { importStl, missingFile, sendImports } from './imports.js'; import { drawingSolid } from './dialogs_drawing.js'; import { importDrawing } from './sketch_import.js'; import { sketchUndo, sketchRedo, savedSketch } from './sketch_history.js'; import { appearanceDialog, applyLook } from './appearance.js'; import { thicknessDialog } from './thickness.js'; import { faceJumps } from './face_watch.js';
-import { initAssembly } from './assembly.js'; import { cycleImages } from './exploded.js'; import { Timeline, replaceCode, notify, fmt } from './timeline.js'; import { Viewport } from './viewport.js';
+import { initAssembly } from './assembly.js'; import { cycleImages } from './exploded.js'; import { Timeline, replaceCode, clearKept, notify, fmt } from './timeline.js';
+import { Viewport } from './viewport.js'; import { showStatus } from './status.js'; import { apiHelp, explain } from './api.js'; import { codePanel } from './code_panel.js';
 import { Dialogs } from './dialogs.js'; import { gear } from './dialogs_gear.js';
 import { loftProfiles } from './dialogs_loft.js'; import { springDialog } from './dialogs_spring.js'; import { shellDialog } from './dialogs_shell.js'; import { offsetPlane, anglePlane } from './dialogs_planes.js'; import { tangentPlane, pathPlane } from './dialogs_planes_on.js';
 import { codeEdits, locRangeIn } from './code_edit.js';
@@ -98,9 +99,9 @@ let debounce = null; const core = new Compartment(); // basicSetup : retiré pui
 const view = new EditorView({
   parent: $('code'),
   extensions: [
-    core.of(basicSetup), StreamLanguage.define(oCaml), featLine,
+    core.of(basicSetup), StreamLanguage.define(oCaml), featLine, apiHelp,
     EditorView.updateListener.of((u) => {
-      if (u.docChanged) { clearTimeout(debounce); debounce = setTimeout(evalCode, 250); }
+      if (u.docChanged) { panel.update(); clearTimeout(debounce); debounce = setTimeout(evalCode, 250); }
       if (u.selectionSet && !u.docChanged && journal && u.view.hasFocus) {
         const line = u.state.doc.lineAt(u.state.selection.main.head).number;
         const f = featureAtLine(line);
@@ -116,16 +117,11 @@ function featureAtLine(line) {
   return best;
 }
 function gotoLine(n) {
-  if (!codeShown()) toggleCode();
+  panel.show(true);
   const line = view.state.doc.line(Math.min(n, view.state.doc.lines));
   view.dispatch({ selection: { anchor: line.from }, scrollIntoView: true });
 }
-const codeShown = () => !$('workspace').classList.contains('nocode');
-function toggleCode() {
-  const ws = $('workspace'); ws.classList.toggle('nocode');
-  $('toggle-code').classList.toggle('on', codeShown());
-}
-$('toggle-code').onclick = toggleCode;
+const panel = codePanel({ code: () => view.state.doc.toString() });
 const { resultExpr, deleteSketch, deletePlane, insertFeature, insertLets, insertResult, insertParam, insertPlane, constructionPlanes, allPlanes, nextIndex, sketchesInCode } = codeEdits({
   view, notify, changed: () => { clearTimeout(debounce); evalCode(); }, journal: () => journal, component: () => asm.comps.target(), region: () => asm.comps.region(),
   beforeInsert: () => { if (selected != null) selectFeature(null, false); showFace(null); if (rollbackAt != null) { timeline.setMarker(null); notify('Retour arrière quitté : la nouvelle étape s’ajoute à la fin de l’historique.'); } }, // sinon elle partait, invisible, après le marqueur
@@ -152,7 +148,7 @@ const inspect = new Inspect({ viewport: vp, dialogs, notify, targets: shown }); 
 let down = null, face = null, faceMesh = null, picking = false, extrudePick = false;
 const canvas = vp.renderer.domElement;
 canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; }); canvas.addEventListener('mousedown', (e) => { if (e.shiftKey) e.preventDefault(); }); // Maj-clic : sélection d'esquisse, pas du texte de la page
-canvas.addEventListener('pointermove', (e) => { if (picking) vp.hoverPlane(vp.pickPlane(e)); if (sketch.active) sketch.move(e); else if (measure.active && !e.buttons) measure.hover(e); });
+canvas.addEventListener('pointermove', (e) => { if (picking) vp.hoverPlane(vp.pickPlane(e)); if (sketch.active) sketch.move(e); else if (faces.edge) faces.hover(e); else if (measure.active && !e.buttons) measure.hover(e); });
 canvas.addEventListener('pointerup', (e) => {
   const d = down; down = null; if (!d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 4 || e.button !== 0) return;
   if (measure.active) { measure.click(e); return; }
@@ -163,6 +159,7 @@ canvas.addEventListener('pointerup', (e) => {
   const onPart = extrudePick && vp.part && vp.ray(e).intersectObject(vp.part).length; // Extrusion : la face avant le plan d'origine qui la porte
   const plane = picking && !onPart && vp.pickPlane(e);
   if (plane) { const P = allPlanes()[plane]; stopPicking(); startSketch(P.frame, P.code); return; }
+  if (rollbackAt == null && !mech.active && faces.pickEdge(e)) return;
   const hit = vp.part ? vp.ray(e).intersectObject(vp.part)[0] : null;
   if (hit && rollbackAt == null) {
     const f = planarFace(lastMesh, hit.faceIndex);
@@ -187,7 +184,7 @@ const sketch = new SketchEditor({
   params: () => journal?.params ?? [], code: () => view.state.doc.toString(), solve: (desc, id = 0) => worker.postMessage({ kind: 'sketch', id, sketch: desc, overrides: [] }),
   mode: (on) => { if (on) vp.anim = null; showTab(on ? 'sketch' : null); if (on) docs.showEmpty(false); else if (journal) setTimeout(renderTimeline); }, // une animation en cours ne reprend pas la vue de face ; la carte « Document vide » cachait le dessin (plan pris dans le navigateur)
   finish: (data) => {
-    vp.threeQuarter(data.frame);
+    vp.threeQuarter(data.frame, data.drawing);
     if (data.editing?.reuse) { dialogs.extrude({ ...data, existing: data.editing.name }, () => sketch.stop()); return; } // esquisse existante : extrusion seule
     if (data.editing) { const b = findSketch(view.state.doc.toString(), data.editing.name); if (b) { view.dispatch({ changes: { from: b.from, to: b.to, insert: data.code } }); clearTimeout(debounce); evalCode(); } return; } (['rib', 'pipe', 'holes', 'loft', 'sweep', 'keep'].includes(data.kind) ? (d, b) => paths[data.kind](dialogs, d, b) : (d, b) => dialogs[data.kind === 'revolve' ? 'revolve' : 'extrude'](d, b))(data, () => sketch.resume()); },
   done: () => showFace(null),
@@ -222,16 +219,17 @@ function startPicking(extrude = false) {
   if (fp) { stopPicking(); startSketch(fp.frame, fp.code); return; } // plan qu'on vient de créer : l'esquisse s'y pose
   const empty = !lastMesh || !lastMesh.triangles.length;
   picking = true; extrudePick = extrude && !empty; vp.showPlanes(allPlanes());
-  if (!lastMesh || !lastMesh.triangles.length) { vp.planes.updateMatrixWorld(true); vp.fit([vp.planes]); } // document vide : les trois plans entiers à l'écran
-  hint(extrudePick ? 'Cliquez la face plane à extruder, une esquisse du navigateur, ou un plan pour y esquisser le profil (Échap pour annuler).' : `Choisissez un plan d’origine${empty ? '' : ' ou une face plane de la pièce'}${extrude ? ' pour esquisser le profil à extruder' : ''} (Échap pour annuler).`);
+  if (empty) { vp.planes.updateMatrixWorld(true); vp.fit([vp.planes]); } // document vide : les trois plans entiers à l'écran
+  else if (vp.partVisible() && !vp.partVisible(vp.planes)) vp.fit([vp.part, vp.planes]); // les plans à choisir se voient aussi, sauf vue rapprochée exprès
+  hint(extrudePick ? 'Cliquez la face plane à extruder, une esquisse du navigateur, ou un plan pour y esquisser le profil (Échap pour annuler).' : `Choisissez un plan d’origine : XY à plat, XZ de face, YZ de côté${empty ? '' : ' ou une face plane de la pièce'}${extrude ? ' pour esquisser le profil à extruder' : ''} (Échap pour annuler).`);
 }
 // Perçage : un clic sur une face plane donne la position et la direction (Black Book ch. 4).
-const faces = new FaceCommands({ mesh: () => lastMesh, hint, notify, dialogs, insertPlane: (c) => newPlane(c), clearFace: () => showFace(null) });
+const faces = new FaceCommands({ viewport: vp, showFace: (f) => showFace(f), mesh: () => lastMesh, hint, notify, dialogs, insertPlane: (c) => newPlane(c), clearFace: () => showFace(null) });
 const selGeo = () => vp.highlight?.geometry, withGeo = (f, k = 0) => selected != null && (vp.highlight || k > 100 ? f() : setTimeout(withGeo, 50, f, k + 1)); // le maillage de la feature choisie arrive du worker un peu après le clic
 function stopPicking() { fresh = null; picking = extrudePick = false; vp.hidePlanes(); hint(null); }
 function hint(t) { $('hint').hidden = !t; $('hint').textContent = t ?? ''; }
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => sketch.setTool(b.dataset.tool);
-$('sketch-finish').onclick = () => sketch.finish('keep') || notify('Esquisse vide ou en erreur : rien à enregistrer.', true); const finish = (k) => sketch.finish(k) || notify('Pas de contour fermé dans cette esquisse : reliez les bouts des lignes et des arcs.', true); $('sketch-extrude').onclick = () => finish();
+$('sketch-finish').onclick = () => (sketch.finish('keep') ? notify(`Esquisse enregistrée.${sketch.editing ? '' : ' Extrusion (E) lui donne de l’épaisseur.'}`) : notify('Esquisse vide ou en erreur : rien à enregistrer.', true)); const finish = (k) => sketch.finish(k) || notify('Pas de contour fermé dans cette esquisse : reliez les bouts des lignes et des arcs.', true); $('sketch-extrude').onclick = () => finish();
 $('sketch-revolve').onclick = () => finish('revolve'); $('sketch-rib').onclick = () => sketch.finish('rib'); $('sketch-pipe').onclick = () => sketch.finish('pipe'); $('sketch-loft').onclick = () => finish('loft'); $('sketch-sweep').onclick = () => sketch.finish('sweep'); $('sketch-construct').onclick = () => { if (toggleConstruction(sketch)) sketch.changed(); }; $('sketch-holes').onclick = () => sketch.finish('holes'); $('sketch-delete').onclick = () => sketch.remove(); $('sketch-project').onclick = () => sketch.project(); $('sketch-import').onclick = () => importDrawing(sketch, notify, () => vp.fit([sketch.group]), (polys) => { const { plane, planeCode } = sketch; sketch.stop(); drawingSolid(dialogs, polys, plane, planeCode); }); $('sketch-scale').onclick = () => { sketch.asking = { kind: 'scale', label: 'Facteur d’échelle', refs: [], value: 2 }; sketch.redraw(); };
 $('sketch-cancel').onclick = (e) => { const b = e.currentTarget, reset = () => { delete b.dataset.armed; b.lastChild.textContent = 'Abandonner'; }; if (!sketch.hist?.past.length || b.dataset.armed) { reset(); sketch.stop(); return; } b.dataset.armed = 1; b.lastChild.textContent = 'Confirmer ?'; notify('Cliquez encore pour abandonner l’esquisse : tout ce qui est dessiné sera perdu.'); setTimeout(reset, 4000); }; // un clic de travers ne perd plus les tracés (sans changement : abandon direct)
 // ---------- Barre d'outils ----------
@@ -285,7 +283,7 @@ for (const b of document.querySelectorAll('[data-nav]')) b.onclick = () => {
 };
 window.addEventListener('keydown', (e) => {
   if (drawingWs.active) return; // la feuille a ses propres touches : Suppr y effaçait aussi l'étape choisie dans le modèle
-  if (e.ctrlKey && e.key === 'e') { e.preventDefault(); toggleCode(); return; }
+  if (e.ctrlKey && e.key === 'e') { e.preventDefault(); panel.toggle(); return; }
   if (e.target.closest('input:not([type=checkbox]),select,textarea,.cm-editor')) return;
   // Annuler / rétablir : l'historique du code (toute action de l'éditeur est une réécriture).
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !sketch.active) { e.preventDefault(); (e.shiftKey ? redo : undo)(view); return; }
@@ -338,15 +336,13 @@ let afterEval = null; // une fois le code réévalué (dialogue des paramètres 
 function openParams() { paramsDialog({ dialogs, journal: () => journal, overrides: () => overrides, setOverrides: (m) => { overrides = m; }, evalParams, code: () => view.state.doc.toString(), write: (changes) => view.dispatch({ changes }), locRange, addParam: insertParam, afterEval: (f) => { afterEval = f; } }); }
 // ---------- Résultats ----------
 let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résultat (pièce devenue vide)
-  const t = m.timings || {};
   const ntri = m.mode === 'mech' ? m.parts.reduce((n, p) => n + p.triangles.length / 3, 0) : m.triangles.length / 3;
-  $('status').textContent = lastStatus = m.ok
-    ? `${m.mode === 'mech' ? m.parts.length + ' pièces · ' : ''}${ntri} triangles · compilation ${(t.compile ?? 0).toFixed(0)} ms · évaluation ${((t.run ?? 0) + (t.mesh ?? 0)).toFixed(0)} ms`
-    : '⚠ erreur';
-  $('status').classList.toggle('err', !m.ok); if (!m.ok) $('export-stl').disabled = $('export-3mf').disabled = $('print3d').disabled = $('drawing').disabled = true; // pas d'export de l'ancienne pièce sous un code en erreur
+  lastStatus = showStatus($('status'), m, ntri); if (!m.ok) $('export-stl').disabled = $('export-3mf').disabled = $('print3d').disabled = $('drawing').disabled = true; // pas d'export de l'ancienne pièce sous un code en erreur
   const diags = [];
-  if (m.error) {
-    notify(missingFile(dialogs, worker, m.error.message, evalCode) ?? m.error.message.trim().split('\n').slice(-3).join('\n'), true);
+  if (!m.error) clearKept();
+  else {
+    const help = explain(m.error, view.state.doc), text = m.error.message.trim().split('\n').slice(-3).join('\n');
+    notify(missingFile(dialogs, worker, m.error.message, evalCode) ?? text + (help ? `\n→ ${help}` : ''), true, true);
     if (m.error.line > 0) {
       const l0 = view.state.doc.line(Math.min(m.error.line, view.state.doc.lines));
       const from = Math.min(l0.from + m.error.col, l0.to);
@@ -355,7 +351,7 @@ let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résul
         const l1 = view.state.doc.line(Math.min(m.error.end_line, view.state.doc.lines));
         to = Math.max(from + 1, Math.min(l1.from + m.error.end_col, view.state.doc.length));
       }
-      diags.push({ from, to, severity: 'error', message: m.error.message });
+      diags.push({ from, to, severity: 'error', message: m.error.message.trim() + (help ? `\n→ ${help}` : '') });
     }
   }
   view.dispatch(setDiagnostics(view.state, diags));
@@ -364,7 +360,7 @@ let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résul
     if (selected != null && selected >= journal.features.length) selected = null;
   }
   // Pièce devenue vide (perçage plus large qu'elle, congé trop grand…) : dit, sinon la vue se vide sans explication.
-  if (m.ok && m.mode !== 'mech' && !ntri && lastTri && journal?.features.length) notify(`La pièce est devenue vide (dernière étape : « ${journal.features.filter((f) => !/^resultat\d+$/.test(f.name)).at(-1)?.name} ») : vérifiez ses dimensions, ou Ctrl+Z.`, true);
+  if (m.ok && m.mode !== 'mech' && !ntri && lastTri && journal?.features.length) { const off = journal.features.at(-1).suppressed && journal.features.at(-1).name; notify(off ? `« ${off} » est désactivée : c'est le résultat, la pièce est donc vide (clic droit sur l'étape : Réactiver).` : `La pièce est devenue vide (dernière étape : « ${journal.features.filter((f) => !/^resultat\d+$/.test(f.name)).at(-1)?.name} ») : vérifiez ses dimensions, ou Ctrl+Z.`, true); }
   if (m.ok) lastTri = m.mode === 'mech' ? 0 : ntri; const fj = m.ok && faceJumps(evaluatedCode ?? '', journal, docName()); if (fj) notify(fj, true); // esquisse posée sur une face renumérotée
   if (m.ok) { showMesh(asm.onResult(m)); if (selected != null && lastMesh) featureMesh(selected, 0); }
   if (!sketch.active) showTab(null);
@@ -394,6 +390,6 @@ async function loadDoc(name, code) {
   const first = !view.state.doc.length; // premier document de la session : rien avant lui à annuler (Ctrl+Z ramène sinon le document précédent)
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code } }); if (first) { view.dispatch({ effects: core.reconfigure([]) }); view.dispatch({ effects: core.reconfigure(basicSetup) }); }
 }
-const docs = initDocuments({ load: loadDoc, notify });
-if (innerWidth < 1100) toggleCode();
-if (!initFiles({ view, load: loadDoc, name: docName, download, notify })()) docs.fresh();
+const docs = initDocuments({ load: loadDoc, notify, code: () => view.state.doc.toString() });
+if (!initFiles({ view, load: docs.load, name: docName, download, notify })()) docs.fresh();
+panel.start(!/let%(feat|sketch|param)/.test(view.state.doc.toString()));

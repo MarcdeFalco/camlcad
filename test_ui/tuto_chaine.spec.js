@@ -12,7 +12,7 @@ test('Practice 5 : chaîne', async ({ page }) => {
   await step('maillon', async () => {
     await page.locator('[data-tool=slot]').click(); await clickSketch(page, 0, 0); await page.mouse.move(...await sketchPoint(page, 10, 0), { steps: 2 });
     await page.keyboard.type('30'); await page.keyboard.press('Tab'); await page.keyboard.type('25'); await page.keyboard.press('Enter');
-    await page.locator('#sketch-pipe').click();
+    await cmd(page, 'Tuyau');
     await expect(page.locator('#dialog')).toContainText('TUYAU');
     await row(page, 'Rayon').locator('input').fill('2.5');
     await page.getByRole('button', { name: 'OK' }).click();

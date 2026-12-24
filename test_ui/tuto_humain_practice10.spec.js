@@ -28,7 +28,7 @@ test('Practice 10 (ch. 5) au clic humain', async ({ page }) => {
     await shot(page, 'pr10-1-profil');
   });
   await step('révolution', async () => {
-    await page.locator('#sketch-revolve').click(); await expect(page.locator('#dialog')).toContainText('RÉVOLUTION');
+    await cmd(page, 'Révolution'); await expect(page.locator('#dialog')).toContainText('RÉVOLUTION');
     await shot(page, 'pr10-2-revolution'); await page.getByRole('button', { name: 'OK' }).click();
     await expect.poll(() => triangles(page)).toBeGreaterThan(0);
     await page.locator('#home').click(); await page.waitForTimeout(600); await page.keyboard.press('f'); await page.waitForTimeout(500);

@@ -30,6 +30,9 @@ export const test = base.extend({
         await route.fulfill({ body, contentType: TYPES[path.extname(p)] ?? 'application/octet-stream' });
       } catch { await route.fulfill({ status: 404, body: 'absent' }); }
     });
+    // Panneau de code ouvert, comme pour qui s'en est déjà servi : les scénarios y lisent et y écrivent.
+    // Le départ d'un nouveau venu (replié) se teste dans code_replie.spec.js.
+    await context.addInitScript(() => { try { localStorage.getItem('camlcad-code') ?? localStorage.setItem('camlcad-code', 'ouvert'); } catch { /* page sans stockage */ } });
     if (CDN) await context.route(/^https:\/\/(cdn\.jsdelivr\.net|esm\.sh)\//, serveCdn);
     await use(context);
   },

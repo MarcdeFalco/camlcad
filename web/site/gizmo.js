@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { dimInput } from './dim_input.js';
 
-export function distanceHandle(vp, { origin, dir, value, onChange, onType, onClick }) {
+export function distanceHandle(vp, { origin, dir, value, onChange, onType, onClick, drawing }) {
   const d = dir.clone().normalize(), group = new THREE.Group();
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 1, 12), new THREE.MeshBasicMaterial({ color: 0x1f6feb, depthTest: false, transparent: true }));
   const head = new THREE.Mesh(new THREE.ConeGeometry(1.6, 4, 16), new THREE.MeshBasicMaterial({ color: 0x1f6feb, depthTest: false, transparent: true }));
@@ -46,10 +46,21 @@ export function distanceHandle(vp, { origin, dir, value, onChange, onType, onCli
     // On tape la distance tout de suite ; repris après coup si un dialogue ouvert ensuite a pris le clavier.
     const grab = () => { if (document.activeElement !== field) { field.focus(); field.select(); } };
     grab(); setTimeout(grab);
-    const follow = () => { // à gauche de la pointe : le dialogue est à droite
+    // À gauche de la pointe (le dialogue est à droite), et à côté du dessin plutôt que dessus :
+    // ses régions se cliquent. Toujours entier dans la vue.
+    const W = 72, H = 24, GAP = 12, corner = new THREE.Vector3();
+    const follow = () => {
       group.updateMatrixWorld(true);
-      const p = head.getWorldPosition(new THREE.Vector3()).project(vp.camera), r = canvas.getBoundingClientRect(), pr = canvas.parentElement.getBoundingClientRect();
-      field.style.left = `${r.left - pr.left + ((p.x + 1) / 2) * r.width - 96}px`; field.style.top = `${r.top - pr.top + ((1 - p.y) / 2) * r.height - 12}px`;
+      const r = canvas.getBoundingClientRect(), pr = canvas.parentElement.getBoundingClientRect(), px = (q) => [r.left - pr.left + ((q.x + 1) / 2) * r.width, r.top - pr.top + ((1 - q.y) / 2) * r.height];
+      const tip = px(head.getWorldPosition(new THREE.Vector3()).project(vp.camera));
+      let left = tip[0] - W - 2 * GAP, top = tip[1] - H / 2;
+      if (drawing && !drawing.isEmpty()) {
+        let x0 = Infinity, y0 = Infinity, y1 = -Infinity;
+        for (let i = 0; i < 8; i++) { const [x, y] = px(corner.set(i & 1 ? drawing.max.x : drawing.min.x, i & 2 ? drawing.max.y : drawing.min.y, i & 4 ? drawing.max.z : drawing.min.z).project(vp.camera)); x0 = Math.min(x0, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        left = Math.min(left, x0 - W - GAP);
+        if (left < GAP) top = y0 - H - GAP > 0 ? y0 - H - GAP : y1 + GAP; // pas de place à gauche : au-dessus, sinon au-dessous
+      }
+      field.style.left = `${Math.max(GAP, Math.min(left, r.width - W - GAP))}px`; field.style.top = `${Math.max(GAP, Math.min(top, r.height - H - GAP))}px`;
       raf = requestAnimationFrame(follow);
     };
     follow();

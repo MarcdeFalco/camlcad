@@ -93,7 +93,10 @@ export class Print3D {
       el('div', { id: 'print-bed', textContent: `Appui sur le plateau : ${fmt(Math.round(bed))} mm²` }),
       el('div', { id: 'print-over', textContent: `Surplombs : ${fmt(Math.round(over))} mm² (${fmt(Math.round((100 * over) / total))} % de la surface)` }));
     this.fits = fits; this.overhang = over;
-    this.plate.updateMatrixWorld(true); vp.fit([this.plate]);
+    // Cadré sur la pièce et le plateau autour, pas sur tout le volume : une petite pièce y était un
+    // point, et c'est sa face qu'on clique. Pièce trop grande : le volume entier, pour voir où elle dépasse.
+    const [sx, sy, sz] = o.size, around = new THREE.Mesh(new THREE.BoxGeometry(Math.min(P[1], 1.6 * sx), Math.min(P[2], 1.6 * sy), sz).translate(0, 0, sz / 2));
+    this.plate.updateMatrixWorld(true); vp.fit(fits ? [around] : [this.plate, this.preview]); around.geometry.dispose(); around.material.dispose();
     this.lastO = o; this.layers.reset();
   }
 
