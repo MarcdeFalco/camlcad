@@ -35,3 +35,5 @@ supprimer support : refus (« support » est le résultat du modèle (ligne 24))
 angle de trou_aile à 0 : true ; params 5 ; semelle aile trous_semelle trou_aile support
 hauteur de trou_aile en paramètre : true ; params 6 ; semelle aile trous_semelle trou_aile support
 renommer trous_semelle : true ; params 5 ; semelle aile percages trou_aile support
+exception après une cote : erreur {"message":"Exception: Failure \"trop\".","line":0,"col":0,"end_line":0,"end_col":0}
+retour : true ; params  ; features 

@@ -125,3 +125,9 @@ show('ppx', await ask({ kind: 'eval', id: 7, code: 'open Cad\nlet model =\n  let
     console.log(`${label} : ${m.ok && m.triangles.length > 0} ; params ${jj.params.length} ; ${jj.features.map((f) => f.name + (f.suppressed ? '(supprimée)' : '')).join(' ')}`);
   }
 }
+{
+  const code = 'let c = 2.\nlet model =\n  if c > 5. then failwith "trop" else Cad.Doc.return (Cad.Shape.sphere ~r:c)\n';
+  await ask({ kind: 'eval', id: 34, code });
+  show('exception après une cote', await ask({ kind: 'eval', id: 35, code: code.replace('2.', '7.') }));
+  show('retour', await ask({ kind: 'eval', id: 36, code }));
+}
