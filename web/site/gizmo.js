@@ -41,7 +41,7 @@ export function distanceHandle(vp, { origin, dir, value, onChange, onType }) {
   if (onType) {
     field = Object.assign(document.createElement('input'), { id: 'gizmo-field', type: 'number', step: 'any', value: String(v), title: 'Distance (négative : de l’autre côté ; Entrée pour valider le dialogue)' });
     field.oninput = () => { const x = Number(field.value); if (field.value !== '' && Number.isFinite(x)) onType(x); };
-    field.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') document.querySelector('#dialog button.primary')?.click(); };
+    field.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') document.querySelector('#dialog button.primary')?.click(); if (e.key === 'Escape') document.querySelector('#dialog .dfoot button:not(.primary)')?.click(); };
     canvas.parentElement.append(field);
     // On tape la distance tout de suite ; repris après coup si un dialogue ouvert ensuite a pris le clavier.
     const grab = () => { if (document.activeElement !== field) { field.focus(); field.select(); } };

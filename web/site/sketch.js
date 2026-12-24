@@ -5,12 +5,10 @@ import * as THREE from 'three';
 import { SketchMarks } from './sketch_marks.js';
 import { snapPoint } from './sketch_snap.js';
 import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick, ellipseClick, ellipseOutline } from './sketch_tools.js';
-import { parseDim } from './expr.js'; import { splitIntoFaces } from './sketch_faces.js'; import { typedDims } from './sketch_input.js';
+import { parseDim } from './expr.js'; import { splitIntoFaces } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo } from './sketch_history.js';
 import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js';
-import { deleteSelection } from './sketch_delete.js';
-import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js';
-export { toggleConstruction };
-const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
+import { deleteSelection } from './sketch_delete.js'; import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js';
+export { toggleConstruction }; const CLICK1 = { ellipse: ellipseClick, spline: splineClick, trim: trimAt, extend: extendAt, break: breakAt }; // outils à un clic
 import { arcPoints, arcRadius, loopPoints, loopOutline, splinePoints, centerArc, fillet } from './sketch_arcs.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,7 +30,7 @@ export class SketchEditor extends SketchMarks {
     this.pts = []; this.lines = []; this.circles = []; this.arcs = []; this.ellipses = []; this.cons = []; this.loops = [];
     if (data) Object.assign(this, structuredClone(data));
     this.tool = 'rect'; this.chain = null; this.pending = null; this.hover = null; this.sel = []; this.dof = null; this.error = null; this.asking = null; this.code = null;
-    this.show();
+    this.show(); this.hist = null; record(this);
     if (data) this.changed();
   }
 
@@ -175,7 +173,9 @@ export class SketchEditor extends SketchMarks {
   }
 
   key(e) {
-    if (e.target.closest('input,select,.cm-editor') || typedDims(this, e)) return;
+    if (e.target.closest('input,select,.cm-editor')) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); (e.shiftKey ? sketchRedo : sketchUndo)(this); return; }
+    if (typedDims(this, e)) return;
     if (e.key === 'Escape') {
       // Échap annule le tracé en cours, puis revient à Sélection ; il ne quitte jamais l'esquisse (le travail serait perdu).
       if (this.chain || this.pending != null) { this.dropPending(); this.chain = null; this.redraw(); } else { this.sel = []; if (this.tool !== 'select') this.setTool('select'); else this.redraw(); }
@@ -197,7 +197,7 @@ export class SketchEditor extends SketchMarks {
 
   desc() { return descOf(this); }
 
-  changed() { this.toolError = null; this.solving = (this.solving ?? 0) + 1; this.ctx.solve(this.desc()); this.redraw(); }
+  changed() { record(this); this.toolError = null; this.solving = (this.solving ?? 0) + 1; this.ctx.solve(this.desc()); this.redraw(); }
 
   onSolved(m) {
     this.solving = Math.max(0, (this.solving ?? 0) - 1);
