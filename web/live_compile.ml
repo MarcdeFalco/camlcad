@@ -3,6 +3,12 @@
 
 module Top = Js_of_ocaml_toplevel
 
+(* Appelée par le code compilé d'un gros modèle ; sans référence ici, la compilation séparée de
+   js_of_ocaml sous OCaml 5 ne la met pas dans le worker, et ce modèle ne se charge pas. *)
+external ensure_stack : int -> unit = "caml_ensure_stack_capacity"
+
+let () = ensure_stack 0
+
 (* Modèle compilé avec ses nombres dans une table (Cad_live), sinon [None]. *)
 let live : Cad_live.t option ref = ref None
 
