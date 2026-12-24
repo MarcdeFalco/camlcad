@@ -205,18 +205,18 @@ let%expect_test "étape désactivée : ce qui est posé dessus ne bouge pas" =
     let* a = Doc.feature ~name:"a" (Shape.cube (V3.v 10. 20. 30.)) in
     let* b = Doc.feature ~suppressed:on ~name:"b" Shape.(cube (V3.v 5. 5. 8.) |> translate (V3.v 2. 2. 30.)) in
     let* c = Doc.feature ~name:"c" Shape.(a + b) in
-    Doc.return (Face.on b "haut", Face.on c "d/haut", Face.upto Frame.world b "haut", Face.names c)
+    Doc.return (Face.on b "haut", Face.on c "d/haut", Face.upto Frame.world b "haut", Face.names c, Edge.length b "haut" "avant")
   in
   List.iter
     (fun on ->
       match Doc.run (bossage on) with
       | Error e -> print_endline e.message
-      | Ok ((f, g, z, names), _) ->
-          Printf.printf "%g %g %g, %d faces listées\n" (Frame.origin f).z (Frame.origin g).z z (List.length names))
+      | Ok ((f, g, z, names, l), _) ->
+          Printf.printf "%g %g %g, %d faces listées, arête de %g\n" (Frame.origin f).z (Frame.origin g).z z (List.length names) l)
     [ false; true ];
   [%expect {|
-    38 38 38, 12 faces listées
-    38 38 38, 6 faces listées |}]
+    38 38 38, 12 faces listées, arête de 5
+    38 38 38, 6 faces listées, arête de 5 |}]
 
 let%expect_test "supprimer une étape dont une combinaison nomme ses faces par leur place" =
   let src = {|let%feat a = Shape.(u - v) in

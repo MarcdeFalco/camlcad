@@ -11,7 +11,7 @@ const COS45 = Math.SQRT1_2 + 1e-4; // une pente à 45° juste s'imprime sans sup
 
 export class Print3D {
   // ctx : viewport, dialogs, notify, mesh() (maillage évalué ; mécanisme : pièces placées, avec bodies),
-  // show(oui) (pièces d'un mécanisme), export3mf(à plat), download(blob, ext, nom), name()
+  // show(oui) (pièces d'un mécanisme), export3mf('place' ou 'flat'), download(blob, ext, nom), name()
   constructor(ctx) { this.ctx = ctx; this.preview = null; this.plate = null; this.q = new THREE.Quaternion(); this.printer = 'mk4'; this.layers = new Layers(this); this.copies = 1; this.gap = 5; }
   get active() { return this.preview != null; }
 
@@ -29,8 +29,8 @@ export class Print3D {
       ...this.layers.rows(),
       Object.assign(el('button', { textContent: 'Exporter le STL orienté' }), { onclick: () => this.export() }),
       ...(m.bodies ? [
-        Object.assign(el('button', { textContent: '3MF, pièces en place' }), { onclick: () => this.ctx.export3mf(false) }),
-        Object.assign(el('button', { textContent: '3MF, pièces à plat' }), { onclick: () => this.ctx.export3mf(true) }),
+        Object.assign(el('button', { textContent: '3MF, pièces en place' }), { onclick: () => this.ctx.export3mf('place') }),
+        Object.assign(el('button', { textContent: '3MF, pièces à plat' }), { onclick: () => this.ctx.export3mf('flat') }),
         el('div', { className: 'hint', textContent: 'À plat : chaque pièce côte à côte, pour les imprimer puis les assembler.' })] : []),
     ], { key: 'print', okLabel: 'Fermer', cancel: false });
     this.ctx.dialogs.ctx.onCloseExtra = () => this.close();

@@ -56,7 +56,7 @@ export class FaceCommands {
         if (c) threadFace(dialogs, c, hit.point.clone()); else ctx.notify('Filetage : cette face n’est pas un cylindre. Pour une vis seule, « Tige filetée ».', true);
       }),
       rod: () => threadRod(dialogs),
-      text: () => this.start('Cliquez où écrire, au centre du texte : face plane ou flanc d’un arbre', (hit, f) => { const c = cylinderFace(mesh(), hit.faceIndex); if (c) cylinderText(dialogs, hit.point.clone(), c); else textDialog(dialogs, hit.point.clone(), f.frame, sketchOf(f)); }),
+      text: () => this.start('Cliquez où écrire, au centre du texte : face plane ou flanc d’un arbre', (hit, f) => { const c = cylinderFace(mesh(), hit.faceIndex); if (c) cylinderText(dialogs, hit.point.clone(), c); else textDialog(dialogs, centred(hit, f), f.frame, sketchOf(f)); }),
       boss: () => this.start('Cliquez la face plane où poser le bossage', (hit, f) => bossDialog(dialogs, hit.point.clone(), f, faceLoops(mesh(), f))),
       snap: () => this.start('Cliquez la face plane où poser le clip', (hit, f) => snapDialog(dialogs, hit.point.clone(), f, faceLoops(mesh(), f))),
       grid: () => this.start('Cliquez la face plane à ajourer', (hit, f) => gridDialog(dialogs, hit.point.clone(), f, faceLoops(mesh(), f), mesh())),

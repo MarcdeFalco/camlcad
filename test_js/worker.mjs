@@ -70,10 +70,10 @@ show('ppx', await ask({ kind: 'eval', id: 7, code: 'open Cad\nlet model =\n  let
   await ask({ kind: 'eval', id: 13, code });
   await ask({ kind: 'pose', id: 14, overrides: [['roue1', 10]] });
   // En place : un seul objet, trois volumes nommés ; à plat : un objet par pièce.
-  for (const [quoi, flat] of [['en place', undefined], ['à plat', true]]) {
-    const m = await ask({ kind: 'export3mf', id: 15, flat });
+  for (const [quoi, layout] of [['en place', undefined], ['à plat', 'flat']]) {
+    const m = await ask({ kind: 'export3mf', id: 15, layout });
     const txt = Buffer.from(m.data).toString('latin1');
-    console.log(`3MF engrenages ${quoi} :`, txt.startsWith('PK'), (txt.match(/<object /g) || []).length, 'objets,', (txt.match(/<item /g) || []).length, 'items,', (txt.match(/<volume /g) || []).length, 'volumes');
+    console.log(`3MF engrenages ${quoi} :`, txt.startsWith('PK'), (txt.match(/<object [^>]*type="model"/g) || []).length, 'objets,', (txt.match(/<item /g) || []).length, 'items,', (txt.match(/<volume /g) || []).length, 'volumes');
   }
 }
 {

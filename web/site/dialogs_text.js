@@ -1,55 +1,92 @@
-// Texte sur une face (Black Book ch. 2, Text ; ch. 3, Emboss) : police à traits de
-// Cad_parts.Text, en relief (Joindre) ou gravé (Couper), centré au point cliqué. Sur une face
+// Texte sur une face (Black Book ch. 2, Text ; ch. 3, Emboss), sur une ou plusieurs lignes : police à
+// traits (Cad_parts.Text) ou fichier .ttf (Cad_parts.Font), en relief (Joindre), gravé (Couper) ou incrusté
+// (une pièce d'une autre couleur, à fleur, voir components.js), centré au point cliqué. Sur une face
 // de la pièce (fs.ref), le texte est posé dans « Face.on feature "nom" » : il suit la face.
 import * as THREE from 'three';
-import { dims } from './dim_input.js';
 import { el } from './timeline.js';
 import { choice, row } from './dialogs.js';
+import { dims } from './dim_input.js';
 import { frameCode } from './planes.js';
 import { textMesh, textWidth } from './text_strokes.js';
+import { fontText, fontList, openFont } from './fonts.js';
+import { INLAY, inlayRow, colorCode } from './inlay.js';
 
 const lit = (x) => { const s = Number(Number(x).toPrecision(10)).toString(); return /[.e]/.test(s) ? s : s + '.'; };
 const litp = (x) => (Number(x) < 0 ? `(${lit(x)})` : lit(x));
-// Chaîne OCaml : guillemets et barres échappés, caractères de contrôle retirés.
-const ocamlString = (s) => `"${s.replace(/[\u0000-\u001f]/g, '').replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+// Chaîne OCaml : guillemets, barres et passages à la ligne échappés, autres caractères de contrôle retirés.
+const ocamlString = (s) => `"${s.replace(/[\u0000-\u0009\u000b-\u001f]/g, '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+
+// Nom d'une incrustation d'après son texte.
+const inlayName = (t) => { const s = t.trim().split(/\s+/).join(' '); return `texte ${s.length > 16 ? `${s.slice(0, 15)}…` : s}`; };
+const mm = () => el('span', { className: 'unit', textContent: 'mm' });
+const LAST = 'camlcad-texte'; // police et couleur du dernier texte écrit
+const last = () => { try { return JSON.parse(localStorage.getItem(LAST)) ?? {}; } catch { return {}; } };
 
 export function textDialog(d, p, face, fs = {}) {
   // Texte lisible : axe x du texte = X du monde projeté sur la face (Y si la face lui est normale).
   const z = face.z.clone().normalize(), ref = Math.abs(z.x) > 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
   const x = ref.clone().addScaledVector(z, -ref.dot(z)).normalize(), frame = { origin: p, x, y: z.clone().cross(x), z };
-  const P = { text: 'CAMLCAD', size: 6, depth: 1, angle: 0, op: 'join' }, C = dims(P, () => preview());
-  const preview = () => {
-    const down = P.op === 'cut' ? -P.depth : 0, g = textMesh(P.text, P.size, (x, y, t) => new THREE.Vector3(x, y, down + t * P.depth));
-    g.geometry.rotateZ((P.angle * Math.PI) / 180);
-    g.matrixAutoUpdate = false; g.matrix.makeBasis(frame.x, frame.y, frame.z).setPosition(p);
-    d.setPreview(g, P.op === 'cut' ? 0xe74c3c : 0x2ecc71);
+  const P = { text: 'CAMLCAD', size: 6, depth: 1, angle: 0, op: 'join', font: '', align: 'center', line: 1, color: '#c81e1e', ...last() }, C = dims(P, () => preview());
+  // Face de la pièce : position du centre dans le repère de la face (u, v), lue dans le code.
+  const F = fs.ref && fs.frame, o = F && p.clone().sub(F.origin); if (F) { P.x = Math.round(o.dot(F.x) * 100) / 100 + 0; P.y = Math.round(o.dot(F.y) * 100) / 100 + 0; }
+  const sunk = () => P.op !== 'join';
+  let turn = 0; // un aperçu en retard sur la frappe est ignoré
+  const show = (g) => {
+    const m = new THREE.Mesh(g); g.rotateZ((P.angle * Math.PI) / 180);
+    const c = F ? F.origin.clone().addScaledVector(F.x, P.x).addScaledVector(F.y, P.y) : p;
+    m.matrixAutoUpdate = false; m.matrix.makeBasis(frame.x, frame.y, frame.z).setPosition(c);
+    d.setPreview(m, P.op === 'cut' ? 0xe74c3c : P.op === 'inlay' ? new THREE.Color(P.color).getHex() : 0x2ecc71);
+    if (P.op === 'inlay') { m.material.depthTest = false; m.renderOrder = 2; } // dans la matière : visible à travers
   };
-  const input = el('input', { value: P.text, id: 'text-value' });
-  input.oninput = () => { P.text = input.value; preview(); };
+  const preview = async () => {
+    const k = ++turn, down = sunk() ? -P.depth : 0;
+    if (!P.font) { show(textMesh(P.text, P.size, (x, y, t) => new THREE.Vector3(x, y, down + t * P.depth)).geometry); return; }
+    try {
+      const { geometry } = await fontText({ ...P });
+      if (k === turn && d.key === 'text') show(geometry.scale(1, 1, P.depth || 1e-3).translate(0, 0, down));
+    } catch (e) { if (k === turn && d.key === 'text') { d.setPreview(null); d.ctx.notify(`Texte : ${e.message}.`, true); } }
+  };
+  const input = el('textarea', { value: P.text, id: 'text-value', className: 'noenter', rows: 2, spellcheck: false, title: 'Entrée : à la ligne' });
+  const layout = [row('Alignement', choice({ left: 'À gauche', center: 'Centré', right: 'À droite' }, P.align, (v) => { P.align = v; preview(); })), row('Interligne', C.input('line', { min: 0.1 }))];
+  const color = inlayRow(P.color, (v) => { P.color = v; preview(); });
+  const fit = () => { for (const r of layout) r.hidden = !P.font || !P.text.includes('\n'); color.hidden = P.op !== 'inlay'; };
+  const fonts = el('span', { className: 'cell' });
+  const listFonts = async () => {
+    const own = await fontList(); if (P.font && !(P.font in own)) P.font = '';
+    const sel = choice({ '': 'À traits', ...own, '+': 'Ouvrir une police…' }, P.font, (v) => {
+      if (v !== '+') { P.font = v; fit(); preview(); return; }
+      sel.value = P.font; openFont(d.ctx.notify, (name) => { P.font = name; listFonts(); });
+    });
+    sel.id = 'text-font'; fonts.replaceChildren(sel); fit(); preview();
+  };
+  input.oninput = () => { P.text = input.value; fit(); preview(); };
   d.open('TEXTE', [
-    row('Texte', input),
-    row('Hauteur', C.input('size', { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
-    row('Épaisseur', C.input('depth', { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
+    row('Texte', input), row('Police', fonts), ...layout,
+    row('Hauteur', C.input('size', { min: 0 }), mm()),
+    row('Épaisseur', C.input('depth', { min: 0 }), mm()),
     row('Rotation', C.input('angle'), el('span', { className: 'unit', textContent: '°' })),
-    row('Opération', choice({ join: 'Relief (joindre)', cut: 'Gravure (couper)' }, P.op, (v) => { P.op = v; preview(); })),
+    ...(F ? [row('Position', el('span', { className: 'xyz', title: 'Centre du texte, dans le repère de la face' }, C.input('x'), C.input('y')))] : []),
+    row('Opération', choice({ join: 'Relief (joindre)', cut: 'Gravure (couper)', ...INLAY }, P.op, (v) => { P.op = v; fit(); preview(); })), color,
   ], {
     key: 'text',
     ok: () => {
       if (!P.text.trim() || !(P.size > 0 && P.depth > 0)) return false;
-      const n = d.ctx.nextIndex(), name = `texte${n}`, plan = `plan${n}`;
-      const prof = `Cad_parts.Text.profile ~center:true ~size:${C.code('size')} ${ocamlString(P.text)}`;
+      const n = d.ctx.nextIndex(), name = `texte${n}`, plan = `plan${n}`, text = P.text.replace(/\s+$/, ''), size = C.code('size');
+      const lines = text.includes('\n') ? `~align:${{ left: 'Left', center: 'Center', right: 'Right' }[P.align]} ${P.line === 1 && !C.any('line') ? '' : `~line:${C.code('line')} `}` : '';
+      const prof = P.font ? `Cad_parts.Font.(profile ~center:true ${lines}~size:${size} (of_file ${JSON.stringify(P.font)}) ${ocamlString(text)})` : `Cad_parts.Text.profile ~center:true ~size:${size} ${ocamlString(text)}`;
       const rot = P.angle || C.any('angle') ? ` |> rotate ~axis:Geom.V3.ez ~deg:${C.code('angle')}` : '';
-      const body = P.op === 'cut'
-        ? `extrude ~h:${C.of('depth', (x) => x + 0.01, (x) => `${x} +. 0.01`)} (${prof}) |> translate (Geom.V3.v 0. 0. ${C.of('depth', (x) => -x, (x) => `-. ${x}`)})`
-        : `extrude ~h:${C.code('depth')} (${prof})`;
-      // Face de la pièce : position du centre dans le repère de la face (u, v), lue dans le code.
-      const F = fs.ref && fs.frame, o = F && p.clone().sub(F.origin), at = F ? ` |> translate (Geom.V3.v ${litp(Math.round(o.dot(F.x) * 100) / 100 + 0)} ${litp(Math.round(o.dot(F.y) * 100) / 100 + 0)} 0.)` : '';
+      // Gravure : l'outil dépasse un peu de la face. Incrustation : elle l'affleure.
+      const h = P.op === 'cut' ? C.of('depth', (x) => x + 0.01, (x) => `${x} +. 0.01`) : C.code('depth');
+      const body = `extrude ~h:${h} (${prof})${sunk() ? ` |> translate (Geom.V3.v 0. 0. ${C.of('depth', (x) => -x, (x) => `-. ${x}`)})` : ''}`;
+      const shift = F ? ` |> translate (Geom.V3.v ${C.code('x')} ${C.code('y')} 0.)` : '';
       const ang = F ? Math.round((Math.atan2(frame.x.dot(F.y), frame.x.dot(F.x)) * 180) / Math.PI * 100) / 100 : 0; // le texte garde son orientation à l'écran
-      const turn = ang ? ` |> rotate ~axis:Geom.V3.ez ~deg:${litp(ang)}` : '';
-      d.ctx.insert(`  let ${plan} = ${F ? fs.code : frameCode({ ...frame, origin: p })} in\n  let%feat ${name} =\n    Shape.(${body}${rot}${F ? turn : ''}${at} |> place ${plan})\n  in\n`, name, P.op, n);
+      const screen = ang ? ` |> rotate ~axis:Geom.V3.ez ~deg:${litp(ang)}` : '';
+      try { localStorage.setItem(LAST, JSON.stringify({ font: P.font, color: P.color })); } catch { /* stockage plein */ }
+      d.ctx.insert(`  let ${plan} = ${F ? fs.code : frameCode({ ...frame, origin: p })} in\n  let%feat ${name} =\n    Shape.(${body}${rot}${F ? screen : ''}${shift} |> place ${plan})\n  in\n`, name, P.op, n,
+        { name: inlayName(text), color: colorCode(P.color) });
     },
   });
-  preview();
+  input.focus(); input.select(); listFonts();
 }
 
 // Texte enroulé sur un arbre (ch. 3, Emboss) : c = cylinderFace, p = point cliqué. L'axe de l'arbre
