@@ -47,7 +47,7 @@ export class PrintBeds {
   }
   pickBed(k) {
     const [i, t] = this.lastO.tri(k);
-    this.setBed(i, t, this.groups().find((g) => g.includes(i))); this.update();
+    this.setBed(i, t, this.groups().find((g) => g.includes(i))); this.update(false);
   }
   proposeBeds() {
     for (const g of this.groups()) {

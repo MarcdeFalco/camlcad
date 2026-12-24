@@ -66,7 +66,8 @@ export class Print3D extends PrintBeds {
     return { vertices: V2, triangles: T2, size: [cols * sx - this.gap, rows * sy - this.gap, size[2]], one };
   }
 
-  update() {
+  // fit : recadrer la vue (non après un clic sur une pièce du plateau : on enchaîne sur la suivante).
+  update(fit = true) {
     const o = this.oriented(), vp = this.ctx.viewport, P = PRINTERS[this.printer];
     // Surplombs : triangles tournés vers le bas à moins de 45° de la verticale, hors plateau.
     const { vertices: V, triangles: T } = o, pos = [], col = [];
@@ -102,7 +103,7 @@ export class Print3D extends PrintBeds {
     // Cadré sur la pièce et le plateau autour, pas sur tout le volume : une petite pièce y était un
     // point, et c'est sa face qu'on clique. Pièce trop grande : le volume entier, pour voir où elle dépasse.
     const [sx, sy, sz] = o.size, around = new THREE.Mesh(new THREE.BoxGeometry(Math.min(P[1], 1.6 * sx), Math.min(P[2], 1.6 * sy), sz).translate(0, 0, sz / 2));
-    this.plate.updateMatrixWorld(true); vp.fit(fits ? [around] : [this.plate, this.preview]); around.geometry.dispose(); around.material.dispose();
+    this.plate.updateMatrixWorld(true); if (fit) vp.fit(fits ? [around] : [this.plate, this.preview]); around.geometry.dispose(); around.material.dispose();
     this.lastO = o; this.showBeds(); this.layers.reset();
   }
 
