@@ -64,6 +64,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `sketch_tools.js` : outils à deux clics.
   - `sketch_arcs.js` : arcs, oblong, congé.
   - `sketch_tangent.js` : arc tangent.
+  - `sketch_splines.js` : courbes lisses, fermées ou ouvertes (bord d'un contour comme une ligne).
   - `sketch_box.js` : sélection par fenêtre.
   - `sketch_angle.js` : angle dessiné entre demi-droites.
   - `sketch_copy.js` : symétrie, réseau d'esquisse.
@@ -123,7 +124,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `sketch_import.js` : SVG, DXF dans l'esquisse.
   - `svg_read.js`, `dxf_read.js`, `drawing_curves.js` : lecture des dessins.
   - `dialogs_drawing.js` : gros dessin extrudé d'un bloc, `Profile.path`.
-  - `extrude_more.js` : étendue de l'extrusion (départ, second côté, traversant, paroi mince).
+  - `extrude_more.js` : étendue de l'extrusion (départ, second côté, traversant, décalage du contour, paroi mince).
   - `frise_order.js` : réordonner la frise par glisser.
   - `dialogs_thread.js` : filetages.
   - `dialogs_gear.js` : engrenages droits et coniques.
