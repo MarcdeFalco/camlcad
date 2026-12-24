@@ -22,6 +22,12 @@ function profileSets(ed) {
   }
   return { lines, arcs };
 }
+// Lignes et arcs de profil ferment-ils un contour, par leurs extrémités communes ?
+export function closesLoop(ed) {
+  const { lines, arcs } = profileSets(ed), up = ed.pts.map((_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  const ends = [...ed.lines.filter(([a, b]) => lines.has(key(a, b))), ...[...arcs].filter((k) => ed.arcs[k]).map((k) => [ed.arcs[k].a, ed.arcs[k].b])];
+  return ends.some(([a, b]) => { const x = root(a), y = root(b); up[x] = y; return x === y; });
+}
 // Point d'intersection : un point existant s'il est là, sinon un nouveau.
 function pointAtXY(ed, P) {
   const i = ed.pts.findIndex((o) => near(o, P));

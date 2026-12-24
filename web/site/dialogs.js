@@ -3,7 +3,7 @@
 // paramètres. Un OK écrit le code ; l'aperçu est dessiné par three.js en attendant.
 import * as THREE from 'three';
 import { el, fmt, KIND } from './timeline.js';
-import { basePlanes } from './planes.js';
+import { basePlanes, openAt } from './planes.js';
 import { distanceHandle } from './gizmo.js';
 import { paramName } from './params.js';
 
@@ -218,12 +218,12 @@ export class Dialogs {
         const esq = sel.every((x, i) => x === dflt[i]) ? sname
           : sel.map((x, i) => (x ? `(Profile.region ${i} ${sname})` : null)).filter(Boolean).reduce((u, v) => `(Profile.union ${u} ${v})`);
         const name = (P.op === 'cut' ? 'poche' : 'extrusion') + n;
-        const eps = P.op === 'cut' && P.dir !== 'sym';
+        const eps = P.op === 'cut' && P.dir !== 'sym' && openAt(this.ctx.mesh?.(), sk.frame, P.dir === 'flip' ? 1 : -1); // l'outil dépasse d'une face, jamais d'un plan dans la matière
         let shape;
         const tp = P.taper ? `~taper:${litp(P.taper)} ` : '';
         if (P.dir === 'one' && !eps) shape = `Shape.(extrude ${tp}~h:${lit(P.h)} ${esq} |> place ${named(sk.planeCode) ? sk.planeCode : plan})`;
         else {
-          const off = P.dir === 'sym' ? '(-. h /. 2.)' : P.dir === 'flip' ? '(-. h)' : '(-0.01)';
+          const off = P.dir === 'sym' ? '(-. h /. 2.)' : P.dir === 'flip' ? '(-. h)' : eps ? '(-0.01)' : '0.';
           shape = `let h = ${lit(P.h)} in\n    Shape.(extrude ${tp}~h:${eps ? '(h +. 0.01)' : 'h'} ${esq} |> translate (Geom.V3.v 0. 0. ${off}) |> place ${named(sk.planeCode) ? sk.planeCode : plan})`;
         }
         const code = `${planDecl(plan, sk.planeCode)}${sk.existing ? '' : `  let%sketch ${sname} =\n${sk.code}  in\n`}  let%feat ${name} =\n    ${shape}\n  in\n`;

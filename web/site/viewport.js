@@ -54,7 +54,20 @@ export class Viewport {
   resize() {
     const r = this.el.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    this.renderer.setSize(r.width, r.height); this.camera.aspect = r.width / r.height; this.camera.updateProjectionMatrix();
+    this.renderer.setSize(r.width, r.height); this.camera.aspect = r.width / r.height; this.setInset(this.inset ?? 0);
+  }
+  // Bande de droite couverte par un dialogue (pixels) : l'image est recentrée dans ce qui reste.
+  setInset(px) {
+    const r = this.el.getBoundingClientRect(); this.inset = Math.min(px, r.width / 2);
+    if (this.inset) this.camera.setViewOffset(r.width, r.height, this.inset / 2, 0, r.width, r.height); else this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix();
+  }
+  get room() { const r = this.el.getBoundingClientRect(); return (r.width - (this.inset ?? 0)) / r.height; }
+  // Ces objets tiennent-ils à l'écran, hors du dialogue ?
+  sees(objs) {
+    const b = new THREE.Box3(), w = 1 - (2 * (this.inset ?? 0)) / this.el.getBoundingClientRect().width; for (const o of objs) b.expandByObject(o);
+    this.camera.updateMatrixWorld();
+    return [0, 1, 2, 3, 4, 5, 6, 7].every((k) => { const p = new THREE.Vector3(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).project(this.camera); return Math.abs(p.y) < 1 && p.x > -1 && p.x < w; });
   }
 
   frame() {
@@ -111,7 +124,7 @@ export class Viewport {
   framing() {
     if (!this.part) return [];
     const s = new THREE.Box3().setFromObject(this.part).getBoundingSphere(new THREE.Sphere()), half = THREE.MathUtils.degToRad(this.camera.fov / 2);
-    return [s.center, (1.2 * Math.max(s.radius, 5)) / Math.sin(half) / Math.min(1, this.camera.aspect)];
+    return [s.center, (1.2 * Math.max(s.radius, 5)) / Math.sin(half) / Math.min(1, this.room)];
   }
 
   // Oriente la caméra (animation courte) : direction vers la caméra et haut d'écran.
@@ -145,7 +158,7 @@ export class Viewport {
     const s = b.getBoundingSphere(new THREE.Sphere());
     const radius = Math.max(s.radius, 5);
     const half = THREE.MathUtils.degToRad(this.camera.fov / 2);
-    const dist = (1.2 * radius) / Math.sin(half) / Math.min(1, this.camera.aspect);
+    const dist = (1.2 * radius) / Math.sin(half) / Math.min(1, this.room);
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
     this.anim = null;
     this.controls.target.copy(s.center);

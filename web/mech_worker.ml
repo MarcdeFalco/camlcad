@@ -111,7 +111,8 @@ let pull cache id d =
       send_pose id (("ok", bool true) :: pose_fields cache ~check:false a p)
 
 (* Cercles de chaque pièce, nommés par la première feature du journal qui les porte :
-   {center, normal, r, feature, index}, dans le repère de la pièce. *)
+   {center, normal, r, feature, index, flip}, dans le repère de la pièce. [flip] : la feature est un
+   outil retranché, son cercle regarde la matière ; retourné, il en sort. *)
 let rims id (journal : Cad.Doc.journal option) =
   match (!last_asm, journal) with
   | Some a, Some j ->
@@ -122,17 +123,22 @@ let rims id (journal : Cad.Doc.journal option) =
           let r x = Float.round (x *. 1e4) in
           (r c.center.x, r c.center.y, r c.center.z, r c.normal.x, r c.normal.y, r c.normal.z, r c.r)
         in
+        let final = Hashtbl.create 64 in
+        List.iter (fun c -> Hashtbl.replace final (key c) ()) (Cad.Rim.all p.shape);
+        let back (c : Cad.Rim.t) = { c with normal = Geom.V3.neg c.normal } in
         List.concat_map
           (fun (f : Cad.Doc.feature_info) ->
             if f.f_suppressed || not (Hashtbl.mem terms (Cad.Shape.id f.f_shape)) then []
             else
               List.mapi (fun k c -> (k, c)) (Cad.Rim.all f.f_shape)
               |> List.filter_map (fun (k, (c : Cad.Rim.t)) ->
-                     if Hashtbl.mem seen (key c) then None
+                     let flip = (not (Hashtbl.mem final (key c))) && Hashtbl.mem final (key (back c)) in
+                     let true_c = if flip then back c else c in
+                     if Hashtbl.mem seen (key true_c) then None
                      else begin
-                       Hashtbl.replace seen (key c) ();
+                       Hashtbl.replace seen (key true_c) ();
                        Some
-                         (jsobj [ ("center", vec c.center); ("normal", vec c.normal); ("r", num c.r); ("feature", str f.f_name); ("index", num (float k)) ])
+                         (jsobj [ ("center", vec c.center); ("normal", vec c.normal); ("r", num c.r); ("feature", str f.f_name); ("index", num (float k)); ("flip", bool flip) ])
                      end))
           j.features
       in

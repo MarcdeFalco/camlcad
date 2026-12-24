@@ -238,6 +238,13 @@ du cache Playwright).
 - Correctif (vu en CI, PR 46) : une esquisse terminée avant sa première résolution reprenait le
   code de l'esquisse précédente ; Lissage et Garder attendent la résolution comme Terminer.
 
+- Chapitre 7, lot 1 (24/12) : vrai éditeur d'assemblage. Commande Composant (SOLIDE et MÉCANISME) :
+  les commandes de modelage écrivent dans le composant ouvert, les autres pièces restent en
+  transparence. Liaison : accroches cliquées dans la vue (bords ronds `Rim`, faces, sommets,
+  milieux), aperçu, Retourner, Entre 2 faces, décalage, angle, butées, vis. Copie avec les liaisons
+  internes, pièce tirée à la souris, interférences sur la course, jeux. `Assembly.assemble` accepte
+  les liaisons dans n'importe quel ordre. Scénario `tuto_humain_ch7_poignee.spec.js` (Practical 1).
+
 ## En cours
 - Fin du sprint (27/11, 6 h) : les lots 44 à 65 partent en PR groupées de 2 à 6 lots (la CI
   prend ~15 min par PR, le job `ui` grossit avec les scénarios). Une PR rouge se corrige dans
@@ -252,7 +259,7 @@ du cache Playwright).
   texte dans l'esquisse elle-même (police à contours).
 - Chapitre 3 : lissage et balayage de profils à trous, chemin courbe (arcs, courbes).
 - Chapitre 6 : coque d'un corps quelconque.
-- Chapitre 7 : liaisons choisies dans la vue (ports affichés) ; étude de mouvement enregistrée dans le code.
+- Chapitre 7 : étude de mouvement enregistrée dans le code.
 - Frise : réordonner les étapes par glisser (Source_edit « move »).
 
 ## Écarts connus avec Fusion (pas encore traités)

@@ -5,6 +5,13 @@ import * as feats from './dialogs_features.js';
 import { faceLoops, frameCode, loopCircle } from './planes.js';
 import { textDialog } from './dialogs_text.js';
 
+// Centre de gravité d'un contour (coordonnées de la face), au centième.
+function centre(l) {
+  let A = 0, x = 0, y = 0;
+  l.forEach((p, i) => { const q = l[(i + 1) % l.length], c = p.x * q.y - q.x * p.y; A += c; x += (p.x + q.x) * c; y += (p.y + q.y) * c; });
+  return { x: Math.round((x / (3 * A)) * 100) / 100, y: Math.round((y / (3 * A)) * 100) / 100 };
+}
+
 export class FaceCommands {
   // ctx : mesh() (maillage évalué), hint(texte|null), notify(texte, erreur?), dialogs
   constructor(ctx) {
@@ -12,10 +19,10 @@ export class FaceCommands {
     const { dialogs } = ctx, mesh = () => ctx.mesh();
     // « Traversant » : jusqu'au point de la pièce le plus loin sous la face, plus 1 mm.
     const through = (p, n) => { const V = mesh().vertices; let d = 0; for (let i = 0; i < V.length; i += 3) d = Math.max(d, (p.x - V[i]) * n.x + (p.y - V[i + 1]) * n.y + (p.z - V[i + 2]) * n.z); return Math.ceil(Math.round((d + 1) * 1e3) / 1e3); }; // arrondi : le point cliqué est à 1e-6 près sur la face
-    // Clic près du centre d'un bord rond de la face : perçage concentrique (accroche de 12 pixels).
+    // Clic près du centre d'un bord rond, ou du centre de la face : perçage centré (accroche de 12 pixels).
     const centred = (hit, f) => {
       const { camera, renderer } = dialogs.ctx.viewport, mm = (12 * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * hit.distance) / renderer.domElement.clientHeight, W = (c) => f.frame.origin.clone().addScaledVector(f.frame.x, c.x).addScaledVector(f.frame.y, c.y);
-      const cs = faceLoops(mesh(), f).map(loopCircle).filter(Boolean).map(({ c }) => W(c)).sort((a, b) => a.distanceTo(hit.point) - b.distanceTo(hit.point));
+      const loops = faceLoops(mesh(), f), cs = [...loops.map(loopCircle).filter(Boolean).map(({ c }) => c), ...(loops.length === 1 ? [centre(loops[0])] : [])].map(W).sort((a, b) => a.distanceTo(hit.point) - b.distanceTo(hit.point));
       return cs.length && cs[0].distanceTo(hit.point) < mm ? cs[0] : hit.point.clone();
     };
     const edge = (kind) => this.start('Cliquez la première face de l’arête', (h1, f1) =>

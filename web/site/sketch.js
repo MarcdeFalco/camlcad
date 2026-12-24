@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { SketchMarks } from './sketch_marks.js';
 import { snapPoint } from './sketch_snap.js';
 import { orientAngle, polyClick, TWO_CLICK, THREE_CLICK, inferPoint, splineClick, ellipseClick, ellipseOutline } from './sketch_tools.js';
-import { parseDim } from './expr.js'; import { splitIntoFaces } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo } from './sketch_history.js';
+import { parseDim } from './expr.js'; import { splitIntoFaces, closesLoop } from './sketch_faces.js'; import { typedDims } from './sketch_input.js'; import { record, sketchUndo, sketchRedo } from './sketch_history.js';
 import { mirror, patternX, patternCirc, offsetLoop, projectFace, scaleSketch } from './sketch_copy.js';
 import { deleteSelection } from './sketch_delete.js';
 import { trimAt, extendAt, breakAt, toggleConstruction } from './sketch_trim.js';
@@ -384,7 +384,7 @@ export class SketchEditor extends SketchMarks {
     $('sketch-rib').disabled = $('sketch-sweep').disabled = !(this.openLines().length && !this.error);
     $('sketch-pipe').disabled = !(this.pipeSegments().length && !this.error); // tuyau : coudes en arc, contours fermés aussi
     $('sketch-finish').disabled = !(this.code && !this.error && (this.pts.length > 1 || this.circles.length));
-    $('sketch-revolve').disabled = $('sketch-loft').disabled = $('sketch-extrude').disabled = !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length || this.lines.length + this.arcs.length > 1)); // lignes et arcs : contour cherché à la fin
+    $('sketch-revolve').disabled = $('sketch-loft').disabled = $('sketch-extrude').disabled = !(this.code && !this.error && (this.loops.length || this.circles.length || this.ellipses.length || closesLoop(this)));
     this.rubber = null; this.drawRubber(); this.drawLabels();
   }
 }

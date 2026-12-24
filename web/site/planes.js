@@ -138,12 +138,46 @@ export function loopCircle(l) {
 // Sommets de la pièce projetés sur le plan d'esquisse (repère f), sans doublons : ils
 // accrochent le curseur comme les arêtes projetées d'un modeleur (esquisse sur un plan milieu).
 export function modelPoints(mesh, f) {
-  const V = mesh?.vertices; if (!V || V.length > 3 * 20000) return [];
   const seen = new Set(), out = [];
-  for (let i = 0; i < V.length; i += 3) {
-    const dx = V[i] - f.origin.x, dy = V[i + 1] - f.origin.y, dz = V[i + 2] - f.origin.z;
+  for (const [px, py, pz] of corners(mesh)) {
+    const dx = px - f.origin.x, dy = py - f.origin.y, dz = pz - f.origin.z;
     const x = Math.round((dx * f.x.x + dy * f.x.y + dz * f.x.z) * 100) / 100, y = Math.round((dx * f.y.x + dy * f.y.y + dz * f.y.z) * 100) / 100, k = `${x},${y}`;
     if (!seen.has(k)) { seen.add(k); out.push({ x, y }); }
   }
   return out;
+}
+
+// Vrais sommets d'un maillage : bouts d'arêtes vives (> 20°) qui changent de direction. Les
+// facettes d'une sphère, d'un cylindre ou d'un bord rond n'en sont pas : on ne s'y accroche pas.
+const cornersOf = new WeakMap();
+function corners(mesh) {
+  const V = mesh?.vertices, T = mesh?.triangles; if (!V || !T || V.length > 3 * 20000) return [];
+  if (cornersOf.has(mesh)) return cornersOf.get(mesh);
+  const ids = new Map(), at = [], id = (i) => { const p = [V[3 * i], V[3 * i + 1], V[3 * i + 2]], k = p.map((x) => Math.round(x * 1e4)).join(); if (!ids.has(k)) { ids.set(k, at.length); at.push(p); } return ids.get(k); };
+  const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], edges = new Map(), ends = new Map();
+  for (let t = 0; t < T.length; t += 3) {
+    const v = [id(T[t]), id(T[t + 1]), id(T[t + 2])], a = minus(at[v[1]], at[v[0]]), b = minus(at[v[2]], at[v[0]]);
+    const n = unit([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]);
+    for (let e = 0; e < 3; e++) {
+      const p = Math.min(v[e], v[(e + 1) % 3]), q = Math.max(v[e], v[(e + 1) % 3]), m = edges.get(`${p},${q}`);
+      if (!m) edges.set(`${p},${q}`, n);
+      else if (dot(m, n) < 0.94) { const d = unit(minus(at[q], at[p])); for (const [w, u] of [[p, d], [q, d.map((x) => -x)]]) { if (!ends.has(w)) ends.set(w, []); ends.get(w).push(u); } }
+    }
+  }
+  const out = [...ends].filter(([, u]) => u.length !== 2 || dot(u[0], u[1]) > -0.94).map(([w]) => at[w]);
+  cornersOf.set(mesh, out); return out;
+}
+
+// Le plan d'une esquisse est-il une face de la pièce, tournée vers side·z ? (une poche qui en part
+// doit alors dépasser un peu ; partie d'un plan intérieur, elle commence exactement au plan)
+export function openAt(mesh, f, side) {
+  const V = mesh?.vertices, T = mesh?.triangles; if (!V || !T) return true;
+  const n = f.z, h = (i) => (V[3 * i] - f.origin.x) * n.x + (V[3 * i + 1] - f.origin.y) * n.y + (V[3 * i + 2] - f.origin.z) * n.z;
+  for (let t = 0; t < T.length; t += 3) {
+    const [a, b, c] = [T[t], T[t + 1], T[t + 2]]; if (Math.abs(h(a)) > 1e-4 || Math.abs(h(b)) > 1e-4 || Math.abs(h(c)) > 1e-4) continue;
+    const d = (i, k) => V[3 * i + k] - V[3 * a + k], u = [d(b, 0), d(b, 1), d(b, 2)], v = [d(c, 0), d(c, 1), d(c, 2)];
+    if (((u[1] * v[2] - u[2] * v[1]) * n.x + (u[2] * v[0] - u[0] * v[2]) * n.y + (u[0] * v[1] - u[1] * v[0]) * n.z) * side > 0) return true;
+  }
+  return false;
 }

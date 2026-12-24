@@ -43,7 +43,7 @@ export class JointSnap {
       const V = this.ctx.mech.state.parts[i].vertices, d = new THREE.Vector3();
       this.kept.set(i, this.rims[i].filter((c) => {
         let n = 0;
-        for (let k = 0; k < V.length && n < 3; k += 3) { d.set(V[k], V[k + 1], V[k + 2]).sub(c.center); const h = d.dot(c.normal); if (Math.abs(h) < 0.02 && Math.abs(Math.sqrt(Math.max(0, d.lengthSq() - h * h)) - c.r) < 0.02) n++; }
+        for (let k = 0; k < V.length && n < 3; k += 3) { d.set(V[k], V[k + 1], V[k + 2]).sub(c.center); const h = d.dot(c.normal); if (Math.abs(h) < 0.004 && Math.abs(Math.sqrt(Math.max(0, d.lengthSq() - h * h)) - c.r) < 0.02) n++; }
         return n >= 3;
       }));
     }
@@ -58,7 +58,7 @@ export class JointSnap {
     const f = planarFace(mesh, hit.faceIndex), n = f.plane.n;
     let best = null; const offer = (score, make) => { if (!best || score < best.score) best = { score, make }; };
     const rim = (c) => () => {
-      const m = toMatrix(frameOfPlane(c.normal, c.center), c.center), code = `Rim.frame ${c.feature} ${c.index}`, back = c.normal.dot(n) < -0.9;
+      const m = toMatrix(frameOfPlane(c.normal, c.center), c.center), code = `Rim.frame ${c.feature} ${c.index}`, back = Math.abs(c.normal.dot(n)) > 0.9 ? c.normal.dot(n) < 0 : c.flip;
       return { code: back ? flipCode(code) : code, matrix: back ? flipMatrix(m) : m, r: c.r, label: `cercle ⌀${num(2 * c.r).replace(/\.$/, '')} de ${c.feature}` };
     };
     const at = (X, label) => () => {

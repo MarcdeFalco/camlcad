@@ -12,7 +12,7 @@ const v3 = (v) => `(Geom.V3.v ${litp(Math.round(v.x * 100) / 100 + 0)} ${litp(Ma
 const v3n = (v) => `(Geom.V3.v ${litp(Math.round(v.x * 1e6) / 1e6 + 0)} ${litp(Math.round(v.y * 1e6) / 1e6 + 0)} ${litp(Math.round(v.z * 1e6) / 1e6 + 0)})`;
 const AXES = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] };
 // Filetages métriques ISO, pas gros (Cad_parts.Thread.pitch).
-export const METRIC = { M2: [2, 0.4], M2_5: [2.5, 0.45], M3: [3, 0.5], M4: [4, 0.7], M5: [5, 0.8], M6: [6, 1], M8: [8, 1.25], M10: [10, 1.5], M12: [12, 1.75] };
+export const METRIC = { M2: [2, 0.4], M2_5: [2.5, 0.45], M3: [3, 0.5], M4: [4, 0.7], M5: [5, 0.8], M6: [6, 1], M8: [8, 1.25], M10: [10, 1.5], M12: [12, 1.75], M14: [14, 2], M16: [16, 2], M20: [20, 2.5] };
 const METRIC_LABELS = Object.fromEntries(Object.keys(METRIC).map((k) => [k, k.replace('_', '.')]));
 const AXIS_CODE = { X: 'Geom.V3.ex', Y: 'Geom.V3.ey', Z: 'Geom.V3.ez' };
 
@@ -30,6 +30,9 @@ export function hole(d, p, frame, through) {
     g.matrixAutoUpdate = false; g.matrix.makeBasis(frame.x, frame.y, frame.z).setPosition(p);
     d.setPreview(g, 0xe74c3c);
   };
+  // Position modifiable (repère de la pièce) : ramenée dans le plan de la face.
+  const p0 = p.clone(), at = { x: p.x, y: p.y, z: p.z }, move = () => { p.set(at.x, at.y, at.z); p.addScaledVector(frame.z, -p.clone().sub(p0).dot(frame.z)); preview(); };
+  const place = ['x', 'y', 'z'].map((k) => Object.assign(num(Math.round(p[k] * 100) / 100, (v) => { at[k] = v; move(); }), { disabled: Math.abs(frame.z[k]) > 0.999, title: k }));
   const extra = el('div');
   const showExtra = () => {
     extra.replaceChildren(...(P.type === 'tap' ? [row('Taraudage', choice(METRIC_LABELS, P.size, (v) => { P.size = v; P.dia = METRIC[v][0]; preview(); }))] : P.type === 'cb' ? [row('Ø lamage', num(P.cbDia, (v) => { P.cbDia = v; preview(); }, { min: 0 })), row('Prof. lamage', num(P.cbDepth, (v) => { P.cbDepth = v; preview(); }, { min: 0 }))]
@@ -40,7 +43,7 @@ export function hole(d, p, frame, through) {
   const thru = el('input', { type: 'checkbox', checked: P.thru });
   thru.onchange = () => { P.thru = thru.checked; depthIn.disabled = P.thru; preview(); };
   d.open('PERÇAGE', [
-    row('Position', el('span', { className: 'hint', textContent: `(${[p.x, p.y, p.z].map((c) => Math.round(c * 100) / 100).join(', ')})` })),
+    row('Position', el('span', { className: 'xyz' }, ...place)),
     row('Type', choice({ simple: 'Simple', cb: 'Lamage', cs: 'Fraisure', tap: 'Taraudé (filetage)' }, P.type, (v) => { P.type = v; if (v === 'tap') P.dia = METRIC[P.size][0]; showExtra(); preview(); })),
     row('Diamètre', num(P.dia, (v) => { P.dia = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
     row('Traversant', thru), row('Profondeur', depthIn, el('span', { className: 'unit', textContent: 'mm' })),
@@ -231,26 +234,28 @@ export function move(d) {
 
 // Tige filetée (vis) ISO : taille, longueur, position, opération (Black Book ch. 4, Thread).
 export function threadRod(d) {
-  const P = { size: 'M6', h: 20, pos: { x: 0, y: 0, z: 0 }, op: 'join' };
+  const P = { size: 'M6', h: 20, axis: 'Z', pos: { x: 0, y: 0, z: 0 }, op: 'join' };
   const empty = d.ctx.isEmpty();
   const preview = () => {
     const [dm] = METRIC[P.size], c = new THREE.Mesh(new THREE.CylinderGeometry(dm / 2, dm / 2, P.h, 24));
-    c.rotation.x = Math.PI / 2; c.position.set(P.pos.x, P.pos.y, P.pos.z + P.h / 2);
+    if (P.axis === 'Z') c.rotation.x = Math.PI / 2; if (P.axis === 'X') c.rotation.z = Math.PI / 2;
+    c.position.set(P.pos.x, P.pos.y, P.pos.z); c.position[P.axis.toLowerCase()] += P.h / 2;
     d.setPreview(c, P.op === 'cut' ? 0xe74c3c : 0x2ecc71);
   };
   const xyz = el('span', { className: 'xyz' }, ...['x', 'y', 'z'].map((k) => num(P.pos[k], (v) => { P.pos[k] = v; preview(); })));
   d.open('TIGE FILETÉE', [
     row('Taille', choice(METRIC_LABELS, P.size, (v) => { P.size = v; preview(); })),
     row('Longueur', num(P.h, (v) => { P.h = v; preview(); }, { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
-    row('Position', xyz),
+    row('Axe', choice({ X: 'X', Y: 'Y', Z: 'Z' }, P.axis, (v) => { P.axis = v; preview(); })), row('Position', xyz),
     row('Opération', empty ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; preview(); })),
+    el('div', { className: 'hint', textContent: 'Couper : trou taraudé, avec 0,15 mm de jeu pour l’impression.' }),
   ], {
     key: 'thread',
     ok: () => {
       if (!(P.h > 0)) return false;
       const [dm, pas] = METRIC[P.size], n = d.ctx.nextIndex(), name = `filetage${n}`;
-      const at = P.pos.x || P.pos.y || P.pos.z ? ` |> translate ${v3(P.pos)}` : '';
-      d.ctx.insert(`  let%feat ${name} = Shape.(Cad_parts.Thread.rod ~d:${lit(dm)} ~pitch:${lit(pas)} ~h:${lit(P.h)} ()${at}) in\n`, name, P.op, n);
+      const rot = P.axis === 'X' ? ' |> rotate ~axis:Geom.V3.ey ~deg:90.' : P.axis === 'Y' ? ' |> rotate ~axis:Geom.V3.ex ~deg:(-90.)' : '', at = P.pos.x || P.pos.y || P.pos.z ? ` |> translate ${v3(P.pos)}` : '';
+      d.ctx.insert(`  let%feat ${name} = Shape.(Cad_parts.Thread.${P.op === 'cut' ? 'tap' : 'rod'} ~d:${lit(dm)} ~pitch:${lit(pas)} ~h:${lit(P.h)} ()${rot}${at}) in\n`, name, P.op, n);
     },
   });
   preview();

@@ -102,6 +102,7 @@ button { font:inherit; color:inherit; }
 .dfoot button { padding:3px 14px; border:1px solid var(--line); border-radius:4px; background:var(--panel); cursor:pointer; }
 .dfoot button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
 .drow { display:flex; align-items:center; gap:8px; padding:3px 0; }
+.drow > select { min-width:0; flex:0 1 auto; max-width:100%; }
 .drow > label { width:96px; flex:none; color:var(--muted); }
 .dctrl { display:flex; align-items:center; gap:4px; flex:1; min-width:0; }
 .dctrl input[type=number], .dctrl select, .dctrl input:not([type]) { flex:1; min-width:0; padding:2px 4px; border:1px solid var(--line); border-radius:3px; background:var(--panel2); color:var(--text); font:inherit; }

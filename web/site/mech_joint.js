@@ -113,7 +113,10 @@ export function jointDialog(a, k = null) {
       const now = assemblyCall(c); a.write(applyChanges(c, old ? [{ from: now.jointItems[k].from, to: now.jointItems[k].to, insert: text }] : addJoints(c, [text])));
     },
   });
-  d.ctx.onCloseExtra = () => { snap.stop(); mech.shiftParts(null); };
+  const vp = d.ctx.viewport; // la vue se recentre à côté du dialogue
+  let refit = false;
+  d.ctx.onCloseExtra = () => { snap.stop(); mech.shiftParts(null); vp.setInset(0); if (refit) mech.fit(); };
+  vp.setInset(d.box.offsetWidth + 24); if (mech.state && !vp.sees(mech.state.meshes)) { mech.fit(); refit = true; }
   shape(); if (side && !legacy) snap.start(onPick); else side = null; fill();
 }
 
