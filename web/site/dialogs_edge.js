@@ -58,72 +58,115 @@ export function overrun(bvh, q, dir, b1, b2, t) {
   return !exit || exit > Math.max(10, 4 * t) ? 0 : Math.min(exit + 1, Math.max(0, next - 0.05));
 }
 
-// whole : passer au tour entier de la face (dialogs_edge_loop.js), ou null.
-export function edgeFinish(d, kind, fa, la, fb, lb, mesh, whole = null) {
+// Géométrie d'une arête droite entre les faces fa et fb (contours la, lb), ou null.
+function edgeGeom(fa, la, fb, lb) {
   const edge = sharedEdge(fa, la, fb);
-  if (!edge) { d.ctx.notify('Ces deux faces n’ont pas d’arête droite commune.', true); return; }
+  if (!edge) return null;
   const d1 = edge.inward(fa, la), d2 = edge.inward(fb, lb);
   let e = edge.e.clone(), p0 = edge.p0.clone();
   const y = e.clone().cross(d1);
   if (y.dot(d2) < 0) { e.negate(); p0 = p0.addScaledVector(edge.e, edge.len); } // d2 du côté y > 0
-  const theta = Math.acos(Math.max(-1, Math.min(1, d1.dot(d2)))), convex = d2.dot(fa.frame.z) < 0, fillet = kind === 'fillet', P = { r: 2 }, C = dims(P, () => preview());
+  const theta = Math.acos(Math.max(-1, Math.min(1, d1.dot(d2)))), convex = d2.dot(fa.frame.z) < 0;
   // Largeur de chaque face depuis l'arête : un congé plus grand mangerait toute la face (pièce vide, sans message).
-  const width = (f, l, dir) => Math.max(...l.flat().map((q) => f.frame.origin.clone().addScaledVector(f.frame.x, q.x).addScaledVector(f.frame.y, q.y).sub(p0).dot(dir))), wmax = Math.min(width(fa, la, d1), width(fb, lb, d2));
-  const cutOf = () => (fillet ? P.r / Math.tan(theta / 2) : P.r), rmax = fillet ? wmax * Math.tan(theta / 2) : wmax; // cutOf : matière prise sur chaque face
-  if (P.r > rmax) P.r = Math.round(rmax * 50) / 100; // petite arête : une valeur proposée qui tient
-  // Aperçu : l'arête en orange, et la matière retirée (rouge) ou ajoutée (vert).
+  const width = (f, l, dir) => Math.max(...l.flat().map((q) => f.frame.origin.clone().addScaledVector(f.frame.x, q.x).addScaledVector(f.frame.y, q.y).sub(p0).dot(dir)));
+  return { fa, fb, len: edge.len, d1, d2, e, p0, theta, convex, wmax: Math.min(width(fa, la, d1), width(fb, lb, d2)) };
+}
+
+// whole : passer au tour entier de la face (dialogs_edge_loop.js), ou null.
+// D'autres arêtes de même sorte (vives, ou rentrantes) se cliquent dans la vue tant que le dialogue
+// est ouvert : même rayon, une seule étape (comme la sélection multiple de Fusion).
+export function edgeFinish(d, kind, fa, la, fb, lb, mesh, whole = null) {
+  const g0 = edgeGeom(fa, la, fb, lb);
+  if (!g0) { d.ctx.notify('Ces deux faces n’ont pas d’arête droite commune.', true); return; }
+  const fillet = kind === 'fillet', P = { r: 2 }, C = dims(P, () => preview()), edges = [g0], convex = g0.convex;
+  const cutOf = (g) => (fillet ? P.r / Math.tan(g.theta / 2) : P.r), rmaxOf = (g) => (fillet ? g.wmax * Math.tan(g.theta / 2) : g.wmax); // cutOf : matière prise sur chaque face
+  const rmax = () => Math.min(...edges.map(rmaxOf));
+  if (P.r > rmax()) P.r = Math.round(rmax() * 50) / 100; // petite arête : une valeur proposée qui tient
+  const flat = (g) => g.theta < 1e-3 || g.theta > Math.PI - 1e-3;
+  // Aperçu : les arêtes en orange, et la matière retirée (rouge) ou ajoutée (vert).
   const preview = () => {
-    const g = new THREE.Group(), t = cutOf(), flat = theta < 1e-3 || theta > Math.PI - 1e-3;
-    if (P.r > 0 && !flat) {
-      const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(t, 0);
-      if (fillet) s.absarc(t, P.r, P.r, -Math.PI / 2, theta + Math.PI / 2, true); // du côté de l'arête
-      s.lineTo(t * Math.cos(theta), t * Math.sin(theta));
-      g.add(new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: edge.len, bevelEnabled: false, curveSegments: 16 })));
-      g.matrixAutoUpdate = false; g.matrix.makeBasis(d1, e.clone().cross(d1), e).setPosition(p0);
+    const root = new THREE.Group(); let over = false;
+    for (const ed of edges) {
+      const g = new THREE.Group(), t = cutOf(ed); over ||= t > ed.wmax + 1e-6;
+      if (P.r > 0 && !flat(ed)) {
+        const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(t, 0);
+        if (fillet) s.absarc(t, P.r, P.r, -Math.PI / 2, ed.theta + Math.PI / 2, true); // du côté de l'arête
+        s.lineTo(t * Math.cos(ed.theta), t * Math.sin(ed.theta));
+        g.add(new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: ed.len, bevelEnabled: false, curveSegments: 16 })));
+        g.matrixAutoUpdate = false; g.matrix.makeBasis(ed.d1, ed.e.clone().cross(ed.d1), ed.e).setPosition(ed.p0);
+      }
+      root.add(g);
     }
-    d.setPreview(g, t > wmax + 1e-6 ? 0x888888 : convex ? 0xe74c3c : 0x2ecc71);
+    d.setPreview(root, over ? 0x888888 : convex ? 0xe74c3c : 0x2ecc71);
+  };
+  const info = el('span', { className: 'hint' });
+  const describe = () => {
+    info.textContent = edges.length > 1 ? `${edges.length} arêtes ${convex ? 'vives' : 'rentrantes'} (cliquez-en d’autres dans la vue)`
+      : `${fmt(Math.round(g0.len * 100) / 100)} mm, ${fmt(Math.round((g0.theta * 180) / Math.PI))}°, ${convex ? 'vive' : 'rentrante'} · cliquez d’autres arêtes pour les ajouter`;
+  };
+  describe();
+  // Clic sur une autre arête droite : ajoutée (même rayon) ; sur une arête déjà prise : retirée.
+  const cache = {};
+  const pick = (ev) => {
+    const vp = d.ctx.viewport, u = vp && edgeUnder(vp, mesh, ev, cache);
+    if (!u) return false;
+    const g = edgeGeom(u.f1, faceLoops(mesh, u.f1), u.f2, faceLoops(mesh, u.f2));
+    // « Courbe » : arête qui touche un arrondi ; gardée si ses deux faces sont de vraies faces (pas des facettes d'arrondi).
+    if (!g || (u.curved && !(g.wmax >= 1 && g.len >= 1))) return false;
+    const k = edges.findIndex((x) => x.p0.distanceTo(g.p0) + x.e.distanceTo(g.e) < 1e-4 || x.p0.distanceTo(g.p0.clone().addScaledVector(g.e, g.len)) + x.e.distanceTo(g.e.clone().negate()) < 1e-4);
+    if (k > 0) edges.splice(k, 1);
+    else if (k < 0) {
+      if (g.convex !== convex) { d.ctx.notify(`Arête ${g.convex ? 'vive' : 'rentrante'} : une même étape arrondit des arêtes ${convex ? 'vives' : 'rentrantes'} ; faites-en une seconde.`, true); return true; }
+      edges.push(g);
+    }
+    describe(); preview(); return true;
   };
   d.open(fillet ? 'CONGÉ D’ARÊTE' : 'CHANFREIN', [
-    row('Arête', el('span', { className: 'hint', textContent: `${fmt(Math.round(edge.len * 100) / 100)} mm, ${fmt(Math.round((theta * 180) / Math.PI))}°, ${convex ? 'vive' : 'rentrante'}` })),
+    row(edges.length > 1 ? 'Arêtes' : 'Arête', info),
     row(fillet ? 'Rayon' : 'Distance', C.input('r', { min: 0 }), el('span', { className: 'unit', textContent: 'mm' })),
     ...(whole ? [extent('one', whole)] : []),
   ], {
     key: kind,
     ok: () => {
-      if (!(P.r > 0) || theta < 1e-3 || theta > Math.PI - 1e-3) return false;
-      const n = d.ctx.nextIndex(), name = `${fillet ? 'conge' : 'chanfrein'}${n}`, eps = 0.01;
-      const t = cutOf();
-      if (t > wmax + 1e-6) { d.ctx.notify(`${fillet ? 'Rayon trop grand' : 'Distance trop grande'} : au plus ${fmt(Math.round(rmax * 100) / 100)} mm sur cette arête.`, true); return false; }
+      if (!(P.r > 0) || edges.some(flat)) return false;
+      const n = d.ctx.nextIndex(), name = `${fillet ? 'conge' : 'chanfrein'}${n}`;
+      if (edges.some((g) => cutOf(g) > g.wmax + 1e-6)) { d.ctx.notify(`${fillet ? 'Rayon trop grand' : 'Distance trop grande'} : au plus ${fmt(Math.round(rmax() * 100) / 100)} mm sur ${edges.length > 1 ? 'ces arêtes' : 'cette arête'}.`, true); return false; }
       // Le rayon (ou la distance) n'est écrit qu'une fois, sous son nom : « Modifier » le change.
-      // t : matière prise sur chaque face ; coin et côtés un peu poussés hors de la matière (pas de
-      // faces confondues avec la pièce).
-      const num4 = (x) => litp(Math.round(x * 1e4) / 1e4 + 0), v2 = (x, y) => `Geom.V2.v ${num4(x)} ${num4(y)}`;
-      const dim = fillet ? 'rayon' : 'distance', k = fillet ? 1 / Math.tan(theta / 2) : 1, c = Math.cos(theta), sn = Math.sin(theta);
-      const right = Math.abs(theta - Math.PI / 2) < 1e-6, k6 = (x) => litp(Math.round(x * 1e7) / 1e7 + 0);
-      const lets = `    let ${dim} = ${C.code('r')} in\n    let t = ${Math.abs(k - 1) < 1e-6 ? dim : `${dim} *. ${k6(k)}`} in\n`;
-      const B = right ? `Geom.V2.v ${num4(-eps)} t` : `Geom.V2.v (t *. ${k6(c)} +. ${num4(-eps * sn)}) (t *. ${k6(sn)} +. ${num4(eps * c)})`;
-      const O = v2(-2 * eps * Math.cos(theta / 2), -2 * eps * Math.sin(theta / 2)), A = `Geom.V2.v t ${num4(-eps)}`;
-      const prof = fillet
-        ? `Profile.difference (Profile.polygon [ ${O}; ${A}; Geom.V2.v t rayon; ${B} ]) (Profile.translate (Geom.V2.v t rayon) (Profile.circle ~r:rayon))`
-        : `Profile.polygon [ ${O}; ${A}; ${B} ]`;
-      // Arête vive : l'outil traverse l'arrondi d'une arête voisine, au lieu de s'arrêter à la face raccourcie.
-      let back = 0, ahead = 0;
-      if (convex && mesh) {
-        const bvh = new RayBvh(Float64Array.from({ length: 3 * mesh.triangles.length }, (_, i) => mesh.vertices[3 * mesh.triangles[(i / 3) | 0] + (i % 3)]));
-        back = overrun(bvh, p0, e.clone().negate(), d1, d2, t); ahead = overrun(bvh, p0.clone().addScaledVector(e, edge.len), e, d1, d2, t);
-      }
-      // Arête connue par ses deux faces : l'outil la suit quand un paramètre la déplace ou l'allonge.
-      const E = namedEdge(d.ctx.journal?.(), fa, fb, p0, e, edge.len, back, ahead);
-      // Matière au-delà de l'arête nommée (l'outil dépasse de 1 mm la dernière qu'il doit prendre).
-      const more = (x) => (x > 1.02 ? x : 0), b0 = E ? more(back + E.start) : back, a0 = E ? more(ahead + edge.len - E.end) : ahead;
-      const r2 = (x) => Math.round(x * 100) / 100, over = r2(b0 + a0 + 2 * eps);
-      const repere = E ? `Edge.between ${convex ? '' : '~concave:true '}${E.args}` : `Geom.Frame.make ~origin:${v3(p0)} ~x:${v3n(d1)} ~z:${v3n(e)}`;
-      const h = E ? `(Edge.length ${E.args} +. ${lit(over)})` : lit(r2(edge.len + over));
-      const code = `  let%feat ${name} =\n${lets}    let repere = ${repere} in\n    Shape.(extrude ~h:${h} (${prof}) |> translate (Geom.V3.v 0. 0. ${litp(r2(-b0 - eps))}) |> place repere)\n  in\n`;
+      const dim = fillet ? 'rayon' : 'distance', bvh = convex && mesh ? new RayBvh(Float64Array.from({ length: 3 * mesh.triangles.length }, (_, i) => mesh.vertices[3 * mesh.triangles[(i / 3) | 0] + (i % 3)])) : null;
+      const tools = edges.map((g) => edgeTool(g, fillet, dim, cutOf(g), bvh, d.ctx.journal?.()));
+      const body = tools.length === 1 ? `${tools[0].replace(/^/gm, '    ')}\n`
+        : `    Shape.union [\n${tools.map((t) => `      (${t.replace(/\n/g, '\n       ')})`).join(';\n')}\n    ]\n`;
+      const code = `  let%feat ${name} =\n    let ${dim} = ${C.code('r')} in\n${body}  in\n`;
       d.ctx.insert(code, name, convex ? 'cut' : 'join', n);
     },
   });
+  d.canvasClick = pick; // après open, qui l'efface
   preview();
+}
+
+// Outil d'une arête (code sans retrait) : « let t = … in let repere = … in Shape.(…) ». t : matière
+// prise sur chaque face ; coin et côtés un peu poussés hors de la matière (pas de faces confondues avec la pièce).
+function edgeTool(g, fillet, dim, t, bvh, journal) {
+  const { theta, d1, d2, e, p0, len, convex, fa, fb } = g, eps = 0.01;
+  const num4 = (x) => litp(Math.round(x * 1e4) / 1e4 + 0), v2 = (x, y) => `Geom.V2.v ${num4(x)} ${num4(y)}`;
+  const k = fillet ? 1 / Math.tan(theta / 2) : 1, c = Math.cos(theta), sn = Math.sin(theta);
+  const right = Math.abs(theta - Math.PI / 2) < 1e-6, k6 = (x) => litp(Math.round(x * 1e7) / 1e7 + 0);
+  const B = right ? `Geom.V2.v ${num4(-eps)} t` : `Geom.V2.v (t *. ${k6(c)} +. ${num4(-eps * sn)}) (t *. ${k6(sn)} +. ${num4(eps * c)})`;
+  const O = v2(-2 * eps * Math.cos(theta / 2), -2 * eps * Math.sin(theta / 2)), A = `Geom.V2.v t ${num4(-eps)}`;
+  const prof = fillet
+    ? `Profile.difference (Profile.polygon [ ${O}; ${A}; Geom.V2.v t rayon; ${B} ]) (Profile.translate (Geom.V2.v t rayon) (Profile.circle ~r:rayon))`
+    : `Profile.polygon [ ${O}; ${A}; ${B} ]`;
+  // Arête vive : l'outil traverse l'arrondi d'une arête voisine, au lieu de s'arrêter à la face raccourcie.
+  let back = 0, ahead = 0;
+  if (bvh) { back = overrun(bvh, p0, e.clone().negate(), d1, d2, t); ahead = overrun(bvh, p0.clone().addScaledVector(e, len), e, d1, d2, t); }
+  // Arête connue par ses deux faces : l'outil la suit quand un paramètre la déplace ou l'allonge.
+  const E = namedEdge(journal, fa, fb, p0, e, len, back, ahead);
+  // Matière au-delà de l'arête nommée (l'outil dépasse de 1 mm la dernière qu'il doit prendre).
+  const more = (x) => (x > 1.02 ? x : 0), b0 = E ? more(back + E.start) : back, a0 = E ? more(ahead + len - E.end) : ahead;
+  const r2 = (x) => Math.round(x * 100) / 100, over = r2(b0 + a0 + 2 * eps);
+  const repere = E ? `Edge.between ${convex ? '' : '~concave:true '}${E.args}` : `Geom.Frame.make ~origin:${v3(p0)} ~x:${v3n(d1)} ~z:${v3n(e)}`;
+  const h = E ? `(Edge.length ${E.args} +. ${lit(over)})` : lit(r2(len + over));
+  return `let t = ${Math.abs(k - 1) < 1e-6 ? dim : `${dim} *. ${k6(k)}`} in\nlet repere = ${repere} in\nShape.(extrude ~h:${h} (${prof}) |> translate (Geom.V3.v 0. 0. ${litp(r2(-b0 - eps))}) |> place repere)`;
 }
 
 // L'arête des faces fa et fb, par leurs noms, si une étape du journal les porte et que leurs sommets

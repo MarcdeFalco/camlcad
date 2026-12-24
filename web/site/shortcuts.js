@@ -5,6 +5,7 @@ import { groupMenus, foldablePalette } from './toolbar.js';
 import { markingMenu } from './marking.js';
 import { applyLook } from './appearance.js';
 import { notify } from './timeline.js';
+import { initCommandSearch } from './cmd_search.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -22,6 +23,7 @@ export function initShortcuts({ run, COMMANDS, finish, vp, view, canvas, mech, s
     else if (n === 'grid') b.classList.toggle('on', vp.toggleGrid());
     else COMMANDS[n]();
   };
+  const search = initCommandSearch();
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.key === 'e') { e.preventDefault(); panel.toggle(); return; } if ((e.ctrlKey || e.metaKey) && !e.shiftKey && 'so'.includes(e.key.toLowerCase())) { e.preventDefault(); $(e.key.toLowerCase() === 's' ? 'file-save' : 'file-open').click(); return; } // Ctrl+S / Ctrl+O : le document, pas la page web
     if (drawing()) return; // la feuille a ses propres touches : Suppr y effaçait aussi l'étape choisie dans le modèle
@@ -29,6 +31,7 @@ export function initShortcuts({ run, COMMANDS, finish, vp, view, canvas, mech, s
     // Annuler / rétablir : l'historique du code (toute action de l'éditeur est une réécriture).
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !sketch.active) { e.preventDefault(); (e.shiftKey ? redo : undo)(view); return; }
     if (sketch.active) { if (document.getElementById('sketch-type') || startsDim(sketch, e)) sketch.key(e); else if (e.key === 'f') COMMANDS.fit(); else if (e.key === 'e') { e.preventDefault(); finish(); /* sinon le « e » s'écrit dans le champ de distance */ } else if (e.key === 'Enter' && !sketch.spl) $('sketch-finish').onclick(); else sketch.key(e); return; }
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); search.open(); return; } // recherche de commande par son nom (Fusion : touche S)
     if (e.key === 'Escape' && picking()) { stopPicking(); return; }
     if (e.key === 'Escape' && faces.active) { faces.cancel(); return; }
     const keys = { s: 'sketch', e: 'extrude', f: 'fit', q: 'presspull', h: 'hole', m: 'measure', j: 'joint', Delete: 'delete', Backspace: 'delete', '?': 'help' }; // Backspace : la touche « effacer » d'un Mac
