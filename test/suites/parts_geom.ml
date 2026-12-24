@@ -239,6 +239,23 @@ module Make (K : Cad.Kernel.S) = struct
         let coince = vol Shape.(f * vis) and libre = vol Shape.(c * vis) in
         check (Printf.sprintf "trou de %g, plaque de %g : la vis M%g entre, pas avant" d e m) (coince < 0.02 && libre > 5.))
       [ (4.918, 6., 8.); (6.647, 8., 8.); (6.647, 8., 14.) ];
+    (* Trou percé au nominal : resserré, le pas suit le diamètre. *)
+    let serre d e = let c = ecrou d e in (c, Shape.(c + Thread.sleeve c "flanc")) in
+    List.iter
+      (fun (d, e) ->
+        let c, f = serre d e and p = Thread.coarse d in
+        let vis = Shape.(Thread.rod ~d ~pitch:p ~h:(e +. (4. *. p)) () |> translate (v 0. 0. (-2. *. p)) |> place (Round.on c "flanc").frame) in
+        let plein = vol Shape.(cube (v 30. 30. e)) and taraud = vol (Thread.tap ~d ~pitch:p ~h:e ()) in
+        check (Printf.sprintf "trou Ø%g au nominal, plaque de %g : un corps, la vis M%g entre et mord dans les filets" d e d)
+          (List.length (Mesh.split (K.to_mesh (solid f))) = 1
+          && vol Shape.(f * vis) < 0.02
+          && vol f > plein -. (1.02 *. taraud) && vol f > vol c +. 5.))
+      [ (6., 8.); (8., 14.); (10., 8.) ];
+    let refuse f = match f () with exception Invalid_argument m -> print_endline m | (_ : Shape.t) -> print_endline "accepté" in
+    refuse (fun () -> snd (serre 11. 8.));
+    refuse (fun () -> let c = goujon 6. 8. 20. in Thread.sleeve c "flanc");
+    let c = ecrou 11. 8. in
+    check "Ø11 avec un pas donné" (vol Shape.(c + Thread.sleeve ~pitch:1.5 c "flanc") > vol c +. 5.);
     let c = goujon 6. 8. 20. in
     let bout far = bbox (Thread.cut ~h:5. ~far c "flanc") in
     check "filet sur 5 mm, depuis le bas ou depuis le haut"

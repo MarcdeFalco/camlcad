@@ -53,10 +53,11 @@ const coarse = (d, outer) => { const far = ([D, p]) => Math.abs((outer ? D : D -
 // longueur réglables, compté depuis le bout le plus proche du clic `p`. Arbre : la matière entre
 // les filets est retirée. Trou : son Ø est le nominal, comme Fusion (le trou est resserré au Ø
 // intérieur, filets compris, jeu d'impression), ou le perçage (filets creusés dans la paroi).
-// Face nommée du résultat : « Thread.cut résultat "d/flanc" », qui suit la pièce ; des nombres pour
-// une face sans nom et pour un trou au nominal.
+// Face nommée du résultat : « Thread.cut résultat "d/flanc" » (Thread.sleeve pour un trou au nominal),
+// qui suit la pièce ; des nombres pour une face sans nom.
 export function threadFace(d, c, p) {
   const dia = Math.round(2 * c.r * 100) / 100, H = Math.round(c.h * 100) / 100, near = p.clone().sub(c.center).dot(c.axis) < c.h / 2;
+  const iso = COARSE.some(([D]) => Math.abs(D - dia) <= 0.25); // taille normalisée, comme Thread.sleeve
   const auto = () => coarse(dia, c.outer || P.bore === 'nominal'); // pas proposé
   const P = { full: true, h: H, end: near ? 'lo' : 'hi', bore: 'nominal' }; P.pitch = auto();
   const C = dims(P, () => preview());
@@ -72,7 +73,7 @@ export function threadFace(d, c, p) {
   const names = Math.abs(c.axis.z) > 0.99 ? { lo: 'le bas', hi: 'le haut' } : { lo: 'le premier bout', hi: 'l’autre bout' };
   d.open('FILETAGE', [
     row('Face', el('span', { className: 'hint', textContent: `${c.outer ? 'arbre' : 'trou'} Ø${dia}, long de ${H} mm` })),
-    ...(c.outer ? [] : [row('Le trou est', choice({ nominal: `M${dia} : resserré au Ø intérieur`, drill: 'le perçage : filets creusés autour' }, P.bore, (v) => {
+    ...(c.outer ? [] : [row('Le trou est', choice({ nominal: `${iso ? `M${dia}` : `Ø${dia}, hors norme`} : resserré au Ø intérieur`, drill: 'le perçage : filets creusés autour' }, P.bore, (v) => {
       const same = P.pitch === auto() && !C.any('pitch'); // pas laissé tel quel : celui de l'autre lecture
       P.bore = v; if (same) { C.set('pitch', auto()); pitchIn.value = P.pitch; preview(); }
     }))]),
@@ -89,11 +90,11 @@ export function threadFace(d, c, p) {
       const nominal = !c.outer && P.bore === 'nominal';
       if (depth >= c.r) { d.ctx.notify('Filetage : pas trop grand pour ce diamètre.', true); return false; }
       const n = d.ctx.nextIndex(), name = `filetage${n}`, z = z0(), body = bodyFeature(d.ctx), ref = roundRef(body, c);
-      if (ref && !nominal) {
+      if (ref) {
         const all = roundSpans(d.ctx.mesh(), c), k = all.findIndex(([a, b]) => a < c.h / 2 && b > c.h / 2); // la partie cliquée
         const span = all.length > 1 && k >= 0 ? ` ~span:${ref.flip ? all.length - 1 - k : k}` : '';
-        const pitch = P.pitch !== auto() || C.any('pitch') ? ` ~pitch:${C.code('pitch')}` : '', len = P.full ? '' : ` ~h:${C.code('h')}${(P.end === 'hi') !== ref.flip ? ' ~far:true' : ''}`;
-        d.ctx.insert(`  let%feat ${name} = Cad_parts.Thread.cut${span}${pitch}${len} ${body.name} "${ref.name}" in\n`, name, 'cut', n);
+        const pitch = P.pitch !== auto() || (nominal && !iso) || C.any('pitch') ? ` ~pitch:${C.code('pitch')}` : '', len = P.full ? '' : ` ~h:${C.code('h')}${(P.end === 'hi') !== ref.flip ? ' ~far:true' : ''}`;
+        d.ctx.insert(`  let%feat ${name} = Cad_parts.Thread.${nominal ? 'sleeve' : 'cut'}${span}${pitch}${len} ${body.name} "${ref.name}" in\n`, name, nominal ? 'join' : 'cut', n);
         return;
       }
       const tool = c.outer
