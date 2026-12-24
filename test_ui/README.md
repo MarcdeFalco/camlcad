@@ -14,7 +14,7 @@ npx playwright test                                     # captures dans test_ui/
 
 Le site est servi depuis `_build/default/web/site` par interception des requêtes
 (`fixtures.js`, hôte `http://camlcad.test`), sans serveur ; three, CodeMirror et
-manifold-3d viennent des CDN. `CAMLCAD_CHROMIUM` choisit un autre exécutable Chromium
+manifold-3d viennent des CDN, ou de npm (`scripts/cdn-local.sh`, CAMLCAD_CDN) comme en CI. `CAMLCAD_CHROMIUM` choisit un autre exécutable Chromium
 (sur le Mac : celui du cache Playwright déjà présent). Sous le bac à sable de Claude Code
 sur macOS, Chromium ne démarre pas : lancer hors bac à sable.
 
@@ -160,3 +160,4 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `tuto_regions_clic.spec.js` | Comme dans Fusion : pendant l'extrusion, régions choisies d'un clic dans la vue (anneau seul, puis la couronne ajoutée) |
 | `robustesse.spec.js` | Chasse aux bugs (gestes hors des tutoriels, pertes de travail, résultats faux) : un test par défaut corrigé, nommé par ce qu’il vérifie |
 | `frise_ordre.spec.js` | Frise réordonnée par glisser : poche passée avant la seconde boîte (volume), base immobile, Ctrl+Z |
+| `ch3_extrusion_options.spec.js` | Black Book ch. 3 (Extrude) au clic humain : deux côtés, découpe traversante, paroi mince, départ sur une face qui suit la hauteur (volumes du STL) ; tableau des outils : `docs/couverture-ch3-ch4.md` |

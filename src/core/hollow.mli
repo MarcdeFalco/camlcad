@@ -21,3 +21,8 @@ val overshoot : float
 val folded : Mesh.t -> Mesh.t -> int
 (** [folded m c] : nombre de triangles de la cavité [c] de [m] nettement retournés par
     rapport à [m] (0 si l'épaisseur convient partout). *)
+
+val folded_area : Mesh.t -> Mesh.t -> float
+(** Part (0 à 1) de la surface de [m] que portent ces triangles. Au-delà d'un quart, ou si la
+    cavité n'a pas de volume, [Eval] tient l'épaisseur pour plus grande que la pièce : pas de
+    vide, la coque reste pleine. En deçà (petits congés), le défaut est local. *)

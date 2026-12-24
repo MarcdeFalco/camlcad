@@ -140,7 +140,7 @@ des parenthèses) ; l'arithmétique flottante `+.` `-.` `*.` `/.` reste disponib
 ## Profile (2D, purs)
 
 ```ocaml
-val polygon : Geom.V2.t list -> t     (* SENS TRIGONOMÉTRIQUE ; horaire = matière retirée (vide seul) *)
+val polygon : Geom.V2.t list -> t     (* contour simple, sens indifférent *)
 val path : string -> t                (* tracé façon SVG, absolu, mm, y vers le haut : "M 0 0 L 10 0 10 5 Z M 2 1 L 4 1 4 3 Z" ; contour intérieur = trou *)
 val rect : ?center:bool -> w:float -> h:float -> unit -> t   (* coin en 0 ; noter le () *)
 val circle : r:float -> t

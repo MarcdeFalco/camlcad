@@ -264,8 +264,18 @@ let solve (m : region t) =
   let cs = List.rev st.constrs_rev in
   let f v = Array.of_list (List.concat_map (fun c -> c v) cs) in
   let neq = Array.length (f x0) in
-  let x, rep = Nlsolve.solve ~n:st.nvars ~m:neq f x0 in
-  if (not rep.converged) && not (rep.residual <= 1e-6) then
+  let ok (_, (rep : Nlsolve.report)) = rep.converged || rep.residual <= 1e-6 in
+  let run = Nlsolve.solve ~n:st.nvars ~m:neq f in
+  let first = run x0 in
+  let x, rep =
+    if ok first then first
+    else
+      (* Points de départ confondus ou figure symétrique : le gradient d'une distance y est nul et
+         le solveur ne part pas. Seconde tentative, points écartés de quelques centièmes. *)
+      let second = run (Array.mapi (fun i v -> v +. (0.01 *. (1. +. Float.rem (float i *. 0.618) 1.)) +. (0.001 *. float i)) x0) in
+      if ok second then second else first
+  in
+  if not (ok (x, rep)) then
     Error
       (Printf.sprintf "esquisse : contraintes incompatibles (résidu %.3g après %d itérations)" rep.residual
          rep.iterations)

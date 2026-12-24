@@ -11,3 +11,7 @@ let%expect_test "Thread : pas ISO, section" =
     Thread.pitch : pas de pas ISO pour M7
     (2.387, 0.000) (0.000, 2.693) (-3.000, 0.000) (-0.000, -2.693)
     |}]
+
+let%expect_test "Thread : filet plus profond que le rayon refusé" =
+  (match Thread.rod ~d:1. ~pitch:2. ~h:4. () with _ -> print_endline "accepté" | exception Invalid_argument m -> print_endline m);
+  [%expect {| Thread : pas trop grand pour ce diamètre (filet plus profond que le rayon) |}]

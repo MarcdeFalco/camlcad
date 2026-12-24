@@ -6,7 +6,8 @@
 type t
 
 val polygon : Geom.V2.t list -> t
-(** Contour fermé ; le dernier point est relié au premier. *)
+(** Contour fermé, sans auto-intersection ; le dernier point est relié au premier. Le sens
+    de parcours est indifférent. *)
 
 val path : string -> t
 (** Contours écrits comme un tracé SVG à commandes absolues, en mm, y vers le haut :

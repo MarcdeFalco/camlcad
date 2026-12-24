@@ -7,7 +7,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `dune build @check 2>&1 | head -50` : typage rapide (toujours filtrer la sortie).
 - `dune test` : tests d'expectation (ppx_expect) et propriétés (QCheck).
 - `npm ci --prefix test_js && dune build @test_js/runtest-js` : lois du noyau manifold-3d et worker web sous Node.
-- `scripts/build-manifold.sh` puis `dune build @test_native/runtest-native` : noyau natif, mêmes `.expected` que `test_js/`.
+- `scripts/build-manifold.sh` puis `dune build @test_native/runtest-native` : noyau natif, mêmes `.expected` que `test_js/`, et propriétés aléatoires de `test_native/props` (graine fixe ; `PROPS_SEED=7 PROPS_FACTOR=10 _build/default/test_native/props/run_parts.exe` cherche plus loin). Un défaut trouvé se garde réduit dans `test/suites/regressions.ml` (deux noyaux).
 - `dune exec cad -- PIÈCE [-D nom=valeur] [--stl F] [--3mf F [--a-plat]] [--json]` : CLI natif.
 - `dune build --profile release @web/site` : site statique de l'éditeur dans `_build/default/web/site`.
 - `cd test_ui && npx playwright test` : scénarios d'interface sur le vrai site (souris, clavier, captures dans `test_ui/shots/`) ; voir `test_ui/README.md`. Toute évolution de l'UI se vérifie par un scénario.
@@ -37,6 +37,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/core/face` : faces planes d'un solide calculées sur l'arbre ; `Face.frame feature k` = plan d'esquisse sur une face, qui suit les paramètres (l'éditeur l'écrit pour une esquisse sur une face).
 - `src/core/sketch_desc` : esquisse décrite par l'éditeur (indices, contraintes nommées) → résolution et code `let%sketch`.
 - `src/core/loft` : lissage et balayage (contours → maillage fermé), passé au noyau par `of_mesh` ; `loft_smooth` : flancs lisses par plusieurs profils ; `hollow` : vide intérieur d'une coque (faces planes ouvertes).
+- `src/core/contour` : contours paramétrés par abscisse curviligne, correspondance entre sections de lissage.
 - `src/core/journal_json` : arbre de features en JSON (format dans le `.mli`).
 - `src/core/source_edit` : réécritures du source depuis la frise (cotes, → paramètre, `[@@suppress]`, renommer, supprimer), lexicales.
 - `src/parts` (`Cad_parts`) : pièces paramétriques réutilisables (`Gear` : développante ; `Thread` : filetages ISO ; `Text` : police à traits ; `Gearing` : couronne, crémaillère, chevrons, mise en phase ; `Worm` : vis sans fin et roue ; `Pivot` : axe clipsé, pointes captives).
@@ -50,6 +51,8 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `web/site/`, import et inspection : `section.js` (coupe : plan tiré, faces tranchées, aires), `inspect.js` (propriétés : masse par matière, centre de gravité), `exploded.js` (vue éclatée, images ZIP), `measure.js` (mesurer entre deux éléments cliqués, mécanismes compris), `mesh_entities.js` (sommet, arête, cercle, face, cylindre reconnus sur un maillage), `measure_math.js` (distance minimale, angles, entraxe, jeu), `imports.js` (STL et 3MF insérés), `mesh_read.js` (lecture STL, 3MF), `mesh_repair.js` (soudure, orientation, trous), `import_store.js` (fichiers gardés, IndexedDB), `sketch_import.js` (SVG, DXF dans l'esquisse), `svg_read.js`, `dxf_read.js`, `drawing_curves.js` (lecture des dessins), `dialogs_drawing.js` (gros dessin extrudé d'un bloc, `Profile.path`).
 - `skills/camlcad/` : skill Claude « écrire un fichier camlcad » (SKILL.md, `references/`, `examples/` compilés en bibliothèque, testés par `test/test_skill.ml`, `test_js/skill*.ml|mjs`). Toute évolution d'API visible des modèles se reporte dans `references/api.md`.
 - `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/`.
+- `web/site/extrude_more.js` : options d'étendue de l'extrusion (départ, second côté, traversant, paroi mince).
+- `docs/couverture-ch3-ch4.md` : outils des chapitres 3 et 4 du Black Book, présents, testés, à faire ou écartés ; à tenir à jour.
 - Suivi du sprint : `SPRINT.md`.
 
 ## Environnement local (Mac de Marc)
