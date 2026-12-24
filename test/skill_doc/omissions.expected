@@ -10,7 +10,7 @@ Joint : motion span
 Plane : normal
 Profile : equal id named_polygon sides view
 Rim : all balls frame_of
-Shape : equal id of_mesh on subterms view
+Shape : equal id of_mesh on original subterms suppressed view
 Sketch : bind map pos return solve to_doc
 Snap : free_length
 Stages : at names order
@@ -20,4 +20,4 @@ Thread : section
 V2 : cross equal pp
 V3 : equal pp
 Worm : lead lead_angle
-Modules sans documentation : Axis Barrel Bbox Clash Closure Common_frame Contour Eval Folding Hollow Inside Journal_json Kernel Loc Loft Loft_smooth Mesh Nlsolve Rib Rigid Round Sketch_desc Source_edit Table
+Modules sans documentation : Axis Barrel Bbox Clash Closure Common_frame Contour Eval Folding Hollow Inside Journal_json Kernel Loc Loft Loft_smooth Mesh Ml_lex Nlsolve Rib Rigid Round Sketch_desc Source_edit Table

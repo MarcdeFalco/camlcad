@@ -87,7 +87,7 @@ let feature ?(loc = Loc.none) ?(suppressed = false) ~name shape _ st =
       { f_id = List.length st.features_rev; f_name = name; f_loc = loc; f_deps = deps; f_shape = shape;
         f_suppressed = suppressed }
     in
-    Ok ((if suppressed then Shape.empty else shape), { st with features_rev = f :: st.features_rev })
+    Ok ((if suppressed then Shape.suppressed shape else shape), { st with features_rev = f :: st.features_rev })
 
 let run ?(overrides = []) m =
   match m overrides { params_rev = []; features_rev = [] } with

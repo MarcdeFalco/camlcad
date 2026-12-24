@@ -31,6 +31,7 @@ let find concave s a b =
   let p, q = ends s a b fa fb z in
   (Frame.make ~origin:p ~x ~z, V3.dist p q)
 
-let is_empty s = Shape.equal s Shape.empty
-let between ?(concave = false) s a b = if is_empty s then Frame.world else fst (find concave s a b)
-let length s a b = if is_empty s then 1. else snd (find false s a b)
+let is_empty s = match Shape.view s with Empty -> true | _ -> false
+let source s = Option.value ~default:s (Shape.original s) (* étape désactivée *)
+let between ?(concave = false) s a b = let s = source s in if is_empty s then Frame.world else fst (find concave s a b)
+let length s a b = let s = source s in if is_empty s then 1. else snd (find false s a b)
