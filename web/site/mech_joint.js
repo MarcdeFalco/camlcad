@@ -12,6 +12,7 @@ const KINDS = { revolute: 'Pivot (rotation)', prismatic: 'Glissière (translatio
 const STEM = { fixed: 'encastrement', revolute: 'pivot', prismatic: 'glissiere', screw: 'vis', cylindrical: 'cylindrique', pin_slot: 'rainure', planar: 'plane', ball: 'rotule' };
 const SLIDES = ['cylindrical', 'pin_slot', 'planar']; // translations bornées par « Course »
 const PICK = '\u0000pick';
+const AXIAL = ['revolute', 'prismatic', 'screw', 'cylindrical']; // un axe : celui d'une arête cliquée convient
 
 // a : { dialogs, notify, code(), write(code), mech, snap } ; k : liaison à modifier (rang), ou rien.
 export function jointDialog(a, k = null) {
@@ -21,11 +22,13 @@ export function jointDialog(a, k = null) {
   const legacy = call.kind === 'make' && !old, first = legacy ? parts.filter((p) => p.ports.length) : [];
   // Une extrémité : pièce (identifiant), port nommé ou accroche cliquée.
   const S = { a: { id: old?.a ?? first[0]?.id ?? null, port: old?.pa ?? first[0]?.ports[0] ?? null, pick: null }, b: { id: old?.b ?? first[1]?.id ?? null, port: old?.pb ?? first[1]?.ports[0] ?? null, pick: null } };
-  const P = { kind: old?.kind ?? 'revolute', z: 0, deg: 0, flip: false, here: old?.here ?? false }; let side = old ? null : 'a', between = null;
+  const P = { kind: old?.kind ?? 'revolute', z: 0, deg: 0, flip: false, here: old?.here ?? false, along: true }; let side = old ? null : 'a', between = null;
   const part = (id) => parts.find((p) => p.id === id), index = (id) => (id ? mech.index(part(id).name) : -1);
+  // Milieu d'arête : axe le long de l'arête (charnière) ou normale à la face, au choix.
+  const pickOf = (e) => (P.along && e.pick?.edge && AXIAL.includes(P.kind) ? e.pick.edge : e.pick);
   const drawn = (i) => new THREE.Matrix4().fromArray(mech.state.parts[i].at); // place dessinée (~at)
   // En place : la pièce 2 est saisie là où passe l'accroche de la pièce 1, dans les positions dessinées.
-  const matrix = (q) => { const e = S[q]; if (P.here && q === 'b') { const A = matrix('a'), i = index(S.a.id), j = index(e.id); return A && j >= 0 ? drawn(j).invert().multiply(drawn(i)).multiply(A) : null; } if (e.pick) return e.pick.matrix; const m = mech.state?.parts[index(e.id)]?.ports.find((p) => p.name === e.port)?.matrix; return m ? new THREE.Matrix4().fromArray(m) : null; };
+  const matrix = (q) => { const e = S[q]; if (P.here && q === 'b') { const A = matrix('a'), i = index(S.a.id), j = index(e.id); return A && j >= 0 ? drawn(j).invert().multiply(drawn(i)).multiply(A) : null; } if (e.pick) return pickOf(e).matrix; const m = mech.state?.parts[index(e.id)]?.ports.find((p) => p.name === e.port)?.matrix; return m ? new THREE.Matrix4().fromArray(m) : null; };
 
   // ---------- Contrôles ----------
   const cell = () => el('span', { className: 'cell' }), cells = { a: { part: cell(), port: cell() }, b: { part: cell(), port: cell() } };
@@ -37,7 +40,8 @@ export function jointDialog(a, k = null) {
         Object.assign(el('button', { className: 'pickside' + (side === q ? ' on' : ''), textContent: '◎', title: 'Cliquer l’accroche dans la vue' }), { onclick: () => aim(q) }));
       c.port.replaceChildren(choice({ ...(e.pick ? { [PICK]: e.pick.label } : e.port ? {} : { '': 'cliquez dans la vue' }), ...Object.fromEntries(ports.map((x) => [x, x])) }, e.pick ? PICK : e.port ?? '', (v) => { if (v !== PICK) Object.assign(e, { port: v || null, pick: null }); fill(); }));
     }
-    hint.textContent = P.here && side === 'b' ? 'Cliquez la pièce 2, n’importe où : elle reste là où elle est dessinée.' : P.here && !side ? 'Les pièces restent là où elles sont dessinées ; la liaison passe par l’accroche de la pièce 1. 0 est cette position.' : aligned() ? 'Les deux accroches ont déjà le même axe : cochez « En place » pour garder les pièces où elles sont dessinées.' : between ? 'Entre deux faces : cliquez la seconde face de la même pièce.' : side ? `Cliquez dans la vue l’accroche de la pièce ${side === 'a' ? 1 : 2} : ${P.kind === 'ball' ? 'sphère (son centre), ' : ''}bord rond, face, sommet ou milieu d’arête.` : S.a.id && S.b.id && linked() && !old ? 'Ces pièces sont déjà reliées : leur position actuelle est reprise (sens, décalage, angle), la liaison ferme une boucle.' : 'Vérifiez l’aperçu : « Retourner » si la pièce est à l’envers.';
+    hint.textContent = P.here && side === 'b' ? 'Cliquez la pièce 2, n’importe où : elle reste là où elle est dessinée.' : P.here && !side ? 'Les pièces restent là où elles sont dessinées ; la liaison passe par l’accroche de la pièce 1. 0 est cette position.' : aligned() ? 'Les deux accroches ont déjà le même axe : cochez « En place » pour garder les pièces où elles sont dessinées.' : between ? 'Entre deux faces : cliquez la seconde face de la même pièce.' : side ? `Cliquez dans la vue l’accroche de la pièce ${side === 'a' ? 1 : 2} : ${P.kind === 'ball' ? 'sphère (son centre), ' : ''}bord rond, face, sommet ou milieu d’arête.` : S.a.id && S.b.id && linked() && !old ? 'Ces pièces sont déjà reliées : leur position actuelle est reprise (sens, décalage, angle), la liaison ferme une boucle.' : touches() ? 'Les deux accroches se touchent déjà : la pièce 2 reste où elle est dessinée (« Retourner » pour la mettre face contre face).' : 'Vérifiez l’aperçu : « Retourner » si la pièce est à l’envers.';
+    axis.hidden = !AXIAL.includes(P.kind) || !(S.a.pick?.edge || S.b.pick?.edge);
     preview();
   };
   // Pièce déjà choisie de l'autre côté : elle ne s'accroche plus.
@@ -75,6 +79,7 @@ export function jointDialog(a, k = null) {
   const unit = () => (P.kind === 'prismatic' ? 'mm' : '°'), moving = [row('Limites', lo, el('span', { className: 'unit', textContent: 'à' }), hi), row('Position initiale', init)], pas = row('Pas', pitch, el('span', { className: 'unit', textContent: 'mm/tour' }));
   const run = row('Course', from, el('span', { className: 'unit', textContent: 'à' }), upto, el('span', { className: 'unit', textContent: 'mm' })), lean = row('Débattement ±', tilt, el('span', { className: 'unit', textContent: '°' }));
   const seat = [row('Entre 2 faces', two), row('Retourner', flip), row('Décalage', off, el('span', { className: 'unit', textContent: 'mm' })), row('Angle', ang, el('span', { className: 'unit', textContent: '°' }))], portB = row('Port 2', cells.b.port);
+  const axis = row('Axe', Object.assign(choice({ edge: 'le long de l’arête (charnière)', normal: 'normale à la face' }, 'edge', (v) => { P.along = v === 'edge'; P.flip = flip.checked = false; asBuilt(); fill(); }), { id: 'joint-axis' }));
   here.onchange = () => { P.here = here.checked; if (P.here) { off.value = ang.value = ''; P.z = P.deg = 0; P.flip = flip.checked = two.checked = false; between = null; } shape(); fill(); };
   const shape = () => { for (const r of [...seat, portB]) r.hidden = P.here; for (const r of moving) r.hidden = P.kind === 'fixed'; pas.hidden = P.kind !== 'screw'; run.hidden = !SLIDES.includes(P.kind); lean.hidden = P.kind !== 'ball'; };
 
@@ -82,13 +87,19 @@ export function jointDialog(a, k = null) {
   const linked = () => { const i = index(S.a.id), j = index(S.b.id); return i >= 0 && j >= 0 && mech.cluster(i).has(j); };
   // Pièces déjà reliées, donc en place (piston dans son alésage) : sens, décalage et angle repris de
   // leur position actuelle (Black Book ch. 7, As-Built Joint), pour que la boucle se ferme.
+  // Pièces libres dessinées l'une contre l'autre, accroches confondues (couvercle posé sur sa boîte) :
+  // de même, la pièce 2 reste où elle est dessinée, au lieu d'être retournée face contre face.
   function asBuilt() {
-    const i = index(S.a.id), j = index(S.b.id), A = matrix('a'), B = matrix('b'); if (old || P.here || !A || !B || !linked()) return;
-    const z = (M) => new THREE.Vector3().setFromMatrixColumn(M, 2), wa = mech.state.base[i].clone().multiply(A), wb = mech.state.base[j].clone().multiply(B), c = z(wa).dot(z(wb)); if (Math.abs(c) < 0.9999) return;
+    const i = index(S.a.id), j = index(S.b.id), A = matrix('a'), B = matrix('b'); if (old || P.here || !A || !B) return;
+    const rel = linked(), at = (k) => (rel ? mech.state.base[k].clone() : drawn(k)), wa = at(i).multiply(A), wb = at(j).multiply(B);
+    if (!rel && !touching(wa, wb)) return;
+    const z = (M) => new THREE.Vector3().setFromMatrixColumn(M, 2), c = z(wa).dot(z(wb)); if (Math.abs(c) < 0.9999) return;
     P.flip = flip.checked = c < 0; const r = wa.invert().multiply(P.flip ? flipMatrix(wb) : wb).elements, round = (v, k) => Math.round(v * k) / k + 0;
     P.z = round(r[14], 1e4); P.deg = round((Math.atan2(r[1], r[0]) * 180) / Math.PI, 1e3); if (P.deg === -180) P.deg = 180;
     off.value = P.z || ''; ang.value = P.deg || '';
   }
+  const touching = (wa, wb) => new THREE.Vector3().setFromMatrixPosition(wa).distanceTo(new THREE.Vector3().setFromMatrixPosition(wb)) < 1e-3;
+  const touches = () => { if (old || P.here || side || !S.a.id || !S.b.id || linked()) return false; const A = matrix('a'), B = matrix('b'); return !!A && !!B && touching(drawn(index(S.a.id)).multiply(A), drawn(index(S.b.id)).multiply(B)); };
   const has = (i) => i.value.trim() !== '' && Number.isFinite(Number(i.value));
   function preview() {
     if (!mech.state) return;
@@ -109,8 +120,8 @@ export function jointDialog(a, k = null) {
   }
 
   d.open(old ? 'MODIFIER LA LIAISON' : 'LIAISON', [
-    row('Type', choice(KINDS, P.kind, (v) => { P.kind = v; shape(); fill(); })),
-    row('Pièce 1', cells.a.part), row('Port 1', cells.a.port), row('Pièce 2', cells.b.part), portB, row('En place', here), ...seat,
+    row('Type', choice(KINDS, P.kind, (v) => { P.kind = v; asBuilt(); shape(); fill(); })),
+    row('Pièce 1', cells.a.part), row('Port 1', cells.a.port), row('Pièce 2', cells.b.part), portB, axis, row('En place', here), ...seat,
     pas, ...moving, run, lean, row('Nom', name), hint,
   ], {
     key: 'joint',
@@ -132,7 +143,7 @@ export function jointDialog(a, k = null) {
       if (taken.includes(nm)) return bad(`le nom « ${nm} » est déjà pris.`);
       // Ports : un port nommé inchangé est repris ; sinon l'accroche devient un port de la pièce.
       const port = (e, mod) => {
-        const defs = partDefs(c), o = original(defs, defs.find((x) => x.id === e.id)), base = e.pick?.code ?? o?.ports.find((p) => p.name === e.port)?.expr, expr = base && mod(base);
+        const defs = partDefs(c), o = original(defs, defs.find((x) => x.id === e.id)), base = (e.pick && pickOf(e).code) ?? o?.ports.find((p) => p.name === e.port)?.expr, expr = base && mod(base);
         if (!e.pick && (!base || expr === base)) return e.port;
         const r = portFor(c, e.id, expr, identFor('', nm)); if (!r) return null;
         if (r.change) c = applyChanges(c, [r.change]); return r.name;
