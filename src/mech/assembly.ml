@@ -303,8 +303,7 @@ let travel a name =
         |> List.for_all (fun (n, v) -> match List.assoc_opt n limited with Some (lo, hi) -> v >= lo -. 1e-9 && v <= hi +. 1e-9 | None -> true)
       in
       let start = Float.min hi (Float.max lo c.init) in
-      (* De proche en proche jusqu'au premier refus, puis par dichotomie. *)
-      let reach stop =
+      let reach stop = (* de proche en proche jusqu'au premier refus, puis par dichotomie *)
         let at k = start +. ((stop -. start) *. float k /. 180.) in
         let rec edge ok bad k = if k = 0 then ok else let m = (ok +. bad) /. 2. in if free m then edge m bad (k - 1) else edge ok m (k - 1) in
         let rec go k = if k > 180 then stop else if free (at k) then go (k + 1) else edge (at (k - 1)) (at k) 30 in
