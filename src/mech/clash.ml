@@ -52,6 +52,12 @@ let follow u items passes =
   in
   List.filter (fun p -> not (seen p)) passes @ List.map add items
 
+let around ~step passes =
+  let near u = List.init 9 (fun k -> u +. (step *. float (k - 4) /. 5.)) in
+  List.concat_map (fun p -> List.concat_map near (if p.volume > 0. then [ p.first; p.last; p.worst ] else [ p.worst ])) passes
+  |> List.map (fun u -> Float.round (u *. 1e6) /. 1e6)
+  |> List.sort_uniq compare
+
 let rec pairs f = function
   | [] -> []
   | (n, x) :: rest -> List.filter_map (fun (m, y) -> f n x m y) rest @ pairs f rest

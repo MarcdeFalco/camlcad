@@ -67,3 +67,26 @@ let%expect_test "une seule charnière suit la souris, même vue de dessus" =
     pli_est=60.0
     pli_est=60.0 pli_couvercle=90.0
     |}]
+
+let%expect_test "ordre de pliage : préféré, forcé, réuni, impossible" =
+  let goals = [ ("a", 90.); ("b", 90.); ("c", 90.) ] in
+  let show ?budget clear =
+    print_endline
+      (match Stages.order ?budget ~clear goals with
+      | None -> "aucun"
+      | Some s -> String.concat " puis " (List.map (fun l -> String.concat "+" (List.map fst l)) s))
+  in
+  let has n l = List.mem_assoc n l in
+  show (fun ~done_:_ _ -> true);
+  (* c d'abord ; b jamais en même temps que a *)
+  show (fun ~done_ m -> (has "c" done_ || not (has "a" m || has "b" m)) && not (has "a" m && has "b" m));
+  (* a gêne b dès qu'elle est repliée *)
+  show (fun ~done_ m -> not (has "b" m && (has "a" done_ || has "a" m)));
+  show (fun ~done_:_ m -> not (has "b" m));
+  show ~budget:2 (fun ~done_:_ _ -> true);
+  [%expect]
+
+let%expect_test "regards supplémentaires autour d'une rencontre" =
+  let p = Clash.{ pair = ("a", "b"); gap = 0.; volume = 1.; thickness = 0.1; first = 1.; last = 1.; worst = 1. } in
+  print_endline (String.concat " " (List.map (Printf.sprintf "%g") (Clash.around ~step:0.1 [ p ])));
+  [%expect]

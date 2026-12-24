@@ -48,7 +48,7 @@ export function initAssembly(ctx) {
       component: () => comps.create(), copycomp: () => comps.copy(), joint: () => joint(), link: () => linkDialog(shared, mech.state?.coords ?? []),
       motion: () => mech.panel(), study: () => motionStudy(mech, dialogs), fold: () => { if (comps.active) comps.finish(); foldDialog(shared, post); }, explode: () => explodePanel(mech, { viewport: vp, dialogs, notify, name: ctx.docName, download: ctx.download }), interference: () => interPanel(mech, dialogs), gaps: () => gapsPanel(mech, dialogs, (search) => post({ kind: 'gaps', search })),
     },
-    onMessage(m) { if (m.kind === 'pose') mech.onPose(m); else if (m.kind === 'rims') snap.onRims(m); else if (m.kind === 'gaps') mech.onGaps?.(m); else return false; return true; },
+    onMessage(m) { if (m.kind === 'pose') mech.onPose(m); else if (m.kind === 'rims') snap.onRims(m); else if (m.kind === 'gaps') mech.onGaps?.(m); else if (m.kind === 'order') mech.onOrder?.(m); else return false; return true; },
     // Résultat d'évaluation : rend le maillage du composant ouvert, ou null (assemblage).
     onResult(m) {
       if (m.mode !== 'mech') { mech.clear(); comps.active = null; showBar(); return m; }

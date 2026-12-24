@@ -8,7 +8,7 @@ import { applyChanges, setStages } from './assembly_code.js';
 
 const PER_STAGE = 18, SPEED = 1100; // positions contrôlées, et durée (ms), par étape
 const RED = 0x990000, AMBER = 0x8a5a00;
-export const tolerance = { grip: 0.15, gap: 0.2 }; // mm ; gardées d'une ouverture à l'autre. Un emmanchement serre de 0,1 mm ; 0,3 mm bloque une charnière.
+export const tolerance = { grip: 0.2, gap: 0.2 }; // mm ; gardées d'une ouverture à l'autre. Un taquet entre en serrant de 0,1 à 0,2 mm ; 0,3 mm bloque une charnière.
 
 // a : { dialogs, notify, code(), write(code), mech } ; post(message) : vers le worker
 export function foldDialog(a, post) {
@@ -59,21 +59,45 @@ export function foldDialog(a, post) {
   };
   const button = (id, textContent, title, onclick, className = '') => Object.assign(el('button', { id, textContent, title, className }), { onclick });
 
+  const order = button('fold-order', 'Trouver un ordre sans collision', 'Essaie les charnières l’une après l’autre et réunit celles qui peuvent plier ensemble', () => search());
+
   // ---------- Contrôle de tout le trajet ----------
+  // D'abord à pas réguliers, puis plus finement autour de chaque rencontre.
   const check = async () => {
-    halt(); const me = run, back = u, n = count() * PER_STAGE; let m = null; found = null;
-    for (let k = 0; k <= n; k++) {
-      m = await mech.ask2(() => post(message(k / PER_STAGE, { search: Math.max(tolerance.gap, 0.05), first: k === 0 })));
+    halt(); const me = run, back = u, n = count(), step = 1 / PER_STAGE, todo = Array.from({ length: n * PER_STAGE + 1 }, (_, k) => k * step); let m = null, fine = false; found = null;
+    for (let k = 0; k < todo.length; k++) {
+      m = await mech.ask2(() => post(message(todo[k], { search: Math.max(tolerance.gap, 0.05), step, first: k === 0 })));
       if (me !== run) return;
-      if (!m.ok) { list.replaceChildren(el('li', { className: 'bad', textContent: `${place(k / PER_STAGE)} : ${m.error}` })); return; }
-      u = k / PER_STAGE; show(); list.replaceChildren(el('li', { textContent: `Contrôle… ${Math.round((100 * k) / n)} %` }));
+      if (!m.ok) { list.replaceChildren(el('li', { className: 'bad', textContent: `${place(todo[k])} : ${m.error}` })); return; }
+      if (!fine) { u = todo[k]; show(); }
+      if (k === todo.length - 1 && !fine) { fine = true; todo.push(...m.around.filter((x) => x > 0 && x < n)); }
+      list.replaceChildren(el('li', { textContent: `Contrôle… ${Math.round((100 * k) / todo.length)} %` }));
     }
     found = m.passes; go(back); report();
   };
+  // Ordre sans collision, cherché par le worker ; les lignes prennent les étapes trouvées.
+  const search = () => {
+    halt(); const me = run, goals = new Map(lines.filter((x) => x.k).map((x) => [x.name, x.to])); found = null;
+    if (!goals.size) { a.notify('Donnez une étape à au moins une articulation.', true); return; }
+    list.replaceChildren(el('li', { textContent: 'Recherche d’un ordre sans collision…' })); order.disabled = true;
+    mech.onOrder = (m) => {
+      mech.onOrder = null; order.disabled = false; if (me !== run) { report(); return; }
+      if (!m.stages) { list.replaceChildren(el('li', { className: 'bad', textContent: 'Aucun ordre trouvé : pliées l’une après l’autre, des pièces se touchent toujours. « Contrôler » montre lesquelles.' })); return; }
+      const rest = lines.filter((x) => !x.k && !goals.has(x.name)); lines.splice(0, lines.length, ...m.stages.flatMap((l, k) => l.map(([name, to]) => ({ name, k: k + 1, to }))), ...rest);
+      draw(); u = 0; go(0); check();
+    };
+    post({ kind: 'order', goals: [...goals], grip: tolerance.grip + 0.005 });
+  };
+  // Articulations qui font bouger une pièce par rapport à l'autre : celles du chemin qui les relie.
+  const between = (a, b) => {
+    const from = mech.index(a), to = mech.index(b), links = mech.state.links.filter((l) => !l.loop), prev = new Map([[from, null]]), todo = [from], out = new Set();
+    for (const i of todo) for (const l of links) for (const [x, y] of [[l.a, l.b], [l.b, l.a]]) if (x === i && !prev.has(y)) { prev.set(y, [x, l.name]); todo.push(y); }
+    for (let e = prev.get(to); e; e = prev.get(e[0])) out.add(e[1]); return (n) => [...out].some((l) => n === l || n.startsWith(`${l}.`));
+  };
   // « étape 3, pli_couvercle 85° à 90° » : l'avancement, dit par les articulations qui bougent.
-  const angles = (x, y = x) => {
+  const angles = (pair, x, y = x) => {
     const st = stages(), k = Math.max(0, Math.min(st.length - 1, Math.ceil(y - 1e-6) - 1)), prev = (n) => { for (let j = k - 1; j >= 0; j--) { const f = st[j].find((z) => z[0] === n); if (f) return f[1]; } return coord(n)?.init ?? 0; };
-    const [n, to] = st[k][0], q = (z) => prev(n) + (to - prev(n)) * Math.max(0, Math.min(1, z - k)), c = coord(n);
+    const mine = between(...pair), [n, to] = st[k].find((z) => mine(z[0])) ?? st[k][0], q = (z) => prev(n) + (to - prev(n)) * Math.max(0, Math.min(1, z - k)), c = coord(n);
     if (y < 1e-6) return 'à plat';
     return `étape ${k + 1}, ${n} ${x < y - 1e-6 ? (x < k - 1e-6 ? 'jusqu’à ' : `de ${fmt(q(x))} à `) : 'à '}${fmt(q(y))} ${c.unit}`;
   };
@@ -84,8 +108,8 @@ export function foldDialog(a, post) {
     const bad = over.filter((p) => kind(p.thickness, p.volume) === 'bad').length;
     const li = (p, cls, text) => { const b = el('button', { className: 'link', textContent: text, title: 'Voir cette position' }); b.onclick = () => { halt(); go(p.worst); }; return el('li', { className: cls }, b); };
     list.replaceChildren(el('li', { className: bad ? 'bad' : 'good', id: 'fold-verdict', textContent: bad ? `${bad} collision${bad > 1 ? 's' : ''} en route.` : 'Se replie sans collision.' }),
-      ...over.map((p) => li(p, kind(p.thickness, p.volume), `${kind(p.thickness, p.volume) === 'bad' ? 'Collision' : 'Serré'} : ${p.a} et ${p.b}, ${digits(p.thickness.toFixed(2))} mm d’épaisseur (${digits(p.volume.toFixed(2))} mm³), ${angles(p.first, p.last)}`)),
-      ...tight.map((p) => li(p, 'warn', `Jeu faible : ${p.a} et ${p.b}, ${digits(p.gap.toFixed(2))} mm, ${angles(p.worst)}`)),
+      ...over.map((p) => li(p, kind(p.thickness, p.volume), `${kind(p.thickness, p.volume) === 'bad' ? 'Collision' : 'Serré'} : ${p.a} et ${p.b}, ${digits(p.thickness.toFixed(2))} mm d’épaisseur (${digits(p.volume.toFixed(2))} mm³), ${angles([p.a, p.b], p.first, p.last)}`)),
+      ...tight.map((p) => li(p, 'warn', `Jeu faible : ${p.a} et ${p.b}, ${digits(p.gap.toFixed(2))} mm, ${angles([p.a, p.b], p.worst)}`)),
       ...(tight.length ? [] : [el('li', { className: 'good', textContent: `Ailleurs, au moins ${digits(tolerance.gap)} mm de jeu.` })]));
   }
   // Pose affichée : recouvrements du moment, en rouge (collision) ou en orangé (serré).
@@ -103,16 +127,16 @@ export function foldDialog(a, post) {
   d.open('REPLIER', [
     row('Avancement', all, at),
     el('div', { className: 'drow' }, button('fold-open', '◀ Déplier', 'Tout remettre à plat', () => play(0)), button('fold-close', 'Replier ▶', 'Toutes les étapes à la suite', () => play(count()), 'primary'),
-      button('fold-check', 'Contrôler', 'Tout le pliage : collisions, serrages et jeux, en dix-huit positions par étape', check)),
-    now, list, table,
-    row('Serrage accepté', limit('grip', 'fold-grip'), el('span', { className: 'unit', textContent: 'mm' })), row('Jeu minimal', limit('gap', 'fold-gap'), el('span', { className: 'unit', textContent: 'mm' })),
+      button('fold-check', 'Contrôler', 'Tout le pliage : collisions, serrages et jeux, en dix-huit positions par étape, et plus finement autour des contacts', check)),
+    el('div', { className: 'drow', id: 'fold-limits' }, el('label', { textContent: 'Serrage accepté', htmlFor: 'fold-grip' }), limit('grip', 'fold-grip'), el('label', { textContent: 'Jeu minimal', htmlFor: 'fold-gap' }), limit('gap', 'fold-gap'), el('span', { className: 'unit', textContent: 'mm' })),
+    now, list, table, el('div', { className: 'drow' }, order),
     el('div', { className: 'hint', textContent: 'On peut aussi tirer une pièce à la souris : seule sa charnière plie. OK garde les étapes dans le code.' }),
   ], { key: 'fold', ok: () => {
     const next = setStages(a.code(), stages()); if (next == null) { a.notify('Pas d’assemblage dans le code.', true); return false; }
     if (next.length) a.write(applyChanges(a.code(), next));
   } });
   const vp = d.ctx.viewport; vp.setInset(d.box.offsetWidth + 24);
-  d.ctx.onCloseExtra = () => { halt(); mech.onMove = mech.onFail = mech.onStale = null; vp.setInset(0); mech.paint(); };
+  d.ctx.onCloseExtra = () => { halt(); mech.onMove = mech.onFail = mech.onStale = mech.onOrder = null; vp.setInset(0); mech.paint(); };
   // Avancement de départ : replié si la pose affichée l'est déjà.
   const st = stages(), last = new Map(st.flat()); if (st.length && [...last].every(([n, q]) => Math.abs((s.pose.get(n) ?? 0) - q) < 0.01)) u = st.length;
   draw(); show(); mech.send(new Map(), true);

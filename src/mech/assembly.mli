@@ -134,11 +134,7 @@ module Check (K : Cad.Kernel.S) : sig
   (** Paires à moins de [search] mm l'une de l'autre, avec leur distance (0 : contact ou
       recouvrement). Une pièce imprimée mobile demande de l'ordre de 0,2 à 0,4 mm. *)
 
-  val items : solid:(Cad.Shape.t -> K.solid) -> ?tol:float -> ?all:bool -> search:float -> t -> pose -> Clash.item list
-  (** Les deux à la fois, avec l'épaisseur des recouvrements ; sauf entre pièces {!welded}, à
-      moins de [all]. [search] nul : les recouvrements seulement. *)
-
-  val along : solid:(Cad.Shape.t -> K.solid) -> ?tol:float -> ?steps:int -> search:float -> t -> (Clash.pass list, string) result
-  (** Tout le mouvement par étapes, contrôlé en [steps] points par étape (18 par défaut, 5° pour
-      un pli de 90°) ; [Error] si une pose est hors d'atteinte. *)
+  val items : solid:(Cad.Shape.t -> K.solid) -> ?tol:float -> ?skip:(string -> string -> bool) -> search:float -> t -> pose -> Clash.item list
+  (** Les deux à la fois, avec l'épaisseur des recouvrements, sauf pour les paires [skip] (par
+      défaut {!welded}). [search] nul : les recouvrements seulement. *)
 end

@@ -53,9 +53,9 @@ test('cinq charnières en place au clic, boîte repliée et contrôlée', async 
   await step('contrôle du trajet : taquet serré, pas de collision ; tolérance réglable', async () => {
     await page.locator('#fold-check').click(); const list = page.locator('#fold-list');
     await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.', { timeout: 60000 });
-    await expect(list.locator('li')).toHaveCount(3); await expect(list).toContainText(/Serré : sud et couvercle, 0\.1 mm d’épaisseur \([\d.]+ mm³\), étape 3, pli_couvercle à 90 °/); await expect(list).toContainText('Ailleurs, au moins 0.2 mm de jeu.');
-    await expect(page.locator('#fold-grip')).toHaveValue('0.15'); await page.locator('#fold-grip').fill('0.05'); await expect(page.locator('#fold-verdict')).toHaveText('1 collision en route.'); await expect(list).toContainText('Collision : sud et couvercle'); await shot(page, 'pliage-controle');
-    await page.locator('#fold-grip').fill('0.15'); await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.');
+    await expect(list.locator('li')).toHaveCount(3); await expect(list).toContainText(/Serré : sud et couvercle, 0\.(1\d|2) mm d’épaisseur \([\d.]+ mm³\), étape 3, pli_couvercle de 8[678]\S* à 90 °/); await expect(list).toContainText('Ailleurs, au moins 0.2 mm de jeu.');
+    await expect(page.locator('#fold-grip')).toHaveValue('0.2'); await page.locator('#fold-grip').fill('0.05'); await expect(page.locator('#fold-verdict')).toHaveText('1 collision en route.'); await expect(list).toContainText('Collision : sud et couvercle'); await shot(page, 'pliage-controle');
+    await page.locator('#fold-grip').fill('0.2'); await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.');
   });
   await step('OK garde les étapes dans le code ; elles reviennent', async () => {
     await ok(page); await expect(page.locator('#dialog')).toBeHidden();
@@ -74,14 +74,20 @@ test('cinq charnières en place au clic, boîte repliée et contrôlée', async 
   });
 });
 
-test('étapes et places suivent les liaisons : renommer, supprimer, copier, déplacer', async ({ page }) => {
+test('exemple contrôlé, vraie collision nommée par sa charnière, ordre sans collision trouvé', async ({ page }) => {
   await open(page, 'boite_a_plat'); await expect(page.locator('#status')).toContainText('pièces');
   await mechTab(page); await cmd(page, 'Replier'); await page.locator('#fold-check').click();
   await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.', { timeout: 60000 }); await page.getByRole('button', { name: 'Annuler', exact: true }).click();
   // Couvercle fermé avant le mur à taquet : vraie collision, dite avec son étape et son angle.
   await cmd(page, 'Replier'); await line(page, 'pli_sud').locator('select').selectOption({ label: 'étape 3' }); await line(page, 'pli_couvercle').locator('select').selectOption({ label: 'étape 2' });
+  await line(page, 'pli_est').locator('select').selectOption({ label: 'étape 3' }); // plie en même temps, sans rapport avec la collision
   await page.locator('#fold-check').click(); await expect(page.locator('#fold-verdict')).toHaveText('1 collision en route.', { timeout: 60000 });
   await expect(page.locator('#fold-list')).toContainText(/Collision : sud et couvercle, [\d.]+ mm d’épaisseur \([\d.]+ mm³\), étape 3, pli_sud de \d+ à \d+ °/); await page.locator('#fold-list button').first().click(); await settle(page); await shot(page, 'pliage-collision');
+  // Réglages visibles sans faire défiler, liste de résultats comprise.
+  const box = await page.locator('#dialog').boundingBox(); for (const id of ['#fold-check', '#fold-grip', '#fold-gap']) { const b = await page.locator(id).boundingBox(); expect(b.y).toBeGreaterThan(box.y); expect(b.y + b.height).toBeLessThan(box.y + box.height); }
+  await page.locator('#fold-order').click(); await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.', { timeout: 90000 });
+  await expect(line(page, 'pli_sud').locator('select')).toHaveValue('1'); await expect(line(page, 'pli_couvercle').locator('select')).toHaveValue('2'); await shot(page, 'pliage-ordre');
+  await ok(page); await expect.poll(() => code(page)).toMatch(/~stages:\[ \[[^\]]*pli_sud[^\]]*\]; \[ \("pli_couvercle", 90\.\) \] \]/);
 });
 
 test('groupe articulé en place : renommé, déplacé et copié d’un bloc', async ({ page }) => {

@@ -7,6 +7,7 @@ module A = Cad_mech.Assembly
 module K = Kernel_manifold_js
 module E = Cad.Eval.Make (K)
 module C = A.Check (K)
+module F = Cad_mech.Folding.Make (K)
 
 let last_asm : A.t option ref = ref None
 let last_pose : A.pose ref = ref []
@@ -25,7 +26,7 @@ let pose_fields cache ~check a pose =
     if not (check || !cost < 25.) then (null, null)
     else begin
       let t = now () in
-      let l = C.items ~solid:(E.solid cache) ~all:true ~search:0. a pose in
+      let l = C.items ~solid:(E.solid cache) ~skip:(fun _ _ -> false) ~search:0. a pose in
       cost := now () -. t;
       ( jsarr (List.map (fun (i : Cad_mech.Clash.item) -> str (Printf.sprintf "%s / %s : %.1f mm³" i.a i.b i.v)) l),
         jsarr (List.map (fun (i : Cad_mech.Clash.item) -> jsarr [ str i.a; str i.b; num i.v; num i.t ]) l) )
@@ -130,10 +131,20 @@ let fold cache id d =
                     jsobj [ ("a", str (fst p.pair)); ("b", str (snd p.pair)); ("gap", num p.gap); ("volume", num p.volume); ("thickness", num p.thickness);
                             ("first", num p.first); ("last", num p.last); ("worst", num p.worst) ]
                   in
-                  [ ("passes", jsarr (List.map pass !passes)) ]
+                  [ ("passes", jsarr (List.map pass !passes)); ("around", jsarr (List.map num (Cad_mech.Clash.around ~step:(Js.float_of_number (Js.Unsafe.coerce (get "step"))) !passes))) ]
                 end
               in
               send_pose id ((("ok", bool true) :: pose_fields cache ~check:false a p) @ seen)))
+
+(* Ordre de pliage sans collision pour les buts [goals] ; [stages] nul s'il n'y en a pas. *)
+let fold_order cache id d =
+  match !last_asm with
+  | None -> ()
+  | Some a ->
+      let goals = Js.to_array (Js.Unsafe.get d "goals") |> Array.to_list |> List.map (fun p -> (Js.to_string (Js.Unsafe.get p 0), Js.float_of_number (Js.Unsafe.get p 1))) in
+      let r = try F.order ~solid:(E.solid cache) ~grip:(Js.float_of_number (Js.Unsafe.get d "grip")) a goals with Invalid_argument _ -> None in
+      let stages = match r with None -> null | Some s -> jsarr (List.map (fun l -> jsarr (List.map (fun (n, q) -> jsarr [ str n; num q ]) l)) s) in
+      post (obj [ ("kind", str "order"); ("id", id); ("stages", stages) ]) (jsarr [])
 
 (* Pièce tirée à la souris : le point [point] (repère de la pièce) suit le rayon. *)
 let pull cache id d =

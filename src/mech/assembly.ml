@@ -379,17 +379,5 @@ module Check (K : Cad.Kernel.S) = struct
   let placed ~solid a pose = List.map (fun ((p : Part.t), f) -> (p.name, f, solid p.shape)) (placements a pose)
   let interferences ~solid ?(tol = 1e-3) a pose = C.interferences ~tol (placed ~solid a pose)
   let gaps ~solid ~search a pose = C.gaps ~search (placed ~solid a pose)
-  let items ~solid ?(tol = 1e-3) ?(all = false) ~search a pose = C.items ~skip:(if all then fun _ _ -> false else welded a) ~tol ~search (placed ~solid a pose)
-
-  let along ~solid ?tol ?(steps = 18) ~search a =
-    let n = steps * List.length a.stages in
-    let rec go k from acc =
-      if k > n then Ok (List.sort compare acc)
-      else
-        let u = float k /. float steps in
-        match solve ~from a (stage a u) with
-        | Error e -> Error (Printf.sprintf "étape %d : %s" (min (List.length a.stages) (1 + (k / steps))) e)
-        | Ok pose -> go (k + 1) pose (Clash.follow u (items ~solid ?tol ~search a pose) acc)
-    in
-    go 0 [] []
+  let items ~solid ?(tol = 1e-3) ?skip ~search a pose = C.items ~skip:(Option.value skip ~default:(welded a)) ~tol ~search (placed ~solid a pose)
 end

@@ -23,6 +23,11 @@ type item = { a : string; b : string; g : float; v : float; t : float }
 val follow : float -> item list -> pass list -> pass list
 (** [follow u items passes] ajoute ce qu'on voit à l'avancement [u]. *)
 
+val around : step:float -> pass list -> float list
+(** Avancements à regarder encore après un contrôle de pas [step] : autour du début, de la fin et
+    du pire de chaque rencontre, cinq fois plus serrés. Un taquet qui n'entre que dans les
+    derniers degrés est ainsi vu à son vrai angle. *)
+
 module Make (K : Cad.Kernel.S) : sig
   type placed = string * Geom.Frame.t * K.solid
   (** Nom, position, solide dans son repère. Les solides placés pour un contrôle sont rendus au

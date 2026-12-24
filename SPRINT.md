@@ -329,7 +329,9 @@ du cache Playwright).
 - Fait : `Part.in_place` (« En place » du dialogue Liaison, As-built Joint de Fusion), étapes `~stages`
   gardées dans le code, panneau « Replier » (`fold.js`), contrôle du trajet avec l'épaisseur des
   recouvrements (serré ou collision, tolérance réglable) ; exemple `boite_a_plat`, scénario `pliage.spec.js`.
-- Le contrôle regarde dix-huit positions par étape (5° pour un pli de 90°) : un contact plus bref passerait.
+- Le contrôle regarde dix-huit positions par étape (5° pour un pli de 90°), puis tous les 1° autour des
+  contacts trouvés : un contact qui tient entre deux positions passerait. « Trouver un ordre sans collision »
+  essaie les charnières l'une après l'autre et réunit celles qui le peuvent.
 
 ## Suivant (ordre proposé)
 - Chapitre 2 : ajuster un arc, prolonger et couper contre cercles et arcs d'esquisse, cote de

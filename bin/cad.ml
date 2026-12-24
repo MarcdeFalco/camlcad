@@ -14,7 +14,7 @@ let usage () =
 
 (* Mouvement par étapes : les paires de pièces qui se touchent en route, et les jeux serrés. *)
 let pliage cache a =
-  let module C = Cad_mech.Assembly.Check (K) in
+  let module C = Cad_mech.Folding.Make (K) in
   match C.along ~solid:(E.solid cache) ~search:0.2 a with
   | Error e -> Printf.printf "étapes : %s\n" e
   | Ok [] -> print_endline "étapes : aucun contact, au moins 0,2 mm de jeu"

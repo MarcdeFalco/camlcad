@@ -60,6 +60,7 @@ module Make (K : Cad.Kernel.S) = struct
 
   (* Contrôles sur les solides du noyau : mêmes interférences, et jeux entre pièces. *)
   module C = Assembly.Check (K)
+  module F = Folding.Make (K)
 
   let () =
     let solid s = E.solid cache s in
@@ -88,7 +89,7 @@ module Make (K : Cad.Kernel.S) = struct
     let solid s = E.solid cache s in
     let show name a =
       Printf.printf "%s : %s\n" name
-        (match C.along ~solid ~search:0.25 a with
+        (match F.along ~solid ~search:0.25 a with
         | Error e -> e
         | Ok l ->
             let over = List.filter (fun (p : Clash.pass) -> p.volume > 0.) l in
@@ -103,4 +104,21 @@ module Make (K : Cad.Kernel.S) = struct
     (* Le couvercle fermé avant le mur sud : le taquet bute dessus. *)
     let s = [ [ ("pli_est", 90.); ("pli_ouest", 90.); ("pli_nord", 90.) ]; [ ("pli_couvercle", 90.) ]; [ ("pli_sud", 90.) ] ] in
     show "couvercle fermé trop tôt" (Assembly.with_stages (make ()) s)
+
+  (* Ordre trouvé pour la boîte, libre au serrage du taquet près ; sans aucun serrage admis, le
+     taquet interdit tout ordre. *)
+  let () =
+    let solid s = E.solid cache s in
+    let a = Cad_examples.Boite_a_plat.make () in
+    let goals = List.map (fun n -> (n, 90.)) [ "pli_couvercle"; "pli_sud"; "pli_est"; "pli_ouest"; "pli_nord" ] in
+    List.iter
+      (fun grip ->
+        match F.order ~solid ~grip a goals with
+        | None -> Printf.printf "ordre de pliage, serrage %g : aucun\n" grip
+        | Some s ->
+            let l = match F.along ~solid ~search:0.2 (Assembly.with_stages a s) with Ok l -> l | Error e -> failwith e in
+            Printf.printf "ordre de pliage, serrage %g : %s ; %d collision\n" grip
+              (String.concat " puis " (List.map (fun l -> String.concat "+" (List.map fst l)) s))
+              (List.length (List.filter (fun (p : Clash.pass) -> p.thickness > grip) l)))
+      [ 0.2; 0.05 ]
 end
