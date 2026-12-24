@@ -21,3 +21,20 @@ val tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float
 (** Outil de taraudage à retirer d'une pièce (filetage intérieur) : la tige agrandie de
     [clearance] au rayon (défaut 0.15, jeu d'impression), un peu plus haute ([h] + 0.02,
     décalée de 0.01 vers le bas) pour ne pas laisser de peau aux faces d'entrée et de sortie. *)
+
+val coarse : float -> float
+(** Pas gros ISO du diamètre normalisé le plus proche (M2 à M64), sans erreur en dehors. *)
+
+val cut :
+  ?span:int -> ?clearance:float -> ?pitch:float -> ?h:float -> ?far:bool -> Cad.Shape.t -> string -> Cad.Shape.t
+(** [cut corps "d/flanc"] : outil à retirer de [corps] pour fileter sa face cylindrique nommée
+    ({!Cad.Round.on}, dont [span]) : [corps - cut corps "d/flanc"]. Diamètre, longueur et place sont
+    lus sur la pièce et suivent ses paramètres. Arbre : ce qui est entre les filets de {!rod}, au
+    diamètre de la face. Trou : {!tap} du filetage dont la face est l'avant-trou (diamètre nominal :
+    celui du trou + 1,0825 pas), avec [clearance] au rayon.
+
+    [pitch] : par défaut, pas gros du diamètre normalisé le plus proche (d'un trou de 5 mm : M6, pas
+    de 1). [h] : longueur filetée depuis le début de la face, ou depuis sa fin avec [~far:true] ;
+    toute la face par défaut ou si [h] la dépasse. Solide vide si la face est recouverte ou [corps]
+    vide. Lève [Invalid_argument] comme {!Cad.Round.on}, ou si [pitch] ou [h] n'est pas positif, ou
+    si le filet est plus profond que le rayon. *)

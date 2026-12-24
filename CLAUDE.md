@@ -36,6 +36,8 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/core/sketch`, `nlsolve` : esquisses contraintes (monade, poignées typées), Gauss-Newton à pas de norme minimale.
 - `src/core/face` : faces planes d'un solide calculées sur l'arbre ; `Face.on feature "haut"` (`Face.at` : origine choisie, `Face.upto` pour une hauteur) = plan d'esquisse sur une face désignée par son nom, qui suit les paramètres et résiste à la renumérotation (l'éditeur l'écrit pour une esquisse sur une face) ; `Face.frame feature k`, par numéro, reste lu.
 - `src/core/rim` : bords ronds d'un solide calculés sur l'arbre ; `Rim.frame feature k` = repère de liaison au centre d'un cercle, `Rim.ball feature k` au centre d'une sphère.
+- `src/core/round` : faces cylindriques nommées (axe, rayon, longueur visible) calculées sur l'arbre ; `barrel` (cylindres bruts), `inside` (point dans la matière). `Cad_parts.Thread.cut` s'en sert pour fileter une face.
+- `src/core/rib` : nervure jusqu'à la pièce (`Shape.rib`), région recalculée sur le maillage du corps, comme `hollow` pour la coque.
 - `src/core/sketch_desc` : esquisse décrite par l'éditeur (indices, contraintes nommées) → résolution et code `let%sketch`.
 - `src/core/common_frame` : booléens entre solides posés sur un même plan incliné, calculés dans leur repère commun (parois confondues exactes) ; appliqué par `Eval`.
 - `src/core/loft` : lissage et balayage (contours → maillage fermé), passé au noyau par `of_mesh` ; `loft_smooth` : flancs lisses par plusieurs profils ; `hollow` : vide intérieur d'une coque (faces planes ouvertes).

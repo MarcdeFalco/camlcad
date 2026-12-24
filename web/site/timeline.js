@@ -6,11 +6,11 @@ import { step } from './code_edit.js';
 
 export const ICONS = {
   cube: '▣', cylinder: '◎', sphere: '●', extrude: '⬆', revolve: '↻', union: '∪',
-  difference: '∖', intersection: '∩', mirror: '⇋', empty: '∅', loft: '⏢', sweep: '⤳', cavity: '⊔', mesh: '△',
+  difference: '∖', intersection: '∩', mirror: '⇋', empty: '∅', loft: '⏢', sweep: '⤳', cavity: '⊔', rib: '◺', mesh: '△',
 };
 export const KIND = {
   cube: 'boîte', cylinder: 'cylindre', sphere: 'sphère', extrude: 'extrusion', revolve: 'révolution',
-  union: 'union', difference: 'enlèvement', intersection: 'intersection', mirror: 'symétrie', empty: 'vide', loft: 'lissage', sweep: 'balayage', cavity: 'coque', mesh: 'maillage',
+  union: 'union', difference: 'enlèvement', intersection: 'intersection', mirror: 'symétrie', empty: 'vide', loft: 'lissage', sweep: 'balayage', cavity: 'coque', rib: 'nervure', mesh: 'maillage',
 };
 export const fmt = (x) => (Math.abs(x) >= 100 ? x.toFixed(0) : Number(x.toPrecision(4)).toString());
 // Valeur d'un champ de saisie : `fmt` arrondit pour l'affichage (123.5 → 124), un champ doit montrer la cote elle-même.
