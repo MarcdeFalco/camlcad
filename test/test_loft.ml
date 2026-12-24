@@ -16,7 +16,7 @@ let%expect_test "Loft.mesh : prisme, tronc de pyramide, carré vers cercle, sens
   [%expect {|
     fermé true, 12 triangles, volume 1000.00
     fermé true, 12 triangles, volume 2333.33
-    fermé true, 124 triangles, volume 591.30
+    fermé true, 316 triangles, volume 591.30
     fermé true, 12 triangles, volume 1000.00
     fermé true, 0 triangles, volume 0.00
     booléen : None

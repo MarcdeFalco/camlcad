@@ -16,10 +16,11 @@ val extrude : ?twist:float -> ?scale_top:float -> ?taper:float -> h:float -> Pro
     « Taper angle ») : dépouille des flancs, positive vers l'intérieur ; le contour du haut
     est le contour du bas décalé de [-h tan taper] en onglet (voir {!Loft.offset_outline}).
     Avec une dépouille, seuls les profils simples (polygone, cercle) sont extrudés, sans
-    [twist] ni [scale_top] ; sinon le solide est vide. *)
+    [twist] ni [scale_top] ; sinon le solide est vide, comme pour une dépouille si forte
+    qu'un côté du contour du haut disparaît. *)
 
 val revolve : ?deg:float -> Profile.t -> t
-(** Défaut : 360. *)
+(** Défaut : 360. Un angle négatif tourne dans l'autre sens ; au-delà d'un tour, un tour. *)
 
 val union : t list -> t
 val ( + ) : t -> t -> t

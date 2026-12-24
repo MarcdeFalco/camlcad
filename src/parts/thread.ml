@@ -20,7 +20,9 @@ let section ?(segments = 36) ~d ~pitch () =
          let r = r_in +. ((r_out -. r_in) *. tri) and t = 2. *. Float.pi *. u in
          Geom.V2.v (r *. cos t) (r *. sin t)))
 
-let check ~d ~pitch ~h = if d <= 0. || pitch <= 0. || h <= 0. then invalid_arg "Thread : dimension négative ou nulle"
+let check ~d ~pitch ~h =
+  if d <= 0. || pitch <= 0. || h <= 0. then invalid_arg "Thread : dimension négative ou nulle";
+  if 0.6134 *. pitch >= d /. 2. then invalid_arg "Thread : pas trop grand pour ce diamètre (filet plus profond que le rayon)"
 
 (* Barre filetée en hélices : crête et fond du filet, [n] points par tour ; une bande de facettes
    entre chaque hélice et la suivante. Dépasse de [0, h] des deux côtés, puis est coupée d'équerre.

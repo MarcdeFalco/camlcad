@@ -13,7 +13,8 @@ val section : ?segments:int -> d:float -> pitch:float -> unit -> Cad.Profile.t
     Une torsion d'un tour par pas en refait le filet, en bien plus de triangles que [rod]. *)
 
 val rod : ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t
-(** Tige filetée (vis) de hauteur [h]. Lève [Invalid_argument] si [d], [pitch] ou [h] <= 0. *)
+(** Tige filetée (vis) de hauteur [h]. Lève [Invalid_argument] si [d], [pitch] ou [h] <= 0,
+    ou si le filet est plus profond que le rayon ([0.6134 pitch >= d / 2]). *)
 
 val tap : ?clearance:float -> ?segments:int -> d:float -> pitch:float -> h:float -> unit -> Cad.Shape.t
 (** Outil de taraudage à retirer d'une pièce (filetage intérieur) : la tige agrandie de

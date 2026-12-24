@@ -163,6 +163,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | `tuto_coin_de_face.spec.js` | Point accroché à un coin de la face d'appui : écrit `Face.corner_x/y boite1 1 i`, il suit la face ; la largeur (paramètre) double, le bossage reste dans le coin ; l'esquisse se rouvre |
 | `tuto_regions_clic.spec.js` | Comme dans Fusion : pendant l'extrusion, régions choisies d'un clic dans la vue (anneau seul, puis la couronne ajoutée) |
 | `robustesse.spec.js` | Chasse aux bugs : Échap dans le champ de distance, paramètre hors plage refusé, annuler arrêté au document ouvert, fenêtre étroite, annuler / rétablir en esquisse, renommer avec un nom libre, perçage et pousser/tirer qui suivent leur face, menu d’une esquisse du navigateur, esquisse en cours reprise après rechargement, exception du modèle affichée, modifications enchaînées vite, valeurs impossibles refusées, pièce devenue vide signalée, étape ajoutée pendant un retour arrière, touche effacer du Mac, commande de pièce refusée dans un mécanisme, exports désactivés sous un code en erreur, abandon d’esquisse confirmé |
+| `ch3_extrusion_options.spec.js` | Black Book ch. 3 (Extrude) au clic humain : deux côtés, découpe traversante, paroi mince, départ sur une face qui suit la hauteur (volumes du STL) ; tableau des outils : `docs/couverture-ch3-ch4.md` |
 
 ## Longs exercices en étapes
 

@@ -249,4 +249,7 @@ ol.picklist li:not(.hint) span::before { counter-increment:p; content:counter(p)
 #sketch-box.cross { border-style:dashed; background:rgba(46,204,113,.08); }
 /* On attend un clic sur une face : le dialogue s'efface, on clique à travers. */
 body.pick-face #dialog { opacity:0.35; pointer-events:none; }
+/* « Plus d'options » : dans le pied du dialogue, qui ne s'allonge pas tant qu'elles sont fermées. */
+.dbody details:not([open]) { height:0; }
+.dbody details > summary { position:absolute; left:10px; bottom:14px; cursor:pointer; color:var(--muted); font-size:12px; }
 .measure-main { color:var(--text); font-weight:600; font-size:13px; margin:2px 0; }

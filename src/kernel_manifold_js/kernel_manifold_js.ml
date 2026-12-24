@@ -27,6 +27,9 @@ let to_float x = Js.float_of_number (Js.Unsafe.coerce x)
 (* Sections 2D *)
 let section_of_contours cs =
   let contour ps = arr (List.map (fun (p : Geom.V2.t) -> arr [ num p.x; num p.y ]) ps) in
+  (* « ofPolygons » lève une exception sur une liste vide : un contour réduit à un point est vide aussi. *)
+  let o = Geom.V2.zero in
+  let cs = match List.filter (fun ps -> ps <> []) cs with [] -> [ [ o; o; o ] ] | cs -> cs in
   call (cross_section ()) "ofPolygons" [ arr (List.map contour cs); str "Positive" ]
 
 let section_union a b = call a "add" [ Js.Unsafe.inject b ]
@@ -37,7 +40,10 @@ let section_area s = to_float (call s "area" [])
 
 (* Solides *)
 let empty = Empty
-let m x = M x
+
+(* Manifold rend un solide « en erreur » pour une construction impossible (section vide, hauteur
+   nulle) ; l'erreur emporterait toute la pièce au premier booléen : c'est un solide vide. *)
+let m x = if Js.to_bool (call x "isEmpty" []) then Empty else M x
 let cube ~size = m (call (manifold ()) "cube" [ vec3 size; bool false ])
 
 let cylinder ~r ~h ~segments =
@@ -54,9 +60,9 @@ let extrude s ~h ~twist ~scale_top =
        "extrude" [ Js.Unsafe.inject s; num h; int divisions; num twist; arr [ num scale_top; num scale_top ] ])
 
 let revolve s ~deg ~segments =
-  (* manifold-3d compte les segments sur 360° ; [Eval] les donne au prorata de [deg]. *)
-  let per_turn = max 3 (int_of_float (Float.ceil (float segments *. 360. /. Float.abs deg))) in
-  m (call (manifold ()) "revolve" [ Js.Unsafe.inject s; int per_turn; num deg ])
+  (* Manifold répartit ce nombre de segments sur [deg] ; à moins de 3 il choisit lui-même. *)
+  let segments = max 3 segments in
+  m (call (manifold ()) "revolve" [ Js.Unsafe.inject s; int segments; num deg ])
 
 let binop name a b =
   match (a, b) with M x, M y -> M (call x name [ Js.Unsafe.inject y ]) | _ -> assert false
@@ -74,7 +80,7 @@ let transform f = function
       M (call x "transform" [ arr mat ])
 
 let mirror ~normal = function Empty -> Empty | M x -> M (call x "mirror" [ vec3 normal ])
-let scale f = function Empty -> Empty | M x -> M (call x "scale" [ vec3 f ])
+let scale f = function Empty -> Empty | M x -> m (call x "scale" [ vec3 f ])
 let of_mesh (m : Cad.Mesh.t) =
   if Array.length m.triangles = 0 then Empty
   else

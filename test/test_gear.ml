@@ -32,3 +32,12 @@ let%expect_test "roue conique : distance de montage et cotes impossibles" =
     Gear : alésage entre 0 et le pied des dents
     Gear : alésage plus petit que le moyeu
     |}]
+
+let%expect_test "paramètres impossibles : refusés, pas de contour à coordonnées indéfinies" =
+  let refused f = match f () with _ -> print_endline "accepté" | exception Invalid_argument m -> print_endline m in
+  refused (fun () -> Gear.spur ~flank_points:0 ~module_:1. ~teeth:20 ());
+  refused (fun () -> Gear.spur ~module_:0. ~teeth:20 ());
+  [%expect {|
+    Gear.spur : au moins un point par flanc
+    Gear.spur : module > 0
+    |}]
