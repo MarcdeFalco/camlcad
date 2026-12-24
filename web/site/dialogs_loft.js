@@ -2,7 +2,7 @@
 // Les profils sont des esquisses terminées, chacune sur son plan ; on les clique dans la vue
 // ou dans le navigateur, ou on garde ceux proposés (les esquisses encore libres, empilées).
 import { el } from './timeline.js';
-import { choice, num, row, OPS } from './dialogs.js';
+import { choice, num, row, BODY_OPS } from './dialogs.js';
 import { readSketch, pickSketch } from './sketch_read.js';
 import * as THREE from 'three';
 import { loftPreview, pointPreview } from './loft_preview.js';
@@ -56,7 +56,7 @@ export function loftProfiles(d) {
     row('Flancs', choice({ smooth: 'Lisses', ruled: 'Réglés (arête à chaque profil)' }, 'smooth', (v) => { P.smooth = v === 'smooth'; ends.forEach((r) => { r.hidden = !P.smooth; }); refresh(); })),
     ...ends,
     row('Pointe', num(0, (v) => { P.tip = v; refresh(); }), el('span', { className: 'unit', textContent: 'mm au-delà du dernier profil' })),
-    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(OPS, P.op, (v) => { P.op = v; refresh(); })),
+    row('Opération', d.ctx.isEmpty() ? el('span', { className: 'hint', textContent: 'Nouveau corps' }) : choice(BODY_OPS, P.op, (v) => { P.op = v; refresh(); })),
   ], {
     key: 'loft-profiles',
     ok: () => {

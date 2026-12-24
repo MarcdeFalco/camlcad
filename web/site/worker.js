@@ -1,5 +1,5 @@
 // Worker module : charge manifold-3d, puis le toplevel OCaml (script classique).
-import Module from 'https://cdn.jsdelivr.net/npm/manifold-3d@3.2.1/manifold.js';
+import Module from 'https://cdn.jsdelivr.net/npm/manifold-3d@3.5.5/manifold.js';
 
 const wasm = await Module();
 wasm.setup();

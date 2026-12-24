@@ -206,11 +206,17 @@ let solve d = match build d with Error e -> Error e | Ok m -> Sketch.solve m
 
 (* ---- Code ---- *)
 
-let num x =
-  let x = Float.round (x *. 100.) /. 100. +. 0. in
-  let s = Printf.sprintf "%g" x in
+let literal k x =
+  let x = Float.round (x *. k) /. k +. 0. in
+  let s = Printf.sprintf "%.10g" x in
   let s = if String.contains s '.' || String.contains s 'e' then s else s ^ "." in
   if x < 0. then "(" ^ s ^ ")" else s
+
+(* Valeur initiale : le solveur la reprend, le centième suffit. *)
+let num = literal 1e2
+
+(* Cote : c'est elle qui fait la pièce. Un Ø3.25 est un rayon de 1.625, pas de 1.62. *)
+let dim = literal 1e4
 
 let chunk = 30
 
@@ -261,7 +267,7 @@ let to_code ?(indent = 4) d =
   let constr k =
     String.concat " "
       ((k.kind :: List.mapi (ref_name k.kind) k.refs)
-      @ match (k.expr, k.value) with Some e, _ -> [ "(" ^ e ^ ")" ] | None, Some v -> [ num v ] | None, None -> [])
+      @ match (k.expr, k.value) with Some e, _ -> [ "(" ^ e ^ ")" ] | None, Some v -> [ dim v ] | None, None -> [])
   in
   (match chunks chunk d.constraints with
   | [] -> line "let+ () = Sketch.constrain [] in"

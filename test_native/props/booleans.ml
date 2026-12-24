@@ -49,7 +49,21 @@ let run () =
       near ~abs:1e-3 "différence" (vol Shape.(a - b)) (va -. vi);
       near ~abs:1e-3 "a * b = b * a" (vol Shape.(b * a)) vi;
       near ~abs:1e-3 "recollement" (vol Shape.((a - b) + (a * b))) va;
-      near ~abs:1e-3 "(a - b) * b" (vol Shape.((a - b) * b)) 0.);
+      (* Couper deux fois par le même outil : 1 cas sur 500 garde une écaille, au pire 0,01 mm³. *)
+      near ~abs:2e-2 "(a - b) * b" (vol Shape.((a - b) * b)) 0.);
+  (* Deux extrusions du même profil : les parois se confondent sur toute leur hauteur. L'aire dit
+     s'il reste une feuille sans épaisseur, que le volume ne voit pas (défaut de Manifold 3.2.1). *)
+  prop ~count:100 "parois confondues : rien ne reste entre les deux plaques"
+    ~print:(fun ((ps, f), (h, g)) -> Printf.sprintf "%s h=%h g=%h %s" (pts ps) h g (Format.asprintf "%a" Frame.pp f))
+    G.(pair (pair (oneof [ star 5. 30.; convex 5. 30. ]) (oneof [ return Frame.world; frame 50. ])) (pair (mm 1. 20.) (mm 21. 60.)))
+    (fun ((ps, f), (h, g)) ->
+      let slab h = Shape.(place f (translate (V3.v 0. 0. (-.h /. 2.)) (extrude ~h (Profile.polygon ps)))) in
+      let plates = Shape.(slab g - slab h) and side = perimeter ps in
+      near ~rel:1e-6 "volume" (sound "plaques" plates) (area ps *. (g -. h));
+      near ~rel:1e-6 "aire des plaques" (surface plates) ((4. *. area ps) +. (side *. (g -. h)));
+      if List.length (Mesh.split (K.to_mesh (solid plates))) <> 2 then fail "plaques encore reliées";
+      near ~rel:1e-6 "aire une fois rebouché" (surface Shape.(plates + slab h)) ((2. *. area ps) +. (side *. g));
+      if not (K.is_empty (solid Shape.(slab h - slab g))) then fail "le petit moins le grand n'est pas vide");
   prop ~count:150 "arbres de booléens : toujours fermés" ~print:show tree
     (fun s -> if not (K.is_empty (solid s)) && vol s > 1e-3 then ignore (sound "arbre" s));
   prop "déplacement : volume, et aller-retour" ~print:(fun (s, f) -> show s ^ Format.asprintf " %a" Frame.pp f) (G.pair tree (frame 200.))

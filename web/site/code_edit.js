@@ -6,13 +6,14 @@ import { isolateHistory } from '@codemirror/commands';
 import { findSketch } from './sketch_parse.js';
 
 // Chaque commande de l'éditeur est une étape d'annulation à part (même rapprochée de la précédente).
-const step = isolateHistory.of('full');
+export const step = isolateHistory.of('full');
 
 // ctx : view (CodeMirror), notify(texte, erreur?), changed() (réévaluer tout de suite),
 // beforeInsert() (fin de commande : sélection effacée), component() (définition du composant actif d'un
 // assemblage, voir assembly_code.js ; { error } si aucun n'est actif ; null hors d'un assemblage),
+// newBody(code, feature) (nouveau corps : une pièce de plus dans l'assemblage),
 // region() (étendue de ses étapes dans le code : les plans et esquisses des autres sont ignorés).
-export function codeEdits({ view, notify, changed, beforeInsert, journal = () => null, component = () => null, region = () => null }) {
+export function codeEdits({ view, notify, changed, beforeInsert, journal = () => null, component = () => null, region = () => null, newBody = null }) {
   // Où insérer : avant « Doc.return X » (X est le résultat), ou, dans un assemblage, avant
   // « let pièce = Part.make … X in » du composant actif. { index, prev : X, from, to : place de X }
   const lastReturn = () => {
@@ -31,6 +32,7 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     if (!t) { noTarget('où insérer la feature'); return; }
     let ins = code, res = feat;
     if (!/^(Shape\.)?empty$/.test(t.prev)) {
+      if (op === 'new') { beforeInsert(); newBody(code, feat); return; }
       res = `resultat${n}`;
       ins += `  let%feat ${res} = Shape.(${t.prev} ${{ join: '+', cut: '-', intersect: '*' }[op]} ${feat}) in\n`;
     }

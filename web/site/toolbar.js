@@ -16,7 +16,7 @@ export function groupMenus() {
       for (const m of document.querySelectorAll('.more-menu')) if (m !== menu) m.hidden = true;
       menu.hidden = !menu.hidden;
       const r = toggle.getBoundingClientRect();
-      menu.style.left = `${r.left}px`; menu.style.top = `${r.bottom + 2}px`;
+      menu.style.left = `${Math.max(0, Math.min(r.left, innerWidth - menu.offsetWidth - 4))}px`; menu.style.top = `${r.bottom + 2}px`; // jamais hors de l'écran (▾ du bout de la barre)
     };
     tools.append(toggle);
     document.body.append(menu);
@@ -43,13 +43,20 @@ function scrollingPanels() {
 // Aide des raccourcis (touche ?), comme la liste des raccourcis d'un modeleur.
 export const SHORTCUTS = [
   ['S', 'Esquisse'], ['E', 'Extrusion'], ['Q', 'Pousser / tirer'], ['H', 'Perçage'], ['M', 'Mesurer'], ['J', 'Liaison'],
-  ['F', 'Ajuster la vue'], ['Suppr', 'Supprimer la feature (ou les éléments d’esquisse)'], ['Ctrl+Z / Ctrl+Maj+Z', 'Annuler / rétablir'],
-  ['Ctrl+E', 'Afficher le code'], ['Clic droit (vue)', 'Menu circulaire'], ['Échap', 'Annuler la commande'],
+  ['F', 'Ajuster la vue'], ['Suppr', 'Supprimer l’étape (ou les éléments d’esquisse)'], ['Ctrl+Z / Ctrl+Maj+Z', 'Annuler / rétablir'],
+  ['Ctrl+E', 'Afficher le code'], ['Ctrl+S / Ctrl+O', 'Enregistrer / ouvrir le .ml'], ['Clic droit (vue)', 'Menu circulaire'], ['Échap', 'Annuler la commande'],
   ['Esquisse : R L C A P D S', 'Rectangle, contour, cercle, arc, polygone, cote, sélection'],
 ];
 export function shortcutsHelp(dialogs) {
   const rows = SHORTCUTS.map(([k, v]) => { const r = document.createElement('div'); r.className = 'drow'; r.innerHTML = '<label></label><div class="dctrl"></div>'; r.firstChild.textContent = k; r.lastChild.textContent = v; return r; });
   dialogs.open('RACCOURCIS', rows, { key: 'help', okLabel: 'Fermer', cancel: false });
+}
+
+// Sous l'esquisse : le mode d'emploi de l'outil actif (l'infobulle de son bouton), et ce que veulent
+// dire les degrés de liberté pour qui n'en a jamais vu.
+export function toolHelp(sketch) {
+  const b = document.querySelector(`[data-panel=sketch] [data-tool=${sketch.tool}]`), free = sketch.dof > 0 && !sketch.error;
+  document.getElementById('tool-help').textContent = `${b?.title ?? ''}${free ? '\nDegrés de liberté : ce qui peut encore bouger. Des cotes le fixent, mais l’esquisse s’extrude aussi sans.' : ''}`;
 }
 
 // Palette d'esquisse repliable (comme celle d'un modeleur) : un clic sur son titre.

@@ -51,3 +51,11 @@ val bevel :
 
 val bevel_mount : module_:float -> teeth:int -> mate:int -> float
 (** Distance du dessous de la denture au sommet du cône : [mount] ne peut pas être plus petit. *)
+
+val bevel_ports :
+  ?mount:float -> ?mate_mount:float -> module_:float -> teeth:int -> mate:int -> unit -> Geom.Frame.t * Geom.Frame.t
+(** [(roue, conjuguée)] : où poser deux {!bevel} pour qu'elles engrènent, une dent en face d'un
+    creux. Le sommet commun des cônes est à l'origine ; la roue ([teeth]) a l'axe z et se tient
+    dessous, sa conjuguée ([mate]) a l'axe x et se tient du côté +x. Leurs z vont vers le
+    sommet : le rapport de vitesse est [- teeth / mate]. [mount], [mate_mount] : les distances
+    de montage données à {!bevel}. *)

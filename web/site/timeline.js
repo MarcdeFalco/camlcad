@@ -2,6 +2,7 @@
 // (arbre à gauche) et menu contextuel. Toute action devient une réécriture du
 // code par le worker (Cad.Source_edit) : le code reste la seule source de vérité.
 import { reorder } from './frise_order.js';
+import { step } from './code_edit.js';
 
 export const ICONS = {
   cube: '▣', cylinder: '◎', sphere: '●', extrude: '⬆', revolve: '↻', union: '∪',
@@ -12,6 +13,8 @@ export const KIND = {
   union: 'union', difference: 'enlèvement', intersection: 'intersection', mirror: 'symétrie', empty: 'vide', loft: 'lissage', sweep: 'balayage', cavity: 'coque', mesh: 'maillage',
 };
 export const fmt = (x) => (Math.abs(x) >= 100 ? x.toFixed(0) : Number(x.toPrecision(4)).toString());
+// Valeur d'un champ de saisie : `fmt` arrondit pour l'affichage (123.5 → 124), un champ doit montrer la cote elle-même.
+export const digits = (x) => Number(Number(x).toPrecision(8)).toString();
 export const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
 export class Timeline {
@@ -264,7 +267,7 @@ export function replaceCode(view, code) {
   const old = view.state.doc.toString();
   let a = 0; while (a < old.length && a < code.length && old[a] === code[a]) a++;
   let z = 0; while (z < old.length - a && z < code.length - a && old[old.length - 1 - z] === code[code.length - 1 - z]) z++;
-  view.dispatch({ changes: { from: a, to: old.length - z, insert: code.slice(a, code.length - z) } });
+  view.dispatch({ changes: { from: a, to: old.length - z, insert: code.slice(a, code.length - z) }, annotations: step }); // une commande, un « Annuler », même deux commandes coup sur coup
 }
 
 let noticeTimer = null;

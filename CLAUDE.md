@@ -30,20 +30,21 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/core` (`Cad`) : Loc, Mesh, Kernel (signature), Profile, Shape, Eval, Doc.
 - `src/export` (`Cad_export`) : Stl (export, relecture, `of_file` des STL importés), Threemf.
 - `test/` : contrats exécutables ; `Fake_kernel` sert à tester `Eval` sans noyau réel.
-- `src/kernel_manifold_native` : Manifold v3.2.1 (même version que le JS) par sa C API, stubs maison ; sans `_manifold/` la bibliothèque compile mais `available () = false`.
+- `src/kernel_manifold_native` : Manifold v3.5.5 (même version que le JS) par sa C API, stubs maison ; après une montée de version, `dune clean` (dune ne suit pas la bibliothèque externe) ; sans `_manifold/` la bibliothèque compile mais `available () = false`.
 - `test/suites` (`Kernel_suites`) : lois, géométrie des exemples, mécanismes, en foncteurs sur le noyau.
 - `src/kernel_manifold_js` : noyau manifold-3d (WASM) via js_of_ocaml ; `test_js/` : lois du noyau + géométrie des exemples.
 - `src/core/sketch`, `nlsolve` : esquisses contraintes (monade, poignées typées), Gauss-Newton à pas de norme minimale.
 - `src/core/face` : faces planes d'un solide calculées sur l'arbre ; `Face.frame feature k` = plan d'esquisse sur une face, qui suit les paramètres (l'éditeur l'écrit pour une esquisse sur une face).
-- `src/core/rim` : bords ronds d'un solide calculés sur l'arbre ; `Rim.frame feature k` = repère de liaison au centre d'un cercle.
+- `src/core/rim` : bords ronds d'un solide calculés sur l'arbre ; `Rim.frame feature k` = repère de liaison au centre d'un cercle, `Rim.ball feature k` au centre d'une sphère.
 - `src/core/sketch_desc` : esquisse décrite par l'éditeur (indices, contraintes nommées) → résolution et code `let%sketch`.
+- `src/core/common_frame` : booléens entre solides posés sur un même plan incliné, calculés dans leur repère commun (parois confondues exactes) ; appliqué par `Eval`.
 - `src/core/loft` : lissage et balayage (contours → maillage fermé), passé au noyau par `of_mesh` ; `loft_smooth` : flancs lisses par plusieurs profils ; `hollow` : vide intérieur d'une coque (faces planes ouvertes).
 - `src/core/contour` : contours paramétrés par abscisse curviligne, correspondance entre sections de lissage.
 - `web/live` (`Cad_live`), `web/live_compile.ml` : changer un nombre du code sans recompiler (littéraux lus dans une table) ; `Cad_steps`, `web/step_compile.ml` : modèle découpé en étapes, seules les nouvelles sont compilées ; toute erreur repasse par la compilation ordinaire.
 - `src/core/journal_json` : arbre de features en JSON (format dans le `.mli`).
 - `src/core/source_edit` : réécritures du source depuis la frise (cotes, → paramètre, `[@@suppress]`, renommer, supprimer), lexicales.
 - `src/parts` (`Cad_parts`) : pièces paramétriques réutilisables (`Gear` : développante, roues droites et coniques ; `Thread` : filetages ISO ; `Text` : police à traits ; `Gearing` : couronne, crémaillère, chevrons, mise en phase ; `Worm` : vis sans fin et roue ; `Pivot` : axe clipsé, pointes captives ; `Cam` : lois et profils de came ; `Slide` : queue d'aronde ; `Snap` : languettes à clip).
-- `src/mech` (`Cad_mech`) : `Part` (solide + ports), `Joint` (encastrement, pivot, glissière, vis), `Assembly` (arbre + boucles + couplages + lois de transmission résolus par `Nlsolve`, balayage, interférences, jeux ; `assemble` : liaisons dans n'importe quel ordre).
+- `src/mech` (`Cad_mech`) : `Part` (solide + ports), `Joint` (encastrement, pivot, glissière, vis, cylindrique, rainure, plane, rotule : zéro à trois coordonnées chacune), `Assembly` (arbre + boucles + couplages + lois de transmission résolus par `Nlsolve`, balayage, interférences, jeux ; `assemble` : liaisons dans n'importe quel ordre).
 - `ppx/` (`ppx_cad`) : `let%feat`, `let%param`, `let%sketch` ; positions au format `__POS__` (voir `Loc`).
 - `examples/` (`Cad_examples`) : pièces de référence (support, engrenage, charnière, patte esquissée, bielle-manivelle), `all` ; `mechanisms` : bibliothèque de mécanismes imprimables, vérifiée par `test/suites/library_geom.ml` (solides fermés, course sans contact, variantes). Un exemple ajouté va aussi dans `web/site/documents.js` et `web/site/examples/dune`.
 - `bin/cad` : CLI natif (résumé, export STL/3MF, mécanismes à la pose de repos).
@@ -126,6 +127,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `frise_order.js` : réordonner la frise par glisser.
   - `dialogs_thread.js` : filetages.
   - `dialogs_gear.js` : engrenages droits et coniques.
+  - `text_strokes.js` : aperçu fidèle du texte ; `glyphs.js` : sa police, engendrée par `web/gen_api/gen_glyphs.ml` (`dune promote`).
   - `face_watch.js` : face renumérotée signalée.
   - `drawing_ws.js` : atelier de mise en plan : outils, souris.
   - `drawing_sheet.js` : feuille : vues alignées, coupes, repères de centre, cartouche, plan automatique.
@@ -134,7 +136,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `drawing_bom.js` : nomenclature et bulles d'un assemblage.
   - `drawing_pdf.js` : PDF vectoriel à l'échelle.
   - `assembly.js` : branchement de l'éditeur d'assemblage.
-  - `components.js` : composant ouvert, copie, dossiers.
+  - `components.js` : composant ouvert, nouveau corps, copie, dossiers.
   - `assembly_code.js` : réécritures de `Assembly.assemble` et `Part.make`.
   - `joint_snap.js` : accroches cliquées.
   - `mech_drag.js` : pièce tirée.
@@ -144,7 +146,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `cylinder_face.js` : axe et rayon d'une face cylindrique.
   - `dim_input.js` : champ de cote : nombre, calcul ou expression de paramètres.
   - `sketch_fillet.js` : outil Congé : sommet, ou deux courbes sans sommet commun.
-  - `export.js` : export STL et 3MF, corps séparés compris.
+  - `export.js` : export STL et 3MF, corps séparés et pièces d'un assemblage compris.
   - `dialogs_fasten.js` : bossages de vissage, clips.
   - `dialogs_grid.js` : motif de trous sur une région.
   - `dialogs_pattern.js` : réseau.
@@ -154,12 +156,13 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `dialogs_spring.js` : ressort.
   - `recents.js` : documents récents.
 - `web/gen_api` : `api.json` tiré des `.mli` ; après avoir changé un `.mli` visible des modèles, `dune build @web/gen_api/runtest` puis `dune promote`.
+- `skills/camlcad/` : skill Claude « écrire un fichier camlcad » (SKILL.md, `references/`, `examples/` ; les mécanismes y sont des liens vers `examples/`). `test/skill_doc` compile tous ses blocs ```` ```ocaml ```` et compare ses signatures au code : une API visible des modèles qui change ou s'ajoute fait échouer `dune test` tant que `references/` (ou `omissions.expected`, pour ce qui n'intéresse pas un modèle) ne suit pas. Géométrie des montages décrits : `test/suites/skill_geom.ml`. Archive à installer : `scripts/skill-zip.sh FICHIER.zip`.
+- `src/check` (`Cad_check`), `scripts/verifier-modele.sh FICHIER.ml…` : vérifie un modèle comme l'éditeur l'ouvrirait (noyau natif) : solides fermés, plateau, course sans contact, chaque paramètre à ses deux bornes.
 - `src/parts/boss` (`Cad_parts.Boss`) : bossages de vissage ; `web/site/dialogs_fasten.js` : leur dialogue ; `test/suites/parts_geom.ml` : géométrie des pièces de `Cad_parts` sur les deux noyaux (`test_js/parts.expected`).
 - `src/parts/snap` (`Cad_parts.Snap`) : clip d’assemblage, crochet et logement (retenue et passage vérifiés dans `parts_geom.ml`).
 - `src/parts/grid` (`Cad_parts.Grid`) : motif de trous réparti sur une région (hexagones, ronds, carrés) ; `web/site/dialogs_grid.js` : son dialogue.
 - `src/parts/repeat` (`Cad_parts.Repeat`) : copies autour d’un axe quelconque ou le long d’un chemin ; `web/site/dialogs_pattern.js` : dialogue Réseau, `dialogs_mirror.js` : Symétrie (plan ou face), `repeat.js` : aperçu, `cylinder_face.js` : axe d’un cylindre cliqué.
 - `src/parts/swept` (`Cad_parts.Swept`) : balayage vrillé, réduit ou partiel, ressort, pointe d’un lissage ; `web/site/dialogs_spring.js` : dialogue Ressort.
-- `skills/camlcad/` : skill Claude « écrire un fichier camlcad » (SKILL.md, `references/`, `examples/` compilés en bibliothèque, testés par `test/test_skill.ml`, `test_js/skill*.ml|mjs`). Toute évolution d'API visible des modèles se reporte dans `references/api.md`.
 - `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/`.
 - `docs/couverture-ch3-ch4.md` : outils des chapitres 3 et 4 du Black Book, présents, testés, à faire ou écartés ; à tenir à jour.
 - Suivi du sprint : `SPRINT.md`.

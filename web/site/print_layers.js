@@ -32,7 +32,7 @@ export class Layers {
     this.weld = el('div', { id: 'print-fusion', className: 'hint' });
     this.air = el('div', { id: 'print-floating', className: 'hint bad' });
     this.slider.oninput = () => this.show(Number(this.slider.value));
-    return [row('Couches', choice({ 0.1: '0,1 mm', 0.2: '0,2 mm', 0.3: '0,3 mm' }, '0.2', (v) => { this.h = Number(v); this.reset(); }), this.slider), this.out, this.weld, this.air];
+    return [row('Couches', choice({ 0.1: '0,1 mm', 0.2: '0,2 mm', 0.3: '0,3 mm' }, String(this.h), (v) => { this.h = Number(v); this.reset(); }), this.slider), this.out, this.weld, this.air];
   }
   // Nouvelle orientation ou hauteur de couche : toutes les couches (pièce entière).
   reset() {

@@ -33,6 +33,13 @@ let holds what b = if not b then fail "%s" what
 let solid s = E.solid (E.create ()) s
 let vol s = K.volume (solid s)
 
+(* Aire du maillage : compte aussi une feuille sans épaisseur, que le volume ignore. *)
+let surface s =
+  let m = K.to_mesh (solid s) in
+  let tri i = let a, b, c = Mesh.triangle m i in
+    let a = Mesh.vertex m a in V3.norm (V3.cross (V3.sub (Mesh.vertex m b) a) (V3.sub (Mesh.vertex m c) a)) /. 2. in
+  List.fold_left ( +. ) 0. (List.init (Mesh.n_triangles m) tri)
+
 (* Solide sain : maillage fermé, orienté, de même volume que le noyau, non vide. Rend le volume. *)
 let sound ?(rel = 1e-5) ?(abs = 1e-3) what s =
   let k = solid s in

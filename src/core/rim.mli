@@ -31,3 +31,13 @@ val frame_of : t -> Geom.Frame.t
 val frame : Shape.t -> int -> Geom.Frame.t
 (** [frame s k] : repère du cercle [k] (à partir de 0) de [all s].
     Lève [Invalid_argument] si [s] a moins de [k + 1] cercles. *)
+
+(** {2 Sphères} : le centre d'une boule ou de son logement, pour une rotule. *)
+
+val balls : Shape.t -> t list
+(** Chaque [Sphere] de l'arbre, dans l'ordre (gauche puis droite, outils retranchés compris) :
+    son centre, son rayon, et pour [normal] l'axe z du repère où elle est dessinée. *)
+
+val ball : Shape.t -> int -> Geom.Frame.t
+(** [ball s k] : repère au centre de la sphère [k] de [balls s]. Lève [Invalid_argument] si [s]
+    a moins de [k + 1] sphères. *)

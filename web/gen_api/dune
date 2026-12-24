@@ -2,7 +2,8 @@
 ; et les messages de l'éditeur : web/site/api.json. Après une évolution de l'API : dune promote.
 
 (executable
- (name gen_api))
+ (name gen_api)
+ (modules gen_api))
 
 (rule
  (with-stdout-to
@@ -41,3 +42,20 @@
  (alias runtest)
  (action
   (diff ../site/api.json api.gen)))
+
+; Police de l'aperçu du texte, tirée de Cad_parts.Text : web/site/glyphs.js.
+
+(executable
+ (name gen_glyphs)
+ (modules gen_glyphs)
+ (libraries geom cad_parts))
+
+(rule
+ (with-stdout-to
+  glyphs.gen
+  (run ./gen_glyphs.exe)))
+
+(rule
+ (alias runtest)
+ (action
+  (diff ../site/glyphs.js glyphs.gen)))

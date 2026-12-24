@@ -16,7 +16,7 @@ test('annuler s’arrête au premier document, sans vider l’éditeur', async (
   await expect(page.locator('#status')).toContainText('0 triangles');
   // Exemple ouvert par-dessus : Ctrl+Z ramène le document précédent (rien n'est perdu), pas plus loin.
   await page.locator('#examples').selectOption('support');
-  await expect(page.locator('#status')).toContainText('468 triangles');
+  await expect(page.locator('#status')).toContainText('60 × 25 × 30 mm'); // l’encombrement : le découpage en triangles dépend du noyau
   await page.getByRole('button', { name: '↶' }).click();
   await expect.poll(() => code(page)).toBe(blank);
   await page.getByRole('button', { name: '↶' }).click();
@@ -146,7 +146,7 @@ test('document remplacé par un exemple puis page rechargée : retrouvé dans le
   await page.locator('#docname').fill('cale'); await page.locator('#docname').press('Enter');
   const mine = await code(page);
   await page.locator('#examples').selectOption('support'); // regarder un exemple…
-  await expect(page.locator('#status')).toContainText('468 triangles');
+  await expect(page.locator('#status')).toContainText('60 × 25 × 30 mm'); // l’encombrement : le découpage en triangles dépend du noyau
   await page.locator('#examples').selectOption('engrenage'); // …puis un autre : l'exemple intact n'est pas gardé
   await expect(page.locator('#docname')).toHaveValue('engrenage');
   await page.waitForTimeout(600);
@@ -159,4 +159,22 @@ test('document remplacé par un exemple puis page rechargée : retrouvé dans le
   await expect(page.locator('#docname')).toHaveValue('cale');
   await expect.poll(() => code(page)).toBe(mine);
   await expect.poll(() => triangles(page)).toBe(12);
+});
+
+test('Ctrl+S enregistre le document (.ml), même depuis le code ; Ctrl+O reste dans l’éditeur', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('ControlOrMeta+s')]);
+  expect(dl.suggestedFilename()).toBe('sans titre.ml');
+  await page.locator('.cm-content').click();
+  const [dl2] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('ControlOrMeta+s')]);
+  expect(dl2.suggestedFilename()).toBe('sans titre.ml');
+  // Ctrl+O clique « Ouvrir… » ; le sélecteur de fichier ne s'ouvre que si le navigateur compte la
+  // touche comme un geste de l'utilisateur, ce qui varie : seule l'absence de navigation se vérifie ici.
+  await page.locator('#status').click(); // hors du code
+  await page.keyboard.press('ControlOrMeta+o');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#docname')).toHaveValue('sans titre'); // toujours dans l'éditeur
 });
