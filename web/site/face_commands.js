@@ -33,11 +33,11 @@ export class FaceCommands {
         const l1 = faceLoops(mesh(), f1), e = sharedEdge(f1, l1, f2), mid = e && e.p0.clone().addScaledVector(e.e, e.len / 2);
         const round = picked?.round ?? (!picked && e && roundEdge(mesh(), f1, f2, mid));
         if (round) { roundFinish(dialogs, kind, round); return; }
-        // Le tour entier de la face : d'office si l'arête se prolonge sans angle, sinon au choix.
+        // Le tour entier de la face : d'office s'il n'a pas de coin vif, ou sur un arc ; sinon au choix.
         const loop = picked?.loop ?? (e && loopEdge(mesh(), f1, f2, mid));
         const whole = loop && (() => loopFinish(dialogs, kind, loop, picked?.curved ? null : single));
         const single = () => edgeFinish(dialogs, kind, f1, l1, f2, faceLoops(mesh(), f2), mesh(), whole);
-        if (loop?.smooth) whole(); else single();
+        if (loop?.smooth || picked?.curved) whole(); else single();
       };
       this.start('Cliquez une arête, ou l’une de ses deux faces', (h1, f1) => setTimeout(() => {
         ctx.showFace?.(f1);
@@ -104,7 +104,7 @@ export class FaceCommands {
     this.unmark();
     const { round, loop } = u ? this.contourOf(u) : {};
     if (round) vp.scene.add((this.mark = roundMark(vp, round)));
-    else if (loop?.smooth) vp.scene.add((this.mark = loopMark(loop)));
+    else if (loop && (loop.smooth || u.curved)) vp.scene.add((this.mark = loopMark(loop)));
     else if (u && !u.curved) vp.scene.add((this.mark = edgeMark(vp, u.a, u.b)));
   }
   // Bord rond entier, ou tour de face, sous la souris (gardé tant qu'on reste sur la même facette).

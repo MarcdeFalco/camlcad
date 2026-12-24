@@ -1,6 +1,6 @@
 // Congé et chanfrein de tout le tour d'une face plane (dessus d'une boîte à coins arrondis, bord
-// d'une poche) : l'arête cliquée, avec celles qui la prolongent sans angle. L'outil est
-// Cad_parts.Edges, qui suit le contour entier, écrit par son nom quand la face vient d'une étape.
+// d'une poche). L'outil, Cad_parts.Edges, suit le contour entier, écrit par le nom de la face quand elle
+// vient d'une étape.
 import * as THREE from 'three';
 import { el, fmt } from './timeline.js';
 import { row, choice } from './dialogs.js';
@@ -29,7 +29,7 @@ function valid(c, d) {
 
 // Contour de face qui passe par le point mid, commun à f1 et f2, à parois droites qui descendent de
 // la face, ou null. Rend { face, loop, hole, smooth, max } : hole si la face est autour du contour ;
-// smooth si l'arête cliquée se prolonge sans angle ; max : plus grande cote possible.
+// smooth si aucun coin n'est vif (le tour est alors pris d'office) ; max : plus grande cote possible.
 export function loopEdge(mesh, f1, f2, mid) {
   const found = [];
   for (const [face, wall] of [[f1, f2], [f2, f1]]) {
@@ -38,11 +38,12 @@ export function loopEdge(mesh, f1, f2, mid) {
     if (k < 0) continue;
     const loop = loops[k], n = loop.length, dir = (i) => Math.atan2(loop[(i + 1) % n].y - loop[(i + n) % n].y, loop[(i + 1) % n].x - loop[(i + n) % n].x);
     const i = loop.findIndex((p, j) => segDist(m, p, loop[(j + 1) % n]) < 1e-3), turn = (a, b) => { const t = Math.abs(a - b) % (2 * Math.PI); return Math.min(t, 2 * Math.PI - t); };
-    const smooth = [i - 1, i + 1].some((j) => { const t = turn(dir(i), dir((j + n) % n)); return t > 1e-3 && t < SMOOTH; });
+    const soft = (j) => turn(dir((j + n) % n), dir((j + 1) % n)) < SMOOTH, bent = (j) => soft(j) && turn(dir((j + n) % n), dir((j + 1) % n)) > 1e-3;
+    const smooth = loop.every((_, j) => soft(j)), near = bent(i - 1) || bent(i);
     const depth = wallDepth(mesh, face);
-    found.push({ face, loop, hole: k > 0, smooth, depth: depth(loop) });
+    found.push({ face, loop, hole: k > 0, smooth, near, depth: depth(loop) });
   }
-  const best = found.filter((e) => e.depth > 0).sort((a, b) => b.smooth - a.smooth)[0];
+  const best = found.filter((e) => e.depth > 0).sort((a, b) => b.smooth - a.smooth || b.near - a.near)[0];
   if (!best) return null;
   const s = best.hole ? 1 : -1, clean = offsetOutline(best.loop, 0);
   let lo = 0, hi = Math.min(best.depth, 1e3);
