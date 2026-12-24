@@ -8,6 +8,12 @@ renvoi d'angle 12/24, jeu 0.15 : 0 poses en interférence sur 16
 renvoi d'angle 16/16, dent sur dent : 16 poses en interférence sur 16
 contrôle direct = contrôle par termes : true
 jeux sous 1 mm : bati/manivelle 0.00, manivelle/bielle 0.50, coulisseau/bielle 0.50
+épaisseur : lame 0.10, lame tournée 0.10, anneau 0.21, cube de 3 entre 2 et 3 true
+boîte à plat : 0 paires sous 0.25 mm ; sud/couvercle épaisseur 0.10 mm de 3.00 à 3.00
+taquet libre : 0 paires sous 0.25 mm ; 
+taquet serré de 0.3 : 0 paires sous 0.25 mm ; sud/couvercle épaisseur 0.30 mm de 3.00 à 3.00
+jeu de 0.2 : 12 paires sous 0.25 mm ; 
+couvercle fermé trop tôt : 0 paires sous 0.25 mm ; sud/couvercle épaisseur 1.17 mm de 2.94 à 3.00
 M10 x 24 : fermé true, genre 0, moins de 200 triangles par tour true
 de z = 0.00 à 24.00, rayon 5.00
 même volume que la section en torsion true, même place true

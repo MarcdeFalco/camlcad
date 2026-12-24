@@ -1,4 +1,4 @@
-(* Cube imprimé à plat : six plaques, cinq charnières imprimées en place, à replier. Toutes les
+(* Boîte cubique imprimée à plat : six plaques, cinq charnières imprimées en place, à replier. Les
    pièces sont dessinées là où on les imprime ; l'axe de chaque charnière est à mi-épaisseur.
    Le mur sud porte un taquet qui se serre dans un logement du couvercle. *)
 open Cad

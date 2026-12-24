@@ -75,7 +75,7 @@ test('cinq charnières en place au clic, boîte repliée et contrôlée', async 
 });
 
 test('étapes et places suivent les liaisons : renommer, supprimer, copier, déplacer', async ({ page }) => {
-  await open(page, 'cube_pliant'); await expect(page.locator('#status')).toContainText('pièces');
+  await open(page, 'boite_a_plat'); await expect(page.locator('#status')).toContainText('pièces');
   await mechTab(page); await cmd(page, 'Replier'); await page.locator('#fold-check').click();
   await expect(page.locator('#fold-verdict')).toHaveText('Se replie sans collision.', { timeout: 60000 }); await page.getByRole('button', { name: 'Annuler', exact: true }).click();
   // Couvercle fermé avant le mur à taquet : vraie collision, dite avec son étape et son angle.

@@ -95,8 +95,8 @@ module Make (K : Cad.Kernel.S) = struct
             Printf.sprintf "%d paires sous 0.25 mm ; %s" (List.length l - List.length over)
               (String.concat ", " (List.map (fun (p : Clash.pass) -> Printf.sprintf "%s/%s épaisseur %.2f mm de %.2f à %.2f" (fst p.pair) (snd p.pair) p.thickness p.first p.last) over)))
     in
-    let make = Cad_examples.Cube_pliant.make in
-    show "cube pliant" (make ());
+    let make = Cad_examples.Boite_a_plat.make in
+    show "boîte à plat" (make ());
     show "taquet libre" (make ~serrage:(-0.3) ());
     show "taquet serré de 0.3" (make ~serrage:0.3 ());
     show "jeu de 0.2" (make ~jeu:0.2 ~serrage:(-0.3) ());

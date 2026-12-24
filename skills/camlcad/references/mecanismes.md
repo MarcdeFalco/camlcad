@@ -61,7 +61,7 @@ end
   `Joint.revolute ~name:"pli" ~limits:(0., 90.) Part.(fond @: "axe") (Part.in_place mur Part.(fond @: "axe"))`.
   Un seul port, sur l'une des deux pièces ; 0° est la position dessinée. `~stages:[ [ ("pli", 90.); ("pli_2", 90.) ];
   [ ("couvercle", 90.) ] ]` donne les étapes : l'éditeur (« Replier ») les rejoue et contrôle collisions, serrages et jeux.
-  Axe à mi-épaisseur r : arrêter les plaques à r + jeu de l'axe, nœuds de rayon r. Voir l'exemple `cube_pliant`.
+  Axe à mi-épaisseur r : arrêter les plaques à r + jeu de l'axe, nœuds de rayon r. Voir l'exemple `boite_a_plat`.
 - `Assembly.assemble [ pieces ] [ liaisons ]` accepte les liaisons dans n'importe quel ordre et ferme
   seule les boucles (bielle-manivelle, quatre barres). Une liaison qui ferme une boucle
   n'est ni une glissière ni une vis ; donner alors aux autres un `~init` proche de la vraie pose de départ. Les angles non pilotés suivent

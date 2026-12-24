@@ -56,7 +56,7 @@ let%expect_test "suivi d'une paire : étendue et pire position" =
     |}]
 
 let%expect_test "une seule charnière suit la souris, même vue de dessus" =
-  let asm = Cad_examples.Cube_pliant.make () in
+  let asm = Cad_examples.Boite_a_plat.make () in
   let show p = print_endline (String.concat " " (List.map (fun (n, q) -> Printf.sprintf "%s=%.1f" n q) (List.filter (fun (_, q) -> Float.abs q > 0.05) p))) in
   (* le bord du mur est, tiré jusqu'à la moitié de sa longueur vue de dessus : pli de 60° *)
   let from = Assembly.pull ~alone:true asm ~part:"est" ~point:(V3.v 32.5 0. 2.5) ~ray:(V3.v 22.5 0. 100., V3.v 0. 0. (-1.)) in

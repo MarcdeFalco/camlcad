@@ -325,14 +325,18 @@ du cache Playwright).
   `origin/main`, les lots y sont appliqués (cherry-pick), l'ancienne branche distante fusionnée
   sans changement (le mode auto refuse le force-push), puis PR, CI, fusion.
 
+## Pliage (assemblages imprimés à plat)
+- Fait : `Part.in_place` (« En place » du dialogue Liaison, As-built Joint de Fusion), étapes `~stages`
+  gardées dans le code, panneau « Replier » (`fold.js`), contrôle du trajet avec l'épaisseur des
+  recouvrements (serré ou collision, tolérance réglable) ; exemple `boite_a_plat`, scénario `pliage.spec.js`.
+- Le contrôle regarde dix-huit positions par étape (5° pour un pli de 90°) : un contact plus bref passerait.
+
 ## Suivant (ordre proposé)
 - Chapitre 2 : ajuster un arc, prolonger et couper contre cercles et arcs d'esquisse, cote de
   l'ellipse et de la courbe ; profils choisis en cliquant la région dans la vue ;
   texte dans l'esquisse elle-même (police à contours).
 - Chapitre 3 : lissage et balayage de profils à trous, chemin courbe (arcs, courbes).
 - Chapitre 6 : coque d'un corps quelconque.
-- Chapitre 7 : étude de mouvement enregistrée dans le code.
-- Chapitre 7 : liaisons choisies dans la vue (ports affichés) ; étude de mouvement enregistrée dans le code.
 
 ## Écarts connus avec Fusion (pas encore traités)
 - Supprimer l'outil d'une étape combinée laisse `resultatN` (devenu une simple copie) dans la frise.

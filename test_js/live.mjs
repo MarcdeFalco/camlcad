@@ -90,7 +90,7 @@ async function check(top, name, original) {
     const w = await worker(top);
     const [same, fresh] = (await Promise.all([live.ask(whole(code)), w.ask(whole(code))])).map(reduce);
     w.stop();
-    const still = ({ matrices, pose, interferences, ...r }) => r;
+    const still = ({ matrices, pose, interferences, overlaps, ...r }) => r; // recouvrements : ceux de la pose
     return difference(reduce(m), same) ?? difference(still(reduce(m)), still(fresh));
   };
   const errors = [];
