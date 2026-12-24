@@ -104,6 +104,11 @@ let bbox = function
       in
       if is_empty (M x) then Geom.Bbox.empty else { Geom.Bbox.min = v "min"; max = v "max" }
 
+let min_gap ~search a b =
+  match (a, b) with
+  | M x, M y when not (is_empty a || is_empty b) -> Float.min search (to_float (call x "minGap" [ Js.Unsafe.inject y; num search ]))
+  | _ -> search
+
 let genus = function Empty -> 0 | M x -> int_of_float (to_float (call x "genus" []))
 
 let to_mesh = function

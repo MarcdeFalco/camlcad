@@ -64,6 +64,10 @@ module type S = sig
   val is_empty : solid -> bool
   val volume : solid -> float
   val bbox : solid -> Geom.Bbox.t
+  val min_gap : search:float -> solid -> solid -> float
+  (** Plus petite distance entre deux solides, plafonnée à [search] ; 0 s'ils se touchent
+      ou se recouvrent, [search] si l'un est vide. Sert au contrôle des jeux d'impression. *)
+
   val genus : solid -> int
   val to_mesh : solid -> Mesh.t
 end
