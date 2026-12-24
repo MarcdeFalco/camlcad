@@ -98,10 +98,10 @@ test('clics rapides pendant la résolution de l’esquisse : la pièce reste jus
   expect(vol).toBeCloseTo(2.5, 2); // (300 + 300 − 100) mm² × 5 mm, comme sans hâte
 });
 
-test('supprimer temporairement l’étape résultat : le message le dit, sans parler de dimensions', async ({ page }) => {
+test('désactiver l’étape résultat : le message le dit, sans parler de dimensions', async ({ page }) => {
   await open(page, 'support');
   await page.locator('#timeline .feat').filter({ hasText: /^\W*support$/ }).click({ button: 'right' });
-  await page.getByRole('button', { name: 'Supprimer temporairement' }).click();
-  await expect(page.locator('#notice')).toContainText('« support » est supprimée temporairement');
+  await page.getByRole('button', { name: 'Désactiver' }).click();
+  await expect(page.locator('#notice')).toContainText('« support » est désactivée');
   await expect(page.locator('#notice')).not.toContainText('dimensions');
 });
