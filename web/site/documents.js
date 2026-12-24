@@ -20,8 +20,8 @@ export function initDocuments(ctx) {
     for (const e of noms) g.append(new Option(e.replaceAll('_', ' '), e));
     ex.append(g);
   }
-  const fresh = () => { ctx.load(BLANK_NAME, BLANK); };
-  $('file-new').onclick = () => { fresh(); ctx.notify('Nouveau document. Ctrl+Z ramène le précédent.'); };
+  const fresh = () => ctx.load(BLANK_NAME, BLANK); // false : refusé (esquisse en cours)
+  $('file-new').onclick = async () => { if ((await fresh()) !== false) ctx.notify('Nouveau document. Ctrl+Z ramène le précédent.'); };
   ex.onchange = async () => {
     const e = ex.value; ex.value = ''; if (!e) return;
     ctx.load(e, await (await fetch(`examples/${e}.ml`)).text());

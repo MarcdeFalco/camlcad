@@ -34,10 +34,16 @@ show('erreur de typage', await ask({ kind: 'eval', id: 5, code: 'open Cad\nlet m
 show('exception', await ask({ kind: 'eval', id: 5, code: 'let model = failwith "boum"\n' }));
 show('sans model', await ask({ kind: 'eval', id: 6, code: 'let x = 1\n' }));
 show('ppx', await ask({ kind: 'eval', id: 7, code: 'open Cad\nlet model =\n  let%param r = 5. in\n  let%feat boule = Shape.sphere ~r in\n  Doc.return boule\n' }));
+{
+  // Plus d'une trentaine de variables dans une fonction : le toplevel réserve de la pile.
+  const vars = Array.from({ length: 40 }, (_, i) => `v${i}`);
+  show('grosse fonction', await ask({ kind: 'eval', id: 7, code: `open Cad\nlet f r =\n${vars.map((v, i) => `  let ${v} = r +. ${i}. in`).join('\n')}\n  Shape.sphere ~r:(List.fold_left (+.) 0. [ ${vars.join('; ')} ])\nlet model = Doc.return (f 1.)\n` }));
+}
 
 {
   const code = fs.readFileSync(path.join(dir, 'bielle.ml'), 'utf8');
   const m = await ask({ kind: 'eval', id: 8, code });
+  if (!m.parts) throw new Error(`bielle : pas de mécanisme en réponse : ${JSON.stringify({ kind: m.kind, ok: m.ok, error: m.error })}`);
   console.log('bielle :', m.ok, m.mode, m.parts.map((p) => p.name).join(','), m.coords.map((c) => `${c.name}[${c.lo},${c.hi}]${c.unit}`).join(' '), m.matrices.length, m.interferences.length);
   for (const q of [0, 90, 180]) {
     const p = await ask({ kind: 'pose', id: 9, overrides: [['manivelle', q]] });
@@ -118,4 +124,10 @@ show('ppx', await ask({ kind: 'eval', id: 7, code: 'open Cad\nlet model =\n  let
     const jj = JSON.parse(m.journal);
     console.log(`${label} : ${m.ok && m.triangles.length > 0} ; params ${jj.params.length} ; ${jj.features.map((f) => f.name + (f.suppressed ? '(supprimée)' : '')).join(' ')}`);
   }
+}
+{
+  const code = 'let c = 2.\nlet model =\n  if c > 5. then failwith "trop" else Cad.Doc.return (Cad.Shape.sphere ~r:c)\n';
+  await ask({ kind: 'eval', id: 34, code });
+  show('exception après une cote', await ask({ kind: 'eval', id: 35, code: code.replace('2.', '7.') }));
+  show('retour', await ask({ kind: 'eval', id: 36, code }));
 }

@@ -27,6 +27,12 @@ export function openParams(ctx) {
   // Hors plage (« 4 » en tapant 42) : retenu pour la validation, mais pas évalué, le modèle échouerait.
   const preview = (p, v) => { overrides.set(p.name, v); if (!p.range || (v >= p.range[0] && v <= p.range[1])) ctx.evalParams(); };
   const head = el('div', { className: 'prow phead' }, ...['Nom', 'Valeur', '', 'Plage'].map((t) => el('span', { textContent: t })));
+  // Paramètre pas utilisé : « ✕ » le retire du code (sa ligne let%param), le dialogue se rouvre.
+  const drop = (name) => Object.assign(el('button', { className: 'pdrop', textContent: '✕', title: `Supprimer « ${name} » (utilisé nulle part)` }), { onclick: () => {
+    const c = ctx.code(), m = new RegExp(`^[ \\t]*let%param ${name}\\b[^\\n]*\\n`, 'm').exec(c);
+    if (!m) { err.textContent = `« ${name} » s'écrit sur plusieurs lignes : supprimez-le dans le code.`; err.hidden = false; return; }
+    d.close(true); ctx.afterEval(() => openParams(ctx)); ctx.write([{ from: m.index, to: m.index + m[0].length, insert: '' }]);
+  } });
   const rows = j.params.map((p) => {
     const [lo, hi] = p.range ?? [p.default / 4, p.default * 4 || 10];
     const v = overrides.get(p.name) ?? p.value, n = uses(p.name, code);
@@ -36,7 +42,7 @@ export function openParams(ctx) {
     slider.oninput = () => { box.value = fmt(Number(slider.value)); preview(p, Number(slider.value)); };
     return el('div', { className: 'prow' + (n ? '' : ' unused') },
       el('span', { className: 'pname', textContent: p.name, title: n ? `utilisé ${n} fois dans le code` : 'pas encore utilisé' }), box,
-      el('span', { className: 'unit', textContent: p.unit ?? '' }), el('span', { className: 'range' }, slider));
+      el('span', { className: 'unit', textContent: p.unit ?? '' }), el('span', { className: 'range' }, slider, ...(n ? [] : [drop(p.name)])));
   });
   const unused = j.params.filter((p) => !uses(p.name, code)).map((p) => p.name);
   // Nouveau paramètre (« + ») : écrit en tête du modèle ; le dialogue se rouvre avec lui.
