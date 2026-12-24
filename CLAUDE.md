@@ -125,6 +125,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `mech_study.js` : étude de mouvement.
   - `dialogs_edge.js` : congé et chanfrein, arête cliquée, aperçu.
   - `dialogs_edge_round.js` : congé et chanfrein d'un bord rond entier.
+  - `dialogs_edge_loop.js` : congé et chanfrein de tout le tour d'une face, coins arrondis compris.
   - `dialog_drag.js` : dialogue déplacé par son titre.
   - `cote_labels.js` : noms des cotes du dialogue « Modifier », valeurs techniques repliées.
   - `sketch_grid.js` : quadrillage du plan d'esquisse et son pas.
@@ -138,6 +139,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `mesh_repair.js` : soudure, orientation, trous.
   - `import_store.js` : fichiers gardés, IndexedDB.
   - `sketch_import.js` : SVG, DXF dans l'esquisse.
+  - `sketch_place.js` : largeur, centre et rotation du dessin inséré.
   - `svg_read.js`, `dxf_read.js`, `drawing_curves.js` : lecture des dessins.
   - `dialogs_drawing.js` : gros dessin extrudé d'un bloc, `Profile.path`.
   - `extrude_more.js` : étendue de l'extrusion (départ, second côté, traversant, décalage du contour, paroi mince).
@@ -180,6 +182,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/parts/snap` (`Cad_parts.Snap`) : clip d’assemblage, crochet et logement (retenue et passage vérifiés dans `parts_geom.ml`).
 - `src/parts/grid` (`Cad_parts.Grid`) : motif de trous réparti sur une région (hexagones, ronds, carrés) ; `web/site/dialogs_grid.js` : son dialogue.
 - `src/parts/repeat` (`Cad_parts.Repeat`) : copies autour d’un axe quelconque ou le long d’un chemin ; `web/site/dialogs_pattern.js` : dialogue Réseau, `dialogs_mirror.js` : Symétrie (plan ou face), `repeat.js` : aperçu, `cylinder_face.js` : axe d’un cylindre cliqué.
+- `src/parts/edges` (`Cad_parts.Edges`) : congé et chanfrein de tout un contour de face (`Face.outline`) ; `web/site/dialogs_edge_loop.js` : son dialogue.
 - `src/parts/swept` (`Cad_parts.Swept`) : balayage vrillé, réduit ou partiel, ressort, pointe d’un lissage ; `web/site/dialogs_spring.js` : dialogue Ressort.
 - `test_ui/` : scénarios Playwright sur la vraie UI (souris, clavier), captures dans `test_ui/shots/` ; `pieces_*.spec.js` : dix objets utiles aux cotes fixées d'avance, gestes communs dans `atelier.js` ; `cube_pliant_*.spec.js` : cube pliant refait au clic (`cube_pliant.js`).
 - `docs/couverture-ch3-ch4.md` : outils des chapitres 3 et 4 du Black Book, présents, testés, à faire ou écartés ; à tenir à jour.
