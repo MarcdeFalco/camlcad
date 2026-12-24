@@ -141,11 +141,15 @@ export class Viewport {
     if (this.part) b.expandByObject(this.part);
     if (drawing) b.union(drawing);
     if (b.isEmpty()) { this.orient(d, new THREE.Vector3(0, 0, 1)); return; }
-    const w = this.renderer.domElement.clientWidth, side = w > 640 ? 320 / w : 0, t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const s = b.expandByPoint(b.getCenter(new THREE.Vector3()).addScaledVector(frame.z, 15)).getBoundingSphere(new THREE.Sphere());
+    this.orient(d, new THREE.Vector3(0, 0, 1), ...this.beside(s, d, true));
+  }
+  // Cible et distance qui montrent une sphère vue selon d, à gauche du dialogue s'il y en a un.
+  beside(s, d, dialog) {
+    const w = this.renderer.domElement.clientWidth, side = dialog && w > 640 ? 320 / w : 0, t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const dist = (1.2 * Math.max(s.radius, 5)) / Math.sin(Math.atan(t * Math.min(1, this.camera.aspect * (1 - side))));
-    const right = new THREE.Vector3(0, 0, 1).cross(d).normalize();
-    this.orient(d, new THREE.Vector3(0, 0, 1), s.center.clone().addScaledVector(right, side * dist * t * this.camera.aspect), dist);
+    const right = this.camera.up.clone().cross(d).normalize();
+    return [s.center.clone().addScaledVector(right, side * dist * t * this.camera.aspect), dist];
   }
   lookAt(frame) { this.orient(frame.z.clone(), frame.y.clone(), frame.origin.clone()); }
 
@@ -154,13 +158,11 @@ export class Viewport {
     for (const o of objs ?? [this.part]) if (o) b.expandByObject(o);
     if (b.isEmpty()) { b.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(60, 60, 60)); }
     const s = b.getBoundingSphere(new THREE.Sphere());
-    const radius = Math.max(s.radius, 5);
-    const half = THREE.MathUtils.degToRad(this.camera.fov / 2);
-    const dist = (1.2 * radius) / Math.sin(half) / Math.min(1, this.camera.aspect);
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
+    const [target, dist] = this.beside(s, dir, !document.getElementById('dialog').hidden);
     this.anim = null;
-    this.controls.target.copy(s.center);
-    this.camera.position.copy(s.center).addScaledVector(dir, dist);
+    this.controls.target.copy(target);
+    this.camera.position.copy(target).addScaledVector(dir, dist);
   }
 
   // La pièce (ou `o`) tient-elle entière à l'écran ? (vrai s'il n'y en a pas, ou vide)

@@ -17,7 +17,7 @@ import { markingMenu } from './marking.js';
 import { initFiles, saveBlob } from './files.js'; import { initDocuments } from './documents.js'; import { openParams as paramsDialog } from './params.js'; import { showSketch, hideSketch, refreshSketches } from './sketch_overlay.js'; import { importStl, sendImports } from './imports.js'; import { drawingSolid } from './dialogs_drawing.js'; import { importDrawing } from './sketch_import.js'; import { sketchUndo, sketchRedo, savedSketch } from './sketch_history.js'; import { appearanceDialog, applyLook } from './appearance.js'; import { thicknessDialog } from './thickness.js';
 import { jointDialog, linkDialog } from './mech_joint.js'; import { motionStudy } from './mech_study.js';
 import { Timeline, replaceCode, clearKept, notify, stlBlob, fmt } from './timeline.js';
-import { Viewport } from './viewport.js'; import { showStatus } from './status.js'; import { apiHelp, explain } from './api.js';
+import { Viewport } from './viewport.js'; import { showStatus } from './status.js'; import { apiHelp, explain } from './api.js'; import { codePanel } from './code_panel.js';
 import { Dialogs } from './dialogs.js';
 import { Mech } from './mech.js';
 import { loftProfiles } from './dialogs_loft.js'; import { shellDialog } from './dialogs_shell.js'; import { offsetPlane, anglePlane } from './dialogs_planes.js';
@@ -106,7 +106,7 @@ const view = new EditorView({
   extensions: [
     core.of(basicSetup), StreamLanguage.define(oCaml), featLine, apiHelp,
     EditorView.updateListener.of((u) => {
-      if (u.docChanged) { clearTimeout(debounce); debounce = setTimeout(evalCode, 250); }
+      if (u.docChanged) { panel.update(); clearTimeout(debounce); debounce = setTimeout(evalCode, 250); }
       if (u.selectionSet && !u.docChanged && journal && u.view.hasFocus) {
         const line = u.state.doc.lineAt(u.state.selection.main.head).number;
         const f = featureAtLine(line);
@@ -122,16 +122,11 @@ function featureAtLine(line) {
   return best;
 }
 function gotoLine(n) {
-  if (!codeShown()) toggleCode();
+  panel.show(true);
   const line = view.state.doc.line(Math.min(n, view.state.doc.lines));
   view.dispatch({ selection: { anchor: line.from }, scrollIntoView: true });
 }
-const codeShown = () => !$('workspace').classList.contains('nocode');
-function toggleCode() {
-  const ws = $('workspace'); ws.classList.toggle('nocode');
-  $('toggle-code').classList.toggle('on', codeShown());
-}
-$('toggle-code').onclick = toggleCode;
+const panel = codePanel({ code: () => view.state.doc.toString() });
 const { resultExpr, deleteSketch, insertFeature, insertLets, insertResult, insertParam, insertPlane, constructionPlanes, allPlanes, nextIndex, sketchesInCode } = codeEdits({
   view, notify, changed: () => { clearTimeout(debounce); evalCode(); }, journal: () => journal, isMech: () => mech.active,
   beforeInsert: () => { if (selected != null) selectFeature(null, false); showFace(null); if (rollbackAt != null) { timeline.setMarker(null); notify('Retour arrière quitté : la nouvelle étape s’ajoute à la fin de l’historique.'); } }, // sinon elle partait, invisible, après le marqueur
@@ -283,7 +278,7 @@ for (const b of document.querySelectorAll('[data-nav]')) b.onclick = () => {
   else COMMANDS[n]();
 };
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey && e.key === 'e') { e.preventDefault(); toggleCode(); return; }
+  if (e.ctrlKey && e.key === 'e') { e.preventDefault(); panel.toggle(); return; }
   if (e.target.closest('input,select,textarea,.cm-editor')) return;
   // Annuler / rétablir : l'historique du code (toute action de l'éditeur est une réécriture).
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !sketch.active) { e.preventDefault(); (e.shiftKey ? redo : undo)(view); return; }
@@ -395,5 +390,5 @@ async function loadDoc(name, code) {
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code } }); if (first) { view.dispatch({ effects: core.reconfigure([]) }); view.dispatch({ effects: core.reconfigure(basicSetup) }); }
 }
 const docs = initDocuments({ load: loadDoc, notify });
-if (innerWidth < 1100) toggleCode();
-if (!initFiles({ view, load: loadDoc, name: docName, download, notify })()) docs.fresh();
+const resumed = initFiles({ view, load: loadDoc, name: docName, download, notify })(); if (!resumed) docs.fresh();
+panel.start(!/let%(feat|sketch|param)/.test(view.state.doc.toString()));

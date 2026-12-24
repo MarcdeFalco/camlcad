@@ -103,6 +103,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `dialog_drag.js` : dialogue déplacé par son titre.
   - `cote_labels.js` : noms des cotes du dialogue « Modifier », valeurs techniques repliées.
   - `sketch_grid.js` : quadrillage du plan d'esquisse et son pas.
+  - `code_panel.js` : panneau de code, replié sur un document vide, choix gardé.
   - `status.js` : ligne d'état (encombrement, triangles).
   - `api.js` : aide au code (complétion, survol, conseil ajouté aux erreurs), d'après `api.json`.
   - `measure.js` : mesurer entre deux éléments cliqués, mécanismes compris.
