@@ -371,7 +371,7 @@ let lastTri = 0; function onResult(m) { // lastTri : triangles du dernier résul
 }
 // Maillage à modeler (pièce, ou composant ouvert) ; null : l'assemblage entier est affiché.
 function showMesh(m) {
-  lastMesh = m; $('export-stl').disabled = !m; $('drawing').disabled = !m && !mech.active; $('print3d').disabled = !m && !(mech.active && !asm.comps.active); $('export-3mf').disabled = false;
+  lastMesh = m; const none = !m?.triangles.length; $('export-stl').disabled = none; $('drawing').disabled = none && !mech.active; $('print3d').disabled = none && !(mech.active && !asm.comps.active); $('export-3mf').disabled = none && !mech.active; // pièce vide : rien à exporter
   if (!m) vp.clearPart(); else if (rollbackAt == null) vp.setPart(m); else timeline.setMarker(rollbackAt);
 }
 // ---------- Export ----------
