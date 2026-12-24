@@ -72,9 +72,19 @@ export function rib(d, sk, back) {
           const extend = touches(segs, a, b) && touches(segs, b, a) && !ends.every((e) => e.startsWith('(Face.meet')) ? '~extend:true ' : '';
           return `rib ${extend}~t:${C.code('t')} ~on:${pl} ~from:${ends[0]} ~upto:${ends[1]} ${body}`;
         });
-        // Points fixes de l'esquisse posés sur un coin de la pièce : ils le suivent aussi, et ce qui est coté depuis eux.
-        const drawn = () => sk.desc.points.reduce((c, [x, y, fixed], i) => { const m = fixed && meetRef(ft, f, { x, y }), at = `(Face.meet ${pl} ${ft?.name} ${m}).Geom.V2.`; return m ? c.replace(new RegExp(`(\\bp${i} = Sketch\\.point ~fixed:true) \\S+ \\S+`), `$1 ${at}x ${at}y`) : c; }, sk.code.trimEnd());
-        const points = used ? `    let p = Sketch.points (\n${drawn()}) in\n` : '';
+        // Points fixes de l'esquisse posés sur un coin de la pièce : ils le suivent. S'il n'y a pas d'autre
+        // appui, les points libres partent aussi de ce coin (une direction non cotée reste celle du dessin).
+        const drawn = () => {
+          const pts = sk.desc.points, coins = new Map(pts.flatMap(([x, y, fixed], i) => { const m = fixed && meetRef(ft, f, { x, y }); return m ? [[i, m]] : []; }));
+          const base = coins.size && pts.every((q, i) => !q[2] || coins.has(i)) ? [...coins.keys()][0] : -1;
+          const put = (c, i, x, y) => c.replace(new RegExp(`(\\bp${i} = Sketch\\.point(?: ~fixed:true)?) \\S+ \\S+`), `$1 ${x} ${y}`);
+          const from = (axis, v, v0) => `(coin${base}.Geom.V2.${axis} +. ${r(v - v0)})`;
+          const code = pts.reduce((c, [x, y], i) => (coins.has(i) ? put(c, i, `coin${i}.Geom.V2.x`, `coin${i}.Geom.V2.y`)
+            : base >= 0 ? put(c, i, from('x', x, pts[base][0]), from('y', y, pts[base][1])) : c), sk.code.trimEnd());
+          return { code, coins: [...coins].map(([i, m]) => `    let coin${i} = Face.meet ${pl} ${ft.name} ${m} in\n`).join('') };
+        };
+        const w = used && drawn();
+        const points = used ? `${w.coins}    let p = Sketch.points (\n${w.code}) in\n` : '';
         d.ctx.insert(`  let%feat ${name} =\n${points}    Shape.(${code.length > 1 ? `union [ ${code.join(';\n      ')} ]` : code[0]})\n  in\n`, name, P.op, n);
         return;
       }

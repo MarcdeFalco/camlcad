@@ -57,12 +57,12 @@ test('filetage de la paroi d’un trou', async ({ page }) => {
   const d = await page.evaluate(() => { const c = window.camlcadView.camera.position; return Math.atan2(c.y - 15, c.x - 15); });
   await clickAt(page, await worldPoint(page, [15 - 10 * Math.cos(d), 15 - 10 * Math.sin(d), 8]));
   await expect(page.locator('#dialog')).toContainText('trou Ø20, long de 10 mm');
-  expect(await field(page, 'Pas').inputValue()).toBe('2.5');
+  expect(await field(page, 'Pas').inputValue()).toBe('3'); // Ø20 : l'avant-trou le plus proche est celui de M24 (20,75), pas M20 (17,3)
   await page.getByRole('button', { name: 'OK' }).click();
   await expect.poll(() => triangles(page)).toBeGreaterThan(t0 + 200);
   await shot(page, '104-filetage-trou');
-  expect(await code(page)).toMatch(/Thread\.tap ~d:22\.7\d* ~pitch:2\.5/);
-  // Filets creusés dans la paroi : au plus l'anneau de 1,35 + jeu, et au moins le tiers.
+  expect(await code(page)).toMatch(/Thread\.cut resultat\d+ "[\w/-]+" in/); // la face, pas des nombres
+  // Filets creusés dans la paroi : au plus l'anneau de 1,62 + jeu, et au moins le tiers.
   const cut = v0 - await volume();
   expect(cut).toBeGreaterThan(0.3); expect(cut).toBeLessThan(1.1);
   const r = await page.evaluate(() => { const p = window.camlcadView.part.geometry.attributes.position; let m = 0, n = 99; for (let i = 0; i < p.count; i++) { const q = Math.hypot(p.getX(i) - 15, p.getY(i) - 15); if (q < 14) { m = Math.max(m, q); n = Math.min(n, q); } } return [n, m]; });

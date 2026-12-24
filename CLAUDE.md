@@ -145,6 +145,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `dialogs_thread.js` : filetages.
   - `dialogs_gear.js` : engrenages droits et coniques.
   - `face_names.js` : références aux faces par leur nom, suivies quand l'esquisse change.
+  - `round_names.js` : faces rondes et coins de coupe par leur nom (`Thread.cut`, `Face.meet`), pour le filetage d'une face et la nervure.
   - `text_strokes.js` : aperçu fidèle du texte ; `glyphs.js` : sa police, engendrée par `web/gen_api/gen_glyphs.ml` (`dune promote`).
   - `face_watch.js` : face renumérotée signalée.
   - `drawing_ws.js` : atelier de mise en plan : outils, souris.

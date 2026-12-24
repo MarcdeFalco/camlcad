@@ -55,6 +55,6 @@ test('Practice 9 (ch. 5) au clic humain', async ({ page }) => {
   expect(Math.abs(v - 269.5)).toBeLessThan(0.6);
   await page.getByRole('button', { name: 'Fermer' }).click();
   // Les hauteurs vont aux bons bossages, et la nervure touche le petit jusqu'à la semelle.
-  expect(await code(page)).toMatch(/Geom\.V2\.v 125\.(0\d)? 10\.; Geom\.V2\.v 125\.(0\d)? 25\./);
+  expect(await code(page)).toMatch(/rib ~t:10\. ~on:\S+ ~from:\(Geom\.V2\.v 125\.(0\d)? 25\.\) ~upto:\(Geom\.V2\.v 40\. 40\.\) resultat\d+/);
   expect(await page.evaluate(() => { const p = window.camlcadView.part.geometry.attributes.position, z = [0, 0]; for (let i = 0; i < p.count; i++) { const k = p.getX(i) < 0 ? 0 : p.getX(i) > 160 ? 1 : -1; if (k >= 0) z[k] = Math.max(z[k], p.getZ(i)); } return z.map(Math.round); })).toEqual([40, 25]);
 });

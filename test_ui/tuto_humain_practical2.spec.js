@@ -133,7 +133,7 @@ test('Practical 2 au clic humain', async ({ page }) => {
     await shot(page, 'cmp2-23-nervure');
     await page.getByRole('button', { name: 'OK' }).click();
     await expect(page.locator('#timeline .feat')).toHaveCount(3);
-    expect(await code(page)).toContain('Profile.polygon [ Geom.V2.v (-20.) 35.; Geom.V2.v (-20.) 10.; Geom.V2.v 25. 10. ]'); // le triangle sous la ligne
+    expect(await code(page)).toMatch(/rib ~t:5\. ~on:plan\d+ ~from:\(Geom\.V2\.v 25\. 10\.\) ~upto:\(Face\.meet plan\d+ resultat\d+ "[^"]+" "[^"]+"\) resultat\d+\)/); // du dessus de la plaque au coin de la flasque
     await page.locator('#home').click(); await page.waitForTimeout(600); await shot(page, 'cmp2-24-piece');
   });
   // Plaque (≈ 60,0) + flasque (60 × 25 − 2 trous Ø10) × 5 (6,71) + nervure 45 × 25 / 2 × 5 (2,81).
