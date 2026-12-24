@@ -4,7 +4,7 @@ import { test, expect } from './fixtures.js';
 import { atelier } from './atelier.js';
 import { code, worldPoint, humanClick, cmd } from './lib.js';
 
-const PAS = { 12: 1.75, 16: 2, 20: 2.5 };
+const PAS = { 10: 1.5, 12: 1.75, 16: 2, 20: 2.5 };
 // Tige filetée : rayon moyen carré d'un filet triangulaire, sur 36 facettes par tour.
 const tige = (d, h) => { const R = d / 2, r = R - 0.6134 * PAS[d]; return 18 * Math.sin(Math.PI / 18) * (R * R + R * r + r * r) / 3 * h; };
 const flanc = (page, [x, y], r, z, inner) => page.evaluate(([x, y, r, z, s]) => { const c = window.camlcadView.camera.position, a = Math.atan2(c.y - y, c.x - x); return [x + s * r * Math.cos(a), y + s * r * Math.sin(a), z]; }, [x, y, r, z, inner ? -1 : 1]);
@@ -50,6 +50,29 @@ test('filet partiel d’un trou à travers deux parois : la paroi cliquée, long
   await expect.poll(retire).toBeGreaterThan(50);
   const v6 = await retire(); await A.shot('file');
   await A.change({ prof: 12 }); await expect.poll(async () => Math.abs(await retire() / v6 - 2)).toBeLessThan(0.05);
+});
+
+// Matière ajoutée dans un trou Ø d au nominal : du creux des filets (tige + jeu de 0,15) à la paroi.
+const serrage = (d, h) => { const r = d / 2, N = 1000; let m = 0; for (let i = 0; i < N; i++) { const q = Math.min(r, r + 0.15 - 0.6134 * PAS[d] * (i + 0.5) / N); m += (r * r - q * q) / N; } return 18 * Math.sin(Math.PI / 18) * m * h; };
+
+test('trou taraudé au nominal : la taille suit le diamètre en paramètre, une taille hors norme est dite', async ({ page }) => {
+  test.setTimeout(150_000);
+  const A = await atelier(page, 'lien-nominal');
+  await A.params({ d: 10, ep: 12 });
+  await A.on('Plan XY'); await A.tool('circle'); await A.at(0, 0); await A.typed([20, 0], '40'); await page.keyboard.press('Escape');
+  await A.extrude('ep'); await A.feats(1); await A.home();
+  await A.pick('Perçage', [0, 0, 12]); await A.set('Diamètre', 'd'); await A.ok(); await A.feats(2);
+  await cmd(page, 'Filetage'); await humanClick(page, await worldPoint(page, await flanc(page, [0, 0], 5, 11, true)));
+  await expect(page.locator('#dialog')).toContainText('trou Ø10, long de 12 mm');
+  await expect(A.row('Le trou est')).toContainText('M10 : resserré');
+  await A.shot('dialogue'); await A.ok(); await A.feats(3);
+  expect(await code(page)).toMatch(/Thread\.sleeve resultat\d+ "[\w/-]+" in/);
+  const v = (d, e) => Math.PI * (400 - d * d / 4) * e + serrage(d, e);
+  await A.expects([40, 40, 12], v(10, 12)); await A.shot('m10');
+  await A.change({ d: 16, ep: 20 }); await A.expects([40, 40, 20], v(16, 20)); await A.home(); await A.shot('m16');
+  // Ø11 : pas de M11, l'éditeur le dit ; Ø12 remet la pièce d'aplomb.
+  await A.change({ d: 11 }); await expect(page.locator('#notice')).toContainText('aucun filetage normalisé pour un trou Ø11', { timeout: 20_000 }); await A.shot('hors-norme');
+  await A.change({ d: 12 }); await A.expects([40, 40, 20], v(12, 20));
 });
 
 test('équerre raidie d’une seule ligne : la nervure suit l’aile et l’épaisseur', async ({ page }) => {

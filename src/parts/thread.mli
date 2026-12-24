@@ -38,3 +38,14 @@ val cut :
     toute la face par défaut ou si [h] la dépasse. Solide vide si la face est recouverte ou [corps]
     vide. Lève [Invalid_argument] comme {!Cad.Round.on}, ou si [pitch] ou [h] n'est pas positif, ou
     si le filet est plus profond que le rayon. *)
+
+val sleeve :
+  ?span:int -> ?clearance:float -> ?pitch:float -> ?h:float -> ?far:bool -> Cad.Shape.t -> string -> Cad.Shape.t
+(** [sleeve corps "d/flanc"] : matière à ajouter à [corps] pour fileter un trou percé au diamètre
+    nominal (Ø10 pour M10) : [corps + sleeve corps "d/flanc"]. Le trou est resserré à son diamètre
+    intérieur, filets compris, ceux de {!tap} avec [clearance] au rayon ; le fond des filets s'arrête
+    à la paroi. [span], [h], [far] et ce qui est lu sur la pièce : comme {!cut}.
+
+    [pitch] : par défaut, pas gros de la taille normalisée du trou, à 0,25 mm près ; le nominal et le
+    pas suivent donc un diamètre en paramètre. Lève [Invalid_argument] comme {!cut}, si la face est
+    celle d'un arbre, ou si aucune taille normalisée ne convient et que [pitch] n'est pas donné. *)

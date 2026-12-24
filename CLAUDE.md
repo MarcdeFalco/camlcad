@@ -37,7 +37,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/core/face` : faces planes d'un solide calculées sur l'arbre ; `Face.on feature "haut"` (`Face.at` : origine choisie, `Face.upto` pour une hauteur) = plan d'esquisse sur une face désignée par son nom, qui suit les paramètres et résiste à la renumérotation (l'éditeur l'écrit pour une esquisse sur une face) ; `Face.frame feature k`, par numéro, reste lu. Sommets nommés d'un profil : `profile_corners`.
 - `src/core/rim` : bords ronds d'un solide calculés sur l'arbre ; `Rim.frame feature k` = repère de liaison au centre d'un cercle, `Rim.ball feature k` au centre d'une sphère.
 - `src/core/edge` : arête commune à deux faces désignées par leur nom ; `Edge.between feature "haut" "droite"`, `Edge.length` : le congé et le chanfrein de l'éditeur suivent ainsi les paramètres.
-- `src/core/round` : faces cylindriques nommées (axe, rayon, longueur visible) calculées sur l'arbre ; `barrel` (cylindres bruts), `inside` (point dans la matière). `Cad_parts.Thread.cut` s'en sert pour fileter une face.
+- `src/core/round` : faces cylindriques nommées (axe, rayon, longueur visible) calculées sur l'arbre ; `barrel` (cylindres bruts), `inside` (point dans la matière). `Cad_parts.Thread.cut` et `sleeve` s'en servent pour fileter une face.
 - `src/core/rib` : nervure jusqu'à la pièce (`Shape.rib`), région recalculée sur le maillage du corps, comme `hollow` pour la coque.
 - `src/core/sketch_desc` : esquisse décrite par l'éditeur (indices, contraintes nommées) → résolution et code `let%sketch`.
 - `src/core/drawn` : ce qu'une esquisse a dessiné en s'évaluant (entités, contraintes, région, et la liaison `let*` qui a créé quoi, notée par le ppx) ; `sketch_eq` : résidus des contraintes de base.
@@ -155,7 +155,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `dialogs_thread.js` : filetages.
   - `dialogs_gear.js` : engrenages droits et coniques.
   - `face_names.js` : références aux faces par leur nom, suivies quand l'esquisse change.
-  - `round_names.js` : faces rondes et coins de coupe par leur nom (`Thread.cut`, `Face.meet`), pour le filetage d'une face et la nervure.
+  - `round_names.js` : faces rondes et coins de coupe par leur nom (`Thread.cut`, `Thread.sleeve`, `Face.meet`), pour le filetage d'une face et la nervure.
   - `text_strokes.js` : aperçu fidèle du texte ; `glyphs.js` : sa police, engendrée par `web/gen_api/gen_glyphs.ml` (`dune promote`).
   - `face_watch.js` : face renumérotée signalée.
   - `drawing_ws.js` : atelier de mise en plan : outils, souris.
