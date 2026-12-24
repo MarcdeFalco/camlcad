@@ -118,3 +118,26 @@ test('cote d’esquisse nulle ou négative : refusée, le dessin ne s’écrase 
   const width = () => page.evaluate(() => { const xs = window.camlcadSketch.pts.map((p) => p.x); return Math.round(Math.max(...xs) - Math.min(...xs)); });
   expect(await width()).toBe(30);
 });
+
+test('champ vidé : OK refusé, au lieu d’écrire l’ancienne valeur', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click();
+  const x = page.locator('#dialog .xyz input').first();
+  await x.fill('7'); await x.fill('');
+  await page.locator('#dialog .primary').click();
+  await expect(page.locator('#dialog')).toBeVisible();
+  await expect(page.locator('body')).toContainText('Champ vide ou illisible');
+  expect(await code(page)).not.toContain('boite');
+  await x.fill('9');
+  await page.locator('#dialog .primary').click();
+  await expect.poll(() => code(page)).toContain('Geom.V3.v 9. 0. 0.');
+});
+
+test('valeur impossible refusée sans message propre au dialogue : dite quand même', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.getByRole('button', { name: 'Boîte' }).click(); await page.locator('#dialog .primary').click();
+  await expect.poll(() => triangles(page)).toBe(12);
+  await cmd(page, 'Déplacer');
+  await page.locator('#dialog .primary').click(); // déplacement nul
+  await expect(page.locator('body')).toContainText('Rien à créer avec ces valeurs');
+});

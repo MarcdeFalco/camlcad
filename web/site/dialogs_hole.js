@@ -2,7 +2,7 @@
 // position exacte (distances à deux bords de la face, ou centre d'un bord rond) et la forme.
 import * as THREE from 'three';
 import { el, digits } from './timeline.js';
-import { num, choice, row, dimCode } from './dialogs.js';
+import { num, choice, row } from './dialogs.js';
 import { lit, litp, v3, v3n } from './dialogs_features.js';
 import { dimInput } from './dim_input.js';
 import { METRIC, METRIC_LABELS } from './dialogs_thread.js';

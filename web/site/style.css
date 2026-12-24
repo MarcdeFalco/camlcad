@@ -211,8 +211,6 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 .more-menu button { display:flex; align-items:center; gap:8px; padding:5px 8px; border:none; background:none; text-align:left; font-size:12px; cursor:pointer; border-radius:4px; }
 .more-menu button i { font-style:normal; width:18px; text-align:center; color:var(--accent); }
 .more-menu button:hover { background:var(--accent-soft); }
-#dialog:has(.drawing-preview) { width:440px; }
-.drawing-preview { width:100%; border:1px solid var(--line); background:#fff; margin-bottom:6px; }
 .prow.padd { display:grid; grid-template-columns: 1.4fr 1fr .8fr auto; gap:4px; margin-top:4px; }
 /* Menu circulaire (clic droit dans la vue) */
 #marking { position:fixed; z-index:30; width:0; height:0; }
