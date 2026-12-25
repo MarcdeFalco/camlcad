@@ -16,7 +16,7 @@ export function initSketchOpen(ctx) {
   let verify = null, locate = null; // réponses attendues du worker
   function editSketch(name, reuse = false) {
     if (sketch.active) return;
-    const r = prepareEdit(ctx.code(), name, allPlanes(), ctx.journal()?.params ?? []);
+    const r = prepareEdit(ctx.code(), name, allPlanes(), ctx.named());
     if (!r) { openSource(name, reuse); return; }
     verify = { ...r, reuse }; worker.postMessage({ kind: 'sketch', id: 0, sketch: descOf(r.data), overrides: [] });
   }

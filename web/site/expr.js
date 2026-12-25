@@ -1,5 +1,7 @@
 // Cotes en expression (Black Book ch. 6, Parameters) : « largeur/2 + 1 » saisi dans une cote
 // devient le code OCaml « largeur /. 2. +. 1. », évalué ici avec les valeurs des paramètres.
+import { ocamlValue } from './ocaml_value.js';
+
 const TOKEN = /\s*(\d+(?:\.\d*)?(?:e[-+]?\d+)?|[A-Za-z_][\w']*|[-+*/()])/gy;
 
 function tokens(text) {
@@ -9,12 +11,14 @@ function tokens(text) {
 }
 
 // Saisie → { value, expr } (expr : code OCaml, absent pour un simple nombre) ou null.
-// params : [{ name, value, integer }] (journal) ; un paramètre entier devient « float dents ».
+// params : [{ name, value, integer }] (paramètres et valeurs nommées, voir ocaml_value.js) ; un paramètre entier devient « float dents ».
 export function parseDim(text, params) {
   const t = String(text).trim().replace(/(\d),(\d)/g, '$1.$2'); // virgule décimale
   if (t === '') return null;
   if (/^-?\d+(\.\d*)?(e[-+]?\d+)?$/i.test(t)) return { value: Number(t) };
-  const toks = tokens(t), vals = new Map(params.map((p) => [p.name, p.value])), ints = new Set(params.filter((p) => p.integer).map((p) => p.name));
+  // Déjà de l'OCaml (« ep +. 1. », « float trous *. 2. ») : gardé tel que tapé.
+  const own = ocamlValue(t, params); if (own && !own.int && /[a-z_]/.test(t.replace(/\de[-+]?\d/gi, ''))) return { value: own.v, expr: t };
+  const toks = tokens(t.replace(/([-+*/])\.(?!\d)/g, '$1')), vals = new Map(params.map((p) => [p.name, p.value])), ints = new Set(params.filter((p) => p.integer).map((p) => p.name));
   if (!toks) return null;
   toks.forEach((k, i) => { const l = k[0].toLowerCase() + k.slice(1); if (!vals.has(k) && vals.has(l)) toks[i] = l; }); // « D » : le paramètre d
   let js = '', ml = [], prev = null;
@@ -34,13 +38,8 @@ export function parseDim(text, params) {
   return { value, expr: ml.join(' ').replace(/\( /g, '(').replace(/ \)/g, ')') };
 }
 
-// Expression OCaml (écrite par parseDim) → valeur, avec les paramètres ; NaN si illisible.
-export function evalExpr(expr, params) {
-  const vals = new Map(params.map((p) => [p.name, p.value]));
-  const js = expr.replace(/\bfloat (?=[a-z_])/g, '').replace(/([+*/-])\./g, '$1').replace(/[a-z_][\w']*/g, (n) => (vals.has(n) ? `(${vals.get(n)})` : 'NaN'));
-  if (!/^[\d\s.()+*/eE-]+$|NaN/.test(js)) return NaN;
-  try { return Function(`"use strict"; return (${js});`)(); } catch { return NaN; }
-}
+// Expression OCaml → valeur, avec les paramètres ; NaN si illisible.
+export const evalExpr = (expr, params) => ocamlValue(expr, params)?.v ?? NaN;
 // Valeur acceptable pour une cote d'esquisse : longueur, distance et rayon strictement positifs
 // (0 écraserait le tracé, un signe moins n'a pas de sens pour eux) ; nombre fini pour les autres.
 export const dimOk = (kind, v) => Number.isFinite(v) && (!['length', 'distance', 'radius', 'arc_radius'].includes(kind) || v > 0);

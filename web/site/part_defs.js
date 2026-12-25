@@ -39,8 +39,14 @@ export const bindings = memo((code) => {
   }
   return out;
 });
+// Liaisons dont le nom se lit à la position at : définies avant, hors des autres définitions ; la dernière si un nom est repris.
+export function visibleAt(code, at) {
+  const all = bindings(code), out = new Map();
+  for (const b of all) if ((b.group.to ?? b.to) <= at && !all.some((y) => y !== b && y.from <= b.start && b.start < y.to && !(y.from <= at && at <= y.to))) out.set(b.id, b);
+  return out;
+}
 // Dernière expression d'une liaison : après ses propres « let … in ».
-function spine(w) {
+export function spine(w) {
   let k = 0;
   while (/^let[*+]?$/.test(w[k]?.t ?? '')) {
     let lets = 0, d = 0, j = k;

@@ -32,7 +32,7 @@ export function shellDialog(d, { face, feat }) {
   };
   // Corps à évider seul : les features qui ajoutent de la matière.
   const cutBy = new Set(journal.features.filter((r) => r.op === 'difference').flatMap((r) => r.deps.slice(1)));
-  const bodies = journal.features.filter((f) => !f.suppressed && !cutBy.has(f.id) && !/^resultat\d+$/.test(f.name)).map((f) => f.name);
+  const bodies = journal.features.filter((f) => !f.suppressed && !f.hidden && !cutBy.has(f.id) && !/^resultat\d+$/.test(f.name)).map((f) => f.name);
   if (P.body && !bodies.includes(P.body)) P.body = '';
   if (bodies.length < 2) P.body = '';
   d.open(feat ? `COQUE · ${feat.name}` : 'COQUE', [
