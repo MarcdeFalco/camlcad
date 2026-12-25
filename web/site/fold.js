@@ -144,13 +144,6 @@ export function foldDialog(a, post, again = false) {
   };
   const limit = (key, id) => { const i = num(tolerance[key], (v) => { if (v >= 0) { tolerance[key] = v; report(); mech.paint(); live(); } }, { min: 0, step: 0.05 }); i.id = id; return i; };
 
-  mech.onMove = live; mech.onFail = (t) => { now.textContent = `Position impossible : ${t}.`; };
-  // Évaluation reçue dialogue ouvert. Liaisons ou étapes changées : autres curseurs, autres étapes.
-  const was = JSON.stringify(s.stages);
-  mech.onStale = (same) => {
-    const redo = asked; halt(); found = null; report(); order.disabled = false;
-    if (!same || JSON.stringify(s.stages) !== was) setTimeout(() => { if (d.key === 'fold') foldDialog(a, post, redo); }); else if (redo) foldAll();
-  };
   d.open('REPLIER', [
     row('Avancement', all, at),
     el('div', { className: 'drow' }, button('fold-open', '◀ Déplier', 'Tout remettre à plat', () => { asked = false; play(0); }), button('fold-close', 'Replier ▶', 'Cherche un ordre sans collision si aucune étape n’est choisie, replie, et dit si tout se ferme', foldAll, 'primary'),
@@ -162,6 +155,14 @@ export function foldDialog(a, post, again = false) {
     const next = setStages(a.code(), stages()); if (next == null) { a.notify('Pas d’assemblage dans le code.', true); return false; }
     if (next.length) a.write(applyChanges(a.code(), next));
   } });
+  // Après open : il ferme le dialogue précédent, qui retire ses abonnements.
+  mech.onMove = live; mech.onFail = (t) => { now.textContent = `Position impossible : ${t}.`; };
+  // Évaluation reçue dialogue ouvert. Liaisons ou étapes changées : autres curseurs, autres étapes (asked : cliqué entre-temps).
+  const was = JSON.stringify(s.stages);
+  mech.onStale = (same) => {
+    const redo = asked; halt(); found = null; report(); order.disabled = false;
+    if (!same || JSON.stringify(s.stages) !== was) setTimeout(() => { if (d.key === 'fold') foldDialog(a, post, redo || asked); }); else if (redo) foldAll();
+  };
   const vp = d.ctx.viewport; vp.setInset(d.box.offsetWidth + 24);
   d.ctx.onCloseExtra = () => { halt(); mech.onMove = mech.onFail = mech.onStale = mech.onOrder = null; vp.setInset(0); mech.paint(); };
   // Avancement de départ : replié si la pose affichée l'est déjà.
