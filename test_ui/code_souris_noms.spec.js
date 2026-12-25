@@ -41,7 +41,7 @@ test('modèle sur une ligne : deux commandes de suite', async ({ page }) => {
   expect(await size(page)).toEqual([20, 20, 25]);
 });
 
-test('cote d’esquisse : paramètres « distance » et « p4 »', async ({ page }) => {
+test('cote d’esquisse : paramètre « distance », et « a » qui est aussi un point', async ({ page }) => {
   await open(page, 'nouveau');
   const src = `open Cad
 let model =
@@ -65,7 +65,7 @@ let model =
   await expect(dims(page, /^40$/)).toHaveCount(1);
   await page.keyboard.press('Escape');
   await type('distance');
-  await expect(dims(page, /^30$/)).toHaveCount(1);
+  await expect(dims(page, /^ƒ 30$/)).toHaveCount(1);
   await page.locator('#sketch-finish').click(); await expect(page.locator('#palette')).toBeHidden(); await good(page);
   expect(await code(page)).toContain('Sketch.length ab distance;');
   await expect.poll(() => size(page)).toEqual([30, 20, 3]);
