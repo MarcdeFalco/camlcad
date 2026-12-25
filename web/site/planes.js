@@ -36,9 +36,11 @@ export function planarFace(mesh, tri) {
       const i = T[3 * t + k], j = T[3 * t + ((k + 1) % 3)];
       for (const u of mesh.edges.get(i < j ? `${i},${j}` : `${j},${i}`)) {
         if (seen.has(u)) continue;
-        const { n, a } = normal(u);
-        if (n.length() < 1e-12) continue;
-        if (n.clone().normalize().dot(n0) > 1 - 1e-6 && Math.abs(n0.dot(a) - d0) < 1e-4) { seen.add(u); stack.push(u); }
+        // Dans le plan : les trois sommets, pas la normale du triangle. Un triangle très effilé (entre
+        // deux cercles facettés de pas différents) a une normale faussée par les flottants 32 bits, ou
+        // nulle : la tester coupait la face en morceaux (bas d'un anneau réduit à une tranche).
+        const { n } = normal(u), on = [0, 1, 2].every((k) => Math.abs(n0.dot(p(T[3 * u + k])) - d0) < 1e-4);
+        if (on && (n.length() < 1e-12 || n.dot(n0) > 0)) { seen.add(u); stack.push(u); }
       }
     }
   }

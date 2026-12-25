@@ -64,7 +64,7 @@ export function hole(d, p, frame, through, loops = [], fs = {}, exact = false) {
   d.open('PERÇAGE', [
     ...(refs.edges ?? []).map((e, i) => row(`Distance au bord ${i + 1}`, dists[i] = B.input(i), el('span', { className: 'unit', textContent: 'mm' }))),
     row('Position', el('span', { className: 'xyz' }, ...xyz)),
-    ...(refs.center ? [row('Repère', el('span', { className: 'hint', textContent: `centre du bord rond Ø${Math.round(refs.center.r * 200) / 100}` }))] : []),
+    ...(refs.center ? [row('Repère', el('span', { className: 'hint', textContent: `centre du bord rond Ø${Math.round(refs.center.r * 20) / 10}` }))] : []),
     row('Type', choice({ simple: 'Simple', cb: 'Lamage', cs: 'Fraisure', tap: 'Taraudé (filetage)' }, P.type, (v) => { P.type = v; diaRow.hidden = v === 'tap'; showExtra(); preview(); })),
     diaRow,
     row('Traversant', thru), row('Profondeur', depthIn, el('span', { className: 'unit', textContent: 'mm' })),

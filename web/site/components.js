@@ -175,6 +175,18 @@ export class Components {
       if (now) this.ctx.write(applyChanges(this.ctx.code(), [setArg(now, now.colorArg, 'color', `(${h >> 16}, ${(h >> 8) & 255}, ${h & 255})`)]));
     } });
   }
+  // Apparence choisie quand des composants sont choisis (ou l'un ouvert) : leur couleur, écrite dans le
+  // code (~color), donc gardée à l'export 3MF, un filament par couleur. null : aucun composant visé.
+  colorTarget() {
+    const s = this.ctx.mech.state; if (!s) return null;
+    const act = this.def(), ds = (act ? [act.name] : [...this.ctx.mech.selected]).map((n) => this.byName(n)).filter(Boolean);
+    if (!ds.length) return null;
+    const names = ds.map((d) => d.name), now = s.parts[this.ctx.mech.index(names[0])]?.color;
+    return { names, color: now, set: (rgb) => {
+      const changes = names.map((n) => this.byName(n)).filter(Boolean).map((d) => setArg(d, d.colorArg, 'color', `(${rgb.join(', ')})`));
+      this.ctx.write(applyChanges(this.ctx.code(), changes));
+    } };
+  }
   ground(d) {
     const code = this.ctx.code(), c = assemblyCall(code);
     if (c) this.ctx.write(applyChanges(code, [c.ground ? { from: c.ground.from, to: c.ground.to, insert: c.ground.punned ? `ground:${d.id}` : d.id } : { from: c.head, to: c.head, insert: ` ~ground:${d.id}` }]));
