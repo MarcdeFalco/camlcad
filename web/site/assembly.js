@@ -9,7 +9,7 @@ import { foldDialog } from './fold.js';
 import { motionStudy } from './mech_study.js';
 import { explodePanel } from './exploded.js';
 import { el } from './timeline.js';
-import { applyChanges, bedChanges, bedFollowers, original, partDefs, stepsOf } from './assembly_code.js';
+import { whereMade, applyChanges, bedChanges, bedFollowers, original, partDefs, stepsOf } from './assembly_code.js';
 import { faceSketch, frameCode } from './planes.js';
 
 // ctx : viewport, dialogs, notify, worker, code(), write(code), docName(), download(blob, ext, nom), journal(),
@@ -71,7 +71,7 @@ export function initAssembly(ctx) {
     saveBeds(beds) {
       const { changes, lost } = bedChanges(ctx.code(), beds);
       if (changes.length) ctx.write(applyChanges(ctx.code(), changes));
-      if (lost.length) notify(`Pièce écrite à la main : ajoutez ~bed dans le code (${lost.join(', ')}).`, true);
+      if (lost.length) notify(`Ajoutez ~bed dans le code : ${lost.map((n) => `« ${n} » est ${whereMade(ctx.code(), n)}`).join(', ')}.`, true);
       return !lost.length;
     },
     bedFollowers: (name) => bedFollowers(ctx.code(), name),

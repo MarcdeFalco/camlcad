@@ -167,6 +167,9 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `assembly.js` : branchement de l'éditeur d'assemblage.
   - `components.js` : composant ouvert, nouveau corps, copie, dossiers.
   - `assembly_code.js` : réécritures de `Assembly.assemble` et `Part.make`.
+  - `part_defs.js` : pièces lues dans le code sous toutes leurs écritures (tuyau, `and`, pièce rendue par une fonction), et où une pièce est écrite.
+  - `joint_code.js` : liaisons lues, écrites, modifiées sur place (`editJoint` : seul l'argument changé, expressions gardées).
+  - `code_args.js` : arguments, groupes et listes OCaml.
   - `joint_snap.js` : accroches cliquées.
   - `mech_drag.js` : pièce tirée.
   - `mech_check.js` : interférences sur la course, jeux.

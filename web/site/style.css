@@ -231,6 +231,7 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 #marking button:hover { background:var(--accent-soft); }
 #appbar .hist { border:1px solid var(--line); background:var(--panel2, #fff); border-radius:4px; padding:1px 7px; cursor:pointer; font-size:14px; }
 #sketch-dims .dim.fx { border-color:#8e44ad; color:#8e44ad; }
+#dialog input.fx { border-color:#8e44ad; color:#8e44ad; }
 #sketch-ask input.bad, .dim-edit.bad { outline:2px solid var(--err); }
 #palette .dhead { cursor:pointer; display:flex; justify-content:space-between; }
 #palette.folded .dbody { display:none; }

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { el } from './timeline.js';
 import { choice, row } from './dialogs.js';
-import { partsInCode, partDefs, original, assemblyCall, applyChanges, addJoints, portFor, parseJoint, jointCode, num, relink, follow } from './assembly_code.js';
+import { partsInCode, partDefs, original, assemblyCall, applyChanges, addJoints, portFor, parseJoint, jointCode, editJoint, num, relink, follow, isAssembly, whereMade } from './assembly_code.js';
 import { flipCode, flipMatrix } from './joint_snap.js';
 import { identFor } from './components.js';
 
@@ -16,7 +16,8 @@ const AXIAL = ['revolute', 'prismatic', 'screw', 'cylindrical']; // un axe : cel
 
 // a : { dialogs, notify, code(), write(code), mech, snap } ; k : liaison à modifier (rang), ou rien.
 export function jointDialog(a, k = null) {
-  const { dialogs: d, mech, snap } = a, code = a.code(), call = assemblyCall(code), parts = partsInCode(code);
+  const { dialogs: d, mech, snap } = a, code = a.code(), call = assemblyCall(code), parts = partsInCode(code, mech.state?.parts);
+  if (!call && isAssembly(code)) { a.notify('La liste des liaisons est calculée : ajoutez la liaison dans le code.', true); return; }
   if (!call || parts.length < 2) { a.notify('Il faut au moins deux composants à relier.', true); return; }
   const old = k == null ? null : parseJoint(call.jointItems[k].text);
   const legacy = call.kind === 'make' && !old, first = legacy ? parts.filter((p) => p.ports.length) : [];
@@ -49,7 +50,7 @@ export function jointDialog(a, k = null) {
   const aim = (q) => { side = q; between = null; snap.start(onPick, taken()); fill(); };
   const onPick = (p) => {
     const nm = mech.state.parts[p.part].name, own = parts.find((x) => x.name === nm), other = S[side === 'a' ? 'b' : 'a'];
-    if (!own) { a.notify('Pièce écrite à la main : nommez un port dans le code.', true); return; }
+    if (!own) { a.notify(`« ${nm} » est ${whereMade(a.code(), nm)} : ajoutez la liaison dans le code.`, true); return; }
     if (other.id === own.id && (other.pick || other.port)) { a.notify('Une liaison relie deux pièces différentes : cliquez l’autre pièce.', true); return; }
     if (two.checked) {
       if (!between || between.part !== p.part) { between = p; fill(); return; }
@@ -69,9 +70,16 @@ export function jointDialog(a, k = null) {
     const wa = drawn(index(S.a.id)).multiply(A), wb = drawn(index(S.b.id)).multiply(B), z = new THREE.Vector3().setFromMatrixColumn(wa, 2), o = new THREE.Vector3().setFromMatrixPosition(wb).sub(new THREE.Vector3().setFromMatrixPosition(wa));
     return Math.abs(z.dot(new THREE.Vector3().setFromMatrixColumn(wb, 2))) > 0.9999 && o.lengthSq() > 1e-6 && o.cross(z).length() < 1e-3;
   };
-  const field = (id, v = '', ph = '—') => el('input', { type: 'number', step: 'any', placeholder: ph, id, className: 'noenter', value: v ?? '' });
+  // Valeur écrite en expression dans le code (v est alors son texte) : le champ montre ce qu'elle vaut (shown), et la garde tant qu'on n'y touche pas.
+  const field = (id, v = '', ph = '—', shown = null) => {
+    const x = typeof v === 'string' && v !== '', i = el('input', { type: 'number', step: 'any', placeholder: x ? v : ph, id, className: x ? 'noenter fx' : 'noenter', value: x ? (shown == null ? '' : Math.round(shown * 1e4) / 1e4) : v ?? '', title: x ? `Dans le code : ${v}` : '' });
+    if (x) Object.assign(i.dataset, { expr: v, shown: i.value }); return i;
+  };
+  const kept = (i) => i.dataset.expr != null && i.value === i.dataset.shown, filled = (i) => has(i) || kept(i), both = (p) => (typeof p === 'string' ? [p, p] : p ?? []);
+  const read = (i) => (kept(i) ? i.dataset.expr : Number(i.value)), pair = (i, j, was) => (typeof was !== 'string' ? [read(i), read(j)] : kept(i) && kept(j) ? was : [Number(i.value), Number(j.value)]);
+  const now = old?.name ? mech.state?.coords.find((c) => c.name === old.name) : null, [l0, l1] = both(old?.limits), [t0, t1] = both(old?.travel);
   const name = el('input', { value: old?.name ?? '', placeholder: 'automatique', className: 'noenter' });
-  const lo = field('joint-lo', old?.limits?.[0]), hi = field('joint-hi', old?.limits?.[1]), init = field('joint-init', old?.init), pitch = field('joint-pitch', old?.pitch ?? 1), from = field('joint-from', old?.travel?.[0]), upto = field('joint-upto', old?.travel?.[1]), tilt = field('joint-tilt', old?.tilt);
+  const lo = field('joint-lo', l0, '—', now?.lo), hi = field('joint-hi', l1, '—', now?.hi), init = field('joint-init', old?.init, '—', now?.init), pitch = field('joint-pitch', old?.pitch ?? 1), from = field('joint-from', t0), upto = field('joint-upto', t1), tilt = field('joint-tilt', old?.tilt);
   const off = field('joint-offset', '', '0'), ang = field('joint-angle', '', '0'), flip = el('input', { type: 'checkbox', id: 'joint-flip' }), two = el('input', { type: 'checkbox', id: 'joint-between' }), here = el('input', { type: 'checkbox', id: 'joint-here', checked: P.here });
   off.oninput = () => { P.z = Number(off.value) || 0; preview(); }; ang.oninput = () => { P.deg = Number(ang.value) || 0; preview(); };
   flip.onchange = () => { P.flip = flip.checked; preview(); }; two.onchange = () => { between = null; if (!side) side = S.a.pick ? 'b' : 'a'; if (two.checked) snap.start(onPick, taken()); fill(); };
@@ -130,13 +138,13 @@ export function jointDialog(a, k = null) {
       if (!S.a.id || !S.b.id || !(S.a.pick || S.a.port) || !(P.here || S.b.pick || S.b.port)) return bad('choisissez une accroche sur chaque pièce.');
       if (S.a.id === S.b.id) return bad('deux pièces différentes.');
       const mv = P.kind !== 'fixed';
-      if (mv && has(lo) !== has(hi)) return bad('donnez les deux limites, ou aucune.');
-      if (mv && has(lo) && !(Number(lo.value) < Number(hi.value))) return bad(`limite basse < limite haute (${unit()}).`);
+      if (mv && filled(lo) !== filled(hi)) return bad('donnez les deux limites, ou aucune.');
+      if (mv && has(lo) && has(hi) && !(Number(lo.value) < Number(hi.value))) return bad(`limite basse < limite haute (${unit()}).`);
       if (mv && has(lo) && (() => { const q = has(init) ? Number(init.value) : 0; return !old && has(init) && (q < Number(lo.value) || q > Number(hi.value)); })()) return bad('la position initiale sort des limites.');
       const slides = SLIDES.includes(P.kind);
-      if (slides && (has(from) !== has(upto) || (has(from) && !(Number(from.value) < Number(upto.value))))) return bad('course : deux valeurs croissantes en mm, ou aucune.');
+      if (slides && (filled(from) !== filled(upto) || (has(from) && has(upto) && !(Number(from.value) < Number(upto.value))))) return bad('course : deux valeurs croissantes en mm, ou aucune.');
       if (P.kind === 'ball' && has(tilt) && !(Number(tilt.value) > 0)) return bad('débattement : un angle positif, ou rien.');
-      if (P.kind === 'screw' && !(has(pitch) && Number(pitch.value) !== 0)) return bad('donnez le pas de la vis.');
+      if (P.kind === 'screw' && !(kept(pitch) || (has(pitch) && Number(pitch.value) !== 0))) return bad('donnez le pas de la vis.');
       let c = a.code(); const taken = assemblyCall(c).jointItems.map((it) => parseJoint(it.text)?.name).filter((x) => x && x !== old?.name);
       const own = mech.state && index(S.b.id) >= 0 && mech.grounded(index(S.b.id)) && index(S.a.id) >= 0 && !mech.grounded(index(S.a.id)) ? S.a : S.b;
       let nm = name.value.trim(); if (!nm) { const b = `${STEM[P.kind]}_${part(own.id).name}`; nm = b; for (let n = 2; taken.includes(nm); n++) nm = `${b}_${n}`; }
@@ -144,15 +152,16 @@ export function jointDialog(a, k = null) {
       // Ports : un port nommé inchangé est repris ; sinon l'accroche devient un port de la pièce.
       const port = (e, mod) => {
         const defs = partDefs(c), o = original(defs, defs.find((x) => x.id === e.id)), base = (e.pick && pickOf(e).code) ?? o?.ports.find((p) => p.name === e.port)?.expr, expr = base && mod(base);
-        if (!e.pick && (!base || expr === base)) return e.port;
+        if (!e.pick && (base ? expr === base : mod('') === '')) return e.port;
+        if (!base) return null; // port calculé par le code : pas de place où écrire son décalage
         const r = portFor(c, e.id, expr, identFor('', nm)); if (!r) return null;
         if (r.change) c = applyChanges(c, [r.change]); return r.name;
       };
       const sh = [['z', P.z], ['deg', P.deg]].filter(([, v]) => v).map(([x, v]) => ` ~${x}:${num(v)}`).join('');
       const pa = port(S.a, (x) => (sh ? `${x} |> Geom.Frame.shift${sh}` : x)), pb = P.here ? null : port(S.b, (x) => (P.flip ? flipCode(x) : x));
-      if (!pa || !(pb || P.here)) return bad('pièce écrite à la main, ajoutez le port dans le code.');
-      const made = { kind: P.kind, name: nm, pitch: P.kind === 'screw' ? Number(pitch.value) : null, limits: mv && has(lo) ? [Number(lo.value), Number(hi.value)] : null, travel: slides && has(from) ? [Number(from.value), Number(upto.value)] : null, tilt: P.kind === 'ball' && has(tilt) ? Number(tilt.value) : null, init: mv && has(init) ? Number(init.value) : null, a: S.a.id, pa, b: S.b.id, pb, here: P.here }, text = jointCode(made);
-      const now = assemblyCall(c); a.write(applyChanges(c, old ? [{ from: now.jointItems[k].from, to: now.jointItems[k].to, insert: text }, ...(old.name ? relink(c, follow(old, made)) : [])] : addJoints(c, [text])));
+      if (!pa || !(pb || P.here)) { const e = pa ? S.b : S.a, nm = part(e.id).name; return bad(`« ${nm} » est ${whereMade(a.code(), nm)}, qui fixe ses ports : ajoutez-y le port, ou choisissez-en un dans la liste, sans décalage.`); };
+      const made = { kind: P.kind, name: nm, pitch: P.kind === 'screw' ? read(pitch) : null, limits: mv && filled(lo) ? pair(lo, hi, old?.limits) : null, travel: slides && filled(from) ? pair(from, upto, old?.travel) : null, tilt: P.kind === 'ball' && filled(tilt) ? read(tilt) : null, init: mv && filled(init) ? read(init) : null, a: S.a.id, pa, b: S.b.id, pb, here: P.here }, call = assemblyCall(c), text = old ? editJoint(call.jointItems[k].text, made) : jointCode(made);
+      a.write(applyChanges(c, old ? [{ from: call.jointItems[k].from, to: call.jointItems[k].to, insert: text }, ...(old.name ? relink(c, follow(old, made)) : [])] : addJoints(c, [text])));
     },
   });
   const vp = d.ctx.viewport; // la vue se recentre à côté du dialogue

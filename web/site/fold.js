@@ -11,7 +11,9 @@ const RED = 0x990000, AMBER = 0x8a5a00;
 export const tolerance = { grip: 0.2, gap: 0.2 }; // mm ; gardées d'une ouverture à l'autre. Un taquet entre en serrant de 0,1 à 0,2 mm ; 0,3 mm bloque une charnière.
 
 // a : { dialogs, notify, code(), write(code), mech } ; post(message) : vers le worker
-export function foldDialog(a, post) {
+let asks = 0; // numéro de la dernière position demandée
+// again : « Replier » avait été cliqué juste avant une évaluation, on le reprend.
+export function foldDialog(a, post, again = false) {
   const { dialogs: d, mech } = a;
   const s = { get coords() { return mech.state.coords; }, get stages() { return mech.state.stages; }, get pose() { return mech.state.pose; } }; // l'état change à chaque évaluation
   if (!mech.state?.coords.length) { a.notify('Replier : il faut un assemblage avec au moins une liaison mobile.', true); return; }
@@ -23,6 +25,7 @@ export function foldDialog(a, post) {
   const stages = () => [...new Set(lines.filter((x) => x.k).map((x) => x.k))].sort((x, y) => x - y).map((k) => lines.filter((x) => x.k === k).map((x) => [x.name, x.to]));
   const count = () => stages().length;
   let u = 0, run = 0, found = null, chosen = known.length > 0; // chosen : étapes du code, de l'utilisateur ou de la recherche ; sinon « Replier » en cherche
+  let asked = false; // « Replier » en cours, repris si une évaluation l'interrompt
 
   const all = el('input', { type: 'range', id: 'fold-all', min: 0, step: 'any' }), at = el('span', { className: 'unit', id: 'fold-at' });
   const now = el('div', { className: 'hint', id: 'fold-now' }), list = el('ul', { id: 'fold-list', className: 'inter-list' }), table = el('div', { className: 'study', id: 'fold-table' });
@@ -31,14 +34,14 @@ export function foldDialog(a, post) {
   const message = (x, more = {}) => ({ kind: 'fold', u: x, stages: stages(), first: false, ...more });
   const go = (x) => { u = Math.max(0, Math.min(count(), x)); mech.drivers = new Map(); mech.post(() => post(message(u))); show(); };
   const halt = () => { run++; mech.muted = false; mech.stop(); };
-  all.oninput = () => { halt(); go(Number(all.value)); };
+  all.oninput = () => { asked = false; halt(); go(Number(all.value)); };
 
   // ---------- Une ligne par articulation ----------
-  const changed = () => { halt(); found = null; chosen = true; report(); u = Math.min(u, count()); show(); };
+  const changed = () => { asked = false; halt(); found = null; chosen = true; report(); u = Math.min(u, count()); show(); };
   const draw = () => table.replaceChildren(...lines.map((x) => {
     const c = coord(x.name), v = s.pose.get(x.name) ?? 0, out = el('span', { className: 'unit', textContent: `${fmt(v)} ${c.unit}` });
     const slide = el('input', { type: 'range', min: c.lo, max: c.hi, step: 'any', value: v }); slide.dataset.name = c.name;
-    slide.oninput = () => { halt(); mech.drivers = new Map([[c.name, Number(slide.value)]]); out.textContent = `${fmt(Number(slide.value))} ${c.unit}`; mech.send(mech.drivers); };
+    slide.oninput = () => { asked = false; halt(); mech.drivers = new Map([[c.name, Number(slide.value)]]); out.textContent = `${fmt(Number(slide.value))} ${c.unit}`; mech.send(mech.drivers); };
     const goal = el('input', { type: 'number', step: 'any', value: digits(x.to), className: 'noenter', title: 'Valeur atteinte' });
     goal.oninput = () => { const q = Number(goal.value); if (goal.value !== '' && Number.isFinite(q)) { x.to = q; changed(); } };
     const n = Math.max(s.coords.length, ...lines.map((y) => y.k)), pick = choice(Object.fromEntries([['0', 'ne bouge pas'], ...Array.from({ length: n }, (_, k) => [String(k + 1), `étape ${k + 1}`])]), String(x.k), (k) => { x.k = Number(k); changed(); });
@@ -59,9 +62,10 @@ export function foldDialog(a, post) {
   });
   // En un clic : l'ordre s'il n'est pas choisi, le pliage, et le verdict de tout le trajet.
   const foldAll = async () => {
+    asked = true;
     if (!chosen) { const me = run + 1, ok = await search(true); if (run !== me) return; chosen = true; u = 0; if (!ok) a.notify('Aucun ordre sans collision trouvé : pliage une charnière après l’autre.', true); }
-    if (!count()) { a.notify('Donnez une étape à au moins une articulation.', true); return; }
-    if (found) { play(count()); return; }
+    if (!count()) { asked = false; a.notify('Donnez une étape à au moins une articulation.', true); return; }
+    if (found) { asked = false; play(count()); return; }
     if (u < 1e-6) { check({ end: count(), pace: SPEED / PER_STAGE }); return; } // le contrôle parcourt le pliage : on le regarde se faire
     const me = await play(count()); if (me === run) check({ hidden: true });
   };
@@ -76,14 +80,14 @@ export function foldDialog(a, post) {
     halt(); const me = run, n = count(), step = 1 / PER_STAGE, todo = Array.from({ length: n * PER_STAGE + 1 }, (_, k) => k * step), t0 = performance.now(); let m = null, fine = false; found = null;
     for (let k = 0; k < todo.length; k++) {
       mech.muted = hidden || fine;
-      m = await mech.ask2(() => post(message(todo[k], { search: Math.max(tolerance.gap, 0.05), step, first: k === 0 })));
+      m = await mech.ask2(++asks, () => post(message(todo[k], { id: asks, search: Math.max(tolerance.gap, 0.05), step, first: k === 0 })));
       if (me !== run) return;
-      if (!m.ok) { mech.muted = false; list.replaceChildren(el('li', { className: 'bad', textContent: `${place(todo[k])} : ${m.error}` })); return; }
+      if (!m.ok) { asked = false; mech.muted = false; list.replaceChildren(el('li', { className: 'bad', textContent: `${place(todo[k])} : ${m.error}` })); return; }
       if (!mech.muted) { u = todo[k]; show(); const wait = t0 + (k + 1) * pace - performance.now(); if (wait > 0) { await new Promise((ok) => setTimeout(ok, wait)); if (me !== run) return; } }
       if (k === todo.length - 1 && !fine) { fine = true; todo.push(...m.around.filter((x) => x > 0 && x < n)); }
       list.replaceChildren(el('li', { textContent: `Contrôle… ${Math.round((100 * k) / todo.length)} %` }));
     }
-    mech.muted = false; found = m.passes; go(end); report();
+    asked = false; mech.muted = false; found = m.passes; go(end); report();
   };
   // Ordre sans collision, cherché par le worker ; les lignes prennent les étapes trouvées → vrai s'il y en a un.
   const search = (auto = false) => new Promise((done) => {
@@ -141,10 +145,15 @@ export function foldDialog(a, post) {
   const limit = (key, id) => { const i = num(tolerance[key], (v) => { if (v >= 0) { tolerance[key] = v; report(); mech.paint(); live(); } }, { min: 0, step: 0.05 }); i.id = id; return i; };
 
   mech.onMove = live; mech.onFail = (t) => { now.textContent = `Position impossible : ${t}.`; };
-  mech.onStale = (same) => { halt(); found = null; report(); if (!same) setTimeout(() => { if (d.key === 'fold') foldDialog(a, post); }); }; // liaisons changées : autres curseurs
+  // Évaluation reçue dialogue ouvert. Liaisons ou étapes changées : autres curseurs, autres étapes.
+  const was = JSON.stringify(s.stages);
+  mech.onStale = (same) => {
+    const redo = asked; halt(); found = null; report(); order.disabled = false;
+    if (!same || JSON.stringify(s.stages) !== was) setTimeout(() => { if (d.key === 'fold') foldDialog(a, post, redo); }); else if (redo) foldAll();
+  };
   d.open('REPLIER', [
     row('Avancement', all, at),
-    el('div', { className: 'drow' }, button('fold-open', '◀ Déplier', 'Tout remettre à plat', () => play(0)), button('fold-close', 'Replier ▶', 'Cherche un ordre sans collision si aucune étape n’est choisie, replie, et dit si tout se ferme', foldAll, 'primary'),
+    el('div', { className: 'drow' }, button('fold-open', '◀ Déplier', 'Tout remettre à plat', () => { asked = false; play(0); }), button('fold-close', 'Replier ▶', 'Cherche un ordre sans collision si aucune étape n’est choisie, replie, et dit si tout se ferme', foldAll, 'primary'),
       button('fold-check', 'Contrôler', 'Tout le pliage : collisions, serrages et jeux, en dix-huit positions par étape, et plus finement autour des contacts', () => check())),
     el('div', { className: 'drow', id: 'fold-limits' }, el('label', { textContent: 'Serrage ≤', title: 'Recouvrement accepté : en dessous, la pièce serre ; au-dessus, c’est une collision', htmlFor: 'fold-grip' }), limit('grip', 'fold-grip'), el('label', { textContent: 'Jeu ≥', title: 'Jeu minimal : les pièces plus proches sont signalées', htmlFor: 'fold-gap' }), limit('gap', 'fold-gap'), el('span', { className: 'unit', textContent: 'mm' })),
     el('div', { className: 'drow' }, order), now, list, table,
@@ -157,5 +166,5 @@ export function foldDialog(a, post) {
   d.ctx.onCloseExtra = () => { halt(); mech.onMove = mech.onFail = mech.onStale = mech.onOrder = null; vp.setInset(0); mech.paint(); };
   // Avancement de départ : replié si la pose affichée l'est déjà.
   const st = stages(), last = new Map(st.flat()); if (st.length && [...last].every(([n, q]) => Math.abs((s.pose.get(n) ?? 0) - q) < 0.01)) u = st.length;
-  draw(); show(); mech.send(new Map(), true);
+  draw(); show(); mech.send(new Map(), true); if (again) foldAll();
 }

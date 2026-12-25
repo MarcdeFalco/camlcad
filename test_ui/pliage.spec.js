@@ -121,9 +121,9 @@ test('cube à chiffres incrustés : « Replier » en un clic trouve l’ordre, p
   const steps = page.locator('#fold-table .fold select');
   await step('étapes enregistrées dans l’exemple, retirées à la main', async () => {
     await mechTab(page); await cmd(page, 'Replier'); await ordre(); for (let i = 0; i < 5; i++) await steps.nth(i).selectOption({ label: 'ne bouge pas' });
-    await ok(page); await expect.poll(() => code(page)).not.toContain('~stages'); await page.waitForTimeout(800);
+    await ok(page); await expect.poll(() => code(page)).not.toContain('~stages');
   });
-  await step('un clic', async () => {
+  await step('un clic, sans attendre que le code modifié soit évalué', async () => {
     await cmd(page, 'Replier'); await expect(steps).toHaveCount(5);
     await page.locator('#fold-close').click(); await expect(verdict).toHaveText(free, { timeout: 90000 }); await expect(page.locator('#fold-at')).toHaveText('replié'); await ordre();
     await page.keyboard.press('f'); await settle(page); await shot(page, 'pliage-chiffres');

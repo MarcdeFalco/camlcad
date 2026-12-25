@@ -3,104 +3,48 @@
 // « Assembly.assemble [ pièces ] [ liaisons ] » (ou « Assembly.make ~ground:x [ liaisons ] »).
 // Fonctions pures : (code, …) → positions, ou liste de changements { from, to, insert }.
 
-import { modelTail } from './code_tail.js';
+import { modelTail, words } from './code_tail.js';
+import { readArgs, listItems, unquote, skipBlank } from './code_args.js';
+import { bindings, partDefs, original } from './part_defs.js';
+import { parseJoint, jointCode, editJoint, num, coordNames, follow } from './joint_code.js';
+export { partDefs, original, whereMade, takesSteps, lineOf } from './part_defs.js';
+export { parseJoint, jointCode, editJoint, num, coordNames, follow };
 
-// ---------- Petit lecteur d'arguments OCaml ----------
-// Fin d'un groupe ouvert en i (parenthèse, crochet, accolade), chaînes et commentaires sautés.
-export function skipGroup(code, i) {
-  let depth = 0;
-  for (; i < code.length; i++) {
-    const c = code[i];
-    if (c === '"') { i = skipString(code, i) - 1; continue; }
-    if (c === '(' && code[i + 1] === '*') { i = skipComment(code, i) - 1; continue; }
-    if ('([{'.includes(c)) depth++;
-    else if (')]}'.includes(c) && --depth === 0) return i + 1;
-  }
-  return code.length;
+// Pièces à ports pour le dialogue de liaison (ports d'une copie : ceux de l'original). state : pièces évaluées, qui
+// connaissent aussi les ports calculés ; les autres noms du code qui ressemblent à une pièce sont écartés.
+export function partsInCode(code, state = []) {
+  const defs = partDefs(code), real = (d) => state.find((p) => p.name === d.name);
+  return defs.filter((d) => d.kind !== 'call' || real(d)).map((d) => ({ id: d.id, name: d.name, ports: [...new Set([...(original(defs, d)?.ports ?? []).map((p) => p.name), ...(real(d)?.ports ?? []).map((p) => p.name)])] }));
 }
-const skipString = (code, i) => { for (i++; i < code.length && code[i] !== '"'; i++) if (code[i] === '\\') i++; return i + 1; };
-const skipComment = (code, i) => { const e = code.indexOf('*)', i + 2); return e < 0 ? code.length : e + 2; };
-const skipBlank = (code, i) => { for (;;) { if (/\s/.test(code[i] ?? '')) i++; else if (code.startsWith('(*', i)) i = skipComment(code, i); else return i; } };
-// Un argument simple en i : chaîne, groupe, nombre ou chemin (« Shape.(…) », « x », « p.name »).
-function skipAtom(code, i) {
-  if (code[i] === '"') return skipString(code, i);
-  if ('([{'.includes(code[i])) return skipGroup(code, i);
-  const m = /^[\w'.]+/.exec(code.slice(i, i + 200)); if (!m) return i;
-  i += m[0].length;
-  return m[0].endsWith('.') && '([{'.includes(code[i]) ? skipGroup(code, i) : i;
-}
-// Arguments d'une application à partir de i : [{ label, from, to }] et la fin.
-export function readArgs(code, i) {
-  const args = [];
-  for (;;) {
-    const j = skipBlank(code, i); let label = null, k = j;
-    const l = /^~([a-z_][\w']*):?/.exec(code.slice(j, j + 80));
-    if (l && !l[0].endsWith(':')) { args.push({ label: l[1], start: j, from: j + 1, to: i = j + l[0].length, punned: true }); continue; } // « ~ports » seul : la valeur du même nom
-    if (l) { label = l[1]; k = skipBlank(code, j + l[0].length); }
-    else if (/^(in|and|then|else|done|with)\b/.test(code.slice(j, j + 5))) return { args, end: i };
-    const e = skipAtom(code, k);
-    if (e === k) return { args, end: i };
-    args.push({ label, start: j, from: k, to: e }); i = e;
-  }
-}
-// Éléments d'une liste « [ a; b ] » dont le crochet ouvrant est en from.
-export function listItems(code, from, to) {
-  const out = []; let i = from + 1, s = i;
-  const push = (e) => { const a = skipBlank(code, s); let b = e; while (b > a && /\s/.test(code[b - 1])) b--; if (b > a) out.push({ from: a, to: b, text: code.slice(a, b) }); };
-  while (i < to - 1) {
-    const c = code[i];
-    if (c === '"') i = skipString(code, i); else if (c === '(' && code[i + 1] === '*') i = skipComment(code, i); else if ('([{'.includes(c)) i = skipGroup(code, i);
-    else { if (c === ';') { push(i); s = i + 1; } i++; }
-  }
-  push(to - 1); return out;
-}
-const unquote = (t) => { try { return JSON.parse(t); } catch { return t.slice(1, -1); } };
-
-// ---------- Pièces ----------
-export function partDefs(code) {
-  const out = [];
-  for (const m of code.matchAll(/^([ \t]*)let\s+([a-z_][\w']*)\s*=\s*(?:Cad_mech\.)?Part\.(make|copy)\b/gm)) {
-    const { args, end } = readArgs(code, m.index + m[0].length), pos = args.filter((a) => !a.label);
-    const str = pos.find((a) => code[a.from] === '"'), val = pos.find((a) => a !== str), at = (l) => args.find((a) => a.label === l) ?? null, ports = at('ports');
-    if (!str) continue;
-    const list = ports && code[ports.from] === '[' ? listItems(code, ports.from, ports.to).map((x) => { const p = /^\(\s*"([^"]+)"\s*,\s*([\s\S]*)\)$/.exec(x.text); return p && { name: p[1], expr: p[2].trim() }; }).filter(Boolean) : [];
-    out.push({ id: m[2], kind: m[3], indent: m[1], name: unquote(code.slice(str.from, str.to)), nameArg: str, value: val ?? null, valueText: val ? code.slice(val.from, val.to) : '', portsArg: ports, ports: list, atArg: at('at'), colorArg: at('color'), bedArg: at('bed'), start: m.index, head: m.index + m[0].length, end });
-  }
-  return out;
-}
-// Définition qui porte le solide et les ports : une copie renvoie à son original.
-export function original(defs, d) { for (let n = 0; d?.kind === 'copy' && n < 50; n++) d = defs.find((x) => x.id === d.valueText); return d; }
-
-// Pièces à ports pour le dialogue de liaison (ports d'une copie : ceux de l'original).
-export const partsInCode = (code) => { const defs = partDefs(code); return defs.map((d) => ({ id: d.id, name: d.name, ports: (original(defs, d)?.ports ?? []).map((p) => p.name) })); };
 
 // ---------- Appel d'assemblage ----------
+const callAt = (code) => { const w = words(code), k = w.findIndex((x, i) => x.t === 'Assembly' && w[i + 1]?.t === '.' && /^(assemble|make)$/.test(w[i + 2]?.t ?? '')); return k < 0 ? null : { w, k, kind: w[k + 2].t, head: w[k + 2].e }; };
+export const isAssembly = (code) => !!callAt(code); // même si ses listes sont calculées
+// { kind, parts, joints, loops (listes, ou null), partIds, jointItems (liaisons, puis celles de ~loops), nJoints… } ;
+// null si la liste des liaisons ou des pièces n'est pas écrite en toutes lettres. Un élément de jointItems : from, to, text,
+// la place de la liaison (dans son let si elle en a un), et slot, sa place dans la liste.
 export function assemblyCall(code) {
-  const m = /\bAssembly\.(assemble|make)\b/.exec(code); if (!m) return null;
-  const { args, end } = readArgs(code, m.index + m[0].length), lists = args.filter((a) => !a.label && code[a.from] === '['), lab = (l) => args.find((a) => a.label === l) ?? null;
-  const parts = m[1] === 'assemble' ? lists[0] : null, joints = m[1] === 'assemble' ? lists[1] : lists[0];
-  if (!joints || (m[1] === 'assemble' && !parts)) return null;
-  const line = code.lastIndexOf('\n', code.lastIndexOf('Doc.return', m.index)) + 1;
-  return { kind: m[1], head: m.index + m[0].length, end, parts, joints, ground: lab('ground'), couplings: lab('couplings'), stages: lab('stages'), line,
-    partIds: parts ? listItems(code, parts.from, parts.to) : null, jointItems: listItems(code, joints.from, joints.to) };
+  const m = callAt(code); if (!m) return null;
+  const { args, end } = readArgs(code, m.head), lab = (l) => args.find((a) => a.label === l) ?? null;
+  // Liste littérale, « Part.[ … ] » compris.
+  const list = (a) => { const q = a && /^(?:[A-Z]\w*\.)*(?=\[)/.exec(code.slice(a.from, a.to)); return q ? { ...a, from: a.from + q[0].length } : null; };
+  const lists = args.filter((a) => !a.label).map(list), parts = m.kind === 'assemble' ? lists[0] : null, joints = m.kind === 'assemble' ? lists[1] : lists[0], loops = list(lab('loops'));
+  if (!joints || (m.kind === 'assemble' && !parts)) return null;
+  const items = (l) => (l ? listItems(code, l.from, l.to).map((it) => {
+    const b = /^[a-z_][\w']*$/.test(it.text) && bindings(code).filter((x) => x.id === it.text && !x.fn && !x.ext && x.from < it.from).at(-1);
+    return b ? { from: b.from, to: b.to, text: code.slice(b.from, b.to), slot: it, binding: b } : { ...it, slot: it };
+  }) : []);
+  const jointItems = items(joints), nJoints = jointItems.length;
+  return { kind: m.kind, name: { from: m.w[m.k + 2].i, to: m.head }, head: m.head, end, parts, joints, loops, ground: lab('ground'), couplings: lab('couplings'), stages: lab('stages'), ...before(code, m),
+    partIds: parts ? listItems(code, parts.from, parts.to) : null, jointItems: [...jointItems, ...items(loops)], nJoints };
 }
-
-// Liaison écrite « Joint.genre ~name:… Part.(a @: "p") Part.(b @: "q") » → champs ; null si autrement.
-// Pièces gardées en place : la seconde est « (Part.in_place b Part.(a @: "p")) », et here est vrai.
-export function parseJoint(text) {
-  const m = /^Joint\.(fixed|revolute|prismatic|screw|cylindrical|pin_slot|planar|ball)\b/.exec(text); if (!m) return null;
-  const { args } = readArgs(text, m[0].length), t = (a) => text.slice(a.from, a.to), lab = (l) => { const a = args.find((x) => x.label === l); return a ? t(a) : null; };
-  const end = (x) => /^Part\.\(\s*([a-z_][\w']*)\s*@:\s*"([^"]+)"\s*\)$/.exec(x), ends = args.filter((a) => !a.label).map((a) => end(t(a)));
-  const seat = args.filter((a) => !a.label)[1], w = seat && /^\(\s*Part\.in_place\s+([a-z_][\w']*)\s+(Part\.\([^)]*\))\s*\)$/.exec(t(seat)), from = w && end(w[2]), here = !!(from && ends[0] && from[1] === ends[0][1] && from[2] === ends[0][2]);
-  if (here) ends[1] = [null, w[1], null];
-  if (ends.length !== 2 || ends.some((e) => !e)) return null;
-  const n = (s) => (s == null ? null : Number(s.replace(/[()\s]/g, ''))), range = (l) => lab(l)?.replace(/^\(|\)$/g, '').split(',').map(n) ?? null;
-  return { kind: m[1], name: lab('name') ? unquote(lab('name')) : null, limits: range('limits'), travel: range('travel'), tilt: n(lab('tilt')), init: n(lab('init')), pitch: n(lab('pitch')), a: ends[0][1], pa: ends[0][2], b: ends[1][1], pb: ends[1][2], here };
+// Où écrire une liaison (let) devant l'assemblage : au début de l'expression qui le contient.
+function before(code, { w, k }) {
+  let d = 0, low = 0, j = k - 1;
+  for (; j >= 0; j--) { const { t } = w[j]; if (/^[)\]}]$|^end$/.test(t)) d++; else if (/^[([{]$|^begin$/.test(t)) { d--; low = Math.min(low, d); } else if (d === low && /^(in|=|then|else|->|;)$/.test(t === '>' && w[j - 1]?.t === '-' ? '->' : t)) break; }
+  const at = w[j + 1].i, line = code.lastIndexOf('\n', at - 1) + 1, own = !code.slice(line, at).trim();
+  return { line: own ? line : at, indent: own ? code.slice(line, at) : null };
 }
-
-const flo = (x) => { const s = String(Number(Number(x).toFixed(4))); return /[.e]/.test(s) ? s : s + '.'; };
-export const num = (x) => (Number(x) < 0 ? `(${flo(x)})` : flo(x));
-export const jointCode = (j) => `Joint.${j.kind} ~name:${JSON.stringify(j.name)}${j.pitch != null ? ` ~pitch:${num(j.pitch)}` : ''}${j.limits ? ` ~limits:(${j.limits.map(num).join(', ')})` : ''}${j.travel ? ` ~travel:(${j.travel.map(num).join(', ')})` : ''}${j.tilt != null ? ` ~tilt:${num(j.tilt)}` : ''}${j.init != null ? ` ~init:${num(j.init)}` : ''} Part.(${j.a} @: ${JSON.stringify(j.pa)}) ${j.here ? `(Part.in_place ${j.b} Part.(${j.a} @: ${JSON.stringify(j.pa)}))` : `Part.(${j.b} @: ${JSON.stringify(j.pb)})`}`;
 
 // ---------- Réécritures ----------
 const COLORS = ['(140, 154, 168)', '(220, 120, 40)', '(60, 130, 210)', '(80, 170, 90)', '(200, 70, 70)', '(150, 100, 190)', '(210, 170, 50)', '(70, 170, 170)'];
@@ -113,7 +57,7 @@ export const applyChanges = (code, changes) => [...changes].sort((a, b) => b.fro
 // ne finit pas par « Doc.return X » (voir code_tail.js).
 export function toAssembly(code, id, name) {
   const last = modelTail(code);
-  if (!last?.ret || assemblyCall(code)) return null;
+  if (!last?.ret || isAssembly(code)) return null;
   const x = code.slice(last.value.from, last.value.to), solid = /^[\w'.]+$/.test(x) || /^(Shape\.)?\(.*\)$/.test(x) ? x : `(${x})`, i = last.indent;
   let s = code.slice(0, last.from - (last.own ? i.length : 0)) + (last.own ? '' : '\n') + `${i}let ${id} = Part.make ~color:${COLORS[0]} ${JSON.stringify(name)} ${solid} in\n${i}Doc.return\n${i}  (Assembly.assemble\n${i}     [ ${id} ]\n${i}     [])` + code.slice(last.to);
   s = s.replace(/^(let model\s*:\s*)(?:Cad\.)?Shape\.t(\s+(?:Cad\.)?Doc\.t)/m, '$1Cad_mech.Assembly.t$2').replace(/^\(\* Commencez par [^\n]*\*\)\n/m, '');
@@ -122,20 +66,50 @@ export function toAssembly(code, id, name) {
 // Ajoute des pièces (« let id = def in ») devant l'assemblage, et leurs noms à sa liste.
 export function addParts(code, defs) {
   const c = assemblyCall(code); if (!c?.parts) return null;
-  const empty = !c.partIds.length;
-  return [{ from: c.line, to: c.line, insert: defs.map((d) => `  let ${d.id} = ${d.def} in\n`).join('') },
-    { from: empty ? c.parts.from + 1 : c.partIds.at(-1).to, to: empty ? c.parts.to - 1 : c.partIds.at(-1).to, insert: empty ? ` ${defs.map((d) => d.id).join('; ')} ` : defs.map((d) => `; ${d.id}`).join('') }];
+  const empty = !c.partIds.length, own = c.indent != null, last = c.partIds.at(-1);
+  return [{ from: c.line, to: c.line, insert: own ? defs.map((d) => `${c.indent}let ${d.id} = ${d.def} in\n`).join('') : `${defs.map((d) => `let ${d.id} = ${d.def} in`).join(' ')} ` },
+    { from: empty ? c.parts.from + 1 : last.to, to: empty ? c.parts.to - 1 : last.to, insert: empty ? ` ${defs.map((d) => d.id).join('; ')} ` : defs.map((d) => `; ${d.id}`).join('') }];
+}
+// « Assembly.make », dont les pièces ne se lisent que dans les liaisons → « Assembly.assemble », qui en a la liste, pour
+// en ajouter une. { changes } ou { error }.
+export function listParts(code) {
+  const c = assemblyCall(code); if (!c) return { error: 'La liste des pièces ou des liaisons est calculée : ajoutez la pièce dans le code.' };
+  if (c.parts) return { changes: [] };
+  if (c.loops) return { error: 'Assemblage écrit avec Assembly.make et ~loops : ajoutez la pièce dans le code.' };
+  const js = c.jointItems.map((it) => parseJoint(it.text)), g = c.ground && code.slice(c.ground.from, c.ground.to);
+  if (js.includes(null) || !/^[a-z_][\w']*$/.test(g ?? '')) return { error: 'Assemblage écrit avec Assembly.make, dont une liaison est calculée : ajoutez la pièce dans le code.' };
+  return { changes: [{ from: c.name.from, to: c.name.to, insert: 'assemble' }, { from: c.joints.start, to: c.joints.start, insert: `[ ${[...new Set([g, ...js.flatMap((j) => [j.a, j.b])])].join('; ')} ] ` }] };
 }
 // Ajoute des liaisons à la fin de la liste, une par ligne.
 export function addJoints(code, js) {
   const c = assemblyCall(code); if (!c || !js.length) return [];
-  const last = c.jointItems.at(-1), col = c.joints.from + 2 - (code.lastIndexOf('\n', c.joints.from) + 1), sep = `;\n${' '.repeat(col)}`;
+  const last = c.jointItems[c.nJoints - 1]?.slot, col = c.joints.from + 2 - (code.lastIndexOf('\n', c.joints.from) + 1), sep = `;\n${' '.repeat(col)}`;
   return last ? [{ from: last.to, to: last.to, insert: js.map((j) => sep + j).join('') }] : [{ from: c.joints.from + 1, to: c.joints.to - 1, insert: ` ${js.join(sep)} ` }];
 }
-export function removeItem(code, items, k) { // élément k d'une liste, avec son « ; »
-  const it = items[k];
-  return items.length === 1 ? { from: it.from, to: it.to, insert: '' } : k + 1 < items.length ? { from: it.from, to: items[k + 1].from, insert: '' } : { from: items[k - 1].to, to: it.to, insert: '' };
+// Retire des éléments d'une liste (gone : rangs), avec leur « ; » ; les autres ne bougent pas.
+export function removeItems(code, items, gone) {
+  const kept = items.map((_, k) => k).filter((k) => !gone.includes(k));
+  if (!kept.length) return items.length ? [{ from: items[0].from, to: items.at(-1).to, insert: '' }] : [];
+  return gone.map((k) => (k > kept.at(-1) ? { from: items[k - 1].to, to: items[k].to, insert: '' } : { from: items[k].from, to: skipSpace(code, code.indexOf(';', skipBlank(code, items[k].to)) + 1), insert: '' })); // un commentaire qui suit parle du prochain
 }
+// Retire les liaisons de ces rangs (jointItems) : de leur liste, et le let qui les nommait s'il ne sert plus.
+export function dropJoints(code, c, gone) {
+  const [main, loops] = [c.jointItems.slice(0, c.nJoints), c.jointItems.slice(c.nJoints)], slots = (l) => l.map((x) => x.slot);
+  const lists = [...removeItems(code, slots(main), gone.filter((k) => k < c.nJoints)), ...removeItems(code, slots(loops), gone.filter((k) => k >= c.nJoints).map((k) => k - c.nJoints))];
+  const named = gone.map((k) => c.jointItems[k].binding).filter((b) => b && uses(code, b.id, [b, ...gone.map((k) => c.jointItems[k].slot)]) === 0);
+  return [...lists, ...named.map((b) => dropBinding(code, b))];
+}
+// Emplois d'un nom hors de ces étendues (chaînes et commentaires sautés).
+function uses(code, id, out) { const w = words(code); return w.filter((x, i) => x.t === id && x.i !== out[0].nameAt && !['~', '?'].includes(w[i - 1]?.t) && w[i - 1]?.t !== '.' && !out.some((r) => x.i >= r.from && x.i < r.to)).length; }
+// Ôte une liaison « let x = … in », ou sa part d'un « let … and … » ; la ligne entière si elle y est seule.
+export function dropBinding(code, b) {
+  const { items, to } = b.group, k = items.indexOf(b);
+  const back = (i) => { while (/\s/.test(code[i - 1])) i--; return i; };
+  if (items.length > 1) return k ? { from: back(b.start), to: b.to, insert: '' } : { from: b.nameAt, to: items[1].nameAt, insert: '' };
+  const line = code.lastIndexOf('\n', b.start - 1) + 1, own = !code.slice(line, b.start).trim(), nl = /^[ \t]*\n/.exec(code.slice(to));
+  return { from: own && nl ? line : b.start, to: own && nl ? to + nl[0].length : skipSpace(code, to), insert: '' };
+}
+const skipSpace = (code, i) => { while (/\s/.test(code[i] ?? '')) i++; return i; };
 // Pièces d'une liaison « en place » : leur position dessinée (~at) fait partie de la liaison.
 export const seated = (code) => new Set((assemblyCall(code)?.jointItems ?? []).map((it) => parseJoint(it.text)).filter((j) => j?.here).flatMap((j) => [j.a, j.b]));
 // Argument ~stages de l'assemblage, quelle que soit l'écriture des pièces et des liaisons (« Part.[ … ] »).
@@ -176,13 +150,10 @@ function relinkCouplings(code, to) {
   if (gone.length === items.length) return [{ from: s, to: g.to, insert: '' }];
   return [{ from: g.from, to: g.to, insert: `[ ${items.filter((_, k) => !gone.includes(k)).map((it) => applyChanges(it.text, out.filter((x) => x.from >= it.from && x.to <= it.to).map((x) => ({ ...x, from: x.from - it.from, to: x.to - it.from })))).join('; ')} ]` }];
 }
-// Coordonnées d'une liaison : son nom suivi de ces suffixes (comme Cad_mech.Joint).
-const SUFFIXES = { fixed: [], cylindrical: ['', '.z'], pin_slot: ['', '.x'], planar: ['', '.x', '.y'], ball: ['', '.x', '.y'] };
-export const coordNames = (j) => (SUFFIXES[j.kind] ?? ['']).map((s) => j.name + s);
-// Suivi des coordonnées quand la liaison [old] devient [now] (null : supprimée).
-export const follow = (old, now) => (n) => { const k = coordNames(old).indexOf(n); if (k < 0) return n; const x = now && now.name + n.slice(old.name.length); return x != null && coordNames(now).includes(x) ? x : null; };
-// Argument étiqueté d'une définition : remplacé, ou ajouté juste après Part.make / Part.copy.
-export const setArg = (d, arg, label, text) => (arg ? { from: arg.from, to: arg.to, insert: arg.punned ? `${label}:${text}` : text } : { from: d.head, to: d.head, insert: ` ~${label}:${text}` });
+// Argument étiqueté d'une définition : remplacé, ou ajouté juste après Part.make / Part.copy. Pièce rendue par une
+// fonction (« mur "est" 40. ») : « Part.copy ~color:… "est" (mur "est" 40.) », même solide et mêmes ports.
+export const setArg = (d, arg, label, text) => (arg ? { from: arg.from, to: arg.to, insert: arg.punned ? `${label}:${text}` : text }
+  : d.kind === 'call' ? { from: d.from, to: d.end, insert: `Part.copy ~${label}:${text} ${JSON.stringify(d.name)} (${d.text})` } : { from: d.head, to: d.head, insert: ` ~${label}:${text}` });
 // Étapes (parmi names) dont dépend le solide de la pièce d, où qu'elles soient écrites avant elle.
 export function stepsOf(code, d, names) {
   const own = original(partDefs(code), d), before = code.slice(0, own.start), seen = new Set(), todo = [own.valueText];
@@ -211,14 +182,15 @@ const DRAWN = '(Geom.Frame.flip Geom.Frame.world)'; // z vers le bas : comme des
 // Port d'expression [expr] sur la pièce [id] : un port identique est repris, sinon il est ajouté
 // à l'original (les ports d'une copie sont les siens). → { name, change }
 export function portFor(code, id, expr, wanted) {
-  const defs = partDefs(code), d = original(defs, defs.find((x) => x.id === id)); if (!d) return null;
+  const defs = partDefs(code), d = original(defs, defs.find((x) => x.id === id)); if (d?.kind !== 'make') return null; // ports faits par une fonction
   const same = d.ports.find((p) => p.expr.replace(/\s+/g, ' ') === expr.replace(/\s+/g, ' ')); if (same) return { name: same.name, change: null };
   let name = wanted, n = 2; while (d.ports.some((p) => p.name === name)) name = `${wanted}_${n++}`;
-  const item = `(${JSON.stringify(name)}, ${expr})`, last = d.portsArg && listItems(code, d.portsArg.from, d.portsArg.to).at(-1);
+  const item = `(${JSON.stringify(name)}, ${expr})`, list = d.portsArg && !d.portsArg.punned && code[d.portsArg.from] === '[', last = list && listItems(code, d.portsArg.from, d.portsArg.to).at(-1);
   if (d.portsArg?.punned) return { name, change: { from: d.portsArg.to, to: d.portsArg.to, insert: `:(${item} :: ports)` } };
   if (last) return { name, change: { from: last.to, to: last.to, insert: `;\n${d.indent}      ${item}` } };
-  if (d.portsArg) return { name, change: { from: d.portsArg.from, to: d.portsArg.to, insert: `[ ${item} ]` } };
-  return { name, change: { from: d.end, to: d.end, insert: `\n${d.indent}    ~ports:[ ${item} ]` } };
+  if (list) return { name, change: { from: d.portsArg.from, to: d.portsArg.to, insert: `[ ${item} ]` } };
+  if (d.portsArg) return { name, change: { from: d.portsArg.from, to: d.portsArg.to, insert: `(${item} :: ${code.slice(d.portsArg.from, d.portsArg.to)})` } }; // liste calculée
+  return d.value?.to > d.head && d.valueText[0] === '(' && d.value.to === d.end && code[d.value.from] !== '(' ? { name, change: { from: d.head, to: d.head, insert: ` ~ports:[ ${item} ]` } } : { name, change: { from: d.end, to: d.end, insert: `\n${d.indent}    ~ports:[ ${item} ]` } };
 }
 // Étendue des étapes d'une pièce : les lignes entre la définition de pièce précédente (ou le
 // début de model) et la sienne.
@@ -226,17 +198,21 @@ export function regionOf(code, d) {
   const defs = partDefs(code), prev = defs.filter((x) => x.start < d.start).at(-1), m = /^let model\b[^\n]*=\s*\n/m.exec(code);
   return { from: prev ? code.indexOf('\n', prev.end) + 1 : m ? m.index + m[0].length : 0, to: d.start };
 }
-// Retire une pièce : sa définition, ses étapes (les paramètres restent), son nom dans la liste,
-// ses liaisons. Refus si une autre pièce en est la copie ou si une autre utilise ses étapes.
+// Retire une pièce : sa définition, ses étapes qui ne servent qu'à elle (les paramètres restent), son nom dans la
+// liste, ses liaisons. Refus si une autre pièce en est la copie, ou si le code s'en sert autrement.
 export function removePart(code, id) {
-  const defs = partDefs(code), d = defs.find((x) => x.id === id), c = assemblyCall(code); if (!d || !c?.parts) return { error: 'Pièce introuvable dans le code.' };
-  if (c.partIds.length === 1) return { error: 'C’est la seule pièce du document.' };
+  const defs = partDefs(code), d = defs.find((x) => x.id === id), c = assemblyCall(code); if (!d || !c) return { error: 'Pièce introuvable dans le code.' };
+  if ((c.partIds ?? defs).length === 1) return { error: 'C’est la seule pièce du document.' };
   const cp = defs.find((x) => x.kind === 'copy' && x.valueText === id); if (cp) return { error: `« ${cp.name} » est une copie de « ${d.name} » : supprimez d’abord la copie.` };
-  const r = regionOf(code, d), text = code.slice(r.from, r.to), keepParams = text.split('\n').filter((l) => /^\s*let%param\b/.test(l)).map((l) => l + '\n').join('');
-  const names = [...text.matchAll(/\blet(?:%feat|%sketch)?\s+([a-z_][\w']*)\s*=/g)].map((m) => m[1]).filter((n) => /\d$/.test(n)), rest = code.slice(d.end);
-  const used = names.find((n) => new RegExp(`(?<![\\w'.~"])${n}(?![\\w'"])`).test(rest)); if (used) return { error: `« ${used} », étape de « ${d.name} », sert à une autre pièce.` };
-  const joints = c.jointItems.map((it) => ({ it, j: parseJoint(it.text) })), keep = joints.filter(({ j }) => !j || (j.a !== id && j.b !== id)).map(({ it }) => it.text);
-  const lost = joints.filter(({ j }) => j?.name && (j.a === id || j.b === id)).flatMap(({ j }) => coordNames(j));
-  const col = ' '.repeat(c.joints.from + 2 - (code.lastIndexOf('\n', c.joints.from) + 1)), k = c.partIds.findIndex((x) => x.text === id);
-  return { changes: [{ from: r.from, to: code.indexOf('\n', d.end) + 1, insert: keepParams }, ...(k >= 0 ? [removeItem(code, c.partIds, k)] : []), { from: c.joints.from, to: c.joints.to, insert: keep.length ? `[ ${keep.join(`;\n${col}`)} ]` : '[]' }, ...relink(code, (n) => (lost.includes(n) ? null : n))], joints: joints.length - keep.length };
+  if (c.ground && code.slice(c.ground.from, c.ground.to) === id) { if (!c.parts) return { error: `« ${d.name} » est la pièce fixe : rendez-en d’abord une autre fixe.` }; }
+  const joints = c.jointItems.map((it) => parseJoint(it.text)), gone = joints.map((j, k) => (j && (j.a === id || j.b === id) ? k : -1)).filter((k) => k >= 0);
+  const k = c.partIds?.findIndex((x) => x.text === id) ?? -1, slot = k >= 0 ? [c.partIds[k]] : [], ground = c.ground && code.slice(c.ground.from, c.ground.to) === id ? [c.ground] : [];
+  // Étapes de la pièce : celles de sa région dont plus rien ne se sert, de proche en proche.
+  const r = regionOf(code, d), mine = [...new Set(bindings(code).filter((b) => b.group.to != null && b.start >= r.from && b.start < d.start && b.group.to <= d.from && b.ext !== 'param').map((b) => b.group))].filter((g, _, all) => !all.some((h) => h !== g && h.from < g.from && h.to >= g.to));
+  const cutJoints = gone.map((q) => c.jointItems[q].binding ?? c.jointItems[q].slot), out = [{ nameAt: d.binding.nameAt, from: d.from, to: d.end }, ...slot, ...ground, ...gone.map((q) => c.jointItems[q].slot), ...cutJoints];
+  const left = uses(code, id, out); if (left) return { error: `« ${d.name} » sert encore ailleurs dans le code (${id}) : supprimez-la dans le code.` };
+  let steps = mine; for (;;) { const spans = [...out, ...steps.map((g) => ({ from: g.from, to: g.to }))], keep = steps.filter((g) => g.items.every((b) => uses(code, b.id, [{ ...b }, ...spans]) === 0)); if (keep.length === steps.length) break; steps = keep; }
+  const lost = gone.filter((q) => joints[q].name).flatMap((q) => coordNames(joints[q]));
+  return { changes: [...steps.map((g) => dropBinding(code, g.items.length > 1 ? { ...g.items[0], group: { ...g, items: [g.items[0]] } } : g.items[0])), dropBinding(code, d.binding), ...(k >= 0 ? removeItems(code, c.partIds, [k]) : []),
+    ...ground.map((g) => ({ from: g.start - (code[g.start - 1] === ' ' ? 1 : 0), to: g.to, insert: '' })), ...dropJoints(code, c, gone), ...relink(code, (n) => (lost.includes(n) ? null : n))], joints: gone.length };
 }
