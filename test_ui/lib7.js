@@ -158,7 +158,9 @@ export async function reprendre(page, name) {
 }
 
 // Attend que la vue soit immobile (rotation du cube, amorti) : comme on attend pour viser.
+// Le code évalué d'abord : le premier corps recadre la vue en arrivant, un clic visé avant tomberait à côté.
 export async function settle(page) {
+  await expect.poll(() => page.evaluate(() => window.camlcadView.upToDate()), { timeout: 60000 }).toBe(true);
   await page.evaluate(async () => {
     const v = window.camlcadView, frame = () => new Promise((r) => requestAnimationFrame(r)); let last = '', same = 0;
     for (let n = 0; n < 400 && same < 3; n++) { await frame(); const c = v.camera, k = [...c.position.toArray(), ...c.quaternion.toArray()].map((x) => x.toFixed(4)).join(); same = !v.anim && k === last ? same + 1 : 0; last = k; }
