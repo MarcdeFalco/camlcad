@@ -22,6 +22,8 @@ type t = {
   plus : bool;
   returned : bool;
   opened_syntax : bool;
+  opened_sketch : bool;
+  bound : string list;
   tail : tail;
   entities : sort -> entity array;
   lists : items list;
@@ -130,6 +132,39 @@ let applied e =
   | Pexp_apply ({ pexp_desc = Pexp_ident { txt; loc }; _ }, args) -> Option.map (fun n -> (n, (range loc).s, args)) (last_name txt)
   | _ -> None
 
+(* La même, « f @@ x » et « x |> f » compris : le dernier argument est ailleurs, l'appel n'a pas de
+   place d'un seul tenant. *)
+let rec called e =
+  match e.pexp_desc with
+  | Pexp_apply ({ pexp_desc = Pexp_ident { txt = Lident (("@@" | "|>") as op); _ }; _ }, [ (_, a); (_, b) ]) -> (
+      let f, x = if op = "@@" then (a, b) else (b, a) in
+      match f.pexp_desc with
+      | Pexp_ident { txt; _ } -> Option.map (fun n -> (n, [ (Nolabel, x) ])) (last_name txt)
+      | _ -> Option.map (fun (n, args) -> (n, args @ [ (Nolabel, x) ])) (called f))
+  | _ -> Option.map (fun (n, _, args) -> (n, args)) (applied e)
+
+(* Noms du module [Sketch] : « module S = Sketch ». *)
+let sketch_names structure =
+  let names = ref [ "Sketch" ] in
+  let it =
+    object (self)
+      inherit Ast_traverse.iter as super
+      method private add n m =
+        match (n, m.pmod_desc) with
+        | Some n, Pmod_ident { txt; _ } when (match last_name txt with Some x -> List.mem x !names | None -> false) -> names := n :: !names
+        | _ -> ()
+      method! module_binding b = self#add b.pmb_name.txt b.pmb_expr; super#module_binding b
+      method! expression e =
+        (match e.pexp_desc with Pexp_letmodule (n, m, _) -> self#add n.txt m | _ -> ());
+        super#expression e
+    end
+  in
+  it#structure structure;
+  !names
+
+let opens names (o : open_declaration) =
+  match o.popen_expr.pmod_desc with Pmod_ident { txt; _ } -> (match last_name txt with Some n -> List.mem n names | None -> false) | _ -> false
+
 let plain args = List.filter_map (function Nolabel, a -> Some a | _ -> None) args
 
 let rec list_items e =
@@ -148,15 +183,15 @@ let token tokens ~from ~txt =
 
 (* Listes de contraintes de l'argument de [constrain] : les littérales, et au plus un morceau
    calculé, dont le nombre d'éléments se déduit du total. *)
-let lists tokens ~from ~(made : D.mark) e =
+let lists tokens ~names ~opened ~from ~(made : D.mark) e =
   let rec parts opened e =
     match (e.pexp_desc, list_items e) with
     | _, Some l -> [ `List (e, opened, l) ]
-    | Pexp_open ({ popen_expr = { pmod_desc = Pmod_ident { txt; _ }; _ }; _ }, b), _ when last_name txt = Some "Sketch" -> parts true b
+    | Pexp_open (o, b), _ when opens names o -> parts true b
     | Pexp_apply ({ pexp_desc = Pexp_ident { txt = Lident "@"; _ }; _ }, [ (_, a); (_, b) ]), _ -> parts opened a @ parts opened b
     | _ -> [ `Other ]
   in
-  let ps = parts false e in
+  let ps = parts opened e in
   let known = List.fold_left (fun n -> function `List (_, _, l) -> n + List.length l | `Other -> n) 0 ps in
   let others = List.length (List.filter (( = ) `Other) (List.map (function `Other -> `Other | `List _ -> `List) ps)) in
   let total = made.last.k - made.first.k in
@@ -182,18 +217,18 @@ let rec region ~name (e : expression) (d : D.region) =
   let leaf readable = Leaf { shape = d; at; readable } in
   let ident sort i x = match x.pexp_desc with Pexp_ident { txt = Lident n; _ } -> name sort i = Some n | _ -> false in
   let infix a = match e.pexp_desc with Pexp_apply (f, _) -> (of_exp f).s >= (of_exp a).e | _ -> false in
-  match (applied e, d) with
-  | Some ("+", _, [ (_, a); (_, b) ]), Union (x, y) when infix a -> Sum { plus = true; l = region ~name a x; r = region ~name b y; at }
-  | Some ("-", _, [ (_, a); (_, b) ]), Diff (x, y) when infix a -> Sum { plus = false; l = region ~name a x; r = region ~name b y; at }
-  | Some ("disk", _, [ (_, x) ]), Disk i -> leaf (ident Circle i x)
-  | Some ("oval", _, [ (_, x) ]), Oval i -> leaf (ident Ellipse i x)
-  | Some ("loop", _, [ (_, x) ]), Path l -> leaf (Option.bind (list_items x) names <> None && List.length l = List.length (Option.get (list_items x)))
-  | Some ("path", _, [ (_, x) ]), Path _ -> leaf (list_items x <> None)
+  match (called e, d) with
+  | Some ("+", [ (_, a); (_, b) ]), Union (x, y) when infix a -> Sum { plus = true; l = region ~name a x; r = region ~name b y; at }
+  | Some ("-", [ (_, a); (_, b) ]), Diff (x, y) when infix a -> Sum { plus = false; l = region ~name a x; r = region ~name b y; at }
+  | Some ("disk", [ (_, x) ]), Disk i -> leaf (ident Circle i x)
+  | Some ("oval", [ (_, x) ]), Oval i -> leaf (ident Ellipse i x)
+  | Some ("loop", [ (_, x) ]), Path l -> leaf (Option.bind (list_items x) names <> None && List.length l = List.length (Option.get (list_items x)))
+  | Some ("path", [ (_, x) ]), Path _ -> leaf (list_items x <> None)
   | _ -> leaf false
 
-let rec undress e =
+let rec undress names e =
   match e.pexp_desc with
-  | Pexp_open ({ popen_expr = { pmod_desc = Pmod_ident { txt; _ }; _ }; _ }, b) when last_name txt = Some "Sketch" -> (fst (undress b), Some b)
+  | Pexp_open (o, b) when opens names o -> (fst (undress names b), Some b)
   | _ -> (e, None)
 
 let read code (info : Cad.Doc.sketch_info) =
@@ -208,6 +243,7 @@ let read code (info : Cad.Doc.sketch_info) =
       | None -> Error (Printf.sprintf "« %s » n'est pas dans ce code" info.s_name)
       | Some (root, owner) ->
           let gs, tail = spine root in
+          let modules = sketch_names structure in
           let mark b = match List.filter (fun m -> at m = Some (of_exp b.pbop_exp).s) drawn.marks with [ m ] -> Some m | _ -> None in
           let binding b =
             { keyword = range b.pbop_op.loc; pattern = range b.pbop_pat.ppat_loc; exp = of_exp b.pbop_exp; made = mark b }
@@ -264,23 +300,24 @@ let read code (info : Cad.Doc.sketch_info) =
                  (fun gi g ->
                    List.filter_map
                      (fun b ->
-                       match (applied b.pbop_exp, mark b) with
-                       | Some ("constrain", _, [ (_, e) ]), Some m -> Some (gi, m, e)
+                       let e, inner = undress modules b.pbop_exp in
+                       match (called e, mark b) with
+                       | Some ("constrain", [ (_, e) ]), Some m -> Some (gi, m, e, inner <> None)
                        | _ -> None)
                      g)
                  gs)
           in
           let plus = match List.rev gs with (b :: _) :: _ -> b.pbop_op.txt = "let+" | _ -> false in
           let tail, returned =
-            match applied tail with
-            | Some ("return", _, [ (_, e) ]) when not plus -> (e, true)
+            match called tail with
+            | Some ("return", [ (_, e) ]) when not plus -> (e, true)
             | _ -> (tail, false)
           in
           let rec under e = match e.pexp_desc with Pexp_let (_, _, b) -> under b | _ -> e in
           let tail_ =
             if plus || returned then
               let tail = under tail in
-              let body, inner = undress tail in
+              let body, inner = undress modules tail in
               let name s i = (entities s).(i).name in
               Pure { expr = of_exp tail; region = region ~name body drawn.region; inner = Option.map of_exp inner }
             else Monadic (of_exp tail)
@@ -290,15 +327,15 @@ let read code (info : Cad.Doc.sketch_info) =
             let rec blank i = if i < start && code.[i] = ' ' then blank (i + 1) else i in
             String.sub code bol (blank bol - bol)
           in
-          let opened_syntax =
+          (* « let open … in » autour de l'esquisse. *)
+          let under f =
             let ok = ref false in
             let it =
               object
                 inherit Ast_traverse.iter as super
                 method! expression e =
                   (match e.pexp_desc with
-                  | Pexp_open ({ popen_expr = { pmod_desc = Pmod_ident { txt; _ }; _ }; _ }, b) when is_syntax txt ->
-                      if (of_exp b).s <= start && start < (of_exp b).e then ok := true
+                  | Pexp_open (o, b) when f o -> if (of_exp b).s <= start && start < (of_exp b).e then ok := true
                   | _ -> ());
                   super#expression e
               end
@@ -307,9 +344,11 @@ let read code (info : Cad.Doc.sketch_info) =
             !ok
           in
           Ok
-            { code; tokens; start; stop = (of_exp root).e; indent; groups; plus; returned; opened_syntax; tail = tail_; entities;
-              lists = List.concat_map (fun (from, made, e) -> lists tokens ~from ~made e) constrains;
-              constrain = (match List.rev constrains with (g, _, e) :: _ -> Some (g, of_exp e) | [] -> None);
+            { code; tokens; start; stop = (of_exp root).e; indent; groups; plus; returned;
+              opened_syntax = groups <> [||] || under (fun o -> match o.popen_expr.pmod_desc with Pmod_ident { txt; _ } -> is_syntax txt | _ -> false);
+              opened_sketch = under (opens modules); tail = tail_; entities; bound;
+              lists = List.concat_map (fun (from, made, e, opened) -> lists tokens ~names:modules ~opened ~from ~made e) constrains;
+              constrain = (match List.rev constrains with (g, _, e, _) :: _ -> Some (g, of_exp e) | [] -> None);
               scope = variables structure ~before:start; owner; drawn })
 
 let argument t k =

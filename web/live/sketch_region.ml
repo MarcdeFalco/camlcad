@@ -72,8 +72,7 @@ let edit (t : Sketch_source.t) (d : Desc.t) ~guides ~origin ~name ~taken ~fresh 
             let near = function _, D.Path q -> List.exists (fun i -> List.mem i (old_points p)) (new_points q) | _ -> false in
             match pull near with
             | Some (_, g) ->
-                let txt = text t l.at in
-                add l.at.s l.at.e (show ~q:(if String.length txt > 7 && String.sub txt 0 7 = "Sketch." then "Sketch." else "") g);
+                add l.at.s l.at.e (show ~q:(qualifier (text t l.at)) g);
                 false
             | None -> true)
         | _ -> true)
@@ -115,7 +114,14 @@ let edit (t : Sketch_source.t) (d : Desc.t) ~guides ~origin ~name ~taken ~fresh 
                 add expr.s expr.s (sp "%slet %s = " l base);
                 add expr.e expr.e (sp " in%sSketch.(%s%s)%s" ind base (suffix ~q:"") r)
             | _, Some r -> add r.e r.e (suffix ~q:"")
-            | Sum _, None -> add expr.e expr.e (suffix ~q:"")
-            | Leaf _, None -> add expr.s expr.s "Sketch.("; add expr.e expr.e (suffix ~q:"" ^ ")")))
+            | Sum { l; at; _ }, None ->
+                (* « return (a - b) » : dans les parenthèses. *)
+                let e = if (node_at l).s > at.s && t.code.[at.e - 1] = ')' then expr.e - 1 else expr.e in
+                add e e (suffix ~q:"")
+            | Leaf { at; _ }, None ->
+                (* « loop @@ [ … ] » : lié moins fort que « - ». *)
+                let loose = Array.exists (fun (k : Cad.Ml_lex.tok) -> k.s >= at.s && k.e <= at.e && List.mem k.txt [ "@@"; "|>"; "@" ]) t.tokens in
+                add expr.s expr.s (if loose then "Sketch.((" else "Sketch.(");
+                add expr.e expr.e ((if loose then ")" else "") ^ suffix ~q:"" ^ ")")))
   | Monadic _ -> ());
   { added = !left; base = base_name; suffix }

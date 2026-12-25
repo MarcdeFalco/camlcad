@@ -47,7 +47,11 @@ let rewrite (t : Sketch_source.t) ch ~all_starts =
   (* Noms *)
   let taken = Hashtbl.create 64 in
   Array.iter (fun (k : Cad.Ml_lex.tok) -> if k.s >= t.start && k.s < t.stop then Hashtbl.replace taken k.txt ()) t.tokens;
-  let fresh base = 
+  (* Un nom neuf ne masque pas un paramètre dont une cote se sert. *)
+  List.iter
+    (fun (c : Desc.constr) -> Option.iter (fun e -> Array.iter (fun (k : Cad.Ml_lex.tok) -> Hashtbl.replace taken k.txt ()) (Cad.Ml_lex.tokens e)) c.expr)
+    d.constraints;
+  let fresh base =
     let rec go k = let n = base ^ string_of_int k in if Hashtbl.mem taken n then go (k + 1) else (Hashtbl.replace taken n (); n) in
     go
   in
@@ -167,12 +171,17 @@ let rewrite (t : Sketch_source.t) ch ~all_starts =
   in
   let holds = Array.make (Array.length old.constraints) false in
   let wrap e = if String.length e > 0 && String.for_all (fun c -> Cad.Ml_lex.is_ident c || c = '.') e then e else "(" ^ e ^ ")" in
-  let in_scope e =
+  let in_scope ~opened e =
     let toks = Cad.Ml_lex.tokens e in
     Array.iteri
       (fun i (k : Cad.Ml_lex.tok) ->
         let field = i > 0 && toks.(i - 1).txt = "." and modul = i + 1 < Array.length toks && toks.(i + 1).txt = "." in
-        if k.k = Ident && (not field) && (not modul) && k.txt <> "float" && k.txt.[0] = Char.lowercase_ascii k.txt.[0] && not (List.mem k.txt t.scope) then
+        let name = k.k = Ident && (not field) && (not modul) && k.txt <> "float" && k.txt.[0] = Char.lowercase_ascii k.txt.[0] in
+        if name && List.mem k.txt t.bound then
+          refuse "« %s » est aussi un nom de cette esquisse, qui le masque : renommez l'un des deux dans le code, ou mettez un nombre" k.txt;
+        if name && (opened || t.opened_sketch) && List.mem k.txt Desc.reserved then
+          refuse "« %s » est aussi une fonction de Sketch, qui le masque ici : renommez-le dans le code, ou mettez un nombre" k.txt;
+        if name && not (List.mem k.txt t.scope) then
           refuse "« %s » n'est pas connu là où cette esquisse est écrite%s : passez-le en argument, ou mettez un nombre" k.txt
             (match t.owner with Some f -> Printf.sprintf " (« %s »)" f | None -> ""))
       toks;
@@ -186,10 +195,10 @@ let rewrite (t : Sketch_source.t) ch ~all_starts =
         (match Ppxlib.Parse.expression (Lexing.from_string inner) with _ -> String.trim inner | exception _ -> s)
     | _ | (exception _) -> s
   in
-  let put_value (c : Desc.constr) = match (c.expr, c.value) with Some e, _ -> wrap (in_scope e) | None, Some v -> Desc.dim v | None, None -> "" in
+  let put_value ~opened (c : Desc.constr) = match (c.expr, c.value) with Some e, _ -> wrap (in_scope ~opened e) | None, Some v -> Desc.dim v | None, None -> "" in
   let write opened (c : Desc.constr) =
     let args = List.map2 name (sorts_of c.kind) c.refs in
-    let v = put_value c in
+    let v = put_value ~opened c in
     (if opened then "" else "Sketch.") ^ String.concat " " ((c.kind :: args) @ if v = "" then [] else [ v ])
   in
   List.iteri
@@ -207,7 +216,7 @@ let rewrite (t : Sketch_source.t) ch ~all_starts =
                 let txt = strip (text t r) in
                 let literal = match float_of_string_opt txt with Some _ -> true | None -> false in
                 let changed = match c.expr with Some e -> strip e <> txt | None -> (not literal) || Float.abs (v -. v0) > 1e-9 in
-                if changed then add r.s r.e (put_value c)
+                if changed then add r.s r.e (put_value ~opened:(match list_of k with Some l -> l.opened | None -> false) c)
             | Some v, Some v0, None when Float.abs (v -. v0) > 1e-9 || c.expr <> None ->
                 refuse "cette cote vient du code, sans nombre à elle : elle se modifie dans le code"
             | _ -> ()

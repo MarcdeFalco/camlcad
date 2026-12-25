@@ -33,6 +33,9 @@ type sort = Sp | Sl | Sc | Sa | Se  (** point, ligne, cercle, arc, ellipse *)
 val signature : string -> (sort list * bool) option
 (** Références attendues par une sorte de contrainte, et si elle porte une valeur. *)
 
+val reserved : string list
+(** Valeurs de [Sketch] : sous [Sketch.\[ … \]], ces noms ne désignent plus un paramètre. *)
+
 type item = Drawn.item = P of int | A of int | Rev of int | S of int list
 (** Élément d'une boucle : point, arc parcouru de son début à sa fin, ou à l'envers, ou
     courbe lisse par des points ([Sketch.spline]). *)

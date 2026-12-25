@@ -159,6 +159,82 @@ let model =
   Doc.return s
 |}
 
+(* Paramètres nommés comme un point du code, comme les éléments que l'éditeur ajoute, ou comme une
+   fonction de Sketch. *)
+let masques = {|open Cad
+
+let model =
+  let%param a = 40. in
+  let%param c0 = 5. in
+  let%param p4 = 6. in
+  let%param angle = 30. in
+  let%sketch p =
+    let open Sketch.Syntax in
+    let* a = Sketch.point ~fixed:true 0. 0. and* b = Sketch.point 40. 0. and* c = Sketch.point 40. 20. and* d = Sketch.point 0. 20. in
+    let* ab = Sketch.line a b and* bc = Sketch.line b c and* cd = Sketch.line c d and* da = Sketch.line d a in
+    let+ () = Sketch.constrain Sketch.[ horizontal ab; vertical bc; horizontal cd; vertical da; length ab 40.; length bc 20. ] in
+    Sketch.loop [ a; b; c; d ]
+  in
+  let%feat s = Shape.extrude ~h:(a +. c0 +. p4 +. angle) p in
+  Doc.return s
+|}
+
+(* Sketch ouvert en entier, plusieurs listes de contraintes, région rendue entre parenthèses. *)
+let ouverte = {|open Cad
+
+let model =
+  let%sketch p =
+    let open Sketch in
+    let open Syntax in
+    let* o = point ~fixed:true 0. 0. in
+    let* b = point 40. 0. in
+    let* c = point 40. 20. in
+    let* bas = line o b in
+    let* droite = line b c in
+    let* () = constrain [ horizontal bas; vertical droite ] in
+    let* rond = circle b 4. in
+    let* () = constrain [ length bas 40.; length droite 20.; radius rond 4.; ] in
+    return (loop [ o; b; c ] + disk rond)
+  in
+  let%feat s = Shape.extrude ~h:3. p in
+  Doc.return s
+|}
+
+(* « @@ » et « |> » plutôt que des parenthèses. *)
+let operateurs = {|open Cad
+
+let model =
+  let%sketch p =
+    let open Sketch.Syntax in
+    let* o = Sketch.point ~fixed:true 0. 0. and* b = Sketch.point 40. 0. and* c = Sketch.point 20. 30. in
+    let* bas = Sketch.line o b in
+    let* () = Sketch.[ horizontal bas ] |> Sketch.constrain in
+    let+ () = Sketch.constrain @@ Sketch.[ length bas 40. (* base *) ] in
+    Sketch.loop @@ [ o; b; c ]
+  in
+  let%feat s = Shape.extrude ~h:3. p in
+  Doc.return s
+|}
+
+(* Le module sous un nom court. *)
+let renommee = {|open Cad
+module S = Sketch
+
+let model =
+  let%sketch p =
+    let open S.Syntax in
+    let* o = S.point ~fixed:true 0. 0. and* b = S.point 40. 0. and* c = S.point 20. 30. in
+    let* bas = S.line o b and* cote = S.line b c and* retour = S.line c o in
+    let* m = S.point 20. 10. in
+    let* rond = S.circle m 3. in
+    let* () = S.(constrain [ horizontal bas; length bas 40. ]) in
+    let+ () = S.constrain S.[ radius rond 3. ] in
+    S.(loop [ o; b; c ] - disk rond)
+  in
+  let%feat s = Shape.extrude ~h:3. p in
+  Doc.return s
+|}
+
 let all =
   [ ("retouchée", "contour", retouchee,
      [ ("cote 40 → 45", cote "length" 1 45.);
@@ -202,4 +278,22 @@ let all =
     ("récursive", "p", recursive,
      [ ("trou ajouté", disk 20. 10. 2.);
        ("cote d'un côté sans ligne", hold ~value:50. "length" [ 0 ]);
-       ("trou effacé", fun t -> erase ~circles:[ 1 ] t) ]) ]
+       ("trou effacé", fun t -> erase ~circles:[ 1 ] t) ]);
+    ("masqués", "p", masques,
+     [ ("rayon c0", fun t -> t |> disk 25. 8. 5. |> cote ~expr:"c0" "radius" 0 5.);
+       ("rayon p4", fun t -> t |> disk 25. 8. 6. |> cote ~expr:"p4" "radius" 0 6.);
+       ("cote a, qui est un point ici", cote ~expr:"a /. 2." "length" 0 20.);
+       ("cote angle, fonction de Sketch", cote ~expr:"angle" "length" 0 30.) ]);
+    ("ouverte", "p", ouverte,
+     [ ("trou ajouté", trou);
+       ("cote", cote "length" 0 50.);
+       ("rond effacé", fun t -> erase ~circles:[ 0 ] t) ]);
+    ("opérateurs", "p", operateurs,
+     [ ("trou ajouté", trou);
+       ("cote", cote "length" 0 50.);
+       ("contrainte ôtée", release "horizontal" 0) ]);
+    ("renommée", "p", renommee,
+     [ ("trou ajouté", trou);
+       ("cote", cote "length" 0 50.);
+       ("coin coupé", cut 1 0 1 (36., 0.) (38., 3.));
+       ("rond effacé", fun t -> erase ~circles:[ 0 ] t) ]) ]

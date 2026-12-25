@@ -79,8 +79,9 @@ let ext name one =
     (expand one)
 
 (* Sous « let open Sketch.Syntax in », chaque liaison note ce qu'elle crée ([Cad.Sketch.traced]) :
-   l'éditeur relie ainsi une ligne du dessin à sa ligne de code. *)
-let trace_sketches =
+   l'éditeur relie ainsi une ligne du dessin à sa ligne de code. [Sketch] se reconnaît aussi sous un
+   autre nom (« module S = Sketch ») et déjà ouvert (« let open Sketch in let open Syntax in »). *)
+let trace_sketches () =
   let traced (b : binding_op) =
     let loc = b.pbop_exp.pexp_loc in
     { b with pbop_exp = [%expr Cad.Sketch.traced [%e loc_expr loc] [%e b.pbop_exp]] }
@@ -90,27 +91,51 @@ let trace_sketches =
     | Pexp_letop { let_; ands; body } ->
         { e with pexp_desc = Pexp_letop { let_ = traced let_; ands = List.map traced ands; body = spine body } }
     | Pexp_let (r, vbs, body) -> { e with pexp_desc = Pexp_let (r, vbs, spine body) }
-    | Pexp_open (o, body) -> { e with pexp_desc = Pexp_open (o, spine body) }
+    | Pexp_letmodule (n, m, body) -> { e with pexp_desc = Pexp_letmodule (n, m, spine body) }
+    (* Un autre « let open … Syntax in » a déjà noté les siennes. *)
+    | Pexp_open (o, body) when not (is_syntax o) -> { e with pexp_desc = Pexp_open (o, spine body) }
     | Pexp_sequence (a, body) -> { e with pexp_desc = Pexp_sequence (a, spine body) }
     | _ -> e
-  in
-  let is_syntax = function
-    | Ldot (Lident "Sketch", "Syntax") | Ldot (Ldot (Lident "Cad", "Sketch"), "Syntax") -> true
-    | _ -> false
-  in
-  object
+  and is_syntax o = match o.popen_expr.pmod_desc with Pmod_ident { txt = Lident "Syntax" | Ldot (_, "Syntax"); _ } -> true | _ -> false in
+  object (self)
     inherit Ast_traverse.map as super
+    val mutable names = [ "Sketch" ] (* noms du module *)
+    val mutable opened = false (* « Syntax » seul est celui de Sketch *)
+
+    method private sketch = function Lident n -> List.mem n names | Ldot (Lident "Cad", "Sketch") -> true | _ -> false
+    method private syntax = function Ldot (m, "Syntax") -> self#sketch m | Lident "Syntax" -> opened | _ -> false
+    method private alias n m = match (n, m.pmod_desc) with Some n, Pmod_ident { txt; _ } when self#sketch txt -> names <- n :: names | Some n, _ -> names <- List.filter (( <> ) n) names | None, _ -> ()
+    method private enter m =
+      match m.pmod_desc with
+      | Pmod_ident { txt; _ } when self#sketch txt -> opened <- true
+      | Pmod_ident { txt = Lident "Doc" | Ldot (_, "Doc"); _ } -> opened <- false
+      | _ -> ()
+
+    method! structure_item i =
+      let i = super#structure_item i in
+      (match i.pstr_desc with
+      | Pstr_module { pmb_name = { txt; _ }; pmb_expr; _ } -> self#alias txt pmb_expr
+      | Pstr_open o -> self#enter o.popen_expr
+      | _ -> ());
+      i
 
     method! expression e =
+      let n = names and o = opened in
+      let own = match e.pexp_desc with Pexp_open ({ popen_expr = { pmod_desc = Pmod_ident { txt; _ }; _ }; _ }, _) -> self#syntax txt | _ -> false in
+      (match e.pexp_desc with
+      | Pexp_open (o, _) -> self#enter o.popen_expr
+      | Pexp_letmodule ({ txt; _ }, m, _) -> self#alias txt m
+      | _ -> ());
       let e = super#expression e in
+      names <- n;
+      opened <- o;
       match e.pexp_desc with
-      | Pexp_open (({ popen_expr = { pmod_desc = Pmod_ident { txt; _ }; _ }; _ } as o), body) when is_syntax txt ->
-          { e with pexp_desc = Pexp_open (o, spine body) }
+      | Pexp_open (o, body) when own -> { e with pexp_desc = Pexp_open (o, spine body) }
       | _ -> e
   end
 
 let () =
-  Driver.register_transformation "camlcad" ~impl:trace_sketches#structure
+  Driver.register_transformation "camlcad" ~impl:(fun s -> (trace_sketches ())#structure s)
     ~rules:
       [ Context_free.Rule.extension (ext "feat" feat_binding);
         Context_free.Rule.extension (ext "param" param_binding);

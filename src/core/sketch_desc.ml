@@ -14,6 +14,13 @@ type t = {
 (* Signature d'une contrainte : sortes des références et présence d'une valeur. *)
 type sort = Sp | Sl | Sc | Sa | Se
 
+let reserved =
+  [ "return"; "bind"; "map"; "point"; "line"; "circle"; "start_"; "end_"; "center"; "arc"; "arc_center"; "arc_start"; "arc_end"; "constrain"; "fix";
+    "coincident"; "horizontal"; "vertical"; "distance"; "length"; "equal_length"; "parallel"; "perpendicular"; "angle"; "on_line";
+    "point_line_distance"; "midpoint"; "radius"; "equal_radius"; "on_circle"; "tangent"; "concentric"; "arc_radius"; "tangent_arc";
+    "tangent_circle_arc"; "tangent_arcs"; "tangent_circles"; "symmetric"; "hdistance"; "vdistance"; "loop"; "disk"; "ellipse"; "oval"; "oval_arc";
+    "on_ellipse"; "tangent_ellipse"; "pt"; "along"; "back"; "spline"; "path"; "solve"; "pos"; "points"; "to_doc"; "drawn"; "traced" ]
+
 let signature = function
   | "horizontal" | "vertical" -> Some ([ Sl ], false)
   | "length" -> Some ([ Sl ], true)
@@ -225,8 +232,12 @@ let to_code ?(indent = 4) d =
   let pad = String.make indent ' ' in
   let b = Buffer.create 512 in
   let line fmt = Printf.ksprintf (fun s -> Buffer.add_string b (pad ^ s ^ "\n")) fmt in
-  let p i = Printf.sprintf "p%d" i and l i = Printf.sprintf "l%d" i and c i = Printf.sprintf "c%d" i in
-  let a i = Printf.sprintf "a%d" i in
+  (* Une cote peut citer un paramètre nommé comme un élément (« p1 ») ou comme une fonction de
+     [Sketch] (« angle ») : ni l'un ni l'autre ne doit le masquer. *)
+  let used = List.concat_map (fun k -> match k.expr with Some e -> Array.to_list (Array.map (fun (t : Ml_lex.tok) -> t.txt) (Ml_lex.tokens e)) | None -> []) d.constraints in
+  let masked = List.exists (fun n -> List.mem n used) reserved in
+  let name k i = let n = Printf.sprintf "%s%d" k i in if List.mem n used then n ^ "_" else n in
+  let p = name "p" and l = name "l" and c = name "c" and a = name "a" in
   line "let open Sketch.Syntax in";
   (* Listes longues découpées par paquets : le compilateur OCaml du navigateur (js_of_ocaml)
      déborde de sa pile sur une liste littérale ou une chaîne de and* d'une centaine d'éléments. *)
@@ -256,7 +267,7 @@ let to_code ?(indent = 4) d =
   group (Array.to_list (Array.mapi (fun i (k, r) -> Printf.sprintf "%s = Sketch.circle %s %s" (c i) (p k) (num r)) d.circles));
   let arcs f = List.filter_map Fun.id (Array.to_list (Array.mapi f d.arcs)) in
   group (arcs (fun i (k, s, e, on) -> if on = None then Some (Printf.sprintf "%s = Sketch.arc %s %s %s" (a i) (p k) (p s) (p e)) else None));
-  let e i = Printf.sprintf "e%d" i in
+  let e = name "e" in
   group (Array.to_list (Array.mapi (fun i (k, s, ry) -> Printf.sprintf "%s = Sketch.ellipse %s %s %s" (e i) (p k) (p s) (num ry)) d.ellipses));
   group (arcs (fun i (_, s, f, on) -> Option.map (fun o -> Printf.sprintf "%s = Sketch.oval_arc %s %s %s" (a i) (e o) (p s) (p f)) on));
   let ref_name kind i r =
@@ -277,7 +288,7 @@ let to_code ?(indent = 4) d =
         (fun i cs ->
           line "let%s () =" (if i = n - 1 then "+" else "*");
           line "  Sketch.constrain";
-          line "    Sketch.[ %s ]" (String.concat (";\n" ^ pad ^ "             ") (List.map constr cs));
+          line (if masked then "    [ Sketch.%s ]" else "    Sketch.[ %s ]") (String.concat (";\n" ^ pad ^ if masked then "      Sketch." else "             ") (List.map constr cs));
           line "in")
         parts);
   let loop ls =
