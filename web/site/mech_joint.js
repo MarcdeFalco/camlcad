@@ -18,8 +18,12 @@ const AXIAL = ['revolute', 'prismatic', 'screw', 'cylindrical']; // un axe : cel
 export function jointDialog(a, k = null) {
   const { dialogs: d, mech, snap } = a, code = a.code(), call = assemblyCall(code), parts = partsInCode(code, mech.state?.parts);
   if (!call && isAssembly(code)) { a.notify('La liste des liaisons est calculée : ajoutez la liaison dans le code.', true); return; }
-  if (!call || parts.length < 2) { a.notify('Il faut au moins deux composants à relier.', true); return; }
+  if (!call || (parts.length < 2 && k == null)) { a.notify('Il faut au moins deux composants à relier.', true); return; }
   const old = k == null ? null : parseJoint(call.jointItems[k].text);
+  // Pièce faite par une fonction (« let fixe = socle () in ») : le code ne dit pas son nom, le mécanisme évalué oui.
+  const link = old?.name && mech.state?.links.find((l) => l.name === old.name);
+  for (const [id, i] of link ? [[old.a, link.a], [old.b, link.b]] : []) { const p = mech.state.parts[i]; if (p && !parts.some((x) => x.id === id)) parts.push({ id, name: p.name, ports: p.ports.map((x) => x.name) }); }
+  if (old && [old.a, old.b].some((id) => !parts.some((x) => x.id === id))) { a.notify(`Liaison « ${old.name ?? ''} » : une de ses pièces est fabriquée par le code, elle se modifie dans le code.`, true); return; }
   const legacy = call.kind === 'make' && !old, first = legacy ? parts.filter((p) => p.ports.length) : [];
   // Une extrémité : pièce (identifiant), port nommé ou accroche cliquée.
   const S = { a: { id: old?.a ?? first[0]?.id ?? null, port: old?.pa ?? first[0]?.ports[0] ?? null, pick: null }, b: { id: old?.b ?? first[1]?.id ?? null, port: old?.pb ?? first[1]?.ports[0] ?? null, pick: null } };

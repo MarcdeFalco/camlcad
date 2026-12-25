@@ -4,7 +4,7 @@ import { evalExpr } from './expr.js'; import { namedValues } from './ocaml_value
 import { basePlanes, frameFromNumbers, facePlanes } from './planes.js';
 import { isolateHistory } from '@codemirror/commands';
 import { findSketch } from './sketch_parse.js';
-import { modelTail, letEnd } from './code_tail.js';
+import { modelTail, letEnd } from './code_tail.js'; import { unmask } from './open_names.js';
 
 // Chaque commande de l'éditeur est une étape d'annulation à part (même rapprochée de la précédente).
 export const step = isolateHistory.of('full');
@@ -29,8 +29,11 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     return { ...at, prev: name, lead: `${open}let* ${name} = ${doc.slice(e.from, e.to)} in\n` };
   };
   const noTarget = (what) => notify(component()?.error ?? `Je ne trouve pas la fin de « let model = … » ${what}.`, true);
-  // Écrit [ins] devant et remplace le résultat par [res], en une étape d'annulation.
-  const write = (t, ins, res) => {
+  // Noms de la personne que « Shape.( … ) » masquerait (étape nommée « cube ») : voir open_names.js.
+  const clear = (t, code) => { const r = unmask(view.state.doc.toString(), t.index, code); return r.lets.map((l) => `${t.indent || '  '}${l}\n`).join('') + r.text; };
+  // Écrit [code] devant et remplace le résultat par [res], en une étape d'annulation.
+  const write = (t, code, res) => {
+    const ins = clear(t, code);
     const text = t.own === false ? `\n${ins}${t.indent}` : ins; // fin de modèle sur la même ligne que ce qui précède
     beforeInsert();
     view.dispatch({ changes: res && t.lead ? [{ from: t.from, to: t.to, insert: `${t.lead}${ins}${t.indent}Doc.return ${res}` }]
@@ -45,12 +48,17 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     if (!t) { noTarget('où insérer la feature'); return; }
     let ins = code, res = feat;
     if (!/^(Shape\.)?empty$/.test(t.prev)) {
-      if (op === 'new') { beforeInsert(); newBody(code, { feat }); return; }
-      if (op === 'inlay') { beforeInsert(); newBody(code, { feat, inlay: { ...inlay, prev: t.prev, rest: `resultat${n}` } }); return; }
+      if (op === 'new') { beforeInsert(); newBody(clear(t, code), { feat }); return; }
+      if (op === 'inlay') { beforeInsert(); inlaid(t, code, feat, { ...inlay, rest: `resultat${n}` }); return; }
       res = `resultat${n}`;
       ins += `  let%feat ${res} = Shape.(${t.prev} ${{ join: '+', cut: '-', intersect: '*' }[op]} ${feat}) in\n`;
     }
     write(t, ins, res);
+  }
+  // La pièce creusée est citée dans deux « Shape.( … ) » écrits par inlay.js : sous son nom de rechange, le cas échéant.
+  function inlaid(t, code, feat, inlay) {
+    const u = unmask(view.state.doc.toString(), t.index, `${code}Shape.(${t.prev} - ${feat})`), lets = u.lets.map((l) => `${t.indent || '  '}${l}\n`).join('');
+    newBody(lets + u.text.slice(0, u.text.lastIndexOf('Shape.(')), { feat, inlay: { ...inlay, prev: u.as(t.prev) } });
   }
   // Liaisons insérées telles quelles avant le résultat (esquisse gardée seule).
   function insertLets(code) { const t = lastReturn(); if (t) write(t, code, null); else noTarget('où insérer'); }

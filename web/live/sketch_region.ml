@@ -72,7 +72,12 @@ let edit (t : Sketch_source.t) (d : Desc.t) ~guides ~origin ~name ~taken ~fresh 
             let near = function _, D.Path q -> List.exists (fun i -> List.mem i (old_points p)) (new_points q) | _ -> false in
             match pull near with
             | Some (_, g) ->
-                add l.at.s l.at.e (show ~q:(qualifier (text t l.at)) g);
+                let txt = text t l.at in
+                (* « return (loop [ … ]) » : les parenthèses font partie de l'expression. *)
+                let wrapped = txt.[0] = '(' in
+                let inside = if wrapped then let i = ahead txt 1 in String.sub txt i (String.length txt - i) else txt in
+                let g = show ~q:(qualifier inside) g in
+                add l.at.s l.at.e (if wrapped then "(" ^ g ^ ")" else g);
                 false
             | None -> true)
         | _ -> true)

@@ -378,6 +378,29 @@ rond effacé
   -     return (loop [ o; b; c ] + disk rond)
   +     let* () = constrain [ length bas 40.; length droite 20.  ] in
   +     return (loop [ o; b; c ])
+rond effacé, coin coupé
+  -     let* b = point 40. 0. in
+  -     let* c = point 40. 20. in
+  -     let* bas = line o b in
+  -     let* droite = line b c in
+  -     let* () = constrain [ horizontal bas; vertical droite ] in
+  -     let* rond = circle b 4. in
+  -     let* () = constrain [ length bas 40.; length droite 20.; radius rond 4.; ] in
+  -     return (loop [ o; b; c ] + disk rond)
+  +     let* c = point 40. 22. in
+  +     let* () = constrain [  ] in
+  +     let* p2 = Sketch.point 40. 0.
+  +     and* p3 = Sketch.point 40. 2.
+  +     in
+  +     let* bas = Sketch.line o p2
+  +     and* droite = Sketch.line p3 c
+  +     and* l3 = Sketch.line p2 p3
+  +     in
+  +     let* () = constrain [ Sketch.horizontal bas;
+  +                           Sketch.vertical droite;
+  +                           Sketch.length bas 40.;
+  +                           Sketch.length droite 20.   ] in
+  +     return (loop [ o; p2; p3; c ])
 === opérateurs
 rien
   (inchangé)

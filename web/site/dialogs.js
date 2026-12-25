@@ -1,6 +1,7 @@
 // Boîtes de dialogue de commande (à droite de la vue, comme dans un modeleur
 // paramétrique) : cadre commun et modification d'une feature. Un OK écrit le code ; l'aperçu
 // est dessiné par three.js en attendant. Les commandes : dialogs_*.js ; les champs : dialog_controls.js.
+import { SHAPE } from './open_names.js';
 import * as THREE from 'three';
 import { el, KIND } from './timeline.js';
 import { draggable } from './dialog_drag.js';
@@ -79,7 +80,7 @@ export class Dialogs extends withRevolve(withExtrude(withPrimitives(class {}))) 
     if (!r.ok) { this.ctx.notify(r.error, true); return; }
     const name = el('input', { value: f.name, spellcheck: false, className: 'noenter' });
     // Nom tapé librement (« trous de fixation ») : ramené à un identifiant OCaml, comme un paramètre.
-    let last = f.name; const rename = () => { if (name.value === last) return; const n = paramName(name.value, this.ctx.codeText()); if (n.error) { this.ctx.notify(n.error, true); return; } name.value = n.name; if (n.name !== last) { last = n.name; this.ctx.run({ op: 'rename', fid, name: n.name }); } };
+    let last = f.name; const rename = () => { if (name.value === last) return; const n = paramName(name.value, this.ctx.codeText()); if (!n.error && SHAPE.includes(n.name)) n.error = `« ${n.name} » est déjà une fonction de Shape : choisissez un autre nom.`; if (n.error) { this.ctx.notify(n.error, true); return; } name.value = n.name; if (n.name !== last) { last = n.name; this.ctx.run({ op: 'rename', fid, name: n.name }); } };
     name.onkeydown = (e) => { if (e.key === 'Enter') rename(); }; name.onchange = rename;
     const sup = el('input', { type: 'checkbox', checked: f.suppressed });
     sup.onchange = () => this.ctx.run({ op: 'suppress', fid, on: sup.checked });

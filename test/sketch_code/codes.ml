@@ -287,7 +287,8 @@ let all =
     ("ouverte", "p", ouverte,
      [ ("trou ajouté", trou);
        ("cote", cote "length" 0 50.);
-       ("rond effacé", fun t -> erase ~circles:[ 0 ] t) ]);
+       ("rond effacé", fun t -> erase ~circles:[ 0 ] t);
+       ("rond effacé, coin coupé", fun t -> t |> erase ~circles:[ 0 ] |> cut 1 0 1 (36., 0.) (40., 4.)) ]);
     ("opérateurs", "p", operateurs,
      [ ("trou ajouté", trou);
        ("cote", cote "length" 0 50.);

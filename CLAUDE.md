@@ -41,7 +41,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/core/rib` : nervure jusqu'à la pièce (`Shape.rib`), région recalculée sur le maillage du corps, comme `hollow` pour la coque.
 - `src/core/sketch_desc` : esquisse décrite par l'éditeur (indices, contraintes nommées) → résolution et code `let%sketch`.
 - `src/core/drawn` : ce qu'une esquisse a dessiné en s'évaluant (entités, contraintes, région, et la liaison `let*` qui a créé quoi, notée par le ppx) ; `sketch_eq` : résidus des contraintes de base.
-- `web/live` `Sketch_source` (lit l'esquisse dans le code, positions comprises), `Sketch_patch` (`Sketch_region`, `Sketch_edit`) : une esquisse écrite ou retouchée à la main se modifie à la souris, seules les retouches sont écrites, sans toucher aux noms, expressions et commentaires ; refus motivé sinon. `test/sketch_code` : gestes et allers-retours tirés au sort, code réévalué à chaque fois (`PROPS_FACTOR=8` cherche plus loin).
+- `web/live` `Sketch_source` (lit l'esquisse dans le code, positions comprises), `Sketch_patch` (`Sketch_region`, `Sketch_edit`) : une esquisse écrite ou retouchée à la main se modifie à la souris, seules les retouches sont écrites, sans toucher aux noms, expressions et commentaires ; refus motivé sinon. `test/sketch_code` : gestes et allers-retours tirés au sort, code réévalué à chaque fois (`PROPS_SEED=100 PROPS_FACTOR=8` cherche plus loin).
 - `src/core/common_frame` : booléens entre solides posés sur un même plan incliné, calculés dans leur repère commun (parois confondues exactes) ; appliqué par `Eval`.
 - `src/core/loft` : lissage et balayage (contours → maillage fermé), passé au noyau par `of_mesh` ; `loft_smooth` : flancs lisses par plusieurs profils ; `hollow` : vide intérieur d'une coque (faces planes ouvertes).
 - `src/core/contour` : contours paramétrés par abscisse curviligne, correspondance entre sections de lissage.
@@ -105,6 +105,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `sketch_curves.js` : cercles, ellipses et leurs arcs : intersections, tangentes.
   - `code_edit.js` : insertions dans le code.
   - `code_tail.js` : fin du modèle (`Doc.return x`, `… |> Doc.return`, autre action) et fin d'une liaison, lues sans se fier à la mise en page.
+  - `open_names.js` : noms de la personne que `Shape.( … )` masquerait (étape nommée `cube`) : alias écrit par `code_edit.js`, liste vérifiée contre `shape.mli`.
   - `code_text.js` : nombres écrits en OCaml (`lit`, `litp`) ; ne pas les recopier.
   - `ocaml_value.js` : valeur d'une expression numérique OCaml ; valeurs nommées du modèle, utilisables dans une cote.
   - `polygon.js` : point dans un polygone (`inside`).
@@ -167,7 +168,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `drawing_pdf.js` : PDF vectoriel à l'échelle.
   - `assembly.js` : branchement de l'éditeur d'assemblage.
   - `components.js` : composant ouvert, nouveau corps, copie, dossiers.
-  - `assembly_code.js` : réécritures de `Assembly.assemble` et `Part.make`.
+  - `assembly_code.js` : réécritures de `Assembly.assemble` et `Part.make` ; listes nommées ou jointes par `@` lues par `readList`, un commentaire reste avec son élément.
   - `part_defs.js` : pièces lues dans le code sous toutes leurs écritures (tuyau, `and`, pièce rendue par une fonction), et où une pièce est écrite.
   - `part_scope.js` : étapes d'une pièce, d'après ce dont sa forme se sert ; journal tel qu'on peut le nommer à l'endroit où l'on écrit.
   - `joint_code.js` : liaisons lues, écrites, modifiées sur place (`editJoint` : seul l'argument changé, expressions gardées).

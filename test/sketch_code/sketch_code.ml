@@ -103,12 +103,12 @@ let random_gesture st t =
         cut p i j (mix (at p) (at (fst t.d.lines.(i)))) (mix (at p) (at (snd t.d.lines.(j)))) t
   | _ -> disk (x ()) (x ()) 2. t
 
-let random_trips n =
+let random_trips ~from n =
   let done_ = ref 0 and refused = ref 0 in
   List.iter
     (fun (_, name, code, _) ->
       let start = Top.eval code in
-      for seed = 1 to n do
+      for seed = from + 1 to from + n do
         let st = Random.State.make [| seed |] in
         let rec go steps (code, j) =
           if steps > 0 then
@@ -132,5 +132,5 @@ let random_trips n =
 let () =
   Top.init ();
   List.iter (fun (n, s, c, g) -> cases n s c g) Codes.all;
-  random_trips (match Sys.getenv_opt "PROPS_FACTOR" with Some k -> 10 * int_of_string k | None -> 10);
+  random_trips ~from:(match Sys.getenv_opt "PROPS_SEED" with Some k -> int_of_string k | None -> 0) (match Sys.getenv_opt "PROPS_FACTOR" with Some k -> 10 * int_of_string k | None -> 10);
   if !failures > 0 then Printf.printf "%d ÉCHECS\n" !failures
