@@ -2,7 +2,7 @@
 // récrit : les expressions (« ~limits:(0., tours *. 360.) »), l'ordre et les commentaires restent.
 import { readArgs, unquote, skipBlank } from './code_args.js';
 
-const KIND = /^(?:Cad_mech\.)?Joint\.(fixed|revolute|prismatic|screw|cylindrical|pin_slot|planar|ball)\b/, applyIn = (t, changes) => changes.reverse().sort((a, b) => b.from - a.from).reduce((s, c) => s.slice(0, c.from) + c.insert + s.slice(c.to), t);
+const KIND = /^(?:(?:Cad_mech\.)?Joint\.)?(fixed|revolute|prismatic|screw|cylindrical|pin_slot|planar|ball)\b/, applyIn = (t, changes) => changes.reverse().sort((a, b) => b.from - a.from).reduce((s, c) => s.slice(0, c.from) + c.insert + s.slice(c.to), t);
 const flo = (x) => { const s = String(Number(Number(x).toFixed(4))); return /[.e]/.test(s) ? s : s + '.'; };
 export const num = (x) => (Number(x) < 0 ? `(${flo(x)})` : flo(x));
 const val = (x) => (typeof x === 'string' ? x : num(x)); // une valeur, ou son code gardé tel quel
@@ -38,7 +38,9 @@ export function parseJoint(text) {
 
 const FIELDS = ['name', 'pitch', 'limits', 'travel', 'tilt', 'init'];
 const field = (j, l) => (j[l] == null ? null : l === 'name' ? JSON.stringify(j.name) : Array.isArray(j[l]) ? `(${j[l].map(val).join(', ')})` : val(j[l]));
-const endA = (j) => `Part.(${j.a} @: ${JSON.stringify(j.pa)})`, endB = (j) => (j.here ? `(Part.in_place ${j.b} ${endA(j)})` : `Part.(${j.b} @: ${JSON.stringify(j.pb)})`);
+// Une pièce nommée comme une fonction de Part (« port ») serait masquée sous « Part.( … ) » : le couple s'écrit alors tel quel.
+const end = (id, port) => (['make', 'copy', 'down', 'port', 'in_place'].includes(id) ? `(${id}, ${JSON.stringify(port)})` : `Part.(${id} @: ${JSON.stringify(port)})`);
+const endA = (j) => end(j.a, j.pa), endB = (j) => (j.here ? `(Part.in_place ${j.b} ${endA(j)})` : end(j.b, j.pb));
 export const jointCode = (j) => `Joint.${j.kind}${FIELDS.map((l) => [l, field(j, l)]).filter(([, v]) => v != null).map(([l, v]) => ` ~${l}:${v}`).join('')} ${endA(j)} ${endB(j)}`;
 
 // Texte de la liaison où [now] remplace ce qui a changé, et rien d'autre.

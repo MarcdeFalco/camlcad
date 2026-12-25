@@ -47,6 +47,9 @@ val prune : Sketch_source.leaf list -> Sketch_source.region -> edit list option
 val snippet : Sketch_source.t -> Sketch_source.range -> string
 (** Extrait d'une ligne au plus. *)
 
+val qualifier : string -> string
+(** « Sketch. » dans « Sketch.loop [ … ] », vide si rien ne précède la fonction. *)
+
 val what : Sketch_source.sort -> string
 (** « ce point », « cette ligne »… *)
 

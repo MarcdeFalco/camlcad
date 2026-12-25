@@ -189,6 +189,7 @@ export class Components {
   }
   ground(d) {
     const code = this.ctx.code(), c = assemblyCall(code);
+    if (!c) { this.ctx.notify('La liste des pièces ou des liaisons est calculée : ajoutez « ~ground » dans le code.', true); return; }
     if (c) this.ctx.write(applyChanges(code, [c.ground ? { from: c.ground.from, to: c.ground.to, insert: c.ground.punned ? `ground:${d.id}` : d.id } : { from: c.head, to: c.head, insert: ` ~ground:${d.id}` }]));
   }
   remove(d) {

@@ -61,6 +61,8 @@ type t = {
   plus : bool;  (** le dernier groupe est un [let+] *)
   returned : bool;  (** [tail] est l'argument d'un [Sketch.return] *)
   opened_syntax : bool;  (** [let open Sketch.Syntax in] déjà là *)
+  opened_sketch : bool;  (** [let open Sketch in] autour de l'esquisse *)
+  bound : string list;  (** variables liées par l'esquisse elle-même *)
   tail : tail;
   entities : sort -> entity array;
   lists : items list;

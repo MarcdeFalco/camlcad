@@ -325,3 +325,145 @@ cote d'un côté sans ligne
   +     in
 trou effacé
   refusé : ce point vient de « trous 0 » (ligne 16) : il s'efface dans le code
+=== masqués
+rien
+  (inchangé)
+rayon c0
+  -     let+ () = Sketch.constrain Sketch.[ horizontal ab; vertical bc; horizontal cd; vertical da; length ab 40.; length bc 20. ] in
+  -     Sketch.loop [ a; b; c; d ]
+  +     let* p4 = Sketch.point 25. 8.
+  +     in
+  +     let* c1 = Sketch.circle p4 5.
+  +     in
+  +     let+ () = Sketch.constrain Sketch.[ horizontal ab; vertical bc; horizontal cd; vertical da; length ab 40.; length bc 20.;
+  +                                         radius c1 c0 ] in
+  +     Sketch.(Sketch.loop [ a; b; c; d ] - disk c1)
+rayon p4
+  -     let+ () = Sketch.constrain Sketch.[ horizontal ab; vertical bc; horizontal cd; vertical da; length ab 40.; length bc 20. ] in
+  -     Sketch.loop [ a; b; c; d ]
+  +     let* p5 = Sketch.point 25. 8.
+  +     in
+  +     let* c0 = Sketch.circle p5 6.
+  +     in
+  +     let+ () = Sketch.constrain Sketch.[ horizontal ab; vertical bc; horizontal cd; vertical da; length ab 40.; length bc 20.;
+  +                                         radius c0 p4 ] in
+  +     Sketch.(Sketch.loop [ a; b; c; d ] - disk c0)
+cote a, qui est un point ici
+  refusé : « a » est aussi un nom de cette esquisse, qui le masque : renommez l'un des deux dans le code, ou mettez un nombre
+cote angle, fonction de Sketch
+  refusé : « angle » est aussi une fonction de Sketch, qui le masque ici : renommez-le dans le code, ou mettez un nombre
+=== ouverte
+rien
+  (inchangé)
+trou ajouté
+  -     let* () = constrain [ length bas 40.; length droite 20.; radius rond 4.; ] in
+  -     return (loop [ o; b; c ] + disk rond)
+  +     let* p3 = Sketch.point 25. 8.
+  +     in
+  +     let* c1 = Sketch.circle p3 2.
+  +     in
+  +     let* () = constrain [ length bas 40.; length droite 20.; radius rond 4.;
+  +                           Sketch.radius c1 2. ] in
+  +     return (loop [ o; b; c ] + disk rond - disk c1)
+cote
+  -     let* b = point 40. 0. in
+  -     let* c = point 40. 20. in
+  +     let* b = point 50. 0. in
+  +     let* c = point 50. 20. in
+  -     let* () = constrain [ length bas 40.; length droite 20.; radius rond 4.; ] in
+  +     let* () = constrain [ length bas 50.; length droite 20.; radius rond 4.; ] in
+rond effacé
+  -     let* rond = circle b 4. in
+  -     let* () = constrain [ length bas 40.; length droite 20.; radius rond 4.; ] in
+  -     return (loop [ o; b; c ] + disk rond)
+  +     let* () = constrain [ length bas 40.; length droite 20.  ] in
+  +     return (loop [ o; b; c ])
+rond effacé, coin coupé
+  -     let* b = point 40. 0. in
+  -     let* c = point 40. 20. in
+  -     let* bas = line o b in
+  -     let* droite = line b c in
+  -     let* () = constrain [ horizontal bas; vertical droite ] in
+  -     let* rond = circle b 4. in
+  -     let* () = constrain [ length bas 40.; length droite 20.; radius rond 4.; ] in
+  -     return (loop [ o; b; c ] + disk rond)
+  +     let* c = point 40. 22. in
+  +     let* () = constrain [  ] in
+  +     let* p2 = Sketch.point 40. 0.
+  +     and* p3 = Sketch.point 40. 2.
+  +     in
+  +     let* bas = Sketch.line o p2
+  +     and* droite = Sketch.line p3 c
+  +     and* l3 = Sketch.line p2 p3
+  +     in
+  +     let* () = constrain [ Sketch.horizontal bas;
+  +                           Sketch.vertical droite;
+  +                           Sketch.length bas 40.;
+  +                           Sketch.length droite 20.   ] in
+  +     return (loop [ o; p2; p3; c ])
+=== opérateurs
+rien
+  (inchangé)
+trou ajouté
+  -     let+ () = Sketch.constrain @@ Sketch.[ length bas 40. (* base *) ] in
+  -     Sketch.loop @@ [ o; b; c ]
+  +     let* p3 = Sketch.point 25. 8.
+  +     in
+  +     let* c0 = Sketch.circle p3 2.
+  +     in
+  +     let+ () = Sketch.constrain @@ Sketch.[ length bas 40. (* base *);
+  +                                            radius c0 2. ] in
+  +     Sketch.((Sketch.loop @@ [ o; b; c ]) - disk c0)
+cote
+  -     let* o = Sketch.point ~fixed:true 0. 0. and* b = Sketch.point 40. 0. and* c = Sketch.point 20. 30. in
+  +     let* o = Sketch.point ~fixed:true 0. 0. and* b = Sketch.point 50. 0. and* c = Sketch.point 20. 30. in
+  -     let+ () = Sketch.constrain @@ Sketch.[ length bas 40. (* base *) ] in
+  +     let+ () = Sketch.constrain @@ Sketch.[ length bas 50. (* base *) ] in
+contrainte ôtée
+  -     let* () = Sketch.[ horizontal bas ] |> Sketch.constrain in
+  +     let* () = Sketch.[  ] |> Sketch.constrain in
+=== renommée
+rien
+  (inchangé)
+trou ajouté
+  -     let+ () = S.constrain S.[ radius rond 3. ] in
+  -     S.(loop [ o; b; c ] - disk rond)
+  +     let* p4 = Sketch.point 25. 8.
+  +     in
+  +     let* c1 = Sketch.circle p4 2.
+  +     in
+  +     let+ () = S.constrain S.[ radius rond 3.;
+  +                               radius c1 2. ] in
+  +     S.(loop [ o; b; c ] - disk rond - disk c1)
+cote
+  -     let* o = S.point ~fixed:true 0. 0. and* b = S.point 40. 0. and* c = S.point 20. 30. in
+  +     let* o = S.point ~fixed:true 0. 0. and* b = S.point 50. 0. and* c = S.point 20. 30. in
+  -     let* () = S.(constrain [ horizontal bas; length bas 40. ]) in
+  +     let* () = S.(constrain [ horizontal bas; length bas 50. ]) in
+coin coupé
+  -     let* o = S.point ~fixed:true 0. 0. and* b = S.point 40. 0. and* c = S.point 20. 30. in
+  -     let* bas = S.line o b and* cote = S.line b c and* retour = S.line c o in
+  +     let* o = S.point ~fixed:true 0. 0. and* c = S.point 20. 30. in
+  +     let* retour = S.line c o in
+  -     let* () = S.(constrain [ horizontal bas; length bas 40. ]) in
+  -     let+ () = S.constrain S.[ radius rond 3. ] in
+  -     S.(loop [ o; b; c ] - disk rond)
+  +     let* () = S.(constrain [  ]) in
+  +     let* p3 = Sketch.point 40. 0.
+  +     and* p4 = Sketch.point 38. 3.
+  +     in
+  +     let* bas = Sketch.line o p3
+  +     and* cote = Sketch.line p4 c
+  +     and* l3 = Sketch.line p3 p4
+  +     in
+  +     let+ () = S.constrain S.[ radius rond 3.;
+  +                               horizontal bas;
+  +                               length bas 40. ] in
+  +     S.(loop [ o; p3; p4; c ] - disk rond)
+rond effacé
+  -     let* m = S.point 20. 10. in
+  -     let* rond = S.circle m 3. in
+  -     let+ () = S.constrain S.[ radius rond 3. ] in
+  -     S.(loop [ o; b; c ] - disk rond)
+  +     let+ () = S.constrain S.[  ] in
+  +     S.(loop [ o; b; c ])

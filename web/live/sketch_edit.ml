@@ -140,6 +140,12 @@ let snippet (t : Sketch_source.t) r =
     let rec cut i = if Char.code s.[i] land 0xC0 = 0x80 then cut (i - 1) else i in
     String.sub s 0 (cut 46) ^ "…"
 
+(* « Sketch. » dans « Sketch.loop [ … ] » ; vide si rien ne précède la fonction. *)
+let qualifier s =
+  let n = String.length s in
+  let rec go i last = if i < n && (Cad.Ml_lex.is_ident s.[i] || s.[i] = '.') then go (i + 1) (if s.[i] = '.' then i + 1 else last) else last in
+  String.sub s 0 (go 0 0)
+
 let what = function Point -> "ce point" | Line -> "cette ligne" | Circle -> "ce cercle" | Arc -> "cet arc" | Ellipse -> "cette ellipse"
 let letter = function Point -> "p" | Line -> "l" | Circle -> "c" | Arc -> "a" | Ellipse -> "e"
 

@@ -378,3 +378,52 @@ let%expect_test "Profile.path : tracé, trous (pair-impair), erreurs" =
     Profile.path : M ou L sans point, ou L avant M
     Profile.path : « C » n'est ni un nombre, ni M, L ou Z
     Profile.path : point incomplet, ou qui ne suit pas M : « 5 » |}]
+
+(* Un paramètre nommé comme une fonction de [Sketch] ou comme un élément garde son sens dans une cote. *)
+let%expect_test "paramètres masqués" =
+  let cote = function
+    | { Sketch_desc.kind = "length"; refs = [ 0 ]; _ } as c -> { c with expr = Some "angle /. 2." }
+    | { kind = "length"; _ } as c -> { c with expr = Some "l1" }
+    | c -> c
+  in
+  print_string (Sketch_desc.to_code { rect_trou with constraints = List.map cote rect_trou.constraints });
+  [%expect {|
+    let open Sketch.Syntax in
+    let* p0 = Sketch.point ~fixed:true 0. 0.
+    and* p1 = Sketch.point 38. 1.
+    and* p2 = Sketch.point 41. 22.
+    and* p3 = Sketch.point 1. 19.
+    and* p4 = Sketch.point 20. 12.
+    in
+    let* l0 = Sketch.line p0 p1
+    and* l1_ = Sketch.line p1 p2
+    and* l2 = Sketch.line p2 p3
+    and* l3 = Sketch.line p3 p0
+    in
+    let* c0 = Sketch.circle p4 3.
+    in
+    let+ () =
+      Sketch.constrain
+        [ Sketch.horizontal l0;
+          Sketch.vertical l1_;
+          Sketch.horizontal l2;
+          Sketch.vertical l3;
+          Sketch.length l0 (angle /. 2.);
+          Sketch.length l1_ (l1);
+          Sketch.hdistance p0 p4 20.;
+          Sketch.vdistance p0 p4 10.;
+          Sketch.radius c0 4. ]
+    in
+    Sketch.(loop [ p0; p1; p2; p3 ] - disk c0) |}]
+
+let%expect_test "noms de Sketch" =
+  let ic = open_in_bin "../src/core/sketch.mli" in
+  let s = really_input_string ic (in_channel_length ic) in
+  close_in ic;
+  let vals =
+    List.filter_map
+      (fun l -> if String.length l > 4 && String.sub l 0 4 = "val " && l.[4] <> '(' then Some (List.nth (String.split_on_char ' ' l) 1) else None)
+      (String.split_on_char '\n' s)
+  in
+  print_endline (String.concat " " (List.filter (fun n -> not (List.mem n Sketch_desc.reserved)) vals));
+  [%expect {| |}]

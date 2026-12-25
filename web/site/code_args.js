@@ -37,15 +37,23 @@ export function readArgs(code, i) {
     args.push({ label, start: j, from: k, to: e }); i = e;
   }
 }
-// Éléments d'une liste « [ a; b ] » dont le crochet ouvrant est en from.
+// Éléments d'une liste « [ a; b ] » dont le crochet ouvrant est en from. tail : après les commentaires qui suivent
+// l'élément, là où s'écrit le suivant.
 export function listItems(code, from, to) {
-  const out = []; let i = from + 1, s = i;
-  const push = (e) => { const a = skipBlank(code, s); let b = e; while (b > a && /\s/.test(code[b - 1])) b--; if (b > a) out.push({ from: a, to: b, text: code.slice(a, b) }); };
+  const out = []; let i = from + 1, s = i, end = i; // end : fin du dernier mot, un commentaire qui suit l'élément n'en fait pas partie
+  const push = () => { const a = skipBlank(code, s); let tail = i; while (/\s/.test(code[tail - 1])) tail--; if (end > a) out.push({ from: a, to: end, tail, text: code.slice(a, end) }); };
   while (i < to - 1) {
     const c = code[i];
-    if (c === '"') i = skipString(code, i); else if (c === '(' && code[i + 1] === '*') i = skipComment(code, i); else if ('([{'.includes(c)) i = skipGroup(code, i);
-    else { if (c === ';') { push(i); s = i + 1; } i++; }
+    if (/\s/.test(c)) i++; else if (c === '(' && code[i + 1] === '*') i = skipComment(code, i);
+    else if (c === ';') { push(); s = ++i; if (out.length) out.at(-1).note = lineNote(code, i); }
+    else end = i = c === '"' ? skipString(code, i) : '([{'.includes(c) ? skipGroup(code, i) : i + 1;
   }
-  push(to - 1); return out;
+  push(); return out;
+}
+// Fin du commentaire qui finit la ligne juste après un « ; » : il parle de l'élément qui précède. null sinon.
+function lineNote(code, i) {
+  while (/[ \t]/.test(code[i])) i++;
+  if (!code.startsWith('(*', i)) return null;
+  const e = skipComment(code, i); return /^[ \t]*(\n|$)/.test(code.slice(e)) ? e : null;
 }
 export const unquote = (t) => { try { return JSON.parse(t); } catch { return t.slice(1, -1); } };
