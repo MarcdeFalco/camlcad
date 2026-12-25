@@ -15,6 +15,9 @@ const PICK = '\u0000pick';
 const AXIAL = ['revolute', 'prismatic', 'screw', 'cylindrical']; // un axe : celui d'une arête cliquée convient
 
 // a : { dialogs, notify, code(), write(code), mech, snap } ; k : liaison à modifier (rang), ou rien.
+// Pas d'un filetage du document, s'il n'y en a qu'un : celui d'une liaison vis (couvercle vissé).
+const threadPitch = (code) => { const l = [...new Set([...code.matchAll(/Thread\.\w+[^\n]*?~pitch:\(?(\d+(?:\.\d*)?)/g)].map((m) => Number(m[1])))]; return l.length === 1 ? l[0] : null; };
+
 export function jointDialog(a, k = null) {
   const { dialogs: d, mech, snap } = a, code = a.code(), call = assemblyCall(code), parts = partsInCode(code, mech.state?.parts);
   if (!call && isAssembly(code)) { a.notify('La liste des liaisons est calculée : ajoutez la liaison dans le code.', true); return; }
@@ -41,7 +44,7 @@ export function jointDialog(a, k = null) {
         Object.assign(el('button', { className: 'pickside' + (side === q ? ' on' : ''), textContent: '◎', title: 'Cliquer l’accroche dans la vue' }), { onclick: () => aim(q) }));
       c.port.replaceChildren(choice({ ...(e.pick ? { [PICK]: e.pick.label } : e.port ? {} : { '': 'cliquez dans la vue' }), ...Object.fromEntries(ports.map((x) => [x, x])) }, e.pick ? PICK : e.port ?? '', (v) => { if (v !== PICK) Object.assign(e, { port: v || null, pick: null }); fill(); }));
     }
-    hint.textContent = P.here && side === 'b' ? 'Cliquez la pièce 2, n’importe où : elle reste là où elle est dessinée.' : P.here && !side ? 'Les pièces restent là où elles sont dessinées ; la liaison passe par l’accroche de la pièce 1. 0 est cette position.' : aligned() ? 'Les deux accroches ont déjà le même axe : cochez « En place » pour garder les pièces où elles sont dessinées.' : between ? 'Entre deux faces : cliquez la seconde face de la même pièce.' : side ? `Cliquez dans la vue l’accroche de la pièce ${side === 'a' ? 1 : 2} : ${P.kind === 'ball' ? 'sphère (son centre), ' : ''}bord rond, face, sommet ou milieu d’arête.` : S.a.id && S.b.id && linked() && !old ? 'Ces pièces sont déjà reliées : leur position actuelle est reprise (sens, décalage, angle), la liaison ferme une boucle.' : touches() ? 'Les deux accroches se touchent déjà : la pièce 2 reste où elle est dessinée (« Retourner » pour la mettre face contre face).' : 'Vérifiez l’aperçu : « Retourner » si la pièce est à l’envers.';
+    hint.textContent = P.here && side === 'b' ? 'Cliquez la pièce 2, n’importe où : elle reste là où elle est dessinée.' : P.here && !side ? 'Les pièces restent là où elles sont dessinées ; la liaison passe par l’accroche de la pièce 1. 0 est cette position.' : aligned() ? (AXIAL.includes(P.kind) ? 'Les deux accroches ont déjà le même axe : la pièce 2 reste où elle est dessinée, son décalage le long de l’axe est repris (0 est cette position).' : 'Les deux accroches ont déjà le même axe : cochez « En place » pour garder les pièces où elles sont dessinées.') : between ? 'Entre deux faces : cliquez la seconde face de la même pièce.' : side ? `Cliquez dans la vue l’accroche de la pièce ${side === 'a' ? 1 : 2} : ${P.kind === 'ball' ? 'sphère (son centre), ' : ''}bord rond, face, sommet ou milieu d’arête.` : S.a.id && S.b.id && linked() && !old ? 'Ces pièces sont déjà reliées : leur position actuelle est reprise (sens, décalage, angle), la liaison ferme une boucle.' : touches() ? 'Les deux accroches se touchent déjà : la pièce 2 reste où elle est dessinée (« Retourner » pour la mettre face contre face).' : 'Vérifiez l’aperçu : « Retourner » si la pièce est à l’envers.';
     axis.hidden = !AXIAL.includes(P.kind) || !(S.a.pick?.edge || S.b.pick?.edge);
     preview();
   };
@@ -79,7 +82,7 @@ export function jointDialog(a, k = null) {
   const read = (i) => (kept(i) ? i.dataset.expr : Number(i.value)), pair = (i, j, was) => (typeof was !== 'string' ? [read(i), read(j)] : kept(i) && kept(j) ? was : [Number(i.value), Number(j.value)]);
   const now = old?.name ? mech.state?.coords.find((c) => c.name === old.name) : null, [l0, l1] = both(old?.limits), [t0, t1] = both(old?.travel);
   const name = el('input', { value: old?.name ?? '', placeholder: 'automatique', className: 'noenter' });
-  const lo = field('joint-lo', l0, '—', now?.lo), hi = field('joint-hi', l1, '—', now?.hi), init = field('joint-init', old?.init, '—', now?.init), pitch = field('joint-pitch', old?.pitch ?? 1), from = field('joint-from', t0), upto = field('joint-upto', t1), tilt = field('joint-tilt', old?.tilt);
+  const lo = field('joint-lo', l0, '—', now?.lo), hi = field('joint-hi', l1, '—', now?.hi), init = field('joint-init', old?.init, '—', now?.init), pitch = field('joint-pitch', old?.pitch ?? threadPitch(code) ?? 1), from = field('joint-from', t0), upto = field('joint-upto', t1), tilt = field('joint-tilt', old?.tilt);
   const off = field('joint-offset', '', '0'), ang = field('joint-angle', '', '0'), flip = el('input', { type: 'checkbox', id: 'joint-flip' }), two = el('input', { type: 'checkbox', id: 'joint-between' }), here = el('input', { type: 'checkbox', id: 'joint-here', checked: P.here });
   off.oninput = () => { P.z = Number(off.value) || 0; preview(); }; ang.oninput = () => { P.deg = Number(ang.value) || 0; preview(); };
   flip.onchange = () => { P.flip = flip.checked; preview(); }; two.onchange = () => { between = null; if (!side) side = S.a.pick ? 'b' : 'a'; if (two.checked) snap.start(onPick, taken()); fill(); };
@@ -100,12 +103,15 @@ export function jointDialog(a, k = null) {
   function asBuilt() {
     const i = index(S.a.id), j = index(S.b.id), A = matrix('a'), B = matrix('b'); if (old || P.here || !A || !B) return;
     const rel = linked(), at = (k) => (rel ? mech.state.base[k].clone() : drawn(k)), wa = at(i).multiply(A), wb = at(j).multiply(B);
-    if (!rel && !touching(wa, wb)) return;
+    if (!rel && !touching(wa, wb) && !(AXIAL.includes(P.kind) && coaxial(wa, wb))) return;
     const z = (M) => new THREE.Vector3().setFromMatrixColumn(M, 2), c = z(wa).dot(z(wb)); if (Math.abs(c) < 0.9999) return;
     P.flip = flip.checked = c < 0; const r = wa.invert().multiply(P.flip ? flipMatrix(wb) : wb).elements, round = (v, k) => Math.round(v * k) / k + 0;
     P.z = round(r[14], 1e4); P.deg = round((Math.atan2(r[1], r[0]) * 180) / Math.PI, 1e3); if (P.deg === -180) P.deg = 180;
     off.value = P.z || ''; ang.value = P.deg || '';
   }
+  // Même axe (couvercle vissé sur son pot, axe dans son anneau) : une liaison qui tourne ou glisse sur
+  // cet axe garde la pièce 2 où elle est dessinée ; son décalage le long de l'axe est repris.
+  const coaxial = (wa, wb) => { const z = new THREE.Vector3().setFromMatrixColumn(wa, 2), o = new THREE.Vector3().setFromMatrixPosition(wb).sub(new THREE.Vector3().setFromMatrixPosition(wa)); return Math.abs(z.dot(new THREE.Vector3().setFromMatrixColumn(wb, 2))) > 0.9999 && o.cross(z).length() < 1e-3; };
   const touching = (wa, wb) => new THREE.Vector3().setFromMatrixPosition(wa).distanceTo(new THREE.Vector3().setFromMatrixPosition(wb)) < 1e-3;
   const touches = () => { if (old || P.here || side || !S.a.id || !S.b.id || linked()) return false; const A = matrix('a'), B = matrix('b'); return !!A && !!B && touching(drawn(index(S.a.id)).multiply(A), drawn(index(S.b.id)).multiply(B)); };
   const has = (i) => i.value.trim() !== '' && Number.isFinite(Number(i.value));
