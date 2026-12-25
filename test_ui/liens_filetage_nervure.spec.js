@@ -45,7 +45,7 @@ test('filet partiel d’un trou à travers deux parois : la paroi cliquée, long
   await A.row('Le trou est').locator('select').selectOption('drill');
   await A.row('Toute la longueur').locator('input').uncheck(); await A.row('Longueur').last().locator('input').fill('prof');
   await A.shot('dialogue'); await A.ok(); await A.feats(3);
-  expect(await code(page)).toMatch(/Thread\.cut ~span:[01] ~h:\(prof\)( ~far:true)? \S+ "/);
+  expect(await code(page)).toMatch(/Thread\.cut ~span:[01] ~h:prof( ~far:true)? \S+ "/);
   const retire = async () => nu - (await A.measure()).v;
   await expect.poll(retire).toBeGreaterThan(50);
   const v6 = await retire(); await A.shot('file');
@@ -86,7 +86,7 @@ test('équerre raidie d’une seule ligne : la nervure suit l’aile et l’épa
   // Une ligne, d'un bout d'aile à l'autre : deux coins de la coupe.
   await A.on('Plan XZ'); await page.keyboard.press('l'); await A.at(5, 60); await A.at(60, 5); await page.keyboard.press('Escape');
   await A.shot('ligne'); await cmd(page, 'Nervure'); await A.set('Épaisseur', 'ep'); await A.shot('dialogue'); await A.ok(); await A.feats(2);
-  expect(await code(page)).toMatch(/rib ~t:\(ep\) ~on:.* ~from:\(Face\.meet .*\) ~upto:\(Face\.meet /);
+  expect(await code(page)).toMatch(/rib ~t:ep ~on:.* ~from:\(Face\.meet .*\) ~upto:\(Face\.meet /);
   const L = (a, e) => (2 * a * e - e * e) * 40, v = (a, e) => L(a, e) + (a - e) ** 2 / 2 * e;
   await A.expects([60, 40, 60], v(60, 5)); await A.home(); await A.shot('raidie');
   await A.change({ aile: 80, ep: 8 }); await A.expects([80, 40, 80], v(80, 8)); await A.home(); await A.shot('changee');

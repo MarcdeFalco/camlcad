@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { el } from './timeline.js';
 import { row, num as numField } from './dialogs.js';
-import { partDefs, original, assemblyCall, regionOf, toAssembly, addParts, addJoints, applyChanges, nextColor, removePart, dropJoints, setArg, parseJoint, editJoint, num, relink, follow, seated, isAssembly, listParts, whereMade, takesSteps, lineOf } from './assembly_code.js';
+import { partDefs, original, assemblyCall, regionOf, scopeOf, toAssembly, addParts, addJoints, applyChanges, nextColor, removePart, dropJoints, setArg, parseJoint, editJoint, num, relink, follow, seated, isAssembly, listParts, whereMade, takesSteps, lineOf } from './assembly_code.js';
 import { inlayCode } from './inlay.js';
 
 const KEYWORDS = /^(and|as|assert|begin|class|constraint|do|done|downto|else|end|exception|external|false|for|fun|function|functor|if|in|include|inherit|initializer|lazy|let|match|method|module|mutable|new|nonrec|object|of|open|or|private|rec|sig|struct|then|to|true|try|type|val|virtual|when|while|with|mod|land|lor|lxor|lsl|lsr|asr|model|not|ignore)$/;
@@ -31,8 +31,9 @@ export class Components {
   // Où les commandes de modelage écrivent (voir code_edit.js).
   target() { return isAssembly(this.ctx.code()) ? this.def() ?? { error: 'Document de mécanisme : ouvrez d’abord un composant (double-clic dans le navigateur), ou créez-en un.' } : null; }
   // Code du composant ouvert (étapes et définition), ou tout le document.
-  text() { const d = this.def(), c = this.ctx.code(); return d ? c.slice(regionOf(c, d).from, d.end) : c; }
-  region() { const d = this.def(); return d ? { ...regionOf(this.ctx.code(), d), shared: this.shared(d) } : null; }
+  text() { const d = this.def(), c = this.ctx.code(); if (!d) return c; const r = scopeOf(c, d);
+    return [...r.at.filter((b) => b.start < r.from && b.to <= r.from).map((b) => c.slice(b.start, b.group.to ?? b.to)), c.slice(r.from, d.end)].join('\n'); }
+  region() { const d = this.def(); return d ? { ...scopeOf(this.ctx.code(), d), shared: this.shared(d) } : null; }
   // Étapes des pièces écrites avant d et posées au même endroit : leurs esquisses et leurs plans tombent juste
   // dans d aussi (un couvercle reprend le contour de sa boîte, un cadre celui de son logement).
   shared(d) {
@@ -43,8 +44,7 @@ export class Components {
   // Journal réduit aux étapes du composant ouvert (les numéros restent ceux du journal).
   scope(journal) {
     const r = journal && this.region(); if (!r) return journal;
-    const line = (i) => this.ctx.code().slice(0, i).split('\n').length, a = line(r.from), b = line(r.to);
-    return { ...journal, features: journal.features.filter((f) => f.loc && f.loc.line >= a && f.loc.line < b) };
+    return { ...journal, features: journal.features.filter((f) => f.loc && r.hasLine(f.loc.line)) };
   }
 
   open(id) {

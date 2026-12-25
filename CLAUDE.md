@@ -106,6 +106,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `code_edit.js` : insertions dans le code.
   - `code_tail.js` : fin du modèle (`Doc.return x`, `… |> Doc.return`, autre action) et fin d'une liaison, lues sans se fier à la mise en page.
   - `code_text.js` : nombres écrits en OCaml (`lit`, `litp`) ; ne pas les recopier.
+  - `ocaml_value.js` : valeur d'une expression numérique OCaml ; valeurs nommées du modèle, utilisables dans une cote.
   - `polygon.js` : point dans un polygone (`inside`).
   - `bodies.js` : corps au retour arrière.
   - `inspect.js` : propriétés : masse par matière, centre de gravité.
@@ -168,6 +169,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `components.js` : composant ouvert, nouveau corps, copie, dossiers.
   - `assembly_code.js` : réécritures de `Assembly.assemble` et `Part.make`.
   - `part_defs.js` : pièces lues dans le code sous toutes leurs écritures (tuyau, `and`, pièce rendue par une fonction), et où une pièce est écrite.
+  - `part_scope.js` : étapes d'une pièce, d'après ce dont sa forme se sert ; journal tel qu'on peut le nommer à l'endroit où l'on écrit.
   - `joint_code.js` : liaisons lues, écrites, modifiées sur place (`editJoint` : seul l'argument changé, expressions gardées).
   - `code_args.js` : arguments, groupes et listes OCaml.
   - `joint_snap.js` : accroches cliquées.

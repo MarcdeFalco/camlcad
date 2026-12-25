@@ -146,3 +146,15 @@ test('« Replier » en un clic ailleurs : coffret aux angles négatifs, bielle o
     for (const [n, [k, to]] of Object.entries(moves)) { await expect(line(page, n).locator('select')).toHaveValue(String(k)); if (k) await expect(line(page, n).locator('input[type=number]')).toHaveValue(String(to)); }
   }
 });
+
+test('« Replier » rouvert par une évaluation : une seconde évaluation ne l’arrête pas, un clic juste avant n’est pas perdu', async ({ page }) => {
+  await open(page, 'coffret'); await expect(page.locator('#status')).toContainText('triangles', { timeout: 60000 }); await mechTab(page); await cmd(page, 'Replier');
+  // Résultat d'évaluation aux étapes changées, puis clic avant la réouverture, puis un second résultat pendant la recherche.
+  await page.evaluate(() => {
+    const m = window.camlcadMech, s = m.state, again = (stages) => { m.state = { ...m.state, stages }; m.onStale(true); };
+    again(s.stages.length ? [] : [[[s.coords[0].name, s.coords[0].lo || s.coords[0].hi]]]);
+    document.getElementById('fold-close').click();
+    setTimeout(() => again(s.stages), 60);
+  });
+  await expect(page.locator('#fold-verdict')).toHaveText(/^Se replie sans collision/, { timeout: 60000 }); await expect(page.locator('#fold-at')).toHaveText('replié');
+});

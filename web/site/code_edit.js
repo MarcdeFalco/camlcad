@@ -1,6 +1,6 @@
 // Insertions dans le code (le code reste la seule source de vérité) : feature combinée au
 // résultat, plan de construction, noms libres, esquisses et plans présents dans le code.
-import { evalExpr } from './expr.js';
+import { evalExpr } from './expr.js'; import { namedValues } from './ocaml_value.js';
 import { basePlanes, frameFromNumbers, facePlanes } from './planes.js';
 import { isolateHistory } from '@codemirror/commands';
 import { findSketch } from './sketch_parse.js';
@@ -13,7 +13,7 @@ export const step = isolateHistory.of('full');
 // beforeInsert() (fin de commande : sélection effacée), component() (définition du composant actif d'un
 // assemblage, voir assembly_code.js ; { error } si aucun n'est actif ; null hors d'un assemblage),
 // newBody(code, { feat, inlay }) (nouveau corps : une pièce de plus dans l'assemblage ; voir components.js),
-// region() (étendue de ses étapes dans le code, et de celles des pièces posées au même endroit (shared) : les plans et
+// region() (ses étapes dans le code (scopeOf), et de celles des pièces posées au même endroit (shared) : les plans et
 // esquisses des autres sont ignorés).
 export function codeEdits({ view, notify, changed, beforeInsert, journal = () => null, component = () => null, region = () => null, newBody = null }) {
   // Où insérer : avant la fin du modèle, « Doc.return X » (X est le résultat ; voir code_tail.js), ou, dans un assemblage, avant
@@ -75,7 +75,7 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     changed();
     notify(`Paramètre « ${name} » créé.`);
   }
-  const inside = (m) => { const r = region(); return !r || [r, ...(r.shared ?? [])].some((x) => m.index >= x.from && m.index < x.to); };
+  const inside = (m) => { const r = region(); return !r || r.has(m.index) || (r.shared ?? []).some((x) => m.index >= x.from && m.index < x.to); };
   // Plan de construction : aussi ceux d'un composant écrit avant celui qui est ouvert (déjà définis,
   // comme dans Fusion où le plan milieu d'une fente sert à esquisser le crochet de l'autre pièce).
   const inScope = (m) => { const r = region(); return inside(m) || (r && m.index < r.from); };
@@ -86,7 +86,7 @@ export function codeEdits({ view, notify, changed, beforeInsert, journal = () =>
     // Référence : plan d'origine, plan déjà nommé (décalé, de face), ou « (Face.on feature "nom") ».
     for (const m of doc.matchAll(/let\s+([a-z_][\w']*)\s*=\s*Geom\.Plane\.offset\s+([^\n]+?)\s+(?:Geom\.Plane\.(xy|xz|yz)\b|([a-z_][\w']*) in\b|\((Face\.(?:frame [a-z_][\w']* \d+|on [a-z_][\w']* "[^"]*"))\))/g)) {
       if (!inScope(m)) continue;
-      const base = m[3] ? basePlanes[m[3].toUpperCase()].frame : m[4] ? (out[m[4]] ?? faces[m[4]] ?? alias(doc, m[4], out))?.frame : facePlanes(`let f = ${m[5]} in`, journal()).f?.frame, d = evalExpr(m[2], journal()?.params ?? []); // distance : nombre ou expression de paramètres
+      const base = m[3] ? basePlanes[m[3].toUpperCase()].frame : m[4] ? (out[m[4]] ?? faces[m[4]] ?? alias(doc, m[4], out))?.frame : facePlanes(`let f = ${m[5]} in`, journal()).f?.frame, d = evalExpr(m[2], namedValues(doc, m.index, journal()?.params ?? [])); // distance : nombre ou expression
       if (!base || !Number.isFinite(d)) continue;
       out[m[1]] = { frame: { ...base, origin: base.origin.clone().addScaledVector(base.z, d) }, code: m[1], label: m[1], line: view.state.doc.lineAt(m.index).number };
     }

@@ -9,7 +9,7 @@ import { foldDialog } from './fold.js';
 import { motionStudy } from './mech_study.js';
 import { explodePanel } from './exploded.js';
 import { el } from './timeline.js';
-import { whereMade, applyChanges, bedChanges, bedFollowers, original, partDefs, stepsOf } from './assembly_code.js';
+import { whereMade, applyChanges, bedChanges, bedFollowers, original, partDefs, stepsOf, nameable } from './assembly_code.js';
 import { faceSketch, frameCode } from './planes.js';
 
 // ctx : viewport, dialogs, notify, worker, code(), write(code), docName(), download(blob, ext, nom), journal(),
@@ -22,7 +22,7 @@ export function initAssembly(ctx) {
   const comps = new Components({ code: ctx.code, write: ctx.write, mech, dialogs, notify, docName: ctx.docName, rerender: ctx.rerender, settled: ctx.settled, refit: () => { fitNext = true; }, editJoint: (k) => joint(k), opened: () => { showBar(); ctx.opened(); } });
   const features = (name) => {
     const defs = partDefs(ctx.code()), o = original(defs, defs.find((d) => d.name === name)), was = comps.active; comps.active = o?.id ?? null;
-    const f = o ? comps.scope(ctx.journal())?.features ?? [] : []; comps.active = was; return f;
+    const f = o ? nameable(ctx.code(), comps.scope(ctx.journal()), o.start)?.features ?? [] : []; comps.active = was; return f;
   };
   const snap = new JointSnap({ mech, viewport: vp, requestRims: () => post({ kind: 'rims' }), features }); window.camlcadSnap = snap; // inspection (tests)
   mechDrag({ mech, viewport: vp, comps, code: ctx.code, write: ctx.write, pull: (m) => post({ kind: 'pull', alone: dialogs.key === 'fold', ...m }), busy: () => ['joint', 'measure', 'section'].includes(dialogs.key) });
@@ -62,7 +62,7 @@ export function initAssembly(ctx) {
     // Face f (planarFace) de la pièce nommée, en code : par son nom si une étape écrite avant la pièce
     // la porte (elle suit alors les paramètres), sinon son repère.
     bedCode(name, f) {
-      const code = ctx.code(), d = partDefs(code).find((x) => x.name === name), all = ctx.journal()?.features ?? [];
+      const code = ctx.code(), d = partDefs(code).find((x) => x.name === name), all = (d ? nameable(code, ctx.journal(), d.start) : ctx.journal())?.features ?? [];
       let s = faceSketch({ features: features(name) }, f, true);
       if (!s.ref && d) { const used = stepsOf(code, d, all.map((x) => x.name)); s = faceSketch({ features: all.filter((x) => used.has(x.name)) }, f, true); }
       return s.ref && d && new RegExp(`let%feat ${s.ref[0]}\\b`).test(code.slice(0, d.start)) ? s.code : frameCode(f.frame);

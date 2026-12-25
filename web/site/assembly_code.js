@@ -6,8 +6,10 @@
 import { modelTail, words } from './code_tail.js';
 import { readArgs, listItems, unquote, skipBlank } from './code_args.js';
 import { bindings, partDefs, original } from './part_defs.js';
+import { scopeOf } from './part_scope.js';
 import { parseJoint, jointCode, editJoint, num, coordNames, follow } from './joint_code.js';
 export { partDefs, original, whereMade, takesSteps, lineOf } from './part_defs.js';
+export { regionOf, scopeOf, stepsOf, nameable } from './part_scope.js';
 export { parseJoint, jointCode, editJoint, num, coordNames, follow };
 
 // Pièces à ports pour le dialogue de liaison (ports d'une copie : ceux de l'original). state : pièces évaluées, qui
@@ -154,15 +156,6 @@ function relinkCouplings(code, to) {
 // fonction (« mur "est" 40. ») : « Part.copy ~color:… "est" (mur "est" 40.) », même solide et mêmes ports.
 export const setArg = (d, arg, label, text) => (arg ? { from: arg.from, to: arg.to, insert: arg.punned ? `${label}:${text}` : text }
   : d.kind === 'call' ? { from: d.from, to: d.end, insert: `Part.copy ~${label}:${text} ${JSON.stringify(d.name)} (${d.text})` } : { from: d.head, to: d.head, insert: ` ~${label}:${text}` });
-// Étapes (parmi names) dont dépend le solide de la pièce d, où qu'elles soient écrites avant elle.
-export function stepsOf(code, d, names) {
-  const own = original(partDefs(code), d), before = code.slice(0, own.start), seen = new Set(), todo = [own.valueText];
-  while (todo.length) for (const w of todo.pop().match(/[a-z_][\w']*/g) ?? []) if (names.includes(w) && !seen.has(w)) {
-    seen.add(w); const at = before.lastIndexOf(`let%feat ${w} =`); if (at < 0) continue;
-    const text = before.slice(at + 9 + w.length), end = text.search(/\n[ \t]*let\b/); todo.push(end < 0 ? text : text.slice(0, end));
-  }
-  return seen;
-}
 // Face d'impression de chaque pièce (Part.make ~bed) : beds, nom → code du repère, ou null pour la
 // retirer ; les définitions de part (« let x = Part.make ») absentes sont rendues dans lost.
 export function bedChanges(code, beds) {
@@ -192,12 +185,6 @@ export function portFor(code, id, expr, wanted) {
   if (d.portsArg) return { name, change: { from: d.portsArg.from, to: d.portsArg.to, insert: `(${item} :: ${code.slice(d.portsArg.from, d.portsArg.to)})` } }; // liste calculée
   return d.value?.to > d.head && d.valueText[0] === '(' && d.value.to === d.end && code[d.value.from] !== '(' ? { name, change: { from: d.head, to: d.head, insert: ` ~ports:[ ${item} ]` } } : { name, change: { from: d.end, to: d.end, insert: `\n${d.indent}    ~ports:[ ${item} ]` } };
 }
-// Étendue des étapes d'une pièce : les lignes entre la définition de pièce précédente (ou le
-// début de model) et la sienne.
-export function regionOf(code, d) {
-  const defs = partDefs(code), prev = defs.filter((x) => x.start < d.start).at(-1), m = /^let model\b[^\n]*=\s*\n/m.exec(code);
-  return { from: prev ? code.indexOf('\n', prev.end) + 1 : m ? m.index + m[0].length : 0, to: d.start };
-}
 // Retire une pièce : sa définition, ses étapes qui ne servent qu'à elle (les paramètres restent), son nom dans la
 // liste, ses liaisons. Refus si une autre pièce en est la copie, ou si le code s'en sert autrement.
 export function removePart(code, id) {
@@ -207,8 +194,8 @@ export function removePart(code, id) {
   if (c.ground && code.slice(c.ground.from, c.ground.to) === id) { if (!c.parts) return { error: `« ${d.name} » est la pièce fixe : rendez-en d’abord une autre fixe.` }; }
   const joints = c.jointItems.map((it) => parseJoint(it.text)), gone = joints.map((j, k) => (j && (j.a === id || j.b === id) ? k : -1)).filter((k) => k >= 0);
   const k = c.partIds?.findIndex((x) => x.text === id) ?? -1, slot = k >= 0 ? [c.partIds[k]] : [], ground = c.ground && code.slice(c.ground.from, c.ground.to) === id ? [c.ground] : [];
-  // Étapes de la pièce : celles de sa région dont plus rien ne se sert, de proche en proche.
-  const r = regionOf(code, d), mine = [...new Set(bindings(code).filter((b) => b.group.to != null && b.start >= r.from && b.start < d.start && b.group.to <= d.from && b.ext !== 'param').map((b) => b.group))].filter((g, _, all) => !all.some((h) => h !== g && h.from < g.from && h.to >= g.to));
+  // Étapes de la pièce dont plus rien ne se sert, de proche en proche. Une fonction écrite ailleurs par la personne reste.
+  const r = scopeOf(code, d), mine = [...new Set(r.at.filter((b) => (b.ext || b.start >= r.from) && b.group.to != null && b.group.to <= d.from && b.ext !== 'param').map((b) => b.group))].filter((g, _, all) => !all.some((h) => h !== g && h.from < g.from && h.to >= g.to));
   const cutJoints = gone.map((q) => c.jointItems[q].binding ?? c.jointItems[q].slot), out = [{ nameAt: d.binding.nameAt, from: d.from, to: d.end }, ...slot, ...ground, ...gone.map((q) => c.jointItems[q].slot), ...cutJoints];
   const left = uses(code, id, out); if (left) return { error: `« ${d.name} » sert encore ailleurs dans le code (${id}) : supprimez-la dans le code.` };
   let steps = mine; for (;;) { const spans = [...out, ...steps.map((g) => ({ from: g.from, to: g.to }))], keep = steps.filter((g) => g.items.every((b) => uses(code, b.id, [{ ...b }, ...spans]) === 0)); if (keep.length === steps.length) break; steps = keep; }

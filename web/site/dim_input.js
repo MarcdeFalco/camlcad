@@ -30,7 +30,7 @@ export function dimInput(value, onchange, { min } = {}) {
 //   count(k)      code d'un nombre entier (paramètre entier repris tel quel)
 //   set(k, v)     valeur imposée par le dialogue : l'expression est oubliée
 export function dims(P, after = () => {}) {
-  const X = {}, code = (k) => (X[k] ? `(${X[k]})` : lit(P[k]));
+  const X = {}, code = (k) => (X[k] ? (/^[a-z_][\w']*$/.test(X[k]) ? X[k] : `(${X[k]})`) : lit(P[k]));
   return {
     X, code,
     input: (k, { read = (v) => v, ...o } = {}) => dimInput(P[k], (v, x) => { P[k] = read(v); X[k] = x; after(k); }, o),
