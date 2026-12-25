@@ -225,7 +225,13 @@ export function polyClick(ed, q, at = null) {
     // l'écart ne se voit pas à l'écran (ligne courte ou vue de loin : quelques pixels, une main ordinaire).
     const A = ed.pts[prev], B = ed.pts[i], dx = Math.abs(B.x - A.x), dy = Math.abs(B.y - A.y), l = ed.lines.length - 1;
     const near = (Math.atan2(Math.min(dx, dy), Math.max(dx, dy)) * 180) / Math.PI;
-    if (near < 3 || (at == null && near < 8 && Math.min(dx, dy) < 0.45 * ed.tol())) { cons(ed, dy < dx ? 'horizontal' : 'vertical', [l]); ed.autoCons = ed.cons[ed.cons.length - 1]; } // retirée si elle rend l'esquisse redondante (sketch.js)
+    if (near < 3 || (at == null && near < 8 && Math.min(dx, dy) < 0.45 * ed.tol())) {
+      // Point qui vient d'être posé, libre : c'est lui qui s'aligne sur le précédent (comme dans
+      // Fusion), au lieu que la résolution coupe l'écart en deux et déplace un sommet déjà placé.
+      const fresh = at == null && i === ed.pts.length - 1 && !B.fixed && !ed.cons.some((c) => c.refs?.includes(i));
+      if (fresh) { if (dy < dx) B.y = A.y; else B.x = A.x; }
+      cons(ed, dy < dx ? 'horizontal' : 'vertical', [l]); ed.autoCons = ed.cons[ed.cons.length - 1]; // retirée si elle rend l'esquisse redondante (sketch.js)
+    }
     // Bout accroché au point de tangence d'une ellipse : la ligne lui reste tangente.
     const on = ed.cons.find((c) => c.kind === 'on_ellipse' && c.refs[0] === i);
     if (on && tangentPoints(ellipseGeo(ed, on.refs[1]), A).some((X) => Math.hypot(X.x - B.x, X.y - B.y) < 1e-6)) cons(ed, 'tangent_ellipse', [l, on.refs[1], i]);

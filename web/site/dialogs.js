@@ -59,7 +59,9 @@ export class Dialogs extends withRevolve(withExtrude(withPrimitives(class {}))) 
     if (this.preview) { this.ctx.scene.remove(this.preview); this.preview.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
     this.preview = obj;
     if (!obj) return;
-    obj.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, flatShading: true }); });
+    // Après la pièce (transparente elle aussi) : triés par distance, un aperçu dont l'origine est
+    // plus loin que celle de la pièce était dessiné avant elle, puis recouvert (texte sur une face penchée).
+    obj.traverse((o) => { if (o.isMesh) { o.material = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, flatShading: true }); o.renderOrder = 1; } });
     // Matière retirée : visible à travers la pièce (un perçage était caché dedans jusqu'à OK).
     // Elle s'arrête aussi à 1 mm de la pièce : un perçage traversant (outil de 1000 mm, qui suit la face) ne pointe pas au loin.
     const part = this.ctx.viewport?.part?.geometry, box = part && (part.boundingBox ?? (part.computeBoundingBox(), part.boundingBox));
