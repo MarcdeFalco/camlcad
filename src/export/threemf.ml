@@ -59,11 +59,11 @@ let triangles b ?(from = 0) ?(mat = "") m =
     Printf.bprintf b "     <triangle v1=\"%d\" v2=\"%d\" v3=\"%d\"%s/>\n" (i + from) (j + from) (k + from) mat
   done
 
-type item = { title : string; parts : obj list }
+type item = { title : string; parts : obj list; spots : Geom.V3.t list }
 type slicer = Prusa | Orca
 
 let item ?title parts =
-  { title = (match (title, parts) with Some t, _ -> t | None, o :: _ -> o.name | None, [] -> "piece"); parts }
+  { title = (match (title, parts) with Some t, _ -> t | None, o :: _ -> o.name | None, [] -> "piece"); parts; spots = [ Geom.V3.zero ] }
 
 let all items = List.concat_map (fun i -> i.parts) items
 
@@ -142,7 +142,10 @@ let model_xml slicer items =
   in
   let placed = List.rev placed in
   p " </resources>\n <build>\n";
-  List.iter (fun (_, top, f, _) -> p "  <item objectid=\"%d\" transform=\"%s\"/>\n" top (matrix f)) placed;
+  List.iter
+    (fun (i, top, f, _) ->
+      List.iter (fun d -> p "  <item objectid=\"%d\" transform=\"%s\"/>\n" top (matrix (Geom.Frame.translate d f))) i.spots)
+    placed;
   p " </build>\n</model>\n";
   (Buffer.contents b, placed)
 
@@ -171,7 +174,8 @@ let config slicer items placed =
   in
   List.iter
     (fun (i, top, _, ids) ->
-      p " <object id=\"%d\"%s>\n" top (match slicer with Prusa -> " instances_count=\"1\"" | Orca -> "");
+      p " <object id=\"%d\"%s>\n" top
+        (match slicer with Prusa -> Printf.sprintf " instances_count=\"%d\"" (List.length i.spots) | Orca -> "");
       meta "object" "name" (escape i.title);
       (match i.parts with o :: _ -> meta "object" "extruder" (string_of_int (filament items o)) | [] -> ());
       ignore (List.fold_left volume 0 (List.combine i.parts ids));
@@ -219,13 +223,26 @@ let turned down f = match down with None -> f | Some n -> turn n f
 let flat ?gap ?width objs =
   all (pack ?gap ?width (List.map (fun o -> item [ { o with transform = turned o.down Geom.Frame.world } ]) objs))
 
+(* Le tout posé à z = 0, le coin bas à l'origine, puis ses exemplaires en grille presque carrée.
+   web/site/print.js calcule la même grille pour l'aperçu et le STL. *)
+let plate ?(gap = 5.) ?(copies = 1) i =
+  if copies < 1 then invalid_arg "Threemf.plate : copies < 1";
+  if List.for_all (fun o -> Cad.Mesh.n_triangles o.mesh = 0) i.parts then i else
+  let lo, hi = extent i.parts in
+  let move = Geom.V3.v (0. -. lo.x) (0. -. lo.y) (0. -. lo.z) in
+  let cols = int_of_float (Float.ceil (sqrt (float copies))) in
+  let spot k = Geom.V3.v (float (k mod cols) *. (hi.x -. lo.x +. gap)) (float (k / cols) *. (hi.y -. lo.y +. gap)) 0. in
+  { i with parts = List.map (fun o -> { o with transform = Geom.Frame.translate move o.transform }) i.parts; spots = List.init copies spot }
+
 type layout = In_place | Groups | Flat
 
-let arrange ?gap ?width ?down layout ~title groups =
+let arrange ?gap ?width ?down ?copies layout ~title groups =
   let whole = List.map (fun o -> { o with transform = turned down o.transform }) in
   match (layout, List.concat groups) with
-  | In_place, ([] | [ _ ] as l) -> List.map (fun o -> item [ o ]) (whole l)
-  | In_place, l -> [ item ~title (whole l) ]
+  | In_place, [] -> []
+  | In_place, l ->
+      let i = match l with [ _ ] -> item (whole l) | _ -> item ~title (whole l) in
+      [ (if down = None && copies = None then i else plate ?gap ?copies i) ]
   | Flat, l -> List.map (fun o -> item [ o ]) (flat ?gap ?width l)
   | Groups, _ ->
       let upright = function

@@ -99,3 +99,27 @@ test('pièce seule : le 3MF part dans l’orientation choisie', async ({ page })
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter le 3MF orienté' }).click()]);
   expect(objects((await readFile(await dl.path())).toString('latin1'))[0].size).toEqual([10, 30, 20]);
 });
+
+test('pièce seule : le 3MF contient les exemplaires de l’aperçu, posés sur le plateau même retournés', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.locator('.cm-content').click(); await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.insertText('open Cad\nlet model =\n  let%feat bloc = Shape.cube (Geom.V3.v 30. 20. 10.) in\n  Doc.return bloc\n');
+  await expect(page.locator('#status')).toContainText('30 × 20 × 10');
+  await page.getByRole('button', { name: 'Impression 3D' }).click();
+  const get = async () => {
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter le 3MF orienté' }).click()]);
+    return objects((await readFile(await dl.path())).toString('latin1'));
+  };
+  await page.locator('#print-copies').fill('3'); await page.locator('#print-gap').fill('4');
+  await expect(page.locator('#print-size')).toContainText('64 × 44 × 10');
+  const place = (l) => l.map((o) => o.lo.map((x) => Math.round(x * 1000) / 1000 + 0));
+  let l = await get();
+  expect(l.map((o) => o.size)).toEqual([[30, 20, 10], [30, 20, 10], [30, 20, 10]]);
+  expect(place(l)).toEqual([[0, 0, 0], [34, 0, 0], [0, 24, 0]]);
+  // Le dessus sur le plateau : la pièce passait sous z = 0.
+  await page.locator('#print-copies').fill('1');
+  await page.mouse.click(...(await worldPoint(page, [0, 0, 10])));
+  await expect(page.locator('#print-size')).toContainText('30 × 20 × 10');
+  l = await get();
+  expect(place(l)).toEqual([[0, 0, 0]]);
+});

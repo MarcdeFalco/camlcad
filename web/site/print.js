@@ -14,7 +14,7 @@ const COS45 = Math.SQRT1_2 + 1e-4; // une pente à 45° juste s'imprime sans sup
 
 export class Print3D extends PrintBeds {
   // ctx : viewport, dialogs, notify, mesh() (maillage évalué ; mécanisme : pièces placées, avec bodies),
-  // show(oui) (pièces d'un mécanisme), export3mf('place', 'groups' ou 'flat', { down, width }), assembly() (Mech.printable), asm(), settled(), download(blob, ext, nom), name()
+  // show(oui) (pièces d'un mécanisme), export3mf('place', 'groups' ou 'flat', { down, copies, gap, width }), assembly() (Mech.printable), asm(), settled(), download(blob, ext, nom), name()
   constructor(ctx) { super(); this.ctx = ctx; this.preview = null; this.plate = null; this.q = new THREE.Quaternion(); this.printer = 'mk4'; this.layers = new Layers(this); this.copies = 1; this.gap = 5; }
   bed() { return PRINTERS[this.printer]; } // nom, largeur, profondeur, hauteur
   get active() { return this.preview != null; }
@@ -34,10 +34,10 @@ export class Print3D extends PrintBeds {
       ...this.layers.rows(),
       Object.assign(el('button', { textContent: 'Exporter le STL orienté' }), { onclick: () => this.export() }),
       ...(m.bodies ? [
-        Object.assign(el('button', { textContent: '3MF, pièces en place' }), { onclick: () => this.ctx.export3mf('place', { down: this.down() }) }),
+        Object.assign(el('button', { textContent: '3MF, pièces en place' }), { onclick: () => this.exportPlace() }),
         Object.assign(el('button', { textContent: '3MF, pièces à plat' }), { onclick: () => this.exportPlate() }),
         el('div', { className: 'hint', textContent: 'À plat : chaque pièce côte à côte sur sa face, pour les imprimer puis les assembler.' })]
-        : [Object.assign(el('button', { textContent: 'Exporter le 3MF orienté' }), { onclick: () => this.ctx.export3mf('place', { down: this.down() }) })]),
+        : [Object.assign(el('button', { textContent: 'Exporter le 3MF orienté' }), { onclick: () => this.exportPlace() })]),
     ], { key: 'print', okLabel: this.parts ? 'OK' : 'Fermer', cancel: this.parts ? undefined : false, ok: () => { this.saveBeds(); } });
     this.ctx.dialogs.ctx.onCloseExtra = () => this.close();
     this.update();
@@ -127,6 +127,9 @@ export class Print3D extends PrintBeds {
     const o = this.oriented();
     this.ctx.download(stlBlob(o), 'stl', `${this.ctx.name()}-impression`);
   }
+
+  // Le même plateau que l'aperçu : orientation, exemplaires et écart.
+  exportPlace() { this.ctx.export3mf('place', { down: this.down(), copies: this.copies, gap: this.gap }); }
 
   clear(keepPart) {
     const vp = this.ctx.viewport;
