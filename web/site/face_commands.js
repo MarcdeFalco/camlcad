@@ -46,13 +46,19 @@ export class FaceCommands {
       if (this.act) this.edge = finish;
     };
     // Clic près du centre d'un bord rond, ou du centre de la face : perçage centré (accroche de 12 pixels).
-    const centred = (hit, f) => {
+    // rims : aussi au bord d'un trou rond (son centre est dans le vide, on clique la face à côté) :
+    // lamer ou agrandir un trou déjà percé, comme en désignant son arête dans Fusion.
+    const centred = (hit, f, rims = false) => {
       const { camera, renderer } = dialogs.ctx.viewport, mm = (12 * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * hit.distance) / renderer.domElement.clientHeight, W = (c) => f.frame.origin.clone().addScaledVector(f.frame.x, c.x).addScaledVector(f.frame.y, c.y);
-      const loops = faceLoops(mesh(), f), cs = [...loops.map(loopCircle).filter(Boolean).map(({ c }) => c), ...(loops.length === 1 ? [centre(loops[0])] : [])].map(W).sort((a, b) => a.distanceTo(hit.point) - b.distanceTo(hit.point));
-      return cs.length && cs[0].distanceTo(hit.point) < mm ? cs[0] : hit.point.clone();
+      const loops = faceLoops(mesh(), f), circles = loops.map(loopCircle), cs = [...circles.filter(Boolean).map(({ c }) => c), ...(loops.length === 1 ? [centre(loops[0])] : [])].map(W).sort((a, b) => a.distanceTo(hit.point) - b.distanceTo(hit.point));
+      if (cs.length && cs[0].distanceTo(hit.point) < mm) return cs[0];
+      const area = (l) => { const X = l.map((p) => p.x), Y = l.map((p) => p.y); return (Math.max(...X) - Math.min(...X)) * (Math.max(...Y) - Math.min(...Y)); }, outer = loops.reduce((m, l, i) => (area(l) > area(loops[m]) ? i : m), 0);
+      const holes = rims ? circles.map((k, i) => (k && i !== outer ? { at: W(k.c), r: k.r } : null)).filter(Boolean) : [];
+      const rim = holes.map((h) => ({ ...h, d: h.at.distanceTo(hit.point) - h.r })).filter((h) => h.d >= -1e-6 && h.d < Math.max(mm, 0.3 * h.r)).sort((a, b) => a.d - b.d)[0];
+      return rim ? rim.at : hit.point.clone();
     };
     this.commands = {
-      hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => { const p = centred(hit, f); hole(dialogs, p, f.frame, through(p, f.frame.z), faceLoops(mesh(), f), sketchOf(f), !p.equals(hit.point)); }),
+      hole: () => this.start('Cliquez sur une face plane, à l’endroit du perçage', (hit, f) => { const p = centred(hit, f, true); hole(dialogs, p, f.frame, through(p, f.frame.z), faceLoops(mesh(), f), sketchOf(f), !p.equals(hit.point)); }),
       // Face d'un cylindre : ses facettes ne sont pas des faces ; en tirer une ferait une ailette.
       presspull: () => this.start('Cliquez la face plane à pousser ou tirer', (hit, f) => (cylinderFace(mesh(), hit.faceIndex) ? ctx.notify('Pousser/tirer : cette face est courbe (cylindre). Pour changer son rayon, modifiez l’étape qui la crée (double-clic dans la frise).', true) : feats.pressPull(dialogs, f, faceLoops(mesh(), f), false, faceSketch(dialogs.ctx.journal(), f, true)))),
       fillet: () => edge('fillet'), chamfer: () => edge('chamfer'),

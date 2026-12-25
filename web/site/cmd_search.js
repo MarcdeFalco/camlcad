@@ -19,7 +19,7 @@ const ALIASES = {
   delete: ['Delete', 'Effacer'], fit: ['Fit', 'Zoom'], measure: ['Measure', 'Mesurer', 'distance', 'cote'], section: ['Section Analysis', 'Analyse de coupe', 'couper la vue'],
   zebra: ['Zebra Analysis', 'Analyse zébrée'], thickness: ['épaisseur de paroi'], draft: ['Draft Analysis', 'Analyse de dépouille'], props: ['Properties', 'Propriétés', 'masse', 'volume'],
   capture: ['Capture Image', 'Capturer une image', 'capture d’écran'], motion: ['Animate Joint', 'Animer', 'mouvement'], study: ['Motion Study', 'Étude de mouvement'],
-  interference: ['Interference', 'Interférence', 'collision'], explode: ['Explode', 'Vue éclatée'], joint: ['Joint', 'As-built Joint', 'Liaison', 'pivot', 'glissière'],
+  interference: ['Interference', 'Interférence', 'collision'], gaps: ['Clearance', 'gap', 'tolérance', 'jeu d’impression'], explode: ['Explode', 'Vue éclatée'], joint: ['Joint', 'As-built Joint', 'Liaison', 'pivot', 'glissière'],
   copycomp: ['Copy Component', 'Copier le composant'], link: ['Link', 'Motion Link', 'Lien de mouvement', 'couplage'],
 };
 

@@ -41,10 +41,9 @@ export function roundArc(loop) {
 // Références du point p : { center } près du centre d'un bord rond, sinon { edges: [e1, e2] },
 // les deux bords droits les plus proches et non parallèles ; {} s'il n'y en a pas.
 export function holeRefs(loops, p) {
-  for (const l of loops) {
-    const c = roundLoop(l) ?? roundArc(l);
-    if (c && Math.hypot(p.x - c.x, p.y - c.y) < 0.2 * c.r) return { center: c };
-  }
+  // Le plus petit des bords ronds concentriques : lamer un trou de l'anneau, c'est le trou qu'on nomme.
+  const round = loops.map((l) => roundLoop(l) ?? roundArc(l)).filter((c) => c && Math.hypot(p.x - c.x, p.y - c.y) < 0.2 * c.r).sort((a, b) => a.r - b.r);
+  if (round.length) return { center: round[0] };
   const near = loops.flatMap((l) => (roundLoop(l) ? [] : edges(l))).map(({ a, b }) => {
     const L = Math.hypot(b.x - a.x, b.y - a.y), u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L }, t = (p.x - a.x) * u.x + (p.y - a.y) * u.y;
     let n = { x: -u.y, y: u.x }, d = (p.x - a.x) * n.x + (p.y - a.y) * n.y;

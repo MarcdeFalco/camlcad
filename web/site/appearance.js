@@ -18,14 +18,23 @@ export function applyLook(vp, key = localStorage.getItem(KEY) ?? 'gris') {
   return key;
 }
 
-export function appearanceDialog(d, vp) {
-  let cur = localStorage.getItem(KEY) ?? 'gris';
+// comp : composants visés (Components.colorTarget) : la couleur choisie est la leur, dans le code,
+// comme une apparence posée sur un composant dans Fusion ; sinon l'apparence de la vue.
+export function appearanceDialog(d, vp, comp = null) {
+  const rgb = (h) => [h >> 16, (h >> 8) & 255, h & 255], same = (k) => comp?.color && LOOKS[k][1] === (comp.color[0] << 16 | comp.color[1] << 8 | comp.color[2]);
+  let cur = comp ? Object.keys(LOOKS).find(same) ?? null : localStorage.getItem(KEY) ?? 'gris';
   const swatch = (k, l) => {
     const b = el('button', { title: l[0], className: 'swatch' + (k === cur ? ' on' : '') });
     b.dataset.look = k; b.style.background = `#${l[1].toString(16).padStart(6, '0')}`; if (l[4] < 1) b.style.opacity = '0.6';
     return b;
   };
-  const swatches = el('div', { className: 'swatches', id: 'looks' }, ...Object.entries(LOOKS).map(([k, l]) => Object.assign(swatch(k, l), { onclick: () => { cur = applyLook(vp, k); try { localStorage.setItem(KEY, k); } catch { /* stockage plein */ } for (const b of swatches.children) b.classList.toggle('on', b.dataset.look === k); name.textContent = l[0]; } })));
-  const name = el('span', { className: 'hint', id: 'look-name', textContent: LOOKS[cur][0] });
-  d.open('APPARENCE', [row('Matière', name), swatches], { key: 'appearance', okLabel: 'Fermer', cancel: false });
+  const pick = (k) => {
+    if (comp) comp.set(rgb(LOOKS[k][1])); else { applyLook(vp, k); try { localStorage.setItem(KEY, k); } catch { /* stockage plein */ } }
+    cur = k; for (const b of swatches.children) b.classList.toggle('on', b.dataset.look === k); name.textContent = LOOKS[k][0];
+  };
+  const swatches = el('div', { className: 'swatches', id: 'looks' }, ...Object.entries(LOOKS).map(([k, l]) => Object.assign(swatch(k, l), { onclick: () => pick(k) })));
+  const name = el('span', { className: 'hint', id: 'look-name', textContent: cur ? LOOKS[cur][0] : 'couleur du code' });
+  const who = comp ? [row(comp.names.length > 1 ? 'Composants' : 'Composant', el('span', { id: 'look-target', textContent: comp.names.join(', ') })),
+    el('div', { className: 'hint', textContent: 'Écrite dans le code (~color) : un filament par couleur à l’export 3MF.' })] : [];
+  d.open('APPARENCE', [...who, row('Matière', name), swatches], { key: 'appearance', okLabel: 'Fermer', cancel: false });
 }
