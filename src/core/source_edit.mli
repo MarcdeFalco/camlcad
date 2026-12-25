@@ -26,6 +26,7 @@ type literal = {
   label : string option;  (** ["~r"] pour [~r:2.] ou [~deg:(-90.)] *)
   before : string;  (** contexte sur la même ligne, au plus ~24 octets, *)
   after : string;  (** coupé sur une frontière UTF-8 *)
+  slot : Num_slot.t option;  (** la cote dont le littéral fait partie, seul ou dans un calcul *)
 }
 
 val literals : string -> Loc.t -> literal list
@@ -41,19 +42,27 @@ val set_literal : string -> Loc.t -> int -> float -> (string, string) result
     [v] (arrondi s'il est entier ; parenthésé s'il est négatif et ne l'était
     pas). *)
 
-val promote : string -> Loc.t -> int -> name:string -> (string, string) result
+val set_argument : string -> Loc.t -> int -> string -> (string, string) result
+(** [set_argument src loc k code] remplace toute la cote de rang [k] (le
+    [slot.rank] d'un littéral) par le calcul [code], parenthésé s'il le faut :
+    [V3.v 30. 20. (3. *. 2.)] devient [V3.v 30. 20. 9.]. Refusé si [code]
+    n'est pas un calcul. *)
+
+val promote : ?half:bool -> string -> Loc.t -> int -> name:string -> (string, string) result
 (** Transforme le [i]-ième littéral en paramètre : insère
     [let%param name = v [@range lo, hi] [@unit "mm"] in] juste avant la
     liaison (même indentation) et remplace le littéral par [name]. Un littéral
     entier donne un paramètre entier. Bornes : [[0, 2v]] (ou [[2v, 0]],
     [[-10, 10]] pour zéro) ; unité ["°"] après [~deg], ["mm"] sinon, aucune
     pour un entier. Refusé si [name] n'est pas un identifiant libre du source
-    ou si la liaison est un [and]. *)
+    ou si la liaison est un [and]. [half] : le littéral est un rayon et le
+    paramètre son diamètre ([(name /. 2.)] à la place du littéral ; sans effet
+    sur un entier). *)
 
-val use_param : string -> Loc.t -> int -> name:string -> (string, string) result
+val use_param : ?half:bool -> string -> Loc.t -> int -> name:string -> (string, string) result
 (** Lie le [i]-ième littéral à un paramètre existant : le remplace par [name],
     converti si l'un est entier et l'autre non ([(float name)], [(Float.to_int name)]). Refusé si aucun
-    [let%param name] ne précède la liaison. *)
+    [let%param name] ne précède la liaison. [half] : comme pour [promote]. *)
 
 val set_suppressed : string -> Loc.t -> bool -> (string, string) result
 (** Ajoute [ [@@suppress]] à la fin de la liaison, ou l'en retire.

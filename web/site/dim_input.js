@@ -3,10 +3,12 @@
 // marquée et ne change rien ; le dialogue refuse alors OK (d.open cherche .bad).
 import { parseDim } from './expr.js';
 import { litp as lit } from './code_text.js';
+import { ocamlValue } from './ocaml_value.js';
 
 let params = () => [];
 export const useParams = (f) => { params = f; }; // paramètres du document, donnés par main.js
 export const readDim = (text) => parseDim(text, params());
+export const codeValue = (code) => ocamlValue(code, params()); // code d'une cote → { v, int }, ou null s'il dépend d'autre chose
 
 export function dimInput(value, onchange, { min } = {}) {
   const i = Object.assign(document.createElement('input'), { type: 'text', inputMode: 'decimal', className: 'dimfield', value: String(value), spellcheck: false, autocomplete: 'off', title: 'Un nombre, un calcul (127/2) ou une expression de paramètres (0.3*d)' });

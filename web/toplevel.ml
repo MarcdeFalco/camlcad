@@ -13,9 +13,9 @@
            {kind:"export3mf", id, layout, slicer, mono} (dernier résultat ; voir export3mf.ml)
            {kind:"text", id, font, text, …}   (aperçu d'un texte ; voir text_worker.ml)
            {kind:"bodies", id}                (corps séparés du dernier solide)
-           {kind:"edit", id, code, op, fid, index?, value?, name?, on?}
+           {kind:"edit", id, code, op, fid, index?, value?, text?, name?, half?, on?}
              (réécrit [code] pour la feature [fid] du dernier journal, voir Cad.Source_edit ;
-              op : "literals" | "set_literal" | "promote" | "use_param" | "suppress" | "rename" | "delete")
+              op : "literals" | "set_literal" | "set_argument" (rank, text) | "promote" | "use_param" | "suppress" | "rename" | "delete")
            {kind:"sketch", id, sketch}         (résout une esquisse décrite comme Cad.Sketch_desc.t :
              {points:[[x,y,fixe]], lines:[[i,j]], circles:[[c,r]], constraints:[{kind, refs, value?}], loops} ;
               source:{name, code, p, l, c, a, e, k, ghosts, guides} : esquisse du code, à y reporter ; p…k :
@@ -35,7 +35,8 @@
            {kind:"sketch", id, ok, points:[[x,y]], radii, dof, redundant, code, error}
              (source : [code] est le document entier récrit ; ok faux et refused : le code s'y refuse)
            {kind:"sketch_source", id, ok, error, names:{p,l,c,a,e}, args:[texte de la valeur ou null], owner, shared}
-           {kind:"edit", id, op, ok, code, error, literals:[{value, int, label, before, text, after}]}
+           {kind:"edit", id, op, ok, code, error, literals:[{value, int, label, before, text, after, slot}]}
+             (slot : null ou {kind:"component"|"labelled"|"named", rank, name, index, size, vector, start, text}, voir Cad.Num_slot)
    [journal] : JSON de [Cad.Journal_json] ; [error] : null ou {message, line, col, end_line, end_col} ;
    [empty] : noms des features actives sans matière (pièce seule ou mécanisme). *)
 
@@ -234,6 +235,7 @@ let edit id (d : Js.Unsafe.any) =
     | None -> [ ("ok", Js.Unsafe.inject Js._false); ("error", str "feature inconnue : réévaluez le code") ]
     | Some f -> (
         let loc = f.f_loc in
+        let half = Js.Optdef.case (Js.Unsafe.get d "half") (fun () -> false) Js.to_bool in
         let result r =
           match r with
           | Ok c -> [ ("ok", Js.Unsafe.inject Js._true); ("code", str c) ]
@@ -241,18 +243,29 @@ let edit id (d : Js.Unsafe.any) =
         in
         match op with
         | "literals" ->
+            let slot (s : Cad.Num_slot.t) =
+              let kind, name, i, n, v =
+                match s.place with
+                | Component c -> ("component", c.owner, c.index, c.size, c.vector)
+                | Labelled l -> ("labelled", l, 0, 1, s.start)
+                | Named x -> ("named", x, 0, 1, s.start) in
+              Js.Unsafe.inject
+                (obj [ ("kind", str kind); ("rank", num (float s.rank)); ("name", str name); ("index", num (float i)); ("size", num (float n)); ("vector", num (float v));
+                       ("start", num (float s.start)); ("text", str (String.sub code s.start (s.stop - s.start))) ]) in
             let lit (l : S.literal) =
               Js.Unsafe.inject
                 (obj
                    [ ("value", num l.value); ("int", Js.Unsafe.inject (Js.bool l.int));
                      ("label", match l.label with Some s -> str s | None -> Js.Unsafe.inject Js.null);
                      ("before", str l.before); ("after", str l.after);
+                     ("slot", match l.slot with Some s -> slot s | None -> Js.Unsafe.inject Js.null);
                      ("text", str (String.sub code l.range.start (l.range.stop - l.range.start))) ])
             in
             [ ("ok", Js.Unsafe.inject Js._true); ("literals", jsarr (List.map lit (S.literals code loc))) ]
         | "set_literal" -> result (S.set_literal code loc (int_of_float (fnum "index")) (fnum "value"))
-        | "promote" -> result (S.promote code loc (int_of_float (fnum "index")) ~name:(fstr "name"))
-        | "use_param" -> result (S.use_param code loc (int_of_float (fnum "index")) ~name:(fstr "name"))
+        | "set_argument" -> result (S.set_argument code loc (int_of_float (fnum "rank")) (fstr "text"))
+        | "promote" -> result (S.promote ~half code loc (int_of_float (fnum "index")) ~name:(fstr "name"))
+        | "use_param" -> result (S.use_param ~half code loc (int_of_float (fnum "index")) ~name:(fstr "name"))
         | "suppress" -> result (S.set_suppressed code loc (Js.to_bool (Js.Unsafe.get d "on")))
         | "rename" -> result (S.rename code loc (fstr "name"))
         | "delete" -> result (S.delete code loc)

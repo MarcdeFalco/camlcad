@@ -64,6 +64,7 @@ type literal = {
   label : string option;
   before : string;
   after : string;
+  slot : Num_slot.t option;
 }
 
 let utf8_cont c = Char.code c land 0xC0 = 0x80
@@ -92,6 +93,7 @@ let in_attribute toks b i =
 let lits src b =
   let toks = b.toks in
   let res = ref [] in
+  let slots = Num_slot.scan toks ~first:b.kw ~last:b.last in
   for i = b.kw to b.last do
     match toks.(i) with
     | { k = Num fl; s; e; txt } when not (in_attribute toks b i) -> (
@@ -113,7 +115,7 @@ let lits src b =
         | Some v ->
             let range = { start; stop = e } in
             let before, after = context src range in
-            res := { range; value = (if neg then -.v else v); int = not fl; label; before; after } :: !res)
+            res := { range; value = (if neg then -.v else v); int = not fl; label; before; after; slot = Num_slot.innermost slots s } :: !res)
     | _ -> ()
   done;
   List.rev !res
@@ -145,6 +147,14 @@ let set_literal src loc i v =
   let txt = if paren && not in_paren then "(" ^ txt ^ ")" else txt in
   Ok (apply src [ (s, e, txt) ])
 
+let set_argument src loc k code =
+  let* b = binding src loc in
+  match List.nth_opt (Num_slot.scan b.toks ~first:b.kw ~last:b.last) k with
+  | None -> Error "cote introuvable (code modifié ?)"
+  | Some s ->
+      let* code = Num_slot.expression s.place code in
+      Ok (apply src [ (s.start, s.stop, code) ])
+
 (* ---------- Noms ---------- *)
 
 let keywords =
@@ -164,21 +174,28 @@ let check_name src name =
     Error (Printf.sprintf "« %s » est déjà utilisé dans le code" name)
   else Ok ()
 
-let promote src loc i ~name =
+(* « x /. 2. » à la place d'un littéral, déjà entre parenthèses ou non. *)
+let in_half src l x =
+  let e = x ^ " /. 2." in
+  if l.range.start > 0 && src.[l.range.start - 1] = '(' && l.range.stop < String.length src && src.[l.range.stop] = ')' then e
+  else "(" ^ e ^ ")"
+
+let promote ?(half = false) src loc i ~name =
   let* b, l = nth_literal src loc i in
   let* () = check_name src name in
   if b.toks.(b.kw).txt <> "let%feat" then Error "liaison « and » : créez le paramètre dans le code"
   else
-    let v = if l.int then Float.round l.value else l.value in
+    let half = half && not l.int in
+    let v = if l.int then Float.round l.value else if half then 2. *. l.value else l.value in
     let lo, hi = if v > 0. then (0., 2. *. v) else if v < 0. then (2. *. v, 0.) else (-10., 10.) in
     let unit_ = if l.int then "" else if l.label = Some "~deg" then " [@unit \"°\"]" else " [@unit \"mm\"]" in
     let kw = b.toks.(b.kw).s in
     let indent = String.make (kw - bol src kw) ' ' in
     let lit x = if l.int then string_of_int (Float.to_int x) else float_literal x in
     let decl = Printf.sprintf "let%%param %s = %s [@range %s, %s]%s in\n%s" name (lit v) (lit lo) (lit hi) unit_ indent in
-    Ok (apply src [ (kw, kw, decl); (l.range.start, l.range.stop, name) ])
+    Ok (apply src [ (kw, kw, decl); (l.range.start, l.range.stop, if half then in_half src l name else name) ])
 
-let use_param src loc i ~name =
+let use_param ?(half = false) src loc i ~name =
   let* b, l = nth_literal src loc i in
   let kw = b.toks.(b.kw).s and t = tokens src in
   let integer = ref None in
@@ -194,6 +211,7 @@ let use_param src loc i ~name =
     | Some true -> Ok ("(float " ^ name ^ ")")
     | Some false -> Ok ("(Float.to_int " ^ name ^ ")")
   in
+  let use = if half && not l.int then Result.map (in_half src l) use else use in
   Result.map (fun use -> apply src [ (l.range.start, l.range.stop, use) ]) use
 
 (* ---------- Suppression temporaire ---------- *)
