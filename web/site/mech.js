@@ -112,7 +112,9 @@ export class Mech {
   onPose(m) {
     this.inflight = false; const posed = this.posed; this.posed = null; if (posed) setTimeout(posed); // pièces placées
     if (this.next) { const f = this.next; this.next = null; this.post(f); }
-    const w = this.waiting ?? []; this.waiting = []; setTimeout(() => w.forEach((f) => f(m)));
+    // Triés tout de suite : la bonne réponse peut suivre une réponse périmée sans laisser la main (ask2).
+    const w = this.waiting ?? [], mine = (x) => m.kind !== 'pose' || x.id == null || x.id === m.id;
+    this.waiting = w.filter((x) => !mine(x)); setTimeout(() => w.filter(mine).forEach((x) => x.ok(m)));
     const s = this.state;
     if (!s || (this.muted && m.ok)) return; // muted : contrôle dont la vue ne montre pas les poses
     if (!m.ok) { s.inter = [m.error]; this.refresh(); this.onFail?.(m.error); return; }
@@ -166,14 +168,12 @@ export class Mech {
   post(f) { if (this.inflight) { this.next = f; return; } this.inflight = true; f(); }
   send(d, check = false) { this.post(() => this.ctx.pose(d, check)); }
   // Pose demandée avec contrôle ; promesse de la réponse (ou du prochain résultat d'évaluation).
-  ask(d = new Map()) { return new Promise((ok) => { (this.waiting ??= []).push(ok); this.send(d, true); }); }
+  ask(d = new Map()) { return new Promise((ok) => { (this.waiting ??= []).push({ ok }); this.send(d, true); }); }
   // Demande quelconque (f envoie le message, numéroté id) ; promesse de SA réponse, ou du résultat d'une
   // évaluation. La réponse à une demande d'avant une évaluation peut arriver après elle : on la passe.
   async ask2(id, f) {
     while (this.inflight) await new Promise((ok) => setTimeout(ok, 2));
-    const next = () => new Promise((ok) => (this.waiting ??= []).push(ok)), first = next(); this.post(f);
-    let m = await first; while (m.kind === 'pose' && m.id !== id) m = await next();
-    return m;
+    return new Promise((ok) => { (this.waiting ??= []).push({ ok, id }); this.post(f); });
   }
 
   // Pose demandée ; promesse tenue quand les pièces y sont.
