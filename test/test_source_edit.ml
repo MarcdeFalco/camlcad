@@ -213,3 +213,73 @@ let%expect_test "paramètres entiers : créer, lier" =
     +   let%feat a = f ~n:8 ~r:(float dents) () in
     -   let%feat a = f ~n:8 ~r:2. () in
     +   let%feat a = f ~n:(Float.to_int d) ~r:2. () in |}]
+
+(* Une cote écrite en calcul se change en entier, quelle que soit l'écriture de ses voisines. *)
+let calcul = {|let model =
+  let%feat boite = Shape.(cube (V3.v largeur 20. (3. *. 2.)) - cylinder ~r:(d /. 2.) ~h:9. ()) in
+  let%feat conge = let rayon = 0.3 *. d in f ~x:(Face.point_x boite "haut" "2" -. 8.) rayon [ 4. ] in
+|}
+
+let calcul_loc line = Loc.of_pos ("m.ml", line, 2, String.length (List.nth (String.split_on_char '\n' calcul) (line - 1)) - 3)
+
+let%expect_test "cote d'un littéral" =
+  List.iter
+    (fun (l : Source_edit.literal) ->
+      Printf.printf "%g : %s\n" l.value
+        (match l.slot with
+        | None -> "-"
+        | Some s ->
+            let place =
+              match s.place with
+              | Component c -> Printf.sprintf "%s %d/%d" c.owner (c.index + 1) c.size
+              | Labelled n -> n
+              | Named n -> "let " ^ n
+            in
+            Printf.sprintf "n°%d %s = %s" s.rank place (String.sub calcul s.start (s.stop - s.start))))
+    (Source_edit.literals calcul (calcul_loc 2) @ Source_edit.literals calcul (calcul_loc 3));
+  [%expect {|
+    20 : n°1 cube 2/3 = 20.
+    3 : n°2 cube 3/3 = (3. *. 2.)
+    2 : n°2 cube 3/3 = (3. *. 2.)
+    2 : n°3 ~r = (d /. 2.)
+    9 : n°4 ~h = 9.
+    0.3 : n°0 let rayon = 0.3 *. d
+    8 : n°1 ~x = (Face.point_x boite "haut" "2" -. 8.)
+    4 : -
+    |}]
+
+let%expect_test "remplacer toute une cote" =
+  let loc = calcul_loc 2 in
+  let set k c = show calcul (Source_edit.set_argument calcul loc k c) in
+  set 2 "9."; set 2 "largeur /. 2."; set 2 "(-9.)"; set 3 "2.5";
+  show calcul (Source_edit.set_argument calcul (calcul_loc 3) 0 "0.5 *. d");
+  set 2 "9. in evil"; set 2 "(9."; set 2 ""; set 9 "1.";
+  [%expect {|
+    -   let%feat boite = Shape.(cube (V3.v largeur 20. (3. *. 2.)) - cylinder ~r:(d /. 2.) ~h:9. ()) in
+    +   let%feat boite = Shape.(cube (V3.v largeur 20. 9.) - cylinder ~r:(d /. 2.) ~h:9. ()) in
+    -   let%feat boite = Shape.(cube (V3.v largeur 20. (3. *. 2.)) - cylinder ~r:(d /. 2.) ~h:9. ()) in
+    +   let%feat boite = Shape.(cube (V3.v largeur 20. (largeur /. 2.)) - cylinder ~r:(d /. 2.) ~h:9. ()) in
+    -   let%feat boite = Shape.(cube (V3.v largeur 20. (3. *. 2.)) - cylinder ~r:(d /. 2.) ~h:9. ()) in
+    +   let%feat boite = Shape.(cube (V3.v largeur 20. (-9.)) - cylinder ~r:(d /. 2.) ~h:9. ()) in
+    -   let%feat boite = Shape.(cube (V3.v largeur 20. (3. *. 2.)) - cylinder ~r:(d /. 2.) ~h:9. ()) in
+    +   let%feat boite = Shape.(cube (V3.v largeur 20. (3. *. 2.)) - cylinder ~r:2.5 ~h:9. ()) in
+    -   let%feat conge = let rayon = 0.3 *. d in f ~x:(Face.point_x boite "haut" "2" -. 8.) rayon [ 4. ] in
+    +   let%feat conge = let rayon = 0.5 *. d in f ~x:(Face.point_x boite "haut" "2" -. 8.) rayon [ 4. ] in
+    refus : « 9. in evil » n'est pas un calcul de cote
+    refus : « (9. » n'est pas un calcul de cote
+    refus : «  » n'est pas un calcul de cote
+    refus : cote introuvable (code modifié ?)
+    |}]
+
+let%expect_test "paramètre d'un diamètre" =
+  let src = "let model =\n  let%param d = 3. in\n  let%feat trou = cylinder ~r:2.75 ~h:9. () in\n" in
+  let loc = Loc.of_pos ("m.ml", 3, 2, 42) in
+  show src (Source_edit.promote ~half:true src loc 0 ~name:"dia");
+  show src (Source_edit.use_param ~half:true src loc 0 ~name:"d");
+  [%expect {|
+    -   let%feat trou = cylinder ~r:2.75 ~h:9. () in
+    +   let%param dia = 5.5 [@range 0., 11.] [@unit "mm"] in
+    +   let%feat trou = cylinder ~r:(dia /. 2.) ~h:9. () in
+    -   let%feat trou = cylinder ~r:2.75 ~h:9. () in
+    +   let%feat trou = cylinder ~r:(d /. 2.) ~h:9. () in
+    |}]

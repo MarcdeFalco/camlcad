@@ -20,26 +20,33 @@ const KEYS = new Set(['rayon', 'distance', 'diametre', 'profondeur', 'epaisseur'
 // Distance à un sommet de face nommé, dans la position d'un trou ou d'un bossage.
 const EDGE = /"[^" ]+" [+-]\. $/;
 
-// lits : [{ value, int, label, before, text, after }] dans l'ordre du texte ; op : opération de la
-// feature. Rend [{ name, tech }].
-export function coteLabels(lits, op) {
+// Le littéral est toute la cote, ou seulement un morceau d'un calcul (« 3. *. 2. »).
+export const bare = (s) => { let t = s.trim(); while (/^\([^()]*\)$/.test(t)) t = t.slice(1, -1).trim(); return t; };
+export const alone = (l) => !l.slot || bare(l.slot.text) === l.text;
+
+// lits : [{ value, int, label, before, text, after, slot, formula }] dans l'ordre du texte ; op : opération de la
+// feature ; diameter : un rayon (~r) se montre en diamètre (perçage, comme à sa création).
+// formula : valeur du calcul qui contient le littéral, si on sait l'évaluer.
+// Rend [{ name, tech, radius }] ; radius : la cote écrite est la moitié de celle qu'on montre.
+export function coteLabels(lits, op, { diameter = false } = {}) {
   // Trou ou bossage placé depuis un sommet de la face : « Face.point_x boite1 "haut" "2" -. 8. ».
   const edges = lits.filter((l) => EDGE.test(l.before));
-  let vec = null; // vecteur en cours : { head, dim, k }
   const out = lits.map((l, i) => {
-    const prev = lits[i - 1], b = l.before;
-    const open = /([~\w:]+)[ (]*(?:Geom\.)?V([23])\.v \(?-?$/.exec(b);
-    if (open) vec = { head: open[1], dim: Number(open[2]), k: 0, id: i };
-    else if (vec && prev && vec.k + 1 < vec.dim && new RegExp(`(^| |\\(|-)${esc(prev.text.slice(-20))}\\)? \\(?-?$`).test(b)) vec = { ...vec, k: vec.k + 1 };
-    else vec = null;
-    const named = /let ([a-z_][\w']*) = \(?-?$/.exec(b)?.[1], arg = l.label?.replace(/[~?]/g, '') ?? named;
+    const b = l.before, s = l.slot, whole = alone(l);
+    // Composante d'un vecteur : ce qu'elle mesure ne dépend pas de l'écriture de ses voisines.
+    const vec = s?.kind === 'component' && s.name ? { head: s.name, dim: s.size, k: s.index, id: s.vector } : null;
+    const named = s?.kind === 'named' && (whole || l.formula != null || KEYS.has(s.name)) ? s.name : undefined;
+    const arg = (s?.kind === 'labelled' && (whole || l.formula != null || NAMES[s.name.slice(1)] || s.name === '~h') ? s.name.slice(1) : l.label?.replace(/[~?]/g, '')) ?? named;
+    const radius = diameter && arg === 'r' && (whole ? !l.int : l.formula != null);
     const name = vec ? (vec.head === 'cube' ? CUBE[vec.k] : vec.head === 'translate' ? `Position ${AXES[vec.k]}` : `${AXES[vec.k]}`)
-      : arg === 'h' ? (/extru/i.test(op) ? 'Distance' : 'Hauteur') : NAMES[arg] ?? arg ?? `Cote ${i + 1}`;
+      : radius ? 'Diamètre' : arg === 'h' ? (/extru/i.test(op) ? 'Distance' : 'Hauteur') : NAMES[arg] ?? arg ?? `Cote ${i + 1}`;
+    // Morceau d'un calcul qu'on ne sait pas évaluer ici : la cote, puis le nombre qu'on y change.
+    const part = s && !whole && l.formula == null && name !== `Cote ${i + 1}` ? ` : le ${l.text} de ${bare(s.text)}` : '';
     if (EDGE.test(b)) return { name: `Distance au bord${edges.length === 2 ? ` (${AXES[edges.indexOf(l)]})` : ''}`, tech: false, vec: null };
     if (/" [+-]\. .*\) $/.test(b)) return { name: 'Position z', tech: false, vec: null };
     const v = Math.abs(l.value);
     const tech = (vec && (vec.dim === 2 || /^~(origin|x|z|axis):?$/.test(vec.head))) || /Face\.\w+ [\w']+ $/.test(b) || (v > 0 && v < 0.05) || v >= 999;
-    return { name, tech, vec: vec?.head === 'translate' ? vec.id : null, key: named && KEYS.has(named) };
+    return { name: name + part, tech, radius, vec: vec?.head === 'translate' ? vec.id : null, key: named && KEYS.has(named) };
   });
   // Translation qui recule un outil traversant (0, 0, −1000) : technique en entier.
   const far = new Set(out.filter((o, i) => o.vec != null && o.tech && lits[i].value).map((o) => o.vec));

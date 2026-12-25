@@ -5,8 +5,8 @@ import { SHAPE } from './open_names.js';
 import * as THREE from 'three';
 import { el, KIND } from './timeline.js';
 import { draggable } from './dialog_drag.js';
-import { paramName } from './params.js'; import { coteLabels, stepKind } from './cote_labels.js';
-import { OP_COLOR, num, row } from './dialog_controls.js';
+import { paramName } from './params.js'; import { stepKind } from './cote_labels.js'; import { editFields } from './edit_fields.js';
+import { OP_COLOR, row } from './dialog_controls.js';
 import { withPrimitives } from './dialogs_primitives.js'; import { withExtrude } from './dialogs_extrude.js'; import { withRevolve } from './dialogs_revolve.js';
 export { dimCode, OPS, BODY_OPS, num, choice, row, mm, xyz } from './dialog_controls.js';
 
@@ -84,34 +84,9 @@ export class Dialogs extends withRevolve(withExtrude(withPrimitives(class {}))) 
     name.onkeydown = (e) => { if (e.key === 'Enter') rename(); }; name.onchange = rename;
     const sup = el('input', { type: 'checkbox', checked: f.suppressed });
     sup.onchange = () => this.ctx.run({ op: 'suppress', fid, on: sup.checked });
-    const labels = coteLabels(r.literals, KIND[f.op] ?? f.op);
-    const all = r.literals.map((l, i) => {
-      const input = num(l.value, () => {}, { step: l.int ? 1 : 'any' });
-      input.oninput = null;
-      input.onchange = () => { const v = Number(input.value); if (input.value !== '' && Number.isFinite(v) && v !== l.value) this.ctx.run({ op: 'set_literal', fid, index: i, value: v }); };
-      const { name: label, tech } = labels[i];
-      const ctx = el('code', { className: 'ctx', title: l.before + l.text + l.after });
-      ctx.append('…' + l.before, el('b', { textContent: l.text }), l.after + '…');
-      const promote = el('button', { textContent: 'ƒx', title: 'Remplacer cette cote par un paramètre (let%param)' });
-      promote.onclick = () => {
-        // Nom d'un paramètre existant (proposé) : la cote s'y lie ; sinon, nouveau paramètre.
-        const params = (this.ctx.journal()?.params ?? []).map((p) => p.name), list = el('datalist', { id: `params-${i}` }, ...params.map((n) => new Option(n)));
-        const pn = el('input', { value: `${f.name}_${(l.label ?? '').replace(/[~?]/g, '') || 'cote' + (i + 1)}`, spellcheck: false, className: 'noenter', title: 'Nom d’un paramètre existant, ou d’un nouveau' });
-        pn.setAttribute('list', list.id);
-        const go = () => {
-          if (params.includes(pn.value.trim())) { this.ctx.run({ op: 'use_param', fid, index: i, name: pn.value.trim() }, `cote liée à « ${pn.value.trim()} »`); return; }
-          const r = paramName(pn.value, this.ctx.codeText());
-          if (r.error) { this.ctx.notify(r.error, true); return; }
-          this.ctx.run({ op: 'promote', fid, index: i, name: r.name }, `paramètre « ${r.name} » créé`);
-        };
-        pn.onkeydown = (e) => { if (e.key === 'Enter') go(); };
-        const ok = el('button', { textContent: 'créer' }); ok.onclick = go;
-        promote.replaceWith(el('span', { className: 'promote' }, pn, list, ok)); pn.select();
-      };
-      return el('div', { className: tech ? 'lit tech' : 'lit' }, row(label, input, promote), ctx);
-    });
-    const rows = all.filter((_, i) => !labels[i].tech), tech = all.filter((_, i) => labels[i].tech);
-    this.open(`MODIFIER · ${stepKind(f).toUpperCase()}`, [
+    const kind = stepKind(f), fields = editFields(this.ctx, f, r.literals, KIND[f.op] ?? f.op, { diameter: kind === 'Perçage' });
+    const rows = fields.filter((x) => !x.tech).map((x) => x.node), tech = fields.filter((x) => x.tech).map((x) => x.node);
+    this.open(`MODIFIER · ${kind.toUpperCase()}`, [
       ...(rows.length ? rows : [el('div', { className: 'hint', textContent: 'Aucune cote littérale : cette étape dépend seulement de paramètres et d’autres étapes.' })]),
       ...(tech.length ? [el('details', {}, el('summary', { textContent: `Valeurs techniques (${tech.length})` }), ...tech)] : []),
       row('Nom', name), row('Désactivée', sup),

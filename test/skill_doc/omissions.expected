@@ -20,4 +20,4 @@ Thread : section
 V2 : cross equal pp
 V3 : equal pp
 Worm : lead lead_angle
-Modules sans documentation : Axis Barrel Bbox Clash Closure Common_frame Contour Drawn Eval Folding Hollow Inside Journal_json Kernel Loc Loft Loft_smooth Mesh Ml_lex Nlsolve Profile_corners Rib Rigid Round Sketch_desc Source_edit Table
+Modules sans documentation : Axis Barrel Bbox Clash Closure Common_frame Contour Drawn Eval Folding Hollow Inside Journal_json Kernel Loc Loft Loft_smooth Mesh Ml_lex Nlsolve Num_slot Profile_corners Rib Rigid Round Sketch_desc Source_edit Table

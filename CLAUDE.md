@@ -47,7 +47,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
 - `src/core/contour` : contours paramétrés par abscisse curviligne, correspondance entre sections de lissage.
 - `web/live` (`Cad_live`), `web/live_compile.ml` : changer un nombre du code sans recompiler (littéraux lus dans une table) ; `Cad_steps`, `web/step_compile.ml` : modèle découpé en étapes, seules les nouvelles sont compilées ; toute erreur repasse par la compilation ordinaire.
 - `src/core/journal_json` : arbre de features en JSON (format dans le `.mli`).
-- `src/core/source_edit` : réécritures du source depuis la frise (cotes, → paramètre, `[@@suppress]`, renommer, supprimer), lexicales. Jetons : `ml_lex`.
+- `src/core/source_edit` : réécritures du source depuis la frise (cotes, → paramètre, `[@@suppress]`, renommer, supprimer), lexicales. Jetons : `ml_lex` ; ce que mesure un littéral (composante, argument, valeur nommée) et le calcul entier : `num_slot`.
 - `src/parts` (`Cad_parts`) : pièces paramétriques réutilisables (`Gear` : développante, roues droites et coniques ; `Thread` : filetages ISO ; `Text` : police à traits ; `Font` : texte dans un fichier .ttf, contre fontTools dans `test/test_font.ml` ; `Gearing` : couronne, crémaillère, chevrons, mise en phase ; `Worm` : vis sans fin et roue ; `Pivot` : axe clipsé, pointes captives ; `Cam` : lois et profils de came ; `Slide` : queue d'aronde ; `Snap` : languettes à clip).
 - `src/mech` (`Cad_mech`) : `Part` (solide + ports), `Joint` (encastrement, pivot, glissière, vis, cylindrique, rainure, plane, rotule : zéro à trois coordonnées chacune), `Assembly` (arbre + boucles + couplages + lois de transmission résolus par `Nlsolve`, balayage, interférences, jeux ; `assemble` : liaisons dans n'importe quel ordre), `Rigid` (groupes de pièces encastrées), `Clash` (recouvrements et jeux ; deux pièces encastrées ensemble se comparent dans leur propre repère), `Stages` et `Folding` (pliage par étapes : trajet contrôlé, ordre sans collision), `Closure` (écart d'une boucle).
 - `ppx/` (`ppx_cad`) : `let%feat`, `let%param`, `let%sketch` ; positions au format `__POS__` (voir `Loc`).
@@ -138,6 +138,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `dialogs_edge_loop.js` : congé et chanfrein de tout le tour d'une face, coins arrondis compris.
   - `dialog_drag.js` : dialogue déplacé par son titre.
   - `cote_labels.js` : noms des cotes du dialogue « Modifier », valeurs techniques repliées.
+  - `edit_fields.js` : champs du dialogue « Modifier » (nombre, calcul entier, diamètre d'un perçage, ƒx).
   - `sketch_grid.js` : quadrillage du plan d'esquisse et son pas.
   - `code_panel.js` : panneau de code, replié sur un document vide, choix gardé.
   - `status.js` : ligne d'état (encombrement, triangles).

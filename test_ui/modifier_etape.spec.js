@@ -73,14 +73,69 @@ test('chanfrein sur une arête à 135° : la distance se modifie, la géométrie
   await expect.poll(async () => Math.round((v0 - await volume(page)) * 100)).toBeGreaterThanOrEqual(5);
 });
 
-test('perçage : rayon et position d’abord, le reste replié', async ({ page }) => {
+test('perçage : diamètre et position d’abord, le reste replié', async ({ page }) => {
   await boite(page);
   await cmd(page, 'Perçage');
   await clickAt(page, await worldPoint(page, [12, 8, 10]));
   await page.getByRole('button', { name: 'OK' }).click();
   await step(page, 'percage2').dblclick();
-  await expect(shown(page)).toHaveText(['Rayon', 'Distance au bord (x)', 'Distance au bord (y)', 'Position z']); // placé depuis un coin de la face
+  await expect(shown(page)).toHaveText(['Diamètre', 'Distance au bord (x)', 'Distance au bord (y)', 'Position z']); // placé depuis un coin de la face
   await expect(page.locator('#dialog details')).not.toHaveAttribute('open', '');
+  // Le diamètre, comme à la création : 5 par défaut ; 8 tapé écrit le rayon 4.
+  const dia = page.locator('#dialog .lit:not(.tech) input').first();
+  await expect(dia).toHaveValue('5');
+  await shot(page, 'modifier-percage');
+  await page.keyboard.type('8'); await page.keyboard.press('Enter');
+  await expect.poll(() => code(page)).toContain('cylinder ~r:4. ');
+  await expect.poll(() => volume(page)).toBeCloseTo(6 - 0.16 * Math.PI, 2);
+  // Lié à un paramètre : c'est encore le diamètre.
+  await step(page, 'percage2').dblclick();
+  await page.locator('#dialog .lit:not(.tech)').first().getByRole('button', { name: 'ƒx' }).click();
+  await page.locator('.promote input').fill('dia'); await page.keyboard.press('Enter');
+  await expect.poll(() => code(page)).toContain('let%param dia = 8.');
+  await expect.poll(() => code(page)).toContain('cylinder ~r:(dia /. 2.) ');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await expect.poll(() => volume(page)).toBeCloseTo(6 - 0.16 * Math.PI, 2);
+  await step(page, 'percage2').dblclick();
+  await expect(shown(page).first()).toHaveText('Diamètre');
+  await expect(dia).toHaveValue('dia');
+  await page.keyboard.type('6'); await page.keyboard.press('Enter');
+  await expect.poll(() => code(page)).toContain('cylinder ~r:3. ');
+});
+
+test('cotes en calcul ou en paramètre : elles gardent leur nom et se changent en entier', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.locator('.cm-content').click(); await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.insertText(`open Cad
+let model : Shape.t Doc.t =
+  let%param largeur = 30. [@range 1., 60.] [@unit "mm"] in
+  let%feat boite1 = Shape.(cube (Geom.V3.v largeur (3. *. 2.) (largeur /. 3.))) in
+  Doc.return boite1
+`);
+  await expect(page.locator('#status')).toContainText('30 × 6 × 10 mm');
+  await step(page, 'boite1').dblclick();
+  await expect(shown(page)).toHaveText(['Largeur (y)', 'Hauteur (z)']);
+  const fields = page.locator('#dialog .lit input');
+  await expect(fields.nth(0)).toHaveValue('3. *. 2.');
+  await expect(page.locator('#dialog .lit').nth(1)).toContainText('= 10');
+  await shot(page, 'modifier-calcul');
+  // 9 remplace tout le calcul, et la cote suivante reste la bonne.
+  await page.keyboard.type('9'); await page.keyboard.press('Tab');
+  await expect.poll(() => code(page)).toContain('largeur 9. (largeur /. 3.)');
+  await fields.nth(1).fill('largeur/2 + 1'); await fields.nth(1).press('Enter');
+  await expect.poll(() => code(page)).toContain('largeur 9. (largeur /. 2. +. 1.)');
+  await expect(page.locator('#status')).toContainText('30 × 9 × 16 mm');
+});
+
+test('cote liée à un paramètre : la suivante, changée dans le même dialogue, reste la bonne', async ({ page }) => {
+  await boite(page);
+  await step(page, 'boite1').dblclick();
+  const lits = page.locator('#dialog .lit');
+  await lits.nth(0).getByRole('button', { name: 'ƒx' }).click();
+  await page.locator('.promote input').fill('longueur'); await page.keyboard.press('Enter');
+  await expect.poll(() => code(page)).toContain('let%param longueur');
+  await lits.nth(1).locator('input').fill('25'); await lits.nth(1).locator('input').press('Enter');
+  await expect(page.locator('#status')).toContainText('30 × 25 × 10 mm');
 });
 
 test('esquisse : quadrillage et pas affiché sur un plan vertical, qui suit le zoom', async ({ page }) => {
