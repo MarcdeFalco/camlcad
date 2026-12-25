@@ -241,3 +241,16 @@ test('cote négative : dite négative, pas illisible ; cylindre de rayon nul : p
   await page.getByRole('button', { name: 'OK', exact: true }).click();
   await expect(page.locator('#notice')).toContainText('une cote nulle ne donne pas de solide');
 });
+
+test('diviser par un plan qui ne coupe pas la pièce : refusé, au lieu d’une feuille plate sans volume', async ({ page }) => {
+  await open(page, 'support'); // de z = 0 à z = 30 : le plan XY touche le dessous sans le couper
+  await cmd(page, 'Diviser');
+  const garder = page.locator('#dialog .drow', { hasText: 'Garder' }).locator('select');
+  await garder.selectOption('below'); await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(page.locator('#notice')).toContainText('ne coupe pas la pièce');
+  await expect(page.locator('#dialog')).toBeVisible();
+  await garder.selectOption('both'); await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(page.locator('#notice')).toContainText('ne coupe pas la pièce');
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await expect(page.locator('#status')).toContainText('60 × 25 × 30 mm');
+});
