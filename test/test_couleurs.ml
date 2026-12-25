@@ -128,8 +128,9 @@ let%expect_test "faces choisies : à plat, par groupe, en place" =
     plaque : z 0.00 à 3.00, son dessus vers (0.0, 0.0, -1.0)
     lettre : z 1.00 à 3.00, son dessus vers (0.0, 1.0, 0.0)
     -- en place : seul le tout tourne
-    a : z -3.00 à 0.00, son dessus vers (0.0, 0.0, -1.0)
-    b : z -3.00 à 0.00, son dessus vers (0.0, 0.0, -1.0) |}]
+    a : z 0.00 à 3.00, son dessus vers (0.0, 0.0, -1.0)
+    b : z 0.00 à 3.00, son dessus vers (0.0, 0.0, -1.0)
+    |}]
 
 let%expect_test "Part.bed : la copie suit l'original, sauf si elle a sa propre face" =
   let p = Part.make ~bed:(Geom.Frame.flip Geom.Frame.world) "p" Shape.empty in

@@ -103,3 +103,27 @@ let%expect_test "3MF : un objet par corps séparé" =
   let names m = String.concat ", " (List.map (fun (o : Cad_export.Threemf.obj) -> o.name) (Cad_export.Threemf.bodies "piece" m)) in
   Printf.printf "%s | %s | %s" (names tetra) (names two) (names Mesh.empty);
   [%expect {| piece | piece-1, piece-2 | piece |}]
+
+let%expect_test "3MF en place : retourné, posé à z = 0, exemplaires en grille" =
+  let open Cad_export.Threemf in
+  let show ?down ?copies l =
+    let s = items_to_string (arrange ?down ?copies In_place ~title:"boite" [ l ]) in
+    List.iter (fun k -> Printf.printf "%s : %s\n" k (String.concat " | " (attrs s k))) [ "objectid"; "transform"; "instances_count" ]
+  in
+  let seul = [ List.hd deux_pieces ] in
+  show seul;
+  show ~down:Geom.V3.ez ~copies:3 seul;
+  show ~down:(Geom.V3.neg Geom.V3.ez) ~copies:2 deux_pieces;
+  Printf.printf "%d" (List.length (arrange ~copies:2 In_place ~title:"vide" []));
+  [%expect {|
+    objectid : 2
+    transform : 1 0 0 0 1 0 0 0 1 0 0 0
+    instances_count : 1
+    objectid : 2 | 2 | 2
+    transform : 1 0 0 0 -1 0 0 0 -1 0 1 1 | 1 0 0 0 -1 0 0 0 -1 6 1 1 | 1 0 0 0 -1 0 0 0 -1 0 7 1
+    instances_count : 3
+    objectid : 2 | 2
+    transform : 1 0 0 0 1 0 0 0 1 0 0 0 | 1 0 0 0 1 0 0 0 1 6 0 0
+    instances_count : 2
+    0
+    |}]
