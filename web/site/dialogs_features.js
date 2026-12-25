@@ -168,6 +168,14 @@ export function split(d, planes) {
   ], {
     key: 'split',
     ok: () => {
+      // Plan qui ne traverse pas la pièce : le côté vide donnerait une feuille plate, sans volume.
+      const m = d.ctx.mesh?.(), F = planes[P.plane].frame;
+      if (m?.vertices.length && F) {
+        let lo = Infinity, hi = -Infinity; const V = m.vertices;
+        for (let i = 0; i < V.length; i += 3) { const s = (V[i] - F.origin.x) * F.z.x + (V[i + 1] - F.origin.y) * F.z.y + (V[i + 2] - F.origin.z) * F.z.z; lo = Math.min(lo, s); hi = Math.max(hi, s); }
+        const empty = hi < 1e-3 ? 'dessus' : lo > -1e-3 ? 'dessous' : null;
+        if (empty && (P.keep === 'both' || (P.keep === 'above') === (empty === 'dessus'))) { d.ctx.notify(`Ce plan ne coupe pas la pièce : il n’y a rien ${empty === 'dessus' ? 'au-dessus' : 'au-dessous'}. Choisissez un plan qui la traverse (un plan décalé, par exemple).`, true); return false; }
+      }
       const n = d.ctx.nextIndex(), name = `division${n}`, pc = planes[P.plane].code;
       d.ctx.insertResult(name, (x) => {
         const head = `\n    let p = ${pc} in\n    let demi z = Shape.(cube ~center:true (Geom.V3.v 4000. 4000. 2000.) |> translate (Geom.V3.v 0. 0. z) |> place p) in\n    `;
