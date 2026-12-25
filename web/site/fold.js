@@ -94,14 +94,16 @@ export function foldDialog(a, post, again = false) {
     halt(); const me = run, goals = new Map(lines.filter((x) => x.k).map((x) => [x.name, x.to])); found = null;
     if (!goals.size) { a.notify('Donnez une étape à au moins une articulation.', true); done(false); return; }
     list.replaceChildren(el('li', { textContent: 'Recherche d’un ordre sans collision…' })); order.disabled = true;
+    const id = ++asks; // un ordre demandé par le dialogue d'avant une évaluation peut arriver ici
     mech.onOrder = (m) => {
+      if (m.id !== id) return;
       mech.onOrder = null; order.disabled = false; if (me !== run) { report(); done(false); return; }
       if (auto) for (const x of lines) if (!m.free.includes(x.name)) { x.k = 0; goals.delete(x.name); } // elle suit les autres
       if (!m.stages) { if (auto) draw(); list.replaceChildren(el('li', { className: 'bad', textContent: 'Aucun ordre trouvé : pliées l’une après l’autre, des pièces se touchent toujours. « Contrôler » montre lesquelles.' })); done(false); return; }
       const rest = lines.filter((x) => !x.k && !goals.has(x.name)); lines.splice(0, lines.length, ...m.stages.flatMap((l, k) => l.map(([name, to]) => ({ name, k: k + 1, to }))), ...rest);
       chosen = true; draw(); done(true);
     };
-    post({ kind: 'order', auto, goals: [...goals], grip: tolerance.grip + 0.005, search: Math.max(tolerance.gap, 0.05) });
+    post({ kind: 'order', id, auto, goals: [...goals], grip: tolerance.grip + 0.005, search: Math.max(tolerance.gap, 0.05) });
   });
   // Articulations qui font bouger une pièce par rapport à l'autre : celles du chemin qui les relie.
   const between = (a, b) => {

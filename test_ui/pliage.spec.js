@@ -158,3 +158,14 @@ test('« Replier » rouvert par une évaluation : une seconde évaluation ne l�
   });
   await expect(page.locator('#fold-verdict')).toHaveText(/^Se replie sans collision/, { timeout: 60000 }); await expect(page.locator('#fold-at')).toHaveText('replié');
 });
+
+test('contrôle du pliage : une réponse périmée suivie aussitôt de la bonne ne le bloque pas', async ({ page }) => {
+  await open(page, 'coffret'); await expect(page.locator('#status')).toContainText('triangles', { timeout: 60000 }); await page.waitForTimeout(800);
+  // Les deux messages du worker traités d'affilée, comme sur une machine chargée.
+  const got = await page.evaluate(async () => {
+    const m = window.camlcadMech, pose = (id) => ({ kind: 'pose', id, ok: false, error: 'essai' });
+    const p = m.ask2(-7, () => {}); m.onPose(pose(-6)); m.onPose(pose(-7));
+    return (await Promise.race([p, new Promise((r) => setTimeout(() => r({ id: 'perdue' }), 2000))])).id;
+  });
+  expect(got).toBe(-7);
+});
