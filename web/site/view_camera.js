@@ -49,7 +49,7 @@ export const withCamera = (Base) => class extends Base {
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), right = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
     const snap = (v) => { const a = v.toArray().map(Math.abs), i = a.indexOf(Math.max(...a)); return a[i] > 0.97 ? new THREE.Vector3().setComponent(i, Math.sign(v.getComponent(i))) : v; };
     const [nd, nu] = { up: [up, d.clone().negate()], down: [up.clone().negate(), d], left: [right.clone().negate(), up], right: [right, up] }[k];
-    this.orient(snap(nd), snap(nu), ...this.framing());
+    this.orient(snap(nd), snap(nu), ...(this.aroundSelection() ?? this.framing()));
   }
   // Centre et distance qui cadrent la pièce (cube de vue, vue de départ) : sinon la cible reste
   // l'origine de la dernière esquisse et la pièce sort de l'écran.
@@ -75,7 +75,7 @@ export const withCamera = (Base) => class extends Base {
       if (s >= 1) this.anim = null;
     };
   }
-  view(name) { const v = VIEWS[name]; this.orient(new THREE.Vector3(...v.dir), new THREE.Vector3(...v.up), ...this.framing()); }
+  view(name) { const v = VIEWS[name]; this.orient(new THREE.Vector3(...v.dir), new THREE.Vector3(...v.up), ...(this.aroundSelection() ?? this.framing())); }
   home() { this.orient(ISO.clone(), new THREE.Vector3(0, 0, 1), ...this.framing()); }
   // Vue de trois quarts sur un plan (après une esquisse, pour voir l'extrusion) : le dessin entier,
   // dans la partie de la vue que le dialogue (à droite) ne couvre pas ; le zoom ne change que s'il le faut.
