@@ -50,7 +50,7 @@ export const withHistory = (Base) => class extends Base {
 
   // Ligne : poignée de l'étape (icône, nom, opération), cotes, menu.
   line(cls, { icon, name, op, detail, title }, menu) {
-    const feat = el('div', { className: cls }, el('span', { className: 'icon', textContent: icon }), el('span', { className: 'name', textContent: name }));
+    const feat = el('div', { className: cls, title }, el('span', { className: 'icon', textContent: icon }), el('span', { className: 'name', textContent: name }));
     if (op) feat.append(el('span', { className: `op ${op}`, textContent: OP[op][0] }));
     const row = el('div', { className: `step ${cls.replace(/^feat/, 'solid')}`, title, tabIndex: 0 }, feat, el('span', { className: 'detail', textContent: detail ?? '' }));
     row.setAttribute('role', 'listitem');

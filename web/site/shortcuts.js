@@ -34,6 +34,7 @@ export function initShortcuts({ run, COMMANDS, finish, vp, view, canvas, mech, s
     if (e.key === '/' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); search.open(); return; } // recherche de commande par son nom (Fusion : touche S)
     if (e.key === 'Escape' && picking()) { stopPicking(); return; }
     if (e.key === 'Escape' && faces.active) { faces.cancel(); return; }
+    if (e.key === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); COMMANDS.center(); return; } // sans quitter la commande en cours
     const keys = { s: 'sketch', e: 'extrude', f: 'fit', q: 'presspull', h: 'hole', m: 'measure', j: 'joint', Delete: 'delete', Backspace: 'delete', '?': 'help' }; // Backspace : la touche « effacer » d'un Mac
     if (keys[e.key] && !e.ctrlKey && !e.metaKey) { e.preventDefault(); run(keys[e.key]); }
   });

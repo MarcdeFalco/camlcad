@@ -1,11 +1,12 @@
 // Vue 3D : scène three.js, pièce affichée, plans d'origine (choix du plan d'esquisse). Axe z
-// vers le haut, en mm. Cadrage et cube de vue : view_camera.js ; styles et analyses : view_styles.js.
+// vers le haut, en mm. Cadrage et cube de vue : view_camera.js ; centre de rotation : view_pivot.js ; styles et analyses : view_styles.js.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { withCamera } from './view_camera.js';
 import { withStyles } from './view_styles.js';
+import { withPivot } from './view_pivot.js';
 
-export class Viewport extends withStyles(withCamera(class {})) {
+export class Viewport extends withStyles(withPivot(withCamera(class {}))) {
   constructor(el) {
     super();
     this.el = el;
@@ -32,7 +33,7 @@ export class Viewport extends withStyles(withCamera(class {})) {
     // La page ne défile jamais (un défilement du code la décalait vers le haut).
     // (la racine ou le corps, défilés par CodeMirror malgré overflow:hidden).
     addEventListener('scroll', () => { for (const e of [document.documentElement, document.body]) if (e.scrollTop || e.scrollLeft) { e.scrollTop = 0; e.scrollLeft = 0; } }, true);
-    this.initCube();
+    this.initCube(); this.initPivot();
     for (const t of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'keydown', 'input', 'click']) addEventListener(t, () => this.wake(), { capture: true, passive: true });
     renderer.setAnimationLoop(() => this.frame());
   }

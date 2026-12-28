@@ -112,6 +112,10 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 .cubeface:hover { background:#cfe0fb; color:#123; }
 #home { position:absolute; top:8px; right:112px; z-index:3; border:1px solid var(--line); background:var(--panel2); border-radius:4px; cursor:pointer; padding:0 5px; }
 #scale { position:absolute; left:12px; bottom:14px; z-index:3; color:var(--muted); font-size:11.5px; pointer-events:none; }
+/* Centre de rotation, montré pendant qu'on tourne la vue. */
+#pivot { position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; border:2px solid var(--accent); border-radius:50%; box-shadow:0 0 0 1px #fff, inset 0 0 0 1px #fff; pointer-events:none; z-index:2; }
+#pivot::after { content:''; position:absolute; left:5px; top:5px; width:4px; height:4px; border-radius:50%; background:var(--accent); }
+#pivot[hidden] { display:none; }
 #navbar { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); display:flex; gap:2px; padding:3px; z-index:3;
   background:var(--panel2); border:1px solid var(--line); border-radius:6px; box-shadow:var(--shadow); }
 #navbar button { width:30px; height:26px; border:1px solid transparent; border-radius:4px; background:none; cursor:pointer; font-size:15px; }

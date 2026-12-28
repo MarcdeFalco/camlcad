@@ -44,6 +44,7 @@ Une PR qui modifie l'OCaml doit être poussée pour que son worker soit construi
 | Scénario | Parcours |
 |---|---|
 | `esquisse.spec.js` | Esquisse sur le plan XY, rectangle et cercle (élastique), longueur et rayon, cote modifiée par double-clic sur le dessin, extrusion Joindre ; esquisse sur la face du dessus, cercle, extrusion Couper |
+| `pivot.spec.js` | Rotation de la vue autour de la face ou de l'étape choisie, de la pièce sélectionnée d'un assemblage, sinon du centre de la pièce, ou du point visé après un zoom : le pivot reste au même pixel ; touche C, cube de vue pendant un zoom |
 | `esquisse_outils.spec.js` | Black Book ch. 2 : rectangle par le centre, polygone régulier, point, outil Cote (D), cote modifiée, extrusion |
 | `esquisse_arcs.spec.js` | Black Book ch. 2 : congé d'esquisse sur un coin, oblong, arc par le centre, cotes d'arcs, extrusion |
 | `construction.spec.js` | Black Book ch. 3 : plan décalé, esquisse dessus et extrusion ; révolution d'un profil (boîte englobante vérifiée) |

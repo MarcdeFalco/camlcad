@@ -73,7 +73,7 @@ worker.onmessage = async ({ data: m }) => { vp.wake();
   if (m.kind === 'sketch_source') { plan.onLocated(m); return; }
   if (m.kind === 'edit') { edits.get(m.id)?.(m); edits.delete(m.id); return; }
   if (exporter.onMessage(m)) return;
-  if (m.kind === 'pick') { const k = waitPick; waitPick = null; if (sketch.active) return; if (m.fid >= 0) selectFeature(m.fid, true); if (typeof k === 'string') COMMANDS[k](); return; }
+  if (m.kind === 'pick') { const k = waitPick; waitPick = null; if (sketch.active) return; if (m.fid >= 0) selectFeature(m.fid, true); faceLast = !!face; if (typeof k === 'string') COMMANDS[k](); return; }
   if (asm.onMessage(m)) return;
   inflight = false;
   const fromEval = sentCode != null;
@@ -137,7 +137,7 @@ window.camlcadMech = mech; // inspection (tests)
 const shown = () => (mech.active ? mech.targets() : rollbackAt == null && lastMesh?.triangles.length && vp.part ? [{ object: vp.part, mesh: lastMesh }] : []); // pièces affichées, à inspecter
 const inspect = new Inspect({ viewport: vp, dialogs, notify, targets: shown }); const section = new Section({ viewport: vp, dialogs, notify, targets: shown, measure: (done) => measure.start(done) }); const measure = new Measure({ viewport: vp, dialogs, notify, targets: () => [...shown(), ...section.targets()], visible: (p) => section.visible(p) });
 // Clic (sans glisser) : plan d'esquisse, face plane, ou feature sous la souris.
-let down = null, face = null, faceMesh = null;
+let down = null, face = null, faceMesh = null, faceLast = false; // faceLast : la face a été cliquée après l'étape choisie
 const canvas = vp.renderer.domElement;
 canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; }); canvas.addEventListener('mousedown', (e) => { if (e.shiftKey) e.preventDefault(); }); // Maj-clic : sélection d'esquisse, pas du texte de la page
 canvas.addEventListener('pointermove', (e) => { if (plan.picking) vp.hoverPlane(vp.pickPlane(e)); if (sketch.active) sketch.move(e); else if (faces.edge) faces.hover(e); else if (measure.active && !e.buttons) measure.hover(e); });
@@ -162,7 +162,7 @@ canvas.addEventListener('pointerup', (e) => {
   } else if (!plan.picking) { selectFeature(null, false); showFace(null); }
 });
 function showFace(f) {
-  face = f;
+  face = f; faceLast = !!f;
   if (faceMesh) { vp.scene.remove(faceMesh); faceMesh.geometry.dispose(); faceMesh = null; }
   if (!f) return;
   const V = lastMesh.vertices, T = lastMesh.triangles, pos = [];
@@ -170,6 +170,9 @@ function showFace(f) {
   faceMesh = vp.faceOverlay(pos);
 }
 // ---------- Esquisse ----------
+// Ce qui est sélectionné et ce qui est affiché : centre de rotation et cadrage (view_pivot.js).
+vp.focus = () => (print.active ? { whole: [print.preview] } : mech.active ? { sel: [...mech.selected].map((n) => mech.state.meshes[mech.index(n)]), whole: mech.state.meshes }
+  : { sel: [faceLast && faceMesh ? faceMesh : vp.highlight ?? faceMesh], whole: [vp.part ?? dialogs.preview] });
 vp.flat = () => sketch.active; // la molette garde la cible dans le plan de l'esquisse
 const sketch = new SketchEditor({
   scene: vp.scene, camera: vp.camera, controls: vp.controls, renderer: vp.renderer, clip: (p) => vp.setClip(p ?? (section.active ? section.plane : null)), // sans coupe d'esquisse : celle de l'outil Coupe, si elle est gardée
@@ -237,7 +240,7 @@ const COMMANDS = {
   delete: () => needSel('delete') && timeline.remove(selected),
   look: () => (face ? vp.lookAt(face.frame) : notify('Cliquez d’abord une face plane de la pièce.', true)),
   fit: () => vp.fit(sketch.active ? [sketch.pts.length > 1 ? sketch.group : vp.part] : mech.active ? mech.state.meshes : undefined), // en esquisse : le dessin, ou la pièce s'il est vide
-  ...asm.commands, importstl: () => importStl(dialogs, worker), appearance: () => appearanceDialog(dialogs, vp, asm.comps.colorTarget()), thickness: () => thicknessDialog(dialogs, vp), video: () => mech.record((b) => download(b, 'webm')) && notify('Enregistrement d’un cycle (4 s)…'), images: async () => { if (mech.state?.coords.length) { notify('Une course en images…'); download(await cycleImages(mech, vp, docName()), 'zip'); } },
+  center: () => (sketch.active ? COMMANDS.fit() : vp.center()), ...asm.commands, importstl: () => importStl(dialogs, worker), appearance: () => appearanceDialog(dialogs, vp, asm.comps.colorTarget()), thickness: () => thicknessDialog(dialogs, vp), video: () => mech.record((b) => download(b, 'webm')) && notify('Enregistrement d’un cycle (4 s)…'), images: async () => { if (mech.state?.coords.length) { notify('Une course en images…'); download(await cycleImages(mech, vp, docName()), 'zip'); } },
 };
 const run = (k) => { if (faces.active) faces.cancel(); if (asm.models(k) && $('status').classList.contains('err')) return notify('Le code a une erreur : corrigez-la (ou Ctrl+Z) avant d’ajouter une étape ; la pièce affichée est l’ancienne.', true); if (rollbackAt != null && k in faces.commands) { timeline.setMarker(null); notify('Retour arrière quitté : la face se clique sur la pièce entière, et la nouvelle étape s’ajoute à la fin.'); } return asm.blocked(k) || COMMANDS[k](); }; // une commande lancée abandonne le clic de face que la précédente attendait
 initShortcuts({ run, COMMANDS, finish, vp, view, canvas, mech, sketch, faces, panel, drawing: () => drawingWs.active, picking: () => plan.picking || plan.fresh, stopPicking: plan.stop });
@@ -267,7 +270,7 @@ function seeSketch(name) {
   renderTimeline();
 }
 function selectFeature(fid, moveCursor) {
-  selected = fid; timeline.shownSketch = null;
+  selected = fid; faceLast = false; timeline.shownSketch = null;
   renderTimeline();
   vp.setHighlight(null);
   if (fid == null) { view.dispatch({ effects: setFeatLine.of(null) }); return; }
