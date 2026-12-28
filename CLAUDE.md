@@ -64,6 +64,7 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `feature_line.js` : ligne de l'étape choisie, surlignée dans le code.
   - `viewport.js` : vue, pièce affichée, plans d'origine.
   - `view_camera.js` : cadrage, cube de vue.
+  - `view_pivot.js` : centre de rotation (sélection, pièce, point visé), repère, centrer (C) ; `vp.focus` dans `main.js` dit ce qui est sélectionné.
   - `view_styles.js` : styles d'affichage, zébrures, dépouille.
   - `timeline.js` : frise, navigateur, menu.
   - `dialogs.js` : cadre des dialogues, modifier une étape.
