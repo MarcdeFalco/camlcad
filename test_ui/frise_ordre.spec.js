@@ -14,7 +14,7 @@ const chip = (page, n) => page.locator('#timeline .feat').filter({ hasText: new 
 async function drag(page, from, to) {
   const a = await chip(page, from).boundingBox(), b = await chip(page, to).boundingBox();
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
-  await page.mouse.move(b.x + 6, b.y + b.height / 2, { steps: 10 }); await page.mouse.up();
+  await page.mouse.move(b.x + b.width / 2, b.y + 4, { steps: 10 }); await page.mouse.up();
 }
 
 test('réordonner la frise par glisser', async ({ page }) => {

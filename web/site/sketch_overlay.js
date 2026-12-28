@@ -1,6 +1,8 @@
 // Esquisses terminées que rien n'utilise encore : dessinées dans la vue (comme Fusion montre
 // une esquisse après « Terminer »), retirées dès qu'une feature les prend.
 import * as THREE from 'three';
+import { loopOutline, arcPoints } from './sketch_arcs.js';
+import { sketchPlane } from './sketch_parse.js';
 
 const shown = new Map(); // nom -> groupe three.js
 
@@ -30,5 +32,15 @@ export function hideSketch(scene, name) {
 }
 // Après chaque évaluation : retire les esquisses utilisées ou disparues du code.
 export function refreshSketches(scene, code) {
-  for (const name of [...shown.keys()]) if ((code.match(new RegExp(`\\b${name}\\b`, 'g')) ?? []).length !== 1) hideSketch(scene, name);
+  for (const name of [...shown.keys()]) if (name !== PICKED && (code.match(new RegExp(`\\b${name}\\b`, 'g')) ?? []).length !== 1) hideSketch(scene, name);
+}
+// Esquisse choisie dans l'historique (name, ou null) : telle qu'elle s'est évaluée, même déjà utilisée.
+const PICKED = '(choisie)';
+export function drawPicked(scene, name, journal, code, planes) {
+  hideSketch(scene, PICKED);
+  const s = name && journal?.sketches?.find((x) => x.name === name), frame = s && sketchPlane(code, name, planes)?.frame;
+  if (!frame) return;
+  const ed = { pts: s.points.map(([x, y]) => ({ x, y })), arcs: s.arcs.map(([c, a, b, e]) => ({ c, a, b, e })), circles: s.circles.map(([c, r]) => ({ c, r })), ellipses: (s.ellipses ?? []).map(([c, a, ry]) => ({ c, a, ry })) };
+  const open = ed.arcs.flatMap((_, k) => { const p = arcPoints(ed, k); return p.slice(1).map((q, i) => ({ a: p[i], b: q })); });
+  showSketch(scene, PICKED, { frame, loops: s.loops.map((l) => loopOutline(ed, l)), lines: [...s.lines.map(([a, b]) => ({ a: ed.pts[a], b: ed.pts[b] })), ...open], circles: ed.circles.map((c) => ({ ...ed.pts[c.c], r: c.r })) }, true);
 }

@@ -65,7 +65,9 @@ Note de conception : https://claude.ai/artifact/AQf6M5uPjzioQJFNUBBSK5
   - `viewport.js` : vue, pièce affichée, plans d'origine.
   - `view_camera.js` : cadrage, cube de vue.
   - `view_styles.js` : styles d'affichage, zébrures, dépouille.
-  - `timeline.js` : frise, navigateur, menu.
+  - `timeline.js` : navigateur, menu, petits outils communs (`el`, `fmt`, `notify`).
+  - `history.js` : historique (pile verticale `#timeline`) : lignes, barre de retour arrière, glisser, étape en erreur, groupes par pièce.
+  - `history_detail.js` : cotes montrées à côté de chaque étape, lues dans le code ; rien dans le doute.
   - `dialogs.js` : cadre des dialogues, modifier une étape.
   - `dialog_controls.js` : champs, opérations et bouts de code communs aux dialogues.
   - `dialogs_extrude.js` : extrusion.

@@ -1,7 +1,7 @@
 // Éditeur camlcad : code (CodeMirror) ↔ worker OCaml ↔ vue 3D (three.js).
 // Disposition d'un modeleur paramétrique : barre d'outils à onglets, navigateur
-// à gauche, vue au centre (cube de vue, barre de navigation), dialogues à
-// droite, frise en bas, code repliable. Le code reste la seule source de vérité.
+// et historique à gauche, vue au centre (cube de vue, barre de navigation), dialogues à
+// droite, code repliable. Le code reste la seule source de vérité.
 import { EditorView, basicSetup } from 'codemirror'; import * as THREE from 'three';
 import { undo, redo } from '@codemirror/commands'; import { StreamLanguage } from '@codemirror/language'; import { oCaml } from '@codemirror/legacy-modes/mode/mllike';
 import { Compartment } from '@codemirror/state';
@@ -10,7 +10,7 @@ import { SketchEditor, planarFace } from './sketch.js';
 import { useParams } from './dim_input.js'; import { namedValues } from './ocaml_value.js'; import { modelTail } from './code_tail.js'; import { nameable } from './part_scope.js';
 import { FaceCommands } from './face_commands.js';
 import { shortcutsHelp } from './toolbar.js';
-import { initFiles, saveBlob } from './files.js'; import { initDocuments } from './documents.js'; import { openParams as paramsDialog } from './params.js'; import { showSketch, hideSketch, refreshSketches } from './sketch_overlay.js'; import { importStl, sendImports } from './imports.js'; import { sketchUndo, sketchRedo, savedSketch } from './sketch_history.js'; import { appearanceDialog } from './appearance.js'; import { thicknessDialog } from './thickness.js'; import { faceJumps } from './face_watch.js';
+import { initFiles, saveBlob } from './files.js'; import { initDocuments } from './documents.js'; import { openParams as paramsDialog } from './params.js'; import { showSketch, hideSketch, refreshSketches, drawPicked } from './sketch_overlay.js'; import { importStl, sendImports } from './imports.js'; import { sketchUndo, sketchRedo, savedSketch } from './sketch_history.js'; import { appearanceDialog } from './appearance.js'; import { thicknessDialog } from './thickness.js'; import { faceJumps } from './face_watch.js';
 import { initAssembly } from './assembly.js'; import { cycleImages } from './exploded.js'; import { Timeline, replaceCode, notify } from './timeline.js';
 import { Viewport } from './viewport.js'; import { showStatus } from './status.js'; import { apiHelp } from './api.js'; import { codePanel } from './code_panel.js';
 import { Dialogs } from './dialogs.js'; import { gear } from './dialogs_gear.js';
@@ -31,6 +31,7 @@ const worker = new Worker(URL.createObjectURL(new Blob([`import ${JSON.stringify
 let ready = false, nextId = 1, pending = null, inflight = false;
 let overrides = new Map(); // nom -> valeur (essais de paramètres non écrits)
 let journal = null, lastMesh = null, selected = null, rollbackAt = null, lastStatus = '';
+let codeError = null, lastEmpty = []; // erreur du dernier résultat, étapes sans matière
 let sentCode = null, evaluatedCode = null; // code du dernier « eval » envoyé / dont le journal est affiché
 
 function send(msg) {
@@ -124,7 +125,7 @@ const dialogs = new Dialogs({
   onClose: () => { if (plan.picking) stopPicking(); if (faces.active) faces.cancel(); },
 });
 const print = new Print3D({ viewport: vp, dialogs, notify, mesh: () => lastMesh ?? mech.mesh(), show: (on) => mech.visible(on), export3mf: (layout, more) => exporter.send3mf(layout, more), assembly: () => mech.printable(), settled, asm: () => asm, name: () => docName(), download: (b, ext, name) => download(b, ext, name) });
-// Assemblage et composant ouvert : la vue, la frise et les commandes se limitent à lui.
+// Assemblage et composant ouvert : la vue, l'historique et les commandes se limitent à lui.
 const asm = initAssembly({ viewport: vp, dialogs, notify, worker, code: () => view.state.doc.toString(), docName: () => docName(), download: (...a) => download(...a), journal: () => journal, rerender: () => renderTimeline(), settled,
   write: (c) => { replaceCode(view, c); clearTimeout(debounce); evalCode(); }, opened: () => { if (sketch.active) sketch.stop(); stopPicking(); selected = null; vp.setHighlight(null); showFace(null); if (rollbackAt != null) timeline.setMarker(null); asm.reopen(); showMesh(asm.mesh()); if (lastMesh) vp.fit(); showTab(null); renderTimeline(); } });
 const mech = asm.mech, here = () => asm.comps.scope(journal);
@@ -213,9 +214,9 @@ const cited = (id) => {
   const f = spot(journal).features.findLast((x) => x.id === id); if (!f?.hidden) return f;
   notify(`« ${f.name} » est écrite dans une fonction (ligne ${f.loc.line}) : son nom ne se lit pas à la fin du modèle. Répétez-la dans le code, ou choisissez l’étape qui reprend son résultat.`, true); return null;
 };
-const needSel = (cmd) => { if (waitPick) { waitPick = cmd; return false; } if (selected == null) notify('Sélectionnez d’abord une étape (frise, navigateur ou pièce).', true); return selected != null; };
-// Sans sélection, Réseau répète la dernière étape de la frise : derrière « resultat3 = pièce - percage2 »,
-// c'est le perçage (la frise ne montre que lui), pas toute la pièce.
+const needSel = (cmd) => { if (waitPick) { waitPick = cmd; return false; } if (selected == null) notify('Sélectionnez d’abord une étape (historique, navigateur ou pièce).', true); return selected != null; };
+// Sans sélection, Réseau répète la dernière étape de l'historique : derrière « resultat3 = pièce - percage2 »,
+// c'est le perçage (l'historique ne montre que lui), pas toute la pièce.
 const lastStep = () => { const f = journal?.features.findLast((g) => !g.suppressed); return !f ? null : /^resultat\d+$/.test(f.name) && ['union', 'difference', 'intersection'].includes(f.op) && f.id > 0 && f.deps.includes(f.id - 1) ? f.id - 1 : f.id; };
 const COMMANDS = {
   sketch: startPicking,
@@ -240,26 +241,33 @@ const COMMANDS = {
 };
 const run = (k) => { if (faces.active) faces.cancel(); if (asm.models(k) && $('status').classList.contains('err')) return notify('Le code a une erreur : corrigez-la (ou Ctrl+Z) avant d’ajouter une étape ; la pièce affichée est l’ancienne.', true); if (rollbackAt != null && k in faces.commands) { timeline.setMarker(null); notify('Retour arrière quitté : la face se clique sur la pièce entière, et la nouvelle étape s’ajoute à la fin.'); } return asm.blocked(k) || COMMANDS[k](); }; // une commande lancée abandonne le clic de face que la précédente attendait
 initShortcuts({ run, COMMANDS, finish, vp, view, canvas, mech, sketch, faces, panel, drawing: () => drawingWs.active, picking: () => plan.picking || plan.fresh, stopPicking: plan.stop });
-// ---------- Frise et navigateur ----------
+// ---------- Historique et navigateur ----------
 const timeline = new Timeline({
   edit, notify, select: (fid, move) => selectFeature(fid, move),
   apply: (code) => { replaceCode(view, code); clearTimeout(debounce); evalCode(); },
   openEdit: (fid, rename) => dialogs.feature(fid, rename), openParams,
   sketchOn: (k) => { if (dialogs.planePick?.(k)) return; const P = allPlanes()[k]; if (asm.blocked('sketch')) return; stopPicking(); startSketch(P.frame, P.code); },
-  gotoLine, editSketch, deleteSketch, deletePlane, code: () => view.state.doc.toString(), sketchOf: (f) => sketchOf(view.state.doc.toString(), f.name), sketchClick: (s) => dialogs.sketchPick?.(s.name) || (plan.extrude ? (stopPicking(), editSketch(s.name, 'extrude')) : gotoLine(s.line)), toggleOrigin: () => vp.toggleGrid(), originVisible: () => vp.grid.visible, togglePart: () => vp.togglePart(), partVisible: () => !vp.partHidden,
+  gotoLine, editSketch, deleteSketch, deletePlane, code: () => view.state.doc.toString(), sketchOf: (f) => sketchOf(view.state.doc.toString(), f.name), sketchClick: (s) => dialogs.sketchPick?.(s.name) || (plan.extrude ? (stopPicking(), editSketch(s.name, 'extrude')) : seeSketch(timeline.shownSketch === s.name ? null : s.name)), owner: (line) => asm.comps.owner(line), openPart: (id) => asm.comps.open(id), toggleOrigin: () => vp.toggleGrid(), originVisible: () => vp.grid.visible, togglePart: () => vp.togglePart(), partVisible: () => !vp.partHidden,
   rollback: (k) => {
     rollbackAt = k; bodies.cancel();
     vp.setHighlight(null);
     if (k == null) { if (lastMesh) vp.setPart(lastMesh); else vp.clearPart(); }
     else if (k === 0) vp.clearPart();
     else bodies.request(here(), k);
-    const b = timeline.boundaries(); // étapes visibles de la frise
+    const b = timeline.boundaries(); // étapes visibles de l'historique
     $('status').textContent = k == null ? lastStatus : `retour à l’étape ${b.indexOf(k)} / ${b.length - 1}`;
   },
 });
 window.camlcadDialogs = dialogs; window.camlcadSection = section; window.camlcadTimeline = timeline; // inspection (tests)
+// Esquisse choisie dans l'historique ou le navigateur : dessinée sur la pièce, et sa ligne surlignée dans le code.
+function seeSketch(name) {
+  if (selected != null) selectFeature(null, false);
+  timeline.shownSketch = name; const line = name && sketchesInCode().find((s) => s.name === name)?.line;
+  view.dispatch({ effects: [setFeatLine.of(line || null), ...(line ? [EditorView.scrollIntoView(view.state.doc.line(line).from, { y: 'center' })] : [])] });
+  renderTimeline();
+}
 function selectFeature(fid, moveCursor) {
-  selected = fid;
+  selected = fid; timeline.shownSketch = null;
   renderTimeline();
   vp.setHighlight(null);
   if (fid == null) { view.dispatch({ effects: setFeatLine.of(null) }); return; }
@@ -276,14 +284,15 @@ function selectFeature(fid, moveCursor) {
 function renderTimeline() {
   if ($('dialog').hidden) refreshSketches(vp.scene, asm.active ? '' : asm.comps.text()); // dialogue ouvert : l'esquisse qu'il montre reste
   docs.showEmpty(!mech.active && !journal?.features?.length && !/let%(feat|sketch)/.test(view.state.doc.toString()) && !sketch.active && $('dialog').hidden && $('hint').hidden); // pas sur un document en erreur
-  timeline.update(journal, selected, { doc: docName(), sketches: sketchesInCode(), planes: Object.keys(constructionPlanes()), features: here()?.features, assembly: asm.active, folders: (t) => asm.comps.folders(t) });
+  timeline.update(journal, selected, { doc: docName(), sketches: sketchesInCode(), planes: Object.keys(constructionPlanes()), planeLines: Object.entries(constructionPlanes()).map(([name, p]) => ({ name, line: p.line })), features: here()?.features, scoped: !!asm.comps.active, assembly: asm.active, folders: (t) => asm.comps.folders(t), error: codeError, empty: lastEmpty });
+  drawPicked(vp.scene, sketch.active ? null : timeline.shownSketch, journal, view.state.doc.toString(), allPlanes());
 }
 // ---------- Paramètres ----------
 let afterEval = null; // une fois le code réévalué (dialogue des paramètres rouvert après un ajout)
 function openParams() { paramsDialog({ dialogs, journal: () => journal, overrides: () => overrides, setOverrides: (m) => { overrides = m; }, evalParams, code: () => view.state.doc.toString(), write: (changes) => view.dispatch({ changes, annotations: step }), locRange, addParam: insertParam, afterEval: (f) => { afterEval = f; } }); }
 // ---------- Résultats ----------
 const showError = initErrors({ view, dialogs, worker, evalCode });
-let lastTri = 0, lastEmpty = []; function onResult(m) { // lastTri : triangles du dernier résultat (pièce devenue vide)
+let lastTri = 0; function onResult(m) { codeError = m.error ?? null; // lastTri : triangles du dernier résultat (pièce devenue vide)
   const ntri = m.mode === 'mech' ? m.parts.reduce((n, p) => n + p.triangles.length / 3, 0) : m.triangles.length / 3;
   lastStatus = showStatus($('status'), m, ntri); if (!m.ok) $('export-stl').disabled = $('export-3mf').disabled = $('print3d').disabled = $('drawing').disabled = true; // pas d'export de l'ancienne pièce sous un code en erreur
   showError(m);
@@ -321,7 +330,7 @@ async function loadDoc(name, code) {
   $('export-stl').disabled = $('export-3mf').disabled = $('print3d').disabled = $('drawing').disabled = true; // rien à exporter avant le premier résultat
   if (journal) selectFeature(null, false);
   timeline.setMarker(null); // avant de vider : remettrait l'ancienne pièce
-  overrides = new Map(); vp.fitted = false; journal = null; lastMesh = null; asm.clear(); vp.clearPart();
+  overrides = new Map(); vp.fitted = false; journal = null; codeError = null; lastEmpty = []; timeline.shownSketch = null; timeline.folded.clear(); lastMesh = null; asm.clear(); vp.clearPart();
   docs.setName(name);
   const first = !view.state.doc.length; // premier document de la session : rien avant lui à annuler (Ctrl+Z ramène sinon le document précédent)
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code } }); if (first) { view.dispatch({ effects: core.reconfigure([]) }); view.dispatch({ effects: core.reconfigure(basicSetup) }); }

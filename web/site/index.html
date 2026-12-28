@@ -94,7 +94,7 @@
         <button data-cmd="component" title="Nouveau composant : une autre pièce, modélisée à part puis assemblée par des liaisons"><i>⧇</i>Composant</button>
       </div><span>ASSEMBLER</span></div>
       <div class="group"><div class="tools">
-        <button data-cmd="edit" title="Modifier les cotes de l'étape sélectionnée dans la frise"><i>✐</i>Modifier</button>
+        <button data-cmd="edit" title="Modifier les cotes de l'étape sélectionnée dans l'historique"><i>✐</i>Modifier</button>
         <button data-cmd="params" title="Modifier les paramètres"><i>ƒx</i>Paramètres</button>
         <button data-more data-cmd="suppress" title="Désactiver (ou réactiver) l'étape sélectionnée, sans la supprimer"><i>◌</i>Désactiver</button>
         <button data-cmd="delete" title="Supprimer l'étape sélectionnée (Suppr)"><i>✕</i>Supprimer</button>
@@ -194,8 +194,9 @@
 </nav>
 
 <main id="workspace">
+  <div id="side">
   <aside id="browser" aria-label="Navigateur">
-    <div class="paneltitle">NAVIGATEUR</div>
+    <div class="paneltitle" id="browser-head" role="button" title="Replier ou déplier le navigateur">NAVIGATEUR<span class="fold">▾</span></div>
     <ul id="tree" class="tree"></ul>
     <div id="palette" hidden>
       <div class="dhead" id="palette-head" title="Replier / déplier la palette"><span>PALETTE D'ESQUISSE</span><span class="fold">▾</span></div>
@@ -210,6 +211,19 @@
       </div>
     </div>
   </aside>
+  <section id="history" aria-label="Historique">
+    <div class="paneltitle">HISTORIQUE <span id="history-count"></span>
+      <span class="player">
+        <button data-tl="first" title="Revenir au tout début">⏮</button>
+        <button data-tl="prev" title="Reculer d'une étape">◀</button>
+        <button data-tl="play" title="Rejouer la construction">▶</button>
+        <button data-tl="next" title="Avancer d'une étape">▶︎|</button>
+        <button data-tl="last" title="Revenir à la pièce entière">⏭</button>
+      </span>
+    </div>
+    <div id="timeline" role="list" aria-label="Étapes de construction"></div>
+  </section>
+  </div>
   <section id="view">
     <div id="viewcube" title="Cliquez une face pour orienter la vue"></div>
     <button id="home" title="Vue de départ (isométrique)">⌂</button>
@@ -234,16 +248,6 @@
     </div>
   </section>
   <section id="code" aria-label="Code OCaml"></section>
-  <footer id="timeline-bar">
-    <div class="player">
-      <button data-tl="first" title="Début de la frise">⏮</button>
-      <button data-tl="prev" title="Étape précédente">◀</button>
-      <button data-tl="play" title="Rejouer la construction">▶</button>
-      <button data-tl="next" title="Étape suivante">▶︎|</button>
-      <button data-tl="last" title="Fin de la frise">⏭</button>
-    </div>
-    <nav id="timeline" aria-label="Frise des étapes"></nav>
-  </footer>
 </main>
 <div id="ctxmenu" hidden></div>
 <script type="module" src="main.js"></script>

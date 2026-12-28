@@ -46,6 +46,11 @@ export class Components {
     const r = journal && this.region(); if (!r) return journal;
     return { ...journal, features: journal.features.filter((f) => f.loc && r.hasLine(f.loc.line)) };
   }
+  // Pièce à qui appartient l'étape écrite à cette ligne : { id, name }, ou null.
+  owner(line) {
+    const code = this.ctx.code(), defs = this.defs(), d = defs.find((x) => original(defs, x) === x && scopeOf(code, x).hasLine(line));
+    return d ? { id: d.id, name: d.name } : null;
+  }
 
   open(id) {
     const defs = this.defs(), d = defs.find((x) => x.id === id), o = original(defs, d);
