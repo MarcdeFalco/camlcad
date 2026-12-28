@@ -224,7 +224,7 @@ let model : Cad_mech.Assembly.t Doc.t =
     and* p2 = Sketch.point 14. 10.
     and* p3 = Sketch.point 14. 41.
     and* p4 = Sketch.point 0. 41.
-    and* p5 = Sketch.point 0.2 55.
+    and* p5 = Sketch.point 0.19 55.
     in
     let* l0 = Sketch.line p0 p1
     and* l1 = Sketch.line p1 p2

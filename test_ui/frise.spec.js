@@ -1,4 +1,4 @@
-// Scénario 2 : la frise. Double-clic sur une feature pour modifier une cote,
+// Scénario 2 : l'historique. Double-clic sur une feature pour modifier une cote,
 // menu contextuel, marqueur de retour arrière glissé, lecteur.
 import { test, expect } from './fixtures.js';
 import { open, shot, code, cmd } from './lib.js';
@@ -29,7 +29,7 @@ test('frise : cote par double-clic, marqueur de retour arrière', async ({ page 
   const mb = await marker.boundingBox(), cb = await chip(page, 'trous_semelle').boundingBox();
   await page.mouse.move(mb.x + mb.width / 2, mb.y + mb.height / 2);
   await page.mouse.down();
-  await page.mouse.move(cb.x + 4, cb.y + cb.height / 2, { steps: 12 });
+  await page.mouse.move(cb.x + cb.width / 2, cb.y + 4, { steps: 12 });
   await page.mouse.up();
   await expect(page.locator('#status')).toContainText('retour à l’étape 2 / 5');
   await expect(chip(page, 'support')).toHaveClass(/future/);

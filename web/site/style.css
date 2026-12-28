@@ -1,5 +1,5 @@
 /* Disposition d'un modeleur paramétrique : barre d'application, barre d'outils à
-   onglets, navigateur | vue 3D | code, frise en bas. Thème clair et sombre. */
+   onglets, navigateur et historique | vue 3D | code. Thème clair et sombre. */
 :root {
   --bg:#eef0f3; --panel:#f8f9fb; --panel2:#ffffff; --text:#1f2329; --muted:#6b7380; --line:#d5d9e0;
   --accent:#2f6fd6; --accent-soft:#dbe7fb; --err:#c0392b; --ok:#2e9e5b; --view:#e9ecf1; --shadow:0 4px 18px #0002;
@@ -66,11 +66,17 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 #sketch-constraints .hint { color:var(--muted); font-size:11px; }
 
 /* Espace de travail */
-#workspace { display:grid; grid-template-columns:230px 1fr minmax(320px, 36%); grid-template-rows:1fr auto;
-  grid-template-areas:"browser view code" "tl tl code"; height:calc(100% - 36px - 89px); }
+#workspace { display:grid; grid-template-columns:230px 1fr minmax(320px, 36%); grid-template-rows:minmax(0, 1fr);
+  grid-template-areas:"side view code"; height:calc(100% - 36px - 89px); }
 #workspace.nocode { grid-template-columns:230px 1fr 0; }
 #workspace.nocode #code { display:none; }
-#browser { grid-area:browser; overflow:auto; background:var(--panel); border-right:1px solid var(--line); }
+#side { grid-area:side; display:flex; flex-direction:column; min-height:0; background:var(--panel); border-right:1px solid var(--line); }
+#browser { flex:0 1 auto; max-height:36%; overflow:auto; }
+#browser:has(#palette:not([hidden])) { display:flex; flex-direction:column; max-height:68%; } #browser > * { flex:none; }
+#browser #palette:not([hidden]) { order:-1; } /* en esquisse, sa palette d'abord */
+#browser-head { position:sticky; top:0; z-index:1; background:var(--panel); cursor:pointer; user-select:none; }
+#browser-head .fold { float:right; } .nav-folded #browser-head .fold { transform:rotate(-90deg); }
+.nav-folded #tree { display:none; }
 #view { grid-area:view; position:relative; overflow:hidden; background:linear-gradient(var(--view), color-mix(in srgb, var(--view) 80%, #fff)); }
 #view > canvas { display:block; }
 #code { grid-area:code; overflow:auto; background:var(--panel2); border-left:1px solid var(--line); }
@@ -170,22 +176,43 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 #sketch-list { font-size:12px; padding-left:18px; margin:2px 0 6px; }
 #sketch-list button { font-size:10px; padding:0 4px; border:1px solid var(--line); background:none; border-radius:3px; cursor:pointer; }
 
-/* Frise */
-#timeline-bar { grid-area:tl; display:flex; align-items:center; gap:6px; height:40px; padding:0 8px; background:var(--panel); border-top:1px solid var(--line); }
-.player { display:flex; gap:1px; }
-.player button { width:26px; height:24px; border:none; background:none; border-radius:4px; cursor:pointer; color:var(--muted); font-size:12px; }
+/* Historique : pile verticale des étapes */
+#history { flex:1 1 0; min-height:150px; display:flex; flex-direction:column; border-top:2px solid var(--line); background:var(--panel2); }
+#history .paneltitle { display:flex; align-items:center; gap:6px; padding:5px 6px 5px 10px; font-size:11.5px; color:var(--text); background:var(--panel); }
+#history-count { color:var(--muted); font-weight:500; letter-spacing:0; }
+.player { display:flex; margin-left:auto; }
+.player button { width:21px; height:22px; padding:0; border:none; background:none; border-radius:4px; cursor:pointer; color:var(--muted); font-size:11px; }
 .player button:hover { background:var(--accent-soft); color:var(--text); }
-#timeline { display:flex; align-items:center; gap:2px; overflow-x:auto; flex:1; height:100%; }
-#timeline .feat { display:flex; align-items:center; gap:4px; flex:none; height:26px; padding:0 7px; border:1px solid var(--line); border-radius:4px;
-  background:var(--panel2); font-size:11.5px; cursor:pointer; }
-#timeline .feat .icon { font-size:14px; color:var(--accent); }
-#timeline .feat:hover { border-color:var(--accent); }
-#timeline .feat.sel { background:var(--accent); border-color:var(--accent); color:#fff; }
-#timeline .feat.sel .icon { color:#fff; }
-#timeline .feat.off { border-style:dashed; }
-#timeline .feat.off .name { text-decoration:line-through; opacity:.6; }
-#timeline .feat.future { opacity:.4; }
-#timeline .marker { flex:none; width:6px; height:30px; margin:0 2px; border-radius:2px; background:var(--accent); cursor:ew-resize; box-shadow:0 0 0 2px var(--accent-soft); }
+#timeline { flex:1; min-height:0; overflow-y:auto; padding:4px 0 10px; user-select:none; }
+#timeline > .hint { margin:8px 12px; }
+.step { position:relative; display:flex; align-items:center; height:28px; padding-right:8px; cursor:pointer; outline:none; }
+.step > :first-child { display:flex; align-items:center; gap:8px; flex:0 1 auto; min-width:88px; height:100%; padding-left:8px; }
+.step .icon { position:relative; z-index:1; flex:none; width:22px; height:22px; display:flex; align-items:center; justify-content:center; border:1px solid var(--line); border-radius:5px; background:var(--panel2); color:var(--accent); font-size:14px; line-height:1; }
+.step::before { content:''; position:absolute; left:19px; top:0; bottom:0; width:1px; background:var(--line); } /* le fil de la construction */
+.step .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.step .detail { flex:1 1 0; min-width:0; margin-left:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:right; color:var(--muted); font-size:11.5px; font-variant-numeric:tabular-nums; }
+.step .op { flex:none; width:15px; height:15px; line-height:14px; text-align:center; font-weight:700; font-size:11px; border-radius:3px; color:#fff; background:#23894d; }
+.step .op.difference { background:#c0392b; } .step .op.intersection { background:#2f6fd6; }
+.step.sk .icon, .step.pl .icon { border-style:dashed; color:var(--muted); }
+.step .more { display:none; flex:none; width:22px; height:22px; margin-left:4px; padding:0; border:1px solid var(--line); border-radius:4px; background:var(--panel2); color:var(--text); cursor:pointer; line-height:1; }
+.step:hover, .step:focus-visible { background:var(--accent-soft); }
+.step:hover .more, .step.sel .more, .step:focus-visible .more { display:block; }
+.step.sel { background:var(--accent); color:#fff; } .step.sel .detail { color:#e3ecff; }
+.step.off .name { text-decoration:line-through; opacity:.6; } .step.off .icon { opacity:.45; }
+.step.future, .step.lost { color:var(--muted); } .step.future > *, .step.lost > * { opacity:.5; }
+.step.sel.future { background:var(--accent-soft); color:var(--text); } .step.sel.future > * { opacity:.8; } .step.sel.future .detail { color:var(--muted); }
+.step.warn .detail { color:#b06a00; } .step.warn .icon { border-color:#b06a00; color:#b06a00; }
+.step.bad, .step.bad .detail, .step.bad .icon { color:var(--err); } .step.bad .icon { border-color:var(--err); } .step.bad > * { opacity:1; }
+.step.sel:is(.bad, .warn) .detail { color:#fff; }
+.step.dragging { opacity:.45; }
+.step.drop-before { box-shadow:inset 0 3px 0 var(--accent); }
+#timeline.drop-end::after { content:''; display:block; height:3px; background:var(--accent); }
+#timeline .marker { display:flex; align-items:center; justify-content:space-between; height:7px; margin:3px 8px; padding:0 6px; border-radius:4px; background:var(--accent); color:#fff; font-size:11.5px; cursor:ns-resize; touch-action:none; }
+#timeline .marker.back { height:24px; }
+#timeline .marker button { padding:0; border:none; background:none; color:#fff; text-decoration:underline; cursor:pointer; }
+.group-head { display:flex; align-items:center; gap:6px; height:26px; margin-top:4px; padding:0 8px; background:var(--panel); border-block:1px solid var(--line); font-weight:600; cursor:pointer; }
+.group-head .twisty { width:10px; color:var(--muted); font-size:10px; } .group-head .detail { margin-left:auto; color:var(--muted); font-weight:400; font-size:11px; white-space:nowrap; }
+.group-head .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* Menu contextuel */
 #ctxmenu { position:fixed; z-index:10; display:flex; flex-direction:column; min-width:210px; padding:4px; background:var(--panel2);
@@ -196,7 +223,8 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 #ctxmenu button.danger:hover { background:var(--err); color:#fff; }
 
 @media (max-width: 900px) {
-  #workspace, #workspace.nocode { grid-template-columns:1fr; grid-template-rows:50vh auto auto 40vh; grid-template-areas:"view" "tl" "browser" "code"; height:auto; overflow:auto; }
+  #workspace, #workspace.nocode { grid-template-columns:1fr; grid-template-rows:50vh auto 40vh; grid-template-areas:"view" "side" "code"; height:auto; overflow:auto; }
+  #history { order:-1; } #browser { max-height:none; } #timeline { max-height:50vh; } /* une colonne : l'historique juste sous la vue */
   html, body { overflow:auto; }
 }
 
@@ -216,9 +244,6 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 #viewcube .cubearrow.left { left:-14px; top:40px; } #viewcube .cubearrow.right { right:-14px; top:40px; }
 #toolbar .sides { display:flex; flex-direction:column; align-items:center; font-size:11px; color:#555; padding:0 4px; }
 #toolbar .sides input { width:42px; }
-/* Frise : opération d'une étape combinée (Joindre, Couper, Intersection) */
-#timeline .feat .op { margin-left:3px; font-weight:700; font-size:11px; border-radius:3px; padding:0 3px; color:#fff; background:#2ecc71; }
-#timeline .feat .op.difference { background:#e74c3c; } #timeline .feat .op.intersection { background:#3d8bff; }
 /* Les symboles de contraintes ne doivent pas intercepter les clics du dessin */
 #sketch-dims .glyph { pointer-events:none; }
 /* Menus ▾ des groupes de la barre d'outils */
@@ -313,10 +338,6 @@ ol.picklist li:not(.hint) span::before { counter-increment:p; content:counter(p)
 .pdrop { margin-left:4px; border:none; background:none; color:var(--muted); cursor:pointer; padding:0 4px; }
 .pdrop:hover { color:var(--err); }
 
-/* Frise : étape glissée, place de dépôt */
-#timeline .feat.dragging { opacity:.45; }
-#timeline .feat.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
-#timeline.drop-end::after { content:''; display:inline-block; width:3px; height:22px; background:var(--accent); vertical-align:middle; }
 /* On attend un clic sur une face : le dialogue s'efface, on clique à travers. */
 body.pick-face #dialog { opacity:0.35; pointer-events:none; }
 /* « Plus d'options » : dans le pied du dialogue, qui ne s'allonge pas tant qu'elles sont fermées. */

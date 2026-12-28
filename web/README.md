@@ -15,10 +15,10 @@ Le code de l'éditeur doit définir `model : Cad.Shape.t Cad.Doc.t` (ou
 et `let%param` sont disponibles.
 
 Disposition d'un modeleur paramétrique (commandes secondaires dans le menu ▾ de leur groupe) (inspirée de Fusion 360, visuels propres) :
-barre d'outils à onglets en haut, navigateur à gauche, vue 3D au centre (cube de
+barre d'outils à onglets en haut, navigateur et historique à gauche, vue 3D au centre (cube de
 vue cliquable, flèches vers la face voisine, ⌂ vue de départ, barre de navigation : orbite, panoramique,
 ajuster, regarder une face, style : ombré avec arêtes, ombré, filaire, rendu ; grille), dialogues de commande à droite,
-menu circulaire au clic droit dans la vue, frise en bas, annuler / rétablir (↶ ↷, Ctrl+Z : historique du code), code repliable à droite (`</> Code`, Ctrl+E).
+menu circulaire au clic droit dans la vue, annuler / rétablir (↶ ↷, Ctrl+Z : historique du code), code repliable à droite (`</> Code`, Ctrl+E).
 
 - **SOLIDE** : Esquisse (S), Extrusion (E), Révolution (axe de l'esquisse ou une de ses lignes), Plan décalé, Plan milieu, Plan à un angle, Plan par 3 points (construction, listés dans le navigateur), Perçage (clic sur une face : simple, lamage, fraisure, taraudé M2–M12, traversant), Filetage (tige filetée ISO), Réseau (rectangulaire, circulaire) et Symétrie de la feature sélectionnée, Pousser/tirer (une face plane cliquée), Congé et Chanfrein d'arête (ses deux faces cliquées), Coque (d'une extrusion : parois et fond, dessus ouvert), Diviser (par un plan, moitiés séparées pour l'impression), Combiner (le résultat et un autre corps), Déplacer (le résultat), Boîte, Cylindre, Sphère ; Feature
   (modifier la sélection), Paramètres (tableau, OK écrit les valeurs dans le
@@ -33,7 +33,7 @@ menu circulaire au clic droit dans la vue, frise en bas, annuler / rétablir (�
   (double-clic : modifier).
 - **Mécanisme** : Composant, Copier, Liaison (accroches cliquées sur les bords ronds, faces et
   sommets), pièces tirées à la souris, Interférences (pose ou toute la course), Jeux.
-- **Frise** : une icône par opération (un outil et sa combinaison au résultat, écrite par l'éditeur, font une seule étape marquée + / − / ∩) ; clic : sélection (ligne du code, pièce
+- **Historique** : pile verticale toujours visible sous le navigateur (qui se replie d'un clic sur son titre) : esquisses, plans et étapes dans l'ordre, avec leurs cotes ; dans un assemblage, sous le nom de chaque pièce (clic : replier). L'étape en erreur est en rouge, sans matière en orange. Flèches et Entrée : parcourir, modifier ; « ⋯ » : actions. Une ligne par opération (un outil et sa combinaison au résultat, écrite par l'éditeur, font une seule étape marquée + / − / ∩) ; clic : sélection (ligne du code, pièce
   en surbrillance) ; double-clic : dialogue « Modifier » (nom, cotes littérales,
   ƒx pour en faire un `let%param`) ; clic droit : modifier, renommer, supprimer
   temporairement, revenir avant cette étape, aller au code, supprimer. Le
@@ -67,7 +67,7 @@ menu circulaire au clic droit dans la vue, frise en bas, annuler / rétablir (�
   côté opposé, symétrique ; distance, aussi en tirant la flèche dans la vue ; opération), avec aperçu ; OK insère le
   plan, le `let%sketch` et la feature ; Annuler revient à l'esquisse.
   Limites : le plan d'une face est écrit en littéral. Une esquisse insérée se rouvre à la
-  souris (double-clic dans le navigateur, « Modifier l'esquisse » dans la frise) tant que son
+  souris (double-clic dans le navigateur, « Modifier l'esquisse » dans l'historique) tant que son
   code est celui que l'éditeur écrit ; modifiée à la main, elle se modifie dans le code.
 - **MÉCANISME** (onglet) : une pièce par couleur ; Interférences (pièces rougies) ; Lien de mouvement (rapport entre deux liaisons, `~couplings`) ; Éclater (vue éclatée) ; Liaison (encastrement, pivot, glissière, vis, cylindrique, rainure,
   plane, rotule : accroches cliquées dans la vue ou ports nommés) ; Mouvement : un curseur par coordonnée (celui
@@ -94,7 +94,7 @@ menu circulaire au clic droit dans la vue, frise en bas, annuler / rétablir (�
 
 Fichiers : `toplevel.ml` (worker, protocole en tête), `export3mf.ml` (paquet 3MF), `text_worker.ml` (aperçu d'un texte), `js_msg.ml` (messages JS), `hook/` (rendez-vous
 `model`), `site/` (HTML ; `main.js` : worker, code, résultats, commandes ; `viewport.js`, `view_*.js` : vue three.js, cube de vue ;
-`timeline.js` : frise, navigateur, menu ; `dialogs.js` : dialogues de commande ; `sketch.js` ; `mech.js` ;
+`timeline.js` : navigateur, menu ; `history.js` : historique ; `dialogs.js` : dialogues de commande ; `sketch.js` ; `mech.js` ;
 `worker.js` qui charge manifold-3d puis le toplevel).
 
 Test : `test_js/worker.mjs` pilote le worker sous Node (dans `@test_js/runtest-js`) ;

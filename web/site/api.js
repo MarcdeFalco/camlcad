@@ -30,7 +30,7 @@ export function localOpen(text) {
 
 const option = (v, boost = 0) => ({ label: v.n, detail: v.t, info: v.d || undefined, type: v.t.includes('->') ? 'function' : 'constant', boost });
 const KEYWORDS = [
-  ['let%feat', 'let%feat nom = Shape.(…) in', 'Une étape de la pièce : elle apparaît dans la frise.'],
+  ['let%feat', 'let%feat nom = Shape.(…) in', 'Une étape de la pièce : elle apparaît dans l’historique.'],
   ['let%param', 'let%param nom = 10. [@range 1., 50.] [@unit "mm"] in', 'Une cote réglable, montrée dans Paramètres.'],
   ['let%sketch', 'let%sketch nom = … in', 'Une esquisse contrainte.'],
 ].map(([label, detail, info]) => ({ label, detail, info, type: 'keyword' }));

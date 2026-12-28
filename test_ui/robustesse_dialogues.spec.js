@@ -166,6 +166,18 @@ test('congé, chanfrein et décalage d’esquisse trop grands : refusés, le des
   await expect.poll(count).toEqual([7, 6, 1, 1]); // arc, son centre et deux rayons de construction
 });
 
+test('congé du plus grand rayon annoncé : accepté, même si le côté tracé à la main fait 19,999997 mm', async ({ page }) => {
+  await open(page, 'nouveau');
+  await page.locator('#tree .row', { hasText: 'Plan XY' }).click();
+  await page.locator('[data-tool=rect]').click();
+  await clickSketch(page, -20, -10); await clickSketch(page, 10, 10); // 30 × 20
+  await page.locator('[data-tool=fillet]').click();
+  await clickSketch(page, -20, -10);
+  const i = page.locator('#sketch-ask input'); await expect(i).toBeFocused(); await i.fill('20'); await i.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.camlcadSketch.arcs.length)).toBe(1);
+  await expect(page.locator('#sketch-status')).not.toContainText('trop grand');
+});
+
 test('cote qui contredit les autres : refusée, l’esquisse reste résolue et se termine', async ({ page }) => {
   await open(page, 'nouveau');
   await page.locator('#tree .row', { hasText: 'Plan XY' }).click();
