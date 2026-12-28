@@ -145,5 +145,6 @@ test('historique : assemblage, soixante étapes, petit écran', async ({ page },
   // Navigateur replié : toute la hauteur pour l'historique, choix gardé au rechargement.
   await page.locator('#browser-head').click(); await expect(page.locator('#tree')).toBeHidden();
   await shot(page, 'historique-petit-ecran');
+  await page.setViewportSize({ width: 850, height: 800 }); expect(await seen(page.locator('#history .paneltitle'))).toBe(true); // une seule colonne : juste sous la vue
   await page.reload(); await expect(page.locator('#tree')).toBeHidden(); await expect(page.locator('#history')).toBeVisible();
 });

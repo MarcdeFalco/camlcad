@@ -220,7 +220,7 @@ body:not(:has([data-tool=polygon].on, [data-tool=cpolygon].on)) #toolbar .sides 
 
 @media (max-width: 900px) {
   #workspace, #workspace.nocode { grid-template-columns:1fr; grid-template-rows:50vh auto 40vh; grid-template-areas:"view" "side" "code"; height:auto; overflow:auto; }
-  #browser { max-height:none; } #timeline { max-height:50vh; }
+  #history { order:-1; } #browser { max-height:none; } #timeline { max-height:50vh; } /* une colonne : l'historique juste sous la vue */
   html, body { overflow:auto; }
 }
 
