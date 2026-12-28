@@ -302,10 +302,10 @@ let model : Cad_mech.Assembly.t Doc.t =
     let* p0 = Sketch.point ~fixed:true 40. 0.
     and* p1 = Sketch.point 51.34 (-0.04)
     and* p2 = Sketch.point 45.71 9.8
-    and* p3 = Sketch.point 34.37 9.84
+    and* p3 = Sketch.point 34.37 9.85
     and* p4 = Sketch.point 28.66 0.04
     and* p5 = Sketch.point 34.29 (-9.8)
-    and* p6 = Sketch.point 45.63 (-9.84)
+    and* p6 = Sketch.point 45.63 (-9.85)
     in
     let* l0 = Sketch.line p1 p2
     and* l1 = Sketch.line p2 p3
@@ -332,7 +332,7 @@ let model : Cad_mech.Assembly.t Doc.t =
                  equal_length l6 l10;
                  equal_length l0 l5;
                  equal_length l6 l11;
-                 length l6 11.34 ]
+                 length l6 11.3443 ]
     in
     Sketch.(loop [ p1; p2; p3; p4; p5; p6 ])
   in
@@ -344,12 +344,12 @@ let model : Cad_mech.Assembly.t Doc.t =
   let%sketch esquisse26 =
     let open Sketch.Syntax in
     let* p0 = Sketch.point ~fixed:true 88. 0.
-    and* p1 = Sketch.point 101.83 0.62
-    and* p2 = Sketch.point 94.38 12.29
-    and* p3 = Sketch.point 80.55 11.67
-    and* p4 = Sketch.point 74.17 (-0.62)
-    and* p5 = Sketch.point 81.62 (-12.29)
-    and* p6 = Sketch.point 95.45 (-11.67)
+    and* p1 = Sketch.point 101.84 0.61
+    and* p2 = Sketch.point 94.39 12.29
+    and* p3 = Sketch.point 80.55 11.68
+    and* p4 = Sketch.point 74.16 (-0.61)
+    and* p5 = Sketch.point 81.61 (-12.29)
+    and* p6 = Sketch.point 95.45 (-11.68)
     in
     let* l0 = Sketch.line p1 p2
     and* l1 = Sketch.line p2 p3
@@ -376,7 +376,7 @@ let model : Cad_mech.Assembly.t Doc.t =
                  equal_length l6 l10;
                  equal_length l0 l5;
                  equal_length l6 l11;
-                 length l6 13.85 ]
+                 length l6 13.8486 ]
     in
     Sketch.(loop [ p1; p2; p3; p4; p5; p6 ])
   in
